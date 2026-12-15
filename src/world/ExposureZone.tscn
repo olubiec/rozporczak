@@ -1,0 +1,15 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/world/ExposureZone.gd" id="1_exposure"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_exposure"]
+size = Vector2(160, 96)
+
+[node name="ExposureZone" type="Area2D"]
+collision_layer = 32
+collision_mask = 0
+monitoring = false
+script = ExtResource("1_exposure")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_exposure")

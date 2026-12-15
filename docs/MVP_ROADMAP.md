@@ -7,12 +7,12 @@ Celem MVP jest zbudowanie **jednego pionowego wycinka kępki mchu** (ok. 3–4 e
 ## Kamień milowy M1: Laboratorium ruchu i fizyki (Greybox)
 **Cel:** Samo sterowanie niesporczakiem na kolorowych prostokątach ma być przyjemne i responsywne.
 
-- [ ] Inicjalizacja projektu Godot 4.3+ z ustawieniami `480x270`, filtr `Nearest`, warstwy kolizji 1–6.
-- [ ] Utworzenie autoloadów `EventBus.gd`, `GameState.gd` oraz pustego `WeatherManager.gd`.
-- [ ] Implementacja `Player.tscn` z bazowym `StateMachine.gd`.
-- [ ] Stany `CrawlState`, `ClimbState` (wspinaczka po `ClimbableStem`) i `SwimState` (z oporem napięcia powierzchniowego przy wychodzeniu z `WaterZone`).
-- [ ] Implementacja zmiennej `hydration` + prosty pasek testowy w `HUD.tscn`.
-- [ ] Stany `CurlingState` (1.5 s przytrzymania) -> `TunState` (staczanie się jako kulka, pauza wysychania) + kara `DehydratedState` przy spóźnieniu.
+- [x] Inicjalizacja projektu Godot 4.3+ z ustawieniami `480x270`, filtr `Nearest`, warstwy kolizji 1–6.
+- [x] Utworzenie autoloadów `EventBus.gd`, `GameState.gd` oraz pustego `WeatherManager.gd`.
+- [x] Implementacja `Player.tscn` z bazowym `StateMachine.gd`.
+- [x] Stany `CrawlState`, `ClimbState` (wspinaczka po `ClimbableStem`) i `SwimState` (z oporem napięcia powierzchniowego przy wychodzeniu z `WaterZone`).
+- [x] Implementacja zmiennej `hydration` + prosty pasek testowy w `HUD.tscn`.
+- [x] Stany `CurlingState` (1.5 s przytrzymania) -> `TunState` (staczanie się jako kulka, pauza wysychania) + kara `DehydratedState` przy spóźnieniu.
 - **Kryterium zaliczenia (DoD):** Da się płynnie przejść z pełzania na łodygę, wpaść do kropli wody, przebić się przez jej krawędź i zwinąć w kulkę z wyraźnym wyczuciem ciężaru.
 
 ---
@@ -20,13 +20,13 @@ Celem MVP jest zbudowanie **jednego pionowego wycinka kępki mchu** (ok. 3–4 e
 ## Kamień milowy M2: Vertical Slice i klimat mikroskopu
 **Cel:** Gra na jednym screenie od razu wygląda jak świat pod mikroskopem.
 
-- [ ] Narysowanie w Aseprite bazowych sprajtów niesporczaka w kolorze półprzezroczystego bursztynu (`idle`, `crawl`, `climb`, `swim`, `curl_in`, `tun_idle`).
-- [ ] Podstawowy tileset `16x16` (ciemny torf na dół, łodygi i liście do środka, jasna korona na górę) + grafika łodygi wspinaczkowej.
-- [ ] Zbudowanie mapy `VerticalSliceMVP.tscn` z trzema strefami pionowymi:
+- [x] Narysowanie w Aseprite bazowych sprajtów niesporczaka w kolorze półprzezroczystego bursztynu (`idle`, `crawl`, `climb`, `swim`, `curl_in`, `tun_idle`).
+- [x] Podstawowy tileset `16x16` (ciemny torf na dół, łodygi i liście do środka, jasna korona na górę) + grafika łodygi wspinaczkowej.
+- [x] Zbudowanie mapy `VerticalSliceMVP.tscn` z trzema strefami pionowymi:
   - Dół: ciemna szczelina z okruchem zasobów i wilgocią.
   - Środek: przytulna norka startowa (baza), 2 kieszenie wodne, korytarze łodyg.
   - Góra: nasłoneczniona korona mchu (strefa `EXPOSED`) z ziarnami pyłku i oddaloną strefą zrzutu po prawej stronie mapy.
-- [ ] Warstwy paralaksy (rozmyte tło, rozmyty pierwszy plan), oświetlenie `PointLight2D` od góry, cząsteczki unoszących się pyłków (`GPUParticles2D`) oraz shader wody (`water.gdshader`).
+- [x] Warstwy paralaksy (rozmyte tło, rozmyty pierwszy plan), oświetlenie `PointLight2D` od góry, cząsteczki unoszących się pyłków (`GPUParticles2D`) oraz shader wody (`water.gdshader`).
 - **Kryterium zaliczenia (DoD):** Przejście z mrocznego podłoża przez zieloną gęstwinę w jasną koronę daje natychmiastowe wrażenie miniaturowej skali.
 
 ---

@@ -1,0 +1,158 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://src/world/MovementLabM1.gd" id="1_lab"]
+[ext_resource type="PackedScene" path="res://src/player/Player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://src/world/WaterZone.tscn" id="3_water"]
+[ext_resource type="PackedScene" path="res://src/world/ClimbableStem.tscn" id="4_stem"]
+[ext_resource type="PackedScene" path="res://src/ui/HUD.tscn" id="5_hud"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_wall_lr"]
+size = Vector2(20, 400)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_floor_bottom"]
+size = Vector2(960, 40)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_upper_shelf"]
+size = Vector2(190, 18)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_right_shelf"]
+size = Vector2(280, 20)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_high_canopy"]
+size = Vector2(210, 16)
+
+[node name="MovementLabM1" type="Node2D"]
+script = ExtResource("1_lab")
+
+[node name="Background" type="ColorRect" parent="."]
+z_index = -30
+offset_right = 960.0
+offset_bottom = 400.0
+color = Color(0.071, 0.09, 0.078, 1.0)
+
+[node name="Terrain" type="StaticBody2D" parent="."]
+collision_layer = 1
+collision_mask = 0
+
+[node name="MainGroundPoly" type="Polygon2D" parent="Terrain"]
+color = Color(0.188, 0.239, 0.192, 1.0)
+polygon = PackedVector2Array(0, 240, 220, 240, 380, 330, 560, 330, 620, 300, 960, 300, 960, 400, 0, 400)
+
+[node name="MainGroundCol" type="CollisionPolygon2D" parent="Terrain"]
+polygon = PackedVector2Array(0, 240, 220, 240, 380, 330, 560, 330, 620, 300, 960, 300, 960, 400, 0, 400)
+
+[node name="LeftWall" type="CollisionShape2D" parent="Terrain"]
+position = Vector2(-10, 200)
+shape = SubResource("RectangleShape2D_wall_lr")
+
+[node name="RightWall" type="CollisionShape2D" parent="Terrain"]
+position = Vector2(970, 200)
+shape = SubResource("RectangleShape2D_wall_lr")
+
+[node name="Ceiling" type="CollisionShape2D" parent="Terrain"]
+position = Vector2(480, -20)
+shape = SubResource("RectangleShape2D_floor_bottom")
+
+[node name="UpperShelfCol" type="CollisionShape2D" parent="Terrain"]
+position = Vector2(285, 130)
+shape = SubResource("RectangleShape2D_upper_shelf")
+
+[node name="UpperShelfVisual" type="ColorRect" parent="Terrain/UpperShelfCol"]
+offset_left = -95.0
+offset_top = -9.0
+offset_right = 95.0
+offset_bottom = 9.0
+color = Color(0.208, 0.388, 0.263, 1.0)
+
+[node name="RightShelfCol" type="CollisionShape2D" parent="Terrain"]
+position = Vector2(730, 175)
+shape = SubResource("RectangleShape2D_right_shelf")
+
+[node name="RightShelfVisual" type="ColorRect" parent="Terrain/RightShelfCol"]
+offset_left = -140.0
+offset_top = -10.0
+offset_right = 140.0
+offset_bottom = 10.0
+color = Color(0.208, 0.388, 0.263, 1.0)
+
+[node name="HighCanopyCol" type="CollisionShape2D" parent="Terrain"]
+position = Vector2(540, 72)
+shape = SubResource("RectangleShape2D_high_canopy")
+
+[node name="HighCanopyVisual" type="ColorRect" parent="Terrain/HighCanopyCol"]
+offset_left = -105.0
+offset_top = -8.0
+offset_right = 105.0
+offset_bottom = 8.0
+color = Color(0.498, 0.722, 0.345, 1.0)
+
+[node name="ClimbableStemLeft" parent="." instance=ExtResource("4_stem")]
+position = Vector2(180, 175)
+stem_size = Vector2(16, 140)
+
+[node name="ClimbableStemRight" parent="." instance=ExtResource("4_stem")]
+position = Vector2(465, 195)
+stem_size = Vector2(16, 260)
+
+[node name="ClimbableStemHigh" parent="." instance=ExtResource("4_stem")]
+position = Vector2(615, 120)
+stem_size = Vector2(16, 115)
+
+[node name="GroundWaterPool" parent="." instance=ExtResource("3_water")]
+position = Vector2(465, 304)
+zone_size = Vector2(150, 56)
+
+[node name="UpperDroplet" parent="." instance=ExtResource("3_water")]
+position = Vector2(400, 108)
+zone_size = Vector2(90, 56)
+
+[node name="ShelterMarker" type="Marker2D" parent="."]
+position = Vector2(96, 224)
+
+[node name="ShelterVisual" type="ColorRect" parent="ShelterMarker"]
+z_index = -5
+offset_left = -22.0
+offset_top = -14.0
+offset_right = 22.0
+offset_bottom = 16.0
+color = Color(0.122, 0.231, 0.173, 0.75)
+
+[node name="Labels" type="Node2D" parent="."]
+z_index = -2
+
+[node name="StartLabel" type="Label" parent="Labels"]
+offset_left = 44.0
+offset_top = 186.0
+offset_right = 164.0
+offset_bottom = 204.0
+theme_override_font_sizes/font_size = 7
+text = "SHELTER / CRAWL"
+
+[node name="SlopeLabel" type="Label" parent="Labels"]
+offset_left = 250.0
+offset_top = 248.0
+offset_right = 370.0
+offset_bottom = 266.0
+theme_override_font_sizes/font_size = 7
+text = "HOLD SPACE -> TUN ROLL"
+
+[node name="DropLabel" type="Label" parent="Labels"]
+offset_left = 360.0
+offset_top = 60.0
+offset_right = 460.0
+offset_bottom = 78.0
+theme_override_font_sizes/font_size = 7
+text = "SURFACE TENSION DROPLET"
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+position = Vector2(96, 224)
+
+[node name="Camera2D" type="Camera2D" parent="Player"]
+limit_left = 0
+limit_top = 0
+limit_right = 960
+limit_bottom = 380
+position_smoothing_enabled = true
+position_smoothing_speed = 7.0
+
+[node name="HUD" parent="." instance=ExtResource("5_hud")]
