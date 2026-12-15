@@ -1,0 +1,15 @@
+# Godot 4
+.godot/
+*.translation
+export_presets.cfg
+exports/
+builds/
+
+# Aseprite / grafika robocza
+*.aseprite-backup
+*.tmp
+*~
+
+# System
+.DS_Store
+Thumbs.db
