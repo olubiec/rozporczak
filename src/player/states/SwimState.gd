@@ -14,6 +14,7 @@ func enter(_msg: Dictionary = {}) -> void:
 
 func exit() -> void:
 	_exit_timer = 0.0
+	player.sprite.rotation = 0.0
 	player.sprite.scale = Vector2.ONE
 
 
@@ -33,6 +34,8 @@ func physics_update(delta: float) -> void:
 	if player.is_in_water():
 		_exit_timer = 0.0
 		player.sprite.scale = player.sprite.scale.lerp(Vector2.ONE, minf(1.0, delta * 12.0))
+		var target_tilt := clampf(player.velocity.y * 0.0025 * player.facing_dir, -0.22, 0.22)
+		player.sprite.rotation = lerpf(player.sprite.rotation, target_tilt, minf(1.0, delta * 8.0))
 		if input_vec.length() > 0.05:
 			var target_vel := input_vec.normalized() * player.swim_speed
 			player.velocity = player.velocity.move_toward(target_vel, player.swim_accel * delta)

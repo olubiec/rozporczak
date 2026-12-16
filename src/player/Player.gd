@@ -4,11 +4,13 @@ extends CharacterBody2D
 const SPRITE_FRAME_SIZE := Vector2i(32, 24)
 const ANIM_CONFIGS := {
 	&"idle": {"path": "res://assets/sprites/player/idle.png", "fps": 5.0, "loop": true},
-	&"crawl": {"path": "res://assets/sprites/player/crawl.png", "fps": 8.0, "loop": true},
+	&"crawl": {"path": "res://assets/sprites/player/crawl.png", "fps": 9.0, "loop": true},
 	&"climb": {"path": "res://assets/sprites/player/climb.png", "fps": 7.0, "loop": true},
-	&"swim": {"path": "res://assets/sprites/player/swim.png", "fps": 6.0, "loop": true},
-	&"curl_in": {"path": "res://assets/sprites/player/curl_in.png", "fps": 4.0, "loop": false},
+	&"swim": {"path": "res://assets/sprites/player/swim.png", "fps": 7.0, "loop": true},
+	&"pierce": {"path": "res://assets/sprites/player/pierce.png", "fps": 12.0, "loop": false},
+	&"curl_in": {"path": "res://assets/sprites/player/curl_in.png", "fps": 5.33, "loop": false},
 	&"tun_idle": {"path": "res://assets/sprites/player/tun_idle.png", "fps": 3.0, "loop": true},
+	&"uncurl": {"path": "res://assets/sprites/player/uncurl.png", "fps": 6.0, "loop": false},
 	&"dehydrated": {"path": "res://assets/sprites/player/dehydrated.png", "fps": 4.0, "loop": false},
 }
 

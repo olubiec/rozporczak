@@ -43,18 +43,21 @@ Ciepły, półprzezroczysty **bursztyn** niesporczaka (naturalna barwa lądowych
 
 ---
 
-## 4. Wymagane animacje w Aseprite (zakres MVP)
+## 4. Wymagane animacje w Aseprite (zakres MVP i rozszerzony zestaw biologiczny)
 
-Każda animacja eksportowana jako pojedynczy spritesheet PNG (`assets/sprites/player/`). Tempo klatek dostosowane do spokojnego, „pulchnego” ruchu:
+Szczegółowa specyfikacja anatomiczna, biomechanika chodu i opis klatka po klatce znajdują się w dokumencie [`docs/TARDIGRADE_BIOLOGY_AND_ANIMATION.md`](TARDIGRADE_BIOLOGY_AND_ANIMATION.md).
 
-1. `idle` (4 klatki, ~5 FPS) — lekkie falowanie ciała i delikatne poruszanie przednimi pazurkami.
-2. `crawl` (6 klatki, ~8 FPS) — falowy ruch 4 par krótkich łapek + subtelne rozciąganie i kurczenie segmentów.
-3. `climb` (4 klatki, ~7 FPS) — wspinaczka w pionie wzdłuż łodygi (widok lekko z boku/grzbietu).
-4. `swim` (4 klatki, ~6 FPS) — powolne wiosłowanie wszystkimi łapkami w zawieszeniu.
-5. `pierce` (4 klatki, ~12 FPS) — lekkie cofnięcie głowy i szybkie wysunięcie dwóch jasnych sztyletów gębowych.
-6. `curl_in` (6 klatki, odtwarzana przez 1.5 s) — wciąganie łapek, kurczenie się i matowienie oskórka do kulki.
-7. `tun_idle` (1–2 klatki) — zwinięta bursztynowa beczułka (obracana w kodzie podczas turlania).
-8. `dehydrated` (3 klatki) — spłaszczona, wysuszona postać po szoku osmotycznym.
+Każda animacja eksportowana jako pojedynczy spritesheet PNG (`assets/sprites/player/`). Tempo klatek dostosowane do spokojnego, „pulchnego” ruchu mikroskali:
+
+1. `idle` (6 klatek, ~5 FPS, pętla) — spokojna fala hydrostatyczna ciała, delikatne sondowanie ryjkiem gębowym i subtelne przestępowanie przednimi pazurkami.
+2. `crawl` (8 klatek, ~9 FPS, pętla) — tetrapodalny/metachronalny chód 4 par odnóży (bliska i dalsza strona w przeciwfazie, 4. tylna para kotwicząca) + perystaltyka segmentów.
+3. `climb` (6 klatek, ~7 FPS, pętla) — wspinaczka w pionie wzdłuż łodygi (widok grzbietowy/3-4 z 4 parami bocznych łapek i pazurków).
+4. `swim` (6 klatek, ~7 FPS, pętla) — wiosłowanie wszystkimi 8 łapkami w zawieszeniu wodnym (niska liczba Reynoldsa).
+5. `pierce` (5 klatek, ~12 FPS, bez pętli) — cofnięcie głowy, wysunięcie stożka gębowego i szybkie pchnięcie dwóch jasnych sztyletów gębowych.
+6. `curl_in` (8 klatek, ~5.33 FPS -> 1.5 s, bez pętli) — wciąganie głowy i 8 łapek do wnętrza fałdów, kurczenie i matowienie oskórka do żebrowanej beczułki.
+7. `tun_idle` (4 klatki, ~3 FPS, pętla) — zwinięta bursztynowa beczułka `~13x13 px` z przesuwającym się refleksem witryfikacji (obracana w kodzie podczas turlania).
+8. `uncurl` (6 klatek, ~6 FPS, bez pętli) — rehydratacja i rozprostowanie ze stanu `TUN` z wysunięciem głowy i 4 par odnóży.
+9. `dehydrated` (4 klatek, ~4 FPS, bez pętli) — spłaszczona, pomarszczona i wysuszona postać po szoku osmotycznym.
 
 ---
 

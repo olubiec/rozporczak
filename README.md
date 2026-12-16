@@ -16,6 +16,7 @@ Przytulna gra eksploracyjno-survivalowa 2D (side-view) osadzona w mikroskali, we
 ## Dokumentacja projektu
 - [`docs/GDD.md`](docs/GDD.md) — pełny projekt mechanik, biologii, pogody i pętli rozgrywki.
 - [`docs/ART_BIBLE.md`](docs/ART_BIBLE.md) — rozdzielczość, paleta bursztynowo-mszysta, rozmiary sprajtów, warstwy i shadery.
+- [`docs/TARDIGRADE_BIOLOGY_AND_ANIMATION.md`](docs/TARDIGRADE_BIOLOGY_AND_ANIMATION.md) — pełna dokumentacja biologii, morfologii, biomechaniki ruchu, zachowań i klatkowej specyfikacji animacji niesporczaka.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — struktura folderów, autoloady, sygnały, maszyna stanów gracza i ustawienia Godot 4.
 - [`docs/MVP_ROADMAP.md`](docs/MVP_ROADMAP.md) — plan wdrożenia grywalnego MVP (kamienie milowe M1–M4) i lista świadomych cięć.
 

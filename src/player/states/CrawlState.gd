@@ -42,8 +42,8 @@ func physics_update(delta: float) -> void:
 		player.set_facing(dir_x)
 		player.velocity.x = move_toward(player.velocity.x, dir_x * max_speed, player.crawl_accel * delta)
 		player.play_anim(&"crawl")
-		_wobble_time += delta * 10.0
-		var stretch := sin(_wobble_time) * 0.05
+		_wobble_time += delta * 9.0
+		var stretch := sin(_wobble_time) * 0.025
 		player.sprite.scale = Vector2(1.0 + stretch, 1.0 - stretch)
 	else:
 		player.velocity.x = move_toward(player.velocity.x, 0.0, player.crawl_friction * delta)
