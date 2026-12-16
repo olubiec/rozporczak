@@ -7,6 +7,8 @@ var _step_timer: float = 0.0
 func enter(_msg: Dictionary = {}) -> void:
 	_step_timer = 0.0
 	player.motion_mode = CharacterBody2D.MOTION_MODE_GROUNDED
+	if player.rig != null:
+		player.rig.set_curl_target(0.0)
 	player.play_directional_anim(&"idle")
 
 
@@ -34,7 +36,7 @@ func physics_update(delta: float) -> void:
 		player.play_directional_anim(&"crawl")
 		_step_timer -= delta
 		if _step_timer <= 0.0:
-			_step_timer = 0.24
+			_step_timer = 0.36
 			if player.crawl_sfx.stream != null:
 				player.crawl_sfx.play()
 	else:

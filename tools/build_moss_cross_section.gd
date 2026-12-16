@@ -288,7 +288,7 @@ func _populate_inaccessible_depth(parent: Node, owner: Node) -> void:
 		var m := OrganicMassScene.instantiate()
 		m.name = bm["name"]
 		m.enable_collision = false
-		m.add_edge_foliage = true
+		m.add_edge_foliage = false
 		m.seed_offset = bm["seed"]
 		m.mass_tint = bg_tint
 		m.foliage_tint = bg_foliage
@@ -330,10 +330,10 @@ func _populate_inaccessible_depth(parent: Node, owner: Node) -> void:
 func _populate_playable_terrain(parent: Node, owner: Node) -> void:
 	# 1. Left framing Moss/Root boundary enclosing the Burrow smoothly
 	_add_mass(parent, owner, "LeftBoundaryMass", 101, PackedVector2Array([
-		Vector2(-70, -40), Vector2(125, -40),
-		Vector2(128, 178), Vector2(102, 245),
-		Vector2(122, 345), Vector2(118, 424),
-		Vector2(148, 465), Vector2(142, 790), Vector2(-70, 790)
+		Vector2(-70, -40), Vector2(120, -40),
+		Vector2(120, 184), Vector2(114, 265),
+		Vector2(114, 346), Vector2(114, 424),
+		Vector2(118, 520), Vector2(120, 790), Vector2(-70, 790)
 	]))
 
 	# 2. BurrowCanopyArch: Western Canopy (walkable y~175..192) & arched ceiling over Burrow (y~318..342)
@@ -358,9 +358,9 @@ func _populate_playable_terrain(parent: Node, owner: Node) -> void:
 		Vector2(506, 285)
 	]))
 
-	# 4. BurrowBaseFloor: Natural burrow floor (x:115..412, y~422..442) stepping down into WaterPoolJunction
+	# 4. BurrowBaseFloor: Natural burrow floor (x:114..412, y~422..442) stepping down into WaterPoolJunction
 	_add_mass(parent, owner, "BurrowBaseFloor", 104, PackedVector2Array([
-		Vector2(105, 422), Vector2(185, 422), Vector2(255, 422), Vector2(325, 424),
+		Vector2(114, 422), Vector2(185, 422), Vector2(255, 422), Vector2(325, 424),
 		Vector2(382, 434), Vector2(414, 480),
 		Vector2(422, 540), Vector2(510, 598), Vector2(615, 622),
 		Vector2(630, 785), Vector2(105, 785)
@@ -512,21 +512,17 @@ func _populate_gameplay(parent: Node, owner: Node) -> void:
 
 
 func _populate_water(parent: Node, owner: Node) -> void:
-	# 1. Heart water pocket bridging Burrow, CentralThicketBridge, and Substrate descent
+	# 1. Unified water pocket + western chimney bridging Canopy (y~185), Burrow, CentralThicketBridge, and Substrate descent
 	_add_water_poly(parent, owner, "WaterPoolJunction", 201, PackedVector2Array([
-		Vector2(362, 424), Vector2(430, 414), Vector2(546, 424),
-		Vector2(562, 476), Vector2(536, 535), Vector2(460, 565),
-		Vector2(390, 520), Vector2(362, 466)
+		Vector2(410, 182), Vector2(456, 175), Vector2(504, 182),
+		Vector2(512, 245), Vector2(508, 315), Vector2(506, 390),
+		Vector2(522, 418), Vector2(552, 428), Vector2(562, 476),
+		Vector2(536, 535), Vector2(460, 565), Vector2(390, 520),
+		Vector2(362, 466), Vector2(366, 424), Vector2(396, 414),
+		Vector2(406, 386), Vector2(404, 305), Vector2(406, 238)
 	]))
 
-	# 2. Hanging vertical WaterChimneyWest connecting Canopy (y~185) <-> WaterPoolJunction (y~435)
-	_add_water_poly(parent, owner, "WaterChimneyWest", 202, PackedVector2Array([
-		Vector2(408, 182), Vector2(455, 176), Vector2(506, 182),
-		Vector2(512, 295), Vector2(502, 430),
-		Vector2(455, 438), Vector2(412, 430), Vector2(404, 295)
-	]))
-
-	# 3. CanopyDewWest pocket nestled in western canopy moss dip
+	# 2. CanopyDewWest pocket nestled in western canopy moss dip
 	_add_water_poly(parent, owner, "CanopyDewWest", 203, PackedVector2Array([
 		Vector2(315, 176), Vector2(345, 170), Vector2(376, 176),
 		Vector2(380, 196), Vector2(345, 204), Vector2(310, 195)

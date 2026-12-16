@@ -237,13 +237,13 @@ func _rebuild_edge_details(pts: PackedVector2Array) -> void:
 		var idx := i % n
 		var p := pts[idx]
 		var nrm := normals[idx]
-		var is_top := nrm.y < -0.35
+		var is_top := nrm.y < -0.55
 		var is_bottom := nrm.y > 0.35
 		var is_side := (not is_top) and (not is_bottom)
 
 		if is_top:
 			top_run.append(p + nrm * 0.5)
-		elif top_run.size() >= 2:
+		elif top_run.size() >= 3 and _polyline_length(top_run) >= 12.0:
 			_spawn_moss_carpet_run(top_run, rng)
 			top_run = PackedVector2Array()
 		else:
@@ -266,7 +266,7 @@ func _rebuild_edge_details(pts: PackedVector2Array) -> void:
 			side_run = PackedVector2Array()
 
 	# Wrap-around flush
-	if top_run.size() >= 2:
+	if top_run.size() >= 3 and _polyline_length(top_run) >= 12.0:
 		_spawn_moss_carpet_run(top_run, rng)
 	if bottom_run.size() >= 2:
 		_spawn_ceiling_run(bottom_run)
@@ -287,7 +287,7 @@ func _rebuild_edge_details(pts: PackedVector2Array) -> void:
 		var nrm := normals[i]
 		var mid := (a + b) * 0.5
 
-		if nrm.y < -0.35 and accum_dist >= next_tuft_at:
+		if nrm.y < -0.55 and accum_dist >= next_tuft_at:
 			_spawn_moss_tuft(mid, nrm, rng)
 			next_tuft_at = accum_dist + rng.randf_range(8.5, 16.0)
 		elif nrm.y > 0.35 and accum_dist >= next_root_at:
@@ -315,13 +315,13 @@ func _spawn_moss_carpet_run(pts: PackedVector2Array, rng: RandomNumberGenerator)
 	# Base dark moss cushion underglow
 	edge_details.add_child(_make_line(pts, MOSS_DARK, 5.4, 1))
 
-	# Uneven mid-green moss strip with slight organic vertical wobble
+	# Uneven mid-green moss strip tucked tightly against the surface rim
 	var mid_pts := PackedVector2Array()
 	var hi_pts := PackedVector2Array()
 	for p in pts:
-		var wob := rng.randf_range(-1.1, 0.7)
-		mid_pts.append(Vector2(p.x, p.y - 1.2 + wob))
-		hi_pts.append(Vector2(p.x, p.y - 2.2 + wob * 0.7))
+		var wob := rng.randf_range(-0.9, 0.6)
+		mid_pts.append(Vector2(p.x, p.y - 0.8 + wob * 0.6))
+		hi_pts.append(Vector2(p.x, p.y - 1.5 + wob * 0.45))
 
 	var curve := Curve.new()
 	curve.add_point(Vector2(0.0, 0.65))
@@ -335,6 +335,13 @@ func _spawn_moss_carpet_run(pts: PackedVector2Array, rng: RandomNumberGenerator)
 
 	var hi_line := _make_line(hi_pts, MOSS_LIGHT, 1.4, 3)
 	edge_details.add_child(hi_line)
+
+
+func _polyline_length(pts: PackedVector2Array) -> float:
+	var total := 0.0
+	for i in range(pts.size() - 1):
+		total += pts[i].distance_to(pts[i + 1])
+	return total
 
 
 func _spawn_ceiling_run(pts: PackedVector2Array) -> void:

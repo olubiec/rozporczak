@@ -9,6 +9,8 @@ func enter(_msg: Dictionary = {}) -> void:
 	_drought_wait = 0.0
 	_triggered = false
 	player.velocity = Vector2.ZERO
+	if player.rig != null:
+		player.rig.set_curl_target(1.0)
 	player.play_anim(&"tun_idle")
 
 

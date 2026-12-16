@@ -7,9 +7,16 @@ var _recover_timer: float = 0.0
 func enter(_msg: Dictionary = {}) -> void:
 	_recover_timer = 1.8
 	player.velocity = Vector2.ZERO
+	if player.rig != null:
+		player.rig.set_dehydrated(true)
 	player.play_anim(&"dehydrated")
 	GameState.drop_non_gut_items()
 	EventBus.player_dehydrated.emit()
+
+
+func exit() -> void:
+	if player.rig != null:
+		player.rig.set_dehydrated(false)
 
 
 func physics_update(delta: float) -> void:

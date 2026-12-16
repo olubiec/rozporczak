@@ -1,24 +1,20 @@
 class_name Player
 extends CharacterBody2D
 
-const SPRITE_FRAME_SIZE := Vector2i(32, 24)
-const ANIM_CONFIGS := {
-	&"idle_side": {"path": "res://assets/sprites/player/idle_side.png", "fps": 5.0, "loop": true},
-	&"crawl_side": {"path": "res://assets/sprites/player/crawl_side.png", "fps": 8.0, "loop": true},
-	&"swim_side": {"path": "res://assets/sprites/player/swim_side.png", "fps": 6.0, "loop": true},
-	&"pierce_side": {"path": "res://assets/sprites/player/pierce_side.png", "fps": 12.0, "loop": false},
-	&"curl_in": {"path": "res://assets/sprites/player/curl_in.png", "fps": 4.0, "loop": false},
-	&"tun_idle": {"path": "res://assets/sprites/player/tun_idle.png", "fps": 2.0, "loop": true},
-	&"dehydrated": {"path": "res://assets/sprites/player/dehydrated.png", "fps": 3.0, "loop": false},
-}
-
 @export_group("Movement")
-@export var crawl_speed: float = 68.0
-@export var crawl_accel: float = 520.0
-@export var crawl_friction: float = 540.0
-@export var swim_speed: float = 78.0
-@export var swim_accel: float = 260.0
-@export var swim_drag: float = 105.0
+@export var crawl_speed: float = 38.0
+@export var crawl_accel: float = 180.0
+@export var crawl_friction: float = 210.0
+@export var swim_speed: float = 54.0
+@export var swim_accel: float = 155.0
+@export var swim_drag: float = 80.0
+@export var swim_open_speed: float = 30.0
+@export var swim_open_accel: float = 52.0
+@export var swim_open_drag: float = 28.0
+@export var swim_grip_speed: float = 56.0
+@export var swim_grip_accel: float = 175.0
+@export var swim_grip_drag: float = 135.0
+@export var swim_grip_radius: float = 18.0
 @export var surface_tension_delay: float = 0.22
 @export var surface_tension_speed_mult: float = 0.30
 @export var gravity: float = 420.0
@@ -36,17 +32,20 @@ const ANIM_CONFIGS := {
 
 var hydration: float = 100.0
 var facing_vec: Vector2 = Vector2.RIGHT
+var facing_left: bool = false
 var facing_cardinal: StringName = &"side"
 var spawn_position: Vector2 = Vector2.ZERO
 var current_water_zones: Array[Area2D] = []
 var current_exposure_zones: Array[Area2D] = []
 var current_interactables: Array[Area2D] = []
 var surface_tension_timer: float = 0.0
+var is_water_gripping: bool = false
+var water_grip_normal: Vector2 = Vector2.UP
+var water_grip_point: Vector2 = Vector2.ZERO
 
 @onready var visual_root: Node2D = $VisualRoot
 @onready var shadow_sprite: Sprite2D = $VisualRoot/ShadowSprite
-@onready var sprite: AnimatedSprite2D = $VisualRoot/AnimatedSprite2D
-@onready var gut_tint_sprite: Sprite2D = $VisualRoot/GutTintSprite
+@onready var rig: TardigradeRig = $VisualRoot/TardigradeRig
 @onready var collision_shape: CollisionShape2D = $CollisionShape2D
 @onready var water_detector: Area2D = $WaterDetector
 @onready var exposure_detector: Area2D = $ExposureDetector
@@ -73,7 +72,8 @@ func _ready() -> void:
 	spawn_position = global_position
 	if GameState.active_shelter_pos == Vector2.ZERO:
 		GameState.set_active_shelter(spawn_position)
-	_build_sprite_frames()
+	if rig != null:
+		rig.setup(self)
 	_setup_audio()
 	water_detector.area_entered.connect(_on_water_area_entered)
 	water_detector.area_exited.connect(_on_water_area_exited)
@@ -116,6 +116,30 @@ func update_slope_tilt(delta: float, target_angle: float, weight: float = 12.0) 
 		return
 	var clamped := clampf(target_angle, deg_to_rad(-55.0), deg_to_rad(55.0))
 	visual_root.rotation = lerp_angle(visual_root.rotation, clamped, clampf(weight * delta, 0.0, 1.0))
+
+
+func detect_submerged_surface() -> Dictionary:
+	var space_state := get_world_2d().direct_space_state
+	var origin := global_position + Vector2(0.0, -6.0)
+	var best_dist := INF
+	var best_res: Dictionary = {"hit": false}
+	for i in range(8):
+		var angle := (float(i) / 8.0) * TAU
+		var dir := Vector2.from_angle(angle)
+		var query := PhysicsRayQueryParameters2D.create(origin, origin + dir * swim_grip_radius, 1)
+		query.collide_with_areas = false
+		query.collide_with_bodies = true
+		var hit := space_state.intersect_ray(query)
+		if not hit.is_empty():
+			var d := origin.distance_to(hit["position"])
+			if d < best_dist:
+				best_dist = d
+				best_res = {
+					"hit": true,
+					"position": hit["position"],
+					"normal": hit["normal"],
+				}
+	return best_res
 
 
 func is_in_water() -> bool:
@@ -164,10 +188,9 @@ func set_facing_vector(dir: Vector2) -> void:
 	facing_vec = dir.normalized()
 	facing_cardinal = &"side"
 	if absf(facing_vec.x) > 0.05:
-		var flip := facing_vec.x < 0.0
-		sprite.flip_h = flip
-		if gut_tint_sprite != null:
-			gut_tint_sprite.flip_h = flip
+		facing_left = facing_vec.x < 0.0
+	if rig != null:
+		rig.set_facing(facing_vec)
 	interaction_pivot.rotation = facing_vec.angle()
 
 
@@ -177,9 +200,8 @@ func play_directional_anim(prefix: StringName) -> void:
 
 
 func play_anim(anim_name: StringName) -> void:
-	if sprite.sprite_frames != null and sprite.sprite_frames.has_animation(anim_name):
-		if sprite.animation != anim_name or not sprite.is_playing():
-			sprite.play(anim_name)
+	if rig != null:
+		rig.set_anim_state(anim_name)
 
 
 func trigger_surface_tension_exit() -> void:
@@ -221,8 +243,14 @@ func reset_to_shelter() -> void:
 	global_position = target
 	velocity = Vector2.ZERO
 	surface_tension_timer = 0.0
+	is_water_gripping = false
 	if visual_root != null:
 		visual_root.rotation = 0.0
+	if rig != null:
+		rig.set_water_grip(false)
+		rig.set_curl_target(0.0)
+		rig.set_dehydrated(false)
+		rig.snap_to_player()
 	hydration = maxf(hydration, max_hydration * 0.65)
 	EventBus.hydration_changed.emit(hydration, max_hydration)
 	EventBus.curl_progress_changed.emit(0.0)
@@ -233,8 +261,14 @@ func reset_to_spawn() -> void:
 	global_position = spawn_position
 	velocity = Vector2.ZERO
 	surface_tension_timer = 0.0
+	is_water_gripping = false
 	if visual_root != null:
 		visual_root.rotation = 0.0
+	if rig != null:
+		rig.set_water_grip(false)
+		rig.set_curl_target(0.0)
+		rig.set_dehydrated(false)
+		rig.snap_to_player()
 	hydration = max_hydration
 	EventBus.hydration_changed.emit(hydration, max_hydration)
 	EventBus.curl_progress_changed.emit(0.0)
@@ -242,10 +276,8 @@ func reset_to_spawn() -> void:
 
 
 func _on_gut_color_changed(tint: Color) -> void:
-	if gut_tint_sprite == null:
-		return
-	gut_tint_sprite.modulate = Color(tint.r, tint.g, tint.b, tint.a * 0.65)
-	gut_tint_sprite.visible = tint.a > 0.01
+	if rig != null:
+		rig.set_gut_color(tint)
 
 
 func _on_water_area_entered(area: Area2D) -> void:
@@ -301,34 +333,3 @@ func _setup_audio() -> void:
 		curl_sfx.stream = curl
 	if sense:
 		sense_sfx.stream = sense
-
-
-func _build_sprite_frames() -> void:
-	var frames := SpriteFrames.new()
-	if frames.has_animation(&"default"):
-		frames.remove_animation(&"default")
-
-	for anim_name in ANIM_CONFIGS:
-		var cfg: Dictionary = ANIM_CONFIGS[anim_name]
-		var tex: Texture2D = load(cfg["path"])
-		if tex == null:
-			push_warning("Player: failed to load sprite sheet '%s'" % cfg["path"])
-			continue
-		frames.add_animation(anim_name)
-		frames.set_animation_speed(anim_name, cfg["fps"])
-		frames.set_animation_loop(anim_name, cfg["loop"])
-
-		var sheet_w: int = tex.get_width()
-		var frame_count: int = maxi(1, sheet_w / SPRITE_FRAME_SIZE.x)
-		for i in range(frame_count):
-			var atlas := AtlasTexture.new()
-			atlas.atlas = tex
-			atlas.region = Rect2(
-				i * SPRITE_FRAME_SIZE.x,
-				0,
-				SPRITE_FRAME_SIZE.x,
-				SPRITE_FRAME_SIZE.y
-			)
-			frames.add_frame(anim_name, atlas)
-
-	sprite.sprite_frames = frames

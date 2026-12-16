@@ -2,11 +2,15 @@ class_name SwimState
 extends PlayerState
 
 var _exit_timer: float = -1.0
+var _drift_time: float = 0.0
 
 
 func enter(_msg: Dictionary = {}) -> void:
 	_exit_timer = -1.0
+	_drift_time = 0.0
 	player.motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	if player.rig != null:
+		player.rig.set_curl_target(0.0)
 	if player.shadow_sprite != null:
 		player.shadow_sprite.visible = false
 	player.play_directional_anim(&"swim")
@@ -18,6 +22,9 @@ func enter(_msg: Dictionary = {}) -> void:
 
 func exit() -> void:
 	player.motion_mode = CharacterBody2D.MOTION_MODE_GROUNDED
+	player.is_water_gripping = false
+	if player.rig != null:
+		player.rig.set_water_grip(false)
 
 
 func handle_input(event: InputEvent) -> void:
@@ -46,15 +53,31 @@ func physics_update(delta: float) -> void:
 	else:
 		_exit_timer = -1.0
 
-	var max_spd := player.swim_speed * player.get_speed_multiplier()
+	_drift_time += delta
+	var grip := player.detect_submerged_surface()
+	var gripping := bool(grip.get("hit", false))
+	player.is_water_gripping = gripping
+	if gripping:
+		player.water_grip_point = grip["position"]
+		player.water_grip_normal = grip["normal"]
+	if player.rig != null:
+		player.rig.set_water_grip(gripping, player.water_grip_point, player.water_grip_normal)
+
+	var base_spd := player.swim_grip_speed if gripping else player.swim_open_speed
+	var accel := player.swim_grip_accel if gripping else player.swim_open_accel
+	var drag := player.swim_grip_drag if gripping else player.swim_open_drag
+	var max_spd := base_spd * player.get_speed_multiplier()
 
 	if input_vec.length_squared() > 0.01:
 		player.set_facing_vector(input_vec)
-		player.velocity = player.velocity.move_toward(input_vec * max_spd, player.swim_accel * delta)
+		player.velocity = player.velocity.move_toward(input_vec * max_spd, accel * delta)
 	else:
-		player.velocity = player.velocity.move_toward(Vector2.ZERO, player.swim_drag * delta)
+		player.velocity = player.velocity.move_toward(Vector2.ZERO, drag * delta)
+		if not gripping:
+			# Subtle weightless micro-buoyancy drift when unanchored in open water
+			player.velocity.y += sin(_drift_time * 2.1) * 4.5 * delta
 
-	var pitch := clampf(player.velocity.y * 0.004 * (-1.0 if player.sprite.flip_h else 1.0), -0.42, 0.42)
+	var pitch := clampf(player.velocity.y * 0.004 * (-1.0 if player.facing_left else 1.0), -0.42, 0.42)
 	player.update_slope_tilt(delta, pitch, 8.0)
 
 	player.play_directional_anim(&"swim")

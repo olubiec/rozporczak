@@ -4,6 +4,8 @@ extends PlayerState
 
 func enter(msg: Dictionary = {}) -> void:
 	player.velocity = Vector2.ZERO
+	if player.rig != null:
+		player.rig.set_curl_target(1.0)
 	player.play_anim(&"tun_idle")
 	if not EventBus.timelapse_finished.is_connected(_on_timelapse_finished):
 		EventBus.timelapse_finished.connect(_on_timelapse_finished)
@@ -30,6 +32,8 @@ func _on_timelapse_finished(was_blown_away: bool, target_drop_position: Vector2)
 	if was_blown_away:
 		player.global_position = target_drop_position
 		player.velocity = Vector2.ZERO
+		if player.rig != null:
+			player.rig.snap_to_player()
 		GameState.drop_non_gut_items()
 		GameState.set_strata(&"thicket")
 		player.hydration = maxf(player.hydration, 45.0)

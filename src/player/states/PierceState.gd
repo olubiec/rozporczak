@@ -12,6 +12,8 @@ func enter(_msg: Dictionary = {}) -> void:
 	_hit_targets.clear()
 	player.velocity.x *= 0.25
 	player.play_directional_anim(&"pierce")
+	if player.rig != null:
+		player.rig.trigger_pierce(0.32)
 	player.pierce_hitbox.monitoring = true
 	if player.pierce_sfx.stream != null:
 		player.pierce_sfx.play()

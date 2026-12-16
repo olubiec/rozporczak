@@ -54,3 +54,11 @@ Rezygnujemy zarówno z kafelkowych siatek `TileMapLayer`, jak i ze wspinaczki 36
 1. **Warstwa górna — Korona (`Canopy`, `y < 225`):** Nasłonecznione poduszki mchu między wysokimi łodygami, snopy światła z góry, opadające pyłki i zawieszone krople rosy (`EXPOSED`).
 2. **Warstwa środkowa — Gęstwina (`Thicket`, `225 <= y <= 525`):** Kręte, falujące jamy wśród korzeni, naturalna norka startowa pod łukiem korzenia, kieszenie wodne, komin wodny do Korony oraz alternatywna wschodnia wnęka.
 3. **Warstwa dolna — Podłoże (`Substrate`, `y > 525`):** Wilgotne, chłodne pieczary z ciemnego torfu, wiszących chwytników i świecących zarodników (`SHELTERED`), obfite w glony oraz niedostępne mikro-szczeliny dodające wrażenia dzikiego podziemia.
+
+---
+
+## 5. Poza MVP (Notatki biologiczne do pełnej wersji)
+
+- **Anoksybioza (stojące, odtlenione kieszenie wody):** W głębokich, dusznych kieszeniach wody pozbawionych tlenu niesporczak nie zwija się w beczułkę (`TUN`), lecz puchnie i sztywnieje w bezruchu jak wyprostowany balonik — unikalne zagrożenie głębinowe i stan pośredni wymagający wypłukania świeżą wodą lub przeczekania zmiany warunków.
+- **Intro z zoomem mikroskopowym (`0x -> 40x -> 100x -> 400x`):** Płynne przejście z menu głównego do rozgrywki w formie ciągłego zbliżenia obiektywu mikroskopu — od zwyczajnej, pozornie nieruchomej kępki mchu w lesie (`0x`), przez gąszcz listków (`40x`–`100x`), aż prosto do wnętrza wilgotnych tuneli w skali `400x`, gdzie w świetle przechodzącym i ciemnym polu budzi się półprzezroczysty niesporczak.
+- **Linienie (Ecdysis):** W późniejszych etapach cyklu życiowego niesporczak może dosłownie wypełzać ze starej, szklanej skórki (np. jako reset/oczyszczenie statusów lub ślad zostawiany w kryjówce).

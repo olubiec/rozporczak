@@ -10,7 +10,7 @@
 [ext_resource type="Script" path="res://src/player/states/TimelapseState.gd" id="8_timelapse"]
 [ext_resource type="Script" path="res://src/player/states/DehydratedState.gd" id="9_dehydrated"]
 [ext_resource type="Texture2D" path="res://assets/sprites/player/shadow.png" id="10_shadow"]
-[ext_resource type="Texture2D" path="res://assets/sprites/player/gut_tint.png" id="11_gut"]
+[ext_resource type="PackedScene" path="res://src/player/TardigradeRig.tscn" id="11_rig"]
 [ext_resource type="Texture2D" path="res://assets/sprites/vfx/radial_light_grad.tres" id="12_light"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_body"]
@@ -43,13 +43,7 @@ script = ExtResource("1_player")
 [node name="ShadowSprite" type="Sprite2D" parent="VisualRoot"]
 texture = ExtResource("10_shadow")
 
-[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="VisualRoot"]
-position = Vector2(0, -11)
-
-[node name="GutTintSprite" type="Sprite2D" parent="VisualRoot"]
-visible = false
-position = Vector2(0, -11)
-texture = ExtResource("11_gut")
+[node name="TardigradeRig" parent="VisualRoot" instance=ExtResource("11_rig")]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 position = Vector2(0, -5.5)
@@ -98,7 +92,7 @@ shape = SubResource("CircleShape2D_pierce")
 [node name="PointLight2D" type="PointLight2D" parent="."]
 position = Vector2(0, -8)
 color = Color(1, 0.85, 0.62, 1)
-energy = 0.25
+energy = 0.16
 texture = ExtResource("12_light")
 texture_scale = 0.78
 

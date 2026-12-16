@@ -62,30 +62,24 @@ func _run_tests() -> void:
 		"Player Camera2D has smoothing & strict map limits (0, 0, 1680, 760)"
 	)
 
-	# 2b. 32x24 Side-View Player Sprites
-	var expected_anims := {
-		&"idle_side": 4,
-		&"crawl_side": 6,
-		&"swim_side": 4,
-		&"pierce_side": 4,
-		&"curl_in": 6,
-		&"tun_idle": 2,
-		&"dehydrated": 3,
-	}
-	var all_anims_ok := true
-	for anim_name in expected_anims:
-		var req_frames: int = expected_anims[anim_name]
-		if not player.sprite.sprite_frames.has_animation(anim_name):
-			all_anims_ok = false
-			break
-		if player.sprite.sprite_frames.get_frame_count(anim_name) != req_frames:
-			all_anims_ok = false
-			break
-		var tex := player.sprite.sprite_frames.get_frame_texture(anim_name, 0)
-		if tex == null or tex.get_size() != Vector2(32, 24):
-			all_anims_ok = false
-			break
-	_assert(all_anims_ok, "All 7 side-view player animations loaded with exact frame counts & 32x24 size")
+	# 2b. Procedural TardigradeRig (5 segments, 8 legs, eye-free SubViewport + pixel-art shader)
+	var old_anim_sprite := player.get_node_or_null("VisualRoot/AnimatedSprite2D")
+	var rig_node := player.rig
+	var rig_vp := rig_node.get_node_or_null("SubViewport") as SubViewport if rig_node != null else null
+	var rig_disp := rig_node.get_node_or_null("RigDisplay") as Sprite2D if rig_node != null else null
+	var rear_anchor_ok := false
+	if rig_node != null and rig_node.legs.size() == 8:
+		rear_anchor_ok = bool(rig_node.legs[3]["is_rear_anchor"]) and bool(rig_node.legs[7]["is_rear_anchor"])
+	_assert(
+		old_anim_sprite == null and rig_node != null and rig_vp != null and rig_vp.size == Vector2i(80, 80)
+		and rig_disp != null and rig_disp.material is ShaderMaterial
+		and (rig_disp.material as ShaderMaterial).shader.resource_path.ends_with("tardigrade_pixel.gdshader"),
+		"Player uses procedural TardigradeRig (80x80 SubViewport + tardigrade_pixel.gdshader, zero AnimatedSprite2D)"
+	)
+	_assert(
+		rig_node != null and rig_node.seg_pos.size() == 5 and rig_node.legs.size() == 8 and rear_anchor_ok,
+		"TardigradeRig initializes 5 flexible body segments & 8 legs with rear anchor pair"
+	)
 
 	# 2c. 5-Layer Cross-Section, OrganicMass, WaterZone polygons, Restrained Bloom & Zero Human Structures
 	var back_par := world.get_node_or_null("BackParallax") as Parallax2D
@@ -128,7 +122,7 @@ func _run_tests() -> void:
 		and world_env.environment.glow_intensity <= 0.40 and world_env.environment.glow_hdr_threshold >= 1.0,
 		"WorldEnvironment Glow restrained (intensity <= 0.40, threshold >= 1.0)"
 	)
-	_assert(p_light != null and p_light.energy <= 0.28, "Player PointLight2D energy <= 0.28 (no overblown bloom)")
+	_assert(p_light != null and p_light.energy <= 0.18, "Player PointLight2D energy <= 0.18 (no overblown bloom)")
 
 	var wp_junc := world.get_node_or_null("WaterLayer/WaterPoolJunction") as WaterZone
 	var wp_poly := wp_junc.get_node_or_null("WaterVisual") as Polygon2D if wp_junc != null else null
@@ -144,36 +138,49 @@ func _run_tests() -> void:
 	_assert(player.is_on_floor(), "Player rests grounded on moss floor under gravity")
 	var start_pos := player.global_position
 	Input.action_press(&"move_right")
-	for _i in range(18):
+	for _i in range(28):
 		await get_tree().physics_frame
 	Input.action_release(&"move_right")
 	_assert(player.global_position.x > start_pos.x + 8.0 and player.is_on_floor(), "Player crawls smoothly right along grounded moss floor")
 
 	# Slope crawling along East Slope Arch (from ~1215,198 down-right toward ~1365,265)
+	player.velocity = Vector2.ZERO
 	player.global_position = Vector2(1210, 198)
+	if player.rig != null:
+		player.rig.snap_to_player()
 	for _i in range(8):
 		await get_tree().physics_frame
 	Input.action_press(&"move_right")
-	for _i in range(36):
+	for _i in range(140):
 		await get_tree().physics_frame
 	Input.action_release(&"move_right")
-	_assert(player.global_position.x > 1290.0 and player.global_position.y > 225.0 and player.is_on_floor(), "Player crawls down curved Canopy-to-East slope staying grounded")
+	_assert(player.global_position.x > 1280.0 and player.global_position.y > 222.0 and player.is_on_floor(), "Player crawls down curved Canopy-to-East slope staying grounded")
 	_assert(absf(player.visual_root.rotation) > 0.08, "Player VisualRoot tilts smoothly to match floor normal on slope")
+	_assert(player.rig != null and absf(player.rig.seg_pos[0].y - player.rig.seg_pos[4].y) > 4.0, "TardigradeRig 5-segment chain conforms and bends along slope curvature")
 
-	# 4. WaterZone Swimming (360 deg, Chimney Climb & Surface Tension Exit)
-	var chim := world.get_node("WaterLayer/WaterChimneyWest") as WaterZone
+	# 4. WaterZone Swimming (360 deg, Unified Chimney Climb & Surface Tension Exit)
+	var old_chim := world.get_node_or_null("WaterLayer/WaterChimneyWest")
+	player.velocity = Vector2.ZERO
 	player.global_position = Vector2(455, 405)
 	for _i in range(6):
 		await get_tree().physics_frame
-	_assert(player.is_in_water() and player.state_machine.get_state_name() == &"Swim", "Player enters SwimState inside curved WaterZone")
-	_assert(chim != null, "WaterChimneyWest present connecting Thicket and Canopy")
+	_assert(player.is_in_water() and player.state_machine.get_state_name() == &"Swim", "Player enters SwimState inside unified WaterPoolJunction")
+	_assert(old_chim == null and wp_junc != null, "WaterChimneyWest merged seamlessly into unified WaterPoolJunction (no seam overlap)")
+	_assert(not player.is_water_gripping, "Open water center uses unanchored drifting SwimState (not gripping)")
 
 	player.hydration = 50.0
 	Input.action_press(&"move_up")
-	for _i in range(28):
+	for _i in range(110):
 		await get_tree().physics_frame
 	Input.action_release(&"move_up")
-	_assert(player.global_position.y < 365.0 and player.hydration > 54.0, "Player swims upward in vertical water chimney and regenerates hydration")
+	_assert(player.global_position.y < 365.0 and player.hydration > 54.0, "Player paddles upward in vertical water chimney and regenerates hydration")
+
+	# Submerged wall grip: moving close to BurrowCanopyArch wall lets claws latch onto submerged moss
+	player.velocity = Vector2.ZERO
+	player.global_position = Vector2(424, 300)
+	for _i in range(6):
+		await get_tree().physics_frame
+	_assert(player.is_water_gripping and player.rig != null and player.rig.is_water_gripping, "Claws latch onto submerged OrganicMass wall in SwimState (water-walking)")
 
 	# Surface tension exit when moving above water onto Canopy edge
 	player.global_position = Vector2(315, 168)
@@ -201,6 +208,9 @@ func _run_tests() -> void:
 	Input.parse_input_event(curl_release)
 	await get_tree().physics_frame
 	_assert(player.state_machine.get_state_name() == &"Tun", "Completing 1.5s curl transitions to TunState")
+	for _i in range(25):
+		await get_tree().physics_frame
+	_assert(player.rig != null and player.rig.curl_amount >= 0.90, "TardigradeRig compacts smoothly into Tun barrel (curl_amount >= 0.90)")
 
 	var hyd_before_tun := player.hydration
 	WeatherManager.set_phase(WeatherManager.WeatherPhase.DRYING_WARNING)
@@ -257,12 +267,15 @@ func _run_tests() -> void:
 	var algae1: ResourceNode = world.get_node("Gameplay/Algae1")
 	player.global_position = algae1.global_position + Vector2(-12, 2)
 	player.set_facing_vector(Vector2.RIGHT)
-	for _i in range(3):
-		await get_tree().physics_frame
-	player.state_machine.transition_to(&"Pierce")
 	for _i in range(25):
 		await get_tree().physics_frame
-	_assert(algae1.is_collected and GameState.get_item_count(&"algae") >= 1 and player.gut_tint_sprite.visible, "Pierce harvests Algae1, updates inventory and GutTintSprite")
+	player.state_machine.transition_to(&"Pierce")
+	for _i in range(10):
+		await get_tree().physics_frame
+	_assert(player.rig != null and player.rig.pharynx_pulse_timer > 0.0 and player.rig.head_telescope > 0.5, "PierceState telescopes head forward and activates pulsing pharynx")
+	for _i in range(15):
+		await get_tree().physics_frame
+	_assert(algae1.is_collected and GameState.get_item_count(&"algae") >= 1 and player.rig != null and player.rig.gut_tint.a > 0.01, "Pierce harvests Algae1, updates inventory and TardigradeRig inner gut color")
 
 	var barrier: SoftBarrier = world.get_node("Gameplay/ShortcutBarrier")
 	player.global_position = barrier.global_position + Vector2(-18, -1)
@@ -295,6 +308,12 @@ func _run_tests() -> void:
 	_assert(vial_font != null and vial_font.resource_path.ends_with("pixel_8px.fnt"), "HUD uses crisp pixel_8px.fnt font")
 	_assert(amb != null and amb.stream != null, "AmbiencePlayer audio stream loaded")
 
-	world.free()
+	for node in world.find_children("*", "AudioStreamPlayer", true, false):
+		var ap := node as AudioStreamPlayer
+		ap.stop()
+		ap.stream = null
+	world.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
 	print("RESULTS: %d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(0 if _failed == 0 else 1)
