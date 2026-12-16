@@ -1,29 +1,30 @@
-# Architektura techniczna (Godot 4.3+ / GDScript)
+# Architektura techniczna (Godot 4.3+ / GDScript — Rzut 3/4)
 
-Dokument określa konwencje, strukturę folderów oraz podział odpowiedzialności między skryptami. Celem jest utrzymanie czystego, modularnego kodu (małe pliki, brak cyklicznych zależności, komunikacja przez sygnały).
+Dokument definiuje strukturę projektu, konwencje nazewnictwa, konfigurację silnika i komunikację przez sygnały. Kod jest modularny (małe, jednozadaniowe skrypty, brak sztywnych ścieżek między węzłami sceny).
 
 ## 1. Ustawienia projektu (`project.godot`)
-- **Viewport:** `480 x 270`, Window Override: `1920 x 1080` (lub `1280 x 720` do testów w oknie).
+- **Viewport:** `480 x 270`, Window Override: `1920 x 1080` (lub `1280 x 720` w oknie).
 - **Stretch Mode:** `viewport`, **Aspect:** `keep`, **Scale Mode:** `integer`.
 - **Rendering -> Textures -> Default Texture Filter:** `Nearest`.
-- **Physics 2D -> Default Gravity:** `450.0` (lżejsza niż standardowa platformówkowa, pasująca do mikroskali).
+- **Physics 2D -> Default Gravity:** `0.0` (rzut z góry 3/4 — brak grawitacji pionowej).
+- **Player `CharacterBody2D` -> Motion Mode:** `MOTION_MODE_FLOATING` (płynne ślizganie się po ścianach ciasnych tuneli bez zacinania na krawędziach).
 
 ### Warstwy kolizji (Physics Layers 2D)
 | Numer warstwy | Nazwa | Przeznaczenie |
 | :--- | :--- | :--- |
-| Layer 1 | `WorldSolid` | Stałe podłoże, ściany, przeszkody |
-| Layer 2 | `Player` | Ciało niesporczaka (`CharacterBody2D`) |
-| Layer 3 | `WaterZone` | Kieszenie wodne (`Area2D`, monitorowane przez gracza) |
-| Layer 4 | `Climbable` | Pionowe/skośne łodygi do wspinaczki (`Area2D` lub warstwa kafelków) |
-| Layer 5 | `Interactable` | Zasoby, bariery do przebicia, miejsca na uprawy, wnęki na bazę |
-| Layer 6 | `ShelterZone` | Strefy określające ekspozycję na wiatr (`SHELTERED`, `PARTIAL`, `EXPOSED`) |
+| Layer 1 | `WorldSolid` | Ściany tuneli, grube korzenie, meble, zamknięte zatory (`SoftBarrier`) |
+| Layer 2 | `Player` | Ciało niesporczaka (`CharacterBody2D`, nisko osadzony owalny hitbox przy stopach) |
+| Layer 3 | `WaterZone` | Kieszenie wodne i kałuże (`Area2D`) |
+| Layer 4 | `Interactable` | Zasoby (`Pollen`, `Algae`), bariery do przebicia, `GrowSpot`, `ShelterSpot` |
+| Layer 5 | `ExposureZone` | Strefy ekspozycji na wiatr i słońce (`SHELTERED`, `PARTIAL`, `EXPOSED`) |
+| Layer 6 | `StrataPassage` | Otwory/przejścia między warstwami kępki (Gęstwina <-> Korona <-> Podłoże) |
 
 ---
 
 ## 2. Struktura katalogów
 
 ```text
-rozporczak/
+tardigrade-moss/
 ├── README.md
 ├── .gitignore
 ├── project.godot
@@ -33,25 +34,24 @@ rozporczak/
 │   ├── ARCHITECTURE.md
 │   └── MVP_ROADMAP.md
 ├── assets/
-│   ├── aseprite_src/          # Źródła .aseprite
-│   ├── sprites/               # Wyeksportowane PNG (player/, tiles/, props/, vfx/)
-│   ├── shaders/               # water.gdshader, blur_layer.gdshader, screen_dry.gdshader
+│   ├── aseprite_src/          # Źródła .aseprite (player, tileset_3_4, base_props, ui_wood)
+│   ├── sprites/               # Wyeksportowane PNG (player/, tiles/, props/, ui/, vfx/)
+│   ├── shaders/               # water.gdshader, lamp_flicker.gdshader, screen_dry.gdshader
 │   └── audio/                 # sfx/, ambience/
 └── src/
     ├── autoload/
     │   ├── EventBus.gd        # Globalna szyna sygnałów
-    │   ├── GameState.gd       # Stan baz, ekwipunku MVP, odblokowanych skrótów
-    │   └── WeatherManager.gd  # Maszyna faz pogody i obsługa timelapse
+    │   ├── GameState.gd       # Aktywna baza, odkryte wnęki, ekwipunek, slot w brzuchu
+    │   └── WeatherManager.gd  # Maszyna faz pogody i logika timelapse / porwania przez wiatr
     ├── resources/
     │   └── ItemData.gd        # Custom Resource dla zasobów (Pollen, Algae)
     ├── player/
     │   ├── Player.tscn
-    │   ├── Player.gd          # Kontroler fizyki, parametrów @export i komponentów
+    │   ├── Player.gd          # Fizyka 8-kierunkowa, kierunek patrzenia, parametry @export
     │   ├── StateMachine.gd    # Zarządca stanów (Node-based FSM)
     │   └── states/
     │       ├── PlayerState.gd # Klasa bazowa stanu
     │       ├── CrawlState.gd
-    │       ├── ClimbState.gd
     │       ├── SwimState.gd
     │       ├── PierceState.gd
     │       ├── CurlingState.gd
@@ -59,26 +59,28 @@ rozporczak/
     │       ├── TimelapseState.gd
     │       └── DehydratedState.gd
     ├── world/
-    │   ├── VerticalSliceMVP.tscn   # Główna scena testowa MVP
-    │   ├── WaterZone.tscn          # Area2D + shader wody
-    │   ├── ClimbableStem.tscn      # Area2D dla łodyg wspinaczkowych
-    │   ├── ExposureZone.tscn       # Area2D z enumem (SHELTERED / PARTIAL / EXPOSED)
+    │   ├── WorldMVP.tscn           # Główna scena MVP (Gęstwina + wycinek Korony z Y-Sort)
+    │   ├── WaterZone.tscn          # Area2D + tafla wody z shaderem
+    │   ├── ExposureZone.tscn       # Area2D (enum: SHELTERED / PARTIAL / EXPOSED + warstwa)
+    │   ├── StrataPassage.tscn      # Przejście między Gęstwiną a Koroną (fade + przeniesienie)
     │   ├── ShelterSpot.tscn        # Wnęka bazy (startowa i opcjonalna do przejęcia)
-    │   └── WindDropPoint.tscn      # Marker2D wskazujący bezpieczne krople zrzutu po wietrze
+    │   ├── CozyLamp.tscn           # Lampa z grzybowym kloszem + ciepły PointLight2D
+    │   └── WindDropPoint.tscn      # Marker2D (grupa "wind_drop_points") na kieszeniach wody
     ├── interactables/
-    │   ├── SoftBarrier.tscn        # Przegroda do przebicia sztyletami
-    │   ├── ResourceNode.tscn       # Zbieralne ziarno pyłku / glony
-    │   └── GrowSpot.tscn           # Miejsce w bazie na zasadzenie glonów
+    │   ├── SoftBarrier.tscn        # Zator z torfu/gałązek do przekucia sztyletami
+    │   ├── ResourceNode.tscn       # Zbieralne ziarno pyłku / kępka glonów
+    │   └── GrowSpot.tscn           # Grządka w bazie pod uprawę glonów
     └── ui/
-        ├── HUD.tscn                # Minimalistyczny pasek wilgoci, wskaźnik pogody, puls bazy
-        └── TimelapseOverlay.tscn   # Efekt przejścia czasu i komunikatu po wietrze
+        ├── HUD.tscn                # Drewniano-mosiężna fiolka wilgoci, medalion pogody, puls Q
+        ├── TimelapseOverlay.tscn   # Sekwencja upływu czasu i animacja/komunikat wiatru
+        └── MainMenu.tscn           # Proste menu w stylu starego drewna i pergaminu (opcjonalne w M4)
 ```
 
 ---
 
 ## 3. Globalne Autoloady i Sygnały (`EventBus.gd`)
 
-Komponenty nie odwołują się do siebie przez kruche ścieżki typu `get_node("../../HUD")`. Wszystko leci przez `EventBus`:
+Wszystkie systemy komunikują się wyłącznie przez `EventBus`:
 
 ```gdscript
 # src/autoload/EventBus.gd
@@ -90,8 +92,9 @@ signal player_state_changed(new_state_name: StringName)
 signal player_gut_color_changed(tint: Color)
 signal player_dehydrated()
 
-# Pogoda i timelapse
+# Pogoda, strefy i timelapse
 signal weather_phase_changed(phase: int) # 0: HUMID, 1: DRYING_WARNING, 2: DROUGHT
+signal strata_changed(strata_name: StringName) # &"thicket", &"canopy", &"substrate"
 signal timelapse_requested(exposure_level: int)
 signal timelapse_finished(was_blown_away: bool, target_drop_position: Vector2)
 
@@ -103,21 +106,22 @@ signal shelter_sense_triggered(target_position: Vector2)
 
 ---
 
-## 4. Maszyna stanów gracza (`Player.tscn`)
+## 4. Scena gracza (`Player.tscn`) i maszyna stanów
 
-Struktura sceny `Player.tscn`:
+### Struktura węzłów
 ```text
-Player (CharacterBody2D) [Player.gd]
-├── AnimatedSprite2D
-├── GutTintSprite (Sprite2D)         # Półprzezroczysta plamka w brzuchu zmieniająca kolor
-├── CollisionShape2D (CapsuleShape2D) # Przełączana na mniejsze koło w stanie TUN
+Player (CharacterBody2D, motion_mode = FLOATING) [Player.gd]
+├── ShadowSprite (Sprite2D)          # Miękki ciemny owal pod ciałem (daje poczucie kontaktu z ziemią w 3/4)
+├── AnimatedSprite2D                 # 32x32 px, pivot u dołu (przy łapkach pod poprawne Y-Sort!)
+├── GutTintSprite (Sprite2D)         # Delikatny półprzezroczysty prześwit w brzuchu
+├── CollisionShape2D (Circle/Capsule)# Mały hitbox przy dolnej części ciała (ok. 12x8 px) pod ciasne tunele
 ├── WaterDetector (Area2D)           # Mask: Layer 3 (WaterZone)
-├── ClimbDetector (Area2D)           # Mask: Layer 4 (Climbable)
-├── ExposureDetector (Area2D)        # Mask: Layer 6 (ShelterZone)
-├── PierceHitbox (Area2D)            # Aktywowany krótko podczas PierceState
+├── ExposureDetector (Area2D)        # Mask: Layer 5 (ExposureZone)
+├── InteractionPivot (Node2D)        # Obraca się zgodnie z kierunkiem patrzenia (up/down/left/right)
+│   └── PierceHitbox (Area2D)        # Aktywowany krótko w PierceState (Mask: Layer 4)
+├── PointLight2D (opcjonalny)        # Bardzo subtelna ciepła poświata wokół gracza w ciemnych tunelach
 ├── StateMachine (Node) [StateMachine.gd]
 │   ├── Crawl [CrawlState.gd]
-│   ├── Climb [ClimbState.gd]
 │   ├── Swim [SwimState.gd]
 │   ├── Pierce [PierceState.gd]
 │   ├── Curling [CurlingState.gd]
@@ -127,19 +131,8 @@ Player (CharacterBody2D) [Player.gd]
 └── AudioPlayers (Node)              # CrawlSFX, SplashSFX, PierceSFX, CurlSFX
 ```
 
-### Kluczowe reguły przejść między stanami
-- **`Crawl` <-> `Climb`:** Gdy `ClimbDetector` wykrywa łodygę i gracz wciśnie `W` lub `S`, przechodzi płynnie do `Climb` (grawitacja = 0, ruch w pionie i zejście na boki).
-- **`Crawl`/`Climb` <-> `Swim`:** Wejście do `WaterZone` natychmiast przełącza na `Swim`. Wyjście z `WaterZone` wymaga przytrzymania kierunku na zewnątrz przez `surface_tension_delay` (`0.22 s`) — daje to wyczuwalny efekt przebijania błony powierzchniowej kropli.
-- **Dowolny stan aktywny -> `Curling`:** Przytrzymanie klawisza zwijania. Jeśli `hydration` spadnie do `0` przed końcem timera (`1.5 s`) -> wymuszone przejście do `Dehydrated`. Jeśli timer dobiegnie końca -> przejście do `Tun`.
-- **`Tun` -> `Timelapse`:** Jeśli trwa faza `DROUGHT` (lub gracz wybierze przeczekanie) i jest w `Tun` przez `2.0 s`, `Player` wysyła `EventBus.timelapse_requested(current_exposure)`. `WeatherManager` oblicza wynik (zostaje na miejscu vs lot wiatrem do `WindDropPoint`) i po zakończeniu animacji (3–5 s) emituje `timelapse_finished`.
-
----
-
-## 5. System bazy i zrzutów po wietrze
-
-- `GameState.gd` przechowuje:
-  - `active_shelter_pos: Vector2` (domyślnie pozycja norki startowej),
-  - `discovered_shelters: Array[Vector2]`,
-  - `inventory: Dictionary` (w MVP proste pary np. `{"pollen": 1, "algae": 2}`),
-  - `gut_slot: StringName` (1 przedmiot chroniony wewnątrz ciała podczas szoku osmotycznego).
-- Na mapie `VerticalSliceMVP.tscn` umieszczamy węzły `WindDropPoint` (grupa `"wind_drop_points"`). Przy wylosowaniu porwania przez wiatr `WeatherManager` wybiera punkt oddalony od aktualnej pozycji gracza (preferując kieszeń wodną z dala od aktywnej bazy), przenosi tam gracza z animacją przelotu i resetuje pogodę na `HUMID`.
+### Kluczowe reguły techniczne
+- **Mały hitbox w ciasnych korytarzach:** Korytarze mają szerokość 2–3 kafli (`32–48 px`), dlatego `CollisionShape2D` musi znajdować się wyłącznie u podstawy niesporczaka i mieć rozmiar mniejszy niż sprajt (ok. `12x8 px`), co gwarantuje gładkie zakręcanie bez haczenia o rogi ścian.
+- **Poprawne `Y-Sort`:** Zarówno `Player`, jak i wszystkie meble, lampy oraz obiekty w `WorldMVP.tscn` muszą mieć punkt zaczepienia (origin) u swojej podstawy (na wysokości styku z podłogą).
+- **Opór napięcia powierzchniowego:** Gdy `Player` znajduje się w `SwimState` i wyjdzie poza krawędź `WaterZone`, skrypt nie przełącza go od razu na pełną prędkość na lądzie — przez `surface_tension_delay` (`0.22 s`) prędkość jest zredukowana o 70% i towarzyszy jej drobny efekt cząsteczkowy pękającej kropli.
+- **Przejścia między warstwami (`WorldMVP.tscn`):** W MVP warstwa Gęstwiny (`Thicket`) i wycinek Korony (`Canopy`) leżą na jednej scenie w oddzielonych przestrzennie sekcjach (np. przesuniętych o `2000 px`). Wejście w `StrataPassage` wykonuje płynne przejście kamery (`fade` `0.3 s`), przenosi gracza do odpowiadającego otworu, zmienia `CanvasModulate` (z ciemnego mchu na jasne słońce) i emituje `EventBus.strata_changed`. Dzięki temu `GameState`, rośliny w bazie i `WindDropPoint` działają w jednym spójnym świecie bez przeładowywania scen.
