@@ -1,0 +1,23 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/world/OrganicMass.gd" id="1_mass"]
+[ext_resource type="Shader" path="res://assets/shaders/organic_moss_earth.gdshader" id="2_shader"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_earth"]
+resource_local_to_scene = true
+shader = ExtResource("2_shader")
+shader_parameter/tint_color = Color(1, 1, 1, 1)
+shader_parameter/noise_scale = 0.14
+shader_parameter/depth_shade = 0.12
+
+[node name="OrganicMass" type="StaticBody2D"]
+collision_layer = 1
+collision_mask = 0
+script = ExtResource("1_mass")
+
+[node name="BodyPolygon" type="Polygon2D" parent="."]
+material = SubResource("ShaderMaterial_earth")
+
+[node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="."]
+
+[node name="EdgeDetails" type="Node2D" parent="."]

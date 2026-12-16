@@ -13,10 +13,10 @@ func on_pierced(_player: Player) -> void:
 "
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_solid"]
-size = Vector2(28, 16)
+size = Vector2(22, 32)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_hit"]
-size = Vector2(32, 20)
+size = Vector2(28, 36)
 
 [node name="SoftBarrier" type="StaticBody2D"]
 collision_layer = 1
@@ -24,11 +24,13 @@ collision_mask = 0
 script = ExtResource("1_barrier")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
-position = Vector2(0, -8)
+position = Vector2(0, -14)
+scale = Vector2(1.2, 1.8)
 texture = ExtResource("2_tex")
 hframes = 2
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -16)
 shape = SubResource("RectangleShape2D_solid")
 
 [node name="HitArea" type="Area2D" parent="."]
@@ -38,6 +40,7 @@ monitoring = false
 script = SubResource("GDScript_hitarea")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HitArea"]
+position = Vector2(0, -16)
 shape = SubResource("RectangleShape2D_hit")
 
 [node name="BreakSFX" type="AudioStreamPlayer" parent="."]

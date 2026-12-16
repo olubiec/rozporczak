@@ -1,138 +1,76 @@
-# Architektura techniczna (Godot 4.3+ / GDScript — Rzut 3/4)
-
-Dokument definiuje strukturę projektu, konwencje nazewnictwa, konfigurację silnika i komunikację przez sygnały. Kod jest modularny (małe, jednozadaniowe skrypty, brak sztywnych ścieżek między węzłami sceny).
+# Architektura techniczna (Godot 4.3+ / GDScript — 2D Side-View)
 
 ## 1. Ustawienia projektu (`project.godot`)
-- **Viewport:** `480 x 270`, Window Override: `1920 x 1080` (lub `1280 x 720` w oknie).
-- **Stretch Mode:** `viewport`, **Aspect:** `keep`, **Scale Mode:** `integer`.
-- **Rendering -> Textures -> Default Texture Filter:** `Nearest`.
-- **Physics 2D -> Default Gravity:** `0.0` (rzut z góry 3/4 — brak grawitacji pionowej).
-- **Player `CharacterBody2D` -> Motion Mode:** `MOTION_MODE_FLOATING` (płynne ślizganie się po ścianach ciasnych tuneli bez zacinania na krawędziach).
+- **Główna scena:** `res://src/world/MossCrossSection.tscn`
+- **Viewport:** `480 x 270`, Window Override: `1280 x 720`, Stretch Mode: `viewport`, Scale Mode: `integer`.
+- **Default Texture Filter:** `Nearest` (`0`).
+- **Default Clear Color:** `#080E0B`.
+- **Physics 2D -> Default Gravity:** `420.0`.
+- **Player `CharacterBody2D`:** `MOTION_MODE_GROUNDED`, `floor_max_angle = deg_to_rad(62.0)`, `floor_snap_length = 8.0`, `floor_constant_speed = true`.
 
 ### Warstwy kolizji (Physics Layers 2D)
 | Numer warstwy | Nazwa | Przeznaczenie |
 | :--- | :--- | :--- |
-| Layer 1 | `WorldSolid` | Ściany tuneli, grube korzenie, meble, zamknięte zatory (`SoftBarrier`) |
-| Layer 2 | `Player` | Ciało niesporczaka (`CharacterBody2D`, nisko osadzony owalny hitbox przy stopach) |
-| Layer 3 | `WaterZone` | Kieszenie wodne i kałuże (`Area2D`) |
-| Layer 4 | `Interactable` | Zasoby (`Pollen`, `Algae`), bariery do przebicia, `GrowSpot`, `ShelterSpot` |
-| Layer 5 | `ExposureZone` | Strefy ekspozycji na wiatr i słońce (`SHELTERED`, `PARTIAL`, `EXPOSED`) |
-| Layer 6 | `StrataPassage` | Otwory/przejścia między warstwami kępki (Gęstwina <-> Korona <-> Podłoże) |
+| Layer 1 | `WorldSolid` | Organiczne bryły ziemi/korzeni (`OrganicMass`), bariery `SoftBarrier` |
+| Layer 2 | `Player` | Niesporczak (`CharacterBody2D`, koło kolizji u podstawy łapek) |
+| Layer 3 | `WaterZone` | Krzywe kieszenie i krople wody (`Area2D` + `CollisionPolygon2D`) |
+| Layer 4 | `Interactable` | `ResourceNode`, `SoftBarrier/HitArea`, `GrowSpot`, `ShelterSpot` |
+| Layer 5 | `ExposureZone` | Strefy ekspozycji (`SHELTERED`, `PARTIAL`, `EXPOSED`) + warstwa |
+| Layer 6 | `StrataPassage` | Opcjonalne markery przejść między warstwami |
 
 ---
 
-## 2. Struktura katalogów
+## 2. Struktura kluczowych scen i skryptów
 
 ```text
-tardigrade-moss/
-├── README.md
-├── .gitignore
-├── project.godot
-├── docs/
-│   ├── GDD.md
-│   ├── ART_BIBLE.md
-│   ├── ARCHITECTURE.md
-│   └── MVP_ROADMAP.md
-├── assets/
-│   ├── aseprite_src/          # Źródła .aseprite (player, tileset_3_4, base_props, ui_wood)
-│   ├── sprites/               # Wyeksportowane PNG (player/, tiles/, props/, ui/, vfx/)
-│   ├── shaders/               # water.gdshader, lamp_flicker.gdshader, screen_dry.gdshader
-│   └── audio/                 # sfx/, ambience/
-└── src/
-    ├── autoload/
-    │   ├── EventBus.gd        # Globalna szyna sygnałów
-    │   ├── GameState.gd       # Aktywna baza, odkryte wnęki, ekwipunek, slot w brzuchu
-    │   └── WeatherManager.gd  # Maszyna faz pogody i logika timelapse / porwania przez wiatr
-    ├── resources/
-    │   └── ItemData.gd        # Custom Resource dla zasobów (Pollen, Algae)
-    ├── player/
-    │   ├── Player.tscn
-    │   ├── Player.gd          # Fizyka 8-kierunkowa, kierunek patrzenia, parametry @export
-    │   ├── StateMachine.gd    # Zarządca stanów (Node-based FSM)
-    │   └── states/
-    │       ├── PlayerState.gd # Klasa bazowa stanu
-    │       ├── CrawlState.gd
-    │       ├── SwimState.gd
-    │       ├── PierceState.gd
-    │       ├── CurlingState.gd
-    │       ├── TunState.gd
-    │       ├── TimelapseState.gd
-    │       └── DehydratedState.gd
-    ├── world/
-    │   ├── WorldMVP.tscn           # Główna scena MVP (Gęstwina + wycinek Korony z Y-Sort)
-    │   ├── WaterZone.tscn          # Area2D + tafla wody z shaderem
-    │   ├── ExposureZone.tscn       # Area2D (enum: SHELTERED / PARTIAL / EXPOSED + warstwa)
-    │   ├── StrataPassage.tscn      # Przejście między Gęstwiną a Koroną (fade + przeniesienie)
-    │   ├── ShelterSpot.tscn        # Wnęka bazy (startowa i opcjonalna do przejęcia)
-    │   ├── CozyLamp.tscn           # Lampa z grzybowym kloszem + ciepły PointLight2D
-    │   └── WindDropPoint.tscn      # Marker2D (grupa "wind_drop_points") na kieszeniach wody
-    ├── interactables/
-    │   ├── SoftBarrier.tscn        # Zator z torfu/gałązek do przekucia sztyletami
-    │   ├── ResourceNode.tscn       # Zbieralne ziarno pyłku / kępka glonów
-    │   └── GrowSpot.tscn           # Grządka w bazie pod uprawę glonów
-    └── ui/
-        ├── HUD.tscn                # Drewniano-mosiężna fiolka wilgoci, medalion pogody, puls Q
-        ├── TimelapseOverlay.tscn   # Sekwencja upływu czasu i animacja/komunikat wiatru
-        └── MainMenu.tscn           # Proste menu w stylu starego drewna i pergaminu (opcjonalne w M4)
+src/
+├── autoload/
+│   ├── EventBus.gd            # Globalna szyna sygnałów
+│   ├── GameState.gd           # Aktywna baza, ekwipunek, prześwit brzucha, warstwa
+│   └── WeatherManager.gd      # Cykl HUMID -> DRYING_WARNING -> DROUGHT + Timelapse
+├── player/
+│   ├── Player.tscn / .gd      # Kontroler grounded + pływanie, Camera2D z limitami mapy, 32x24 SpriteFrames
+│   ├── StateMachine.gd        # FSM oparty na węzłach
+│   └── states/
+│       ├── CrawlState.gd      # Ruch po stokach + płynny obrót wizualny do floor_normal (±55°)
+│       ├── SwimState.gd       # Pływanie 360° (grawitacja = 0) + 0.22 s oporu przy wyjściu
+│       ├── PierceState.gd
+│       ├── CurlingState.gd
+│       ├── TunState.gd
+│       ├── TimelapseState.gd
+│       └── DehydratedState.gd
+├── world/
+│   ├── MossCrossSection.tscn / .gd  # Główna scena 5-warstwowego przekroju kępki mchu
+│   ├── OrganicMass.tscn / .gd       # @tool generator wygładzonej bryły z szumem + krawędzie mchu/korzonków
+│   ├── WaterZone.tscn / .gd         # Organiczna kieszeń wody (Polygon2D + menisk Line2D + światło)
+│   ├── ExposureZone.tscn / .gd
+│   ├── ShelterSpot.tscn / .gd       # Naturalna wnęka pod korzeniem z GlowSpore (bez sztucznych lamp)
+│   ├── GlowSpore.tscn / .gd         # Świecący grzybek (bursztynowy lub turkusowy)
+│   └── WindDropPoint.tscn / .gd     # Punkt lądowania po porwaniu przez wiatr
+├── interactables/
+│   ├── SoftBarrier.tscn / .gd
+│   ├── ResourceNode.tscn / .gd
+│   └── GrowSpot.tscn / .gd
+└── ui/
+    ├── HUD.tscn / .gd               # Kompaktowy drewniany HUD z fontem pixel_8px.fnt
+    └── TimelapseOverlay.tscn / .gd
 ```
 
 ---
 
-## 3. Globalne Autoloady i Sygnały (`EventBus.gd`)
-
-Wszystkie systemy komunikują się wyłącznie przez `EventBus`:
-
-```gdscript
-# src/autoload/EventBus.gd
-extends Node
-
-# Gracz i biologia
-signal hydration_changed(current: float, max_value: float)
-signal player_state_changed(new_state_name: StringName)
-signal player_gut_color_changed(tint: Color)
-signal player_dehydrated()
-
-# Pogoda, strefy i timelapse
-signal weather_phase_changed(phase: int) # 0: HUMID, 1: DRYING_WARNING, 2: DROUGHT
-signal strata_changed(strata_name: StringName) # &"thicket", &"canopy", &"substrate"
-signal timelapse_requested(exposure_level: int)
-signal timelapse_finished(was_blown_away: bool, target_drop_position: Vector2)
-
-# Świat, baza i zasoby
-signal inventory_updated(items: Dictionary)
-signal active_shelter_changed(shelter_position: Vector2)
-signal shelter_sense_triggered(target_position: Vector2)
-```
+## 3. System terenu `OrganicMass` i wody `WaterZone`
+- **`OrganicMass.gd` (`@tool`):** Przyjmuje `PackedVector2Array` (`control_points`), wymusza orientację zgodną z ruchem wskazówek zegara, dzieli pętlę splajnem Catmull-Rom co ~7 px, deformuje wierzchołki deterministycznym `FastNoiseLite` wzdłuż normalnych (z łagodzeniem górnych krawędzi pod płynny ruch), generuje `Polygon2D` (z `organic_moss_earth.gdshader` w World-Space) i dopasowany `CollisionPolygon2D`. Wzdłuż obwodu procedurowo tworzy w `EdgeDetails`:
+  - **Góra (`normal.y < -0.35`):** wielowarstwowy pas mchu + pikselowe kępki i listki (`#2D5935`, `#4E8A48`, `#84BD58`).
+  - **Dół (`normal.y > 0.35`):** linia cienia + zwisające cienkie chwytniki i korzonki.
+  - **Boki:** poszarpana krawędź ziemi z drobnymi korzonkami.
+- **`WaterZone.gd` (`@tool`):** Tworzy wygładzony wielokąt wody dla `CollisionPolygon2D` i `Polygon2D` (`water.gdshader` z pikselową kwantyzacją świata), rysuje jasny pikselowy menisk `#C7F7FA` na górnych/bocznych brzegach oraz skalowane `PointLight2D`.
 
 ---
 
-## 4. Scena gracza (`Player.tscn`) i maszyna stanów
-
-### Struktura węzłów
-```text
-Player (CharacterBody2D, motion_mode = FLOATING) [Player.gd]
-├── ShadowSprite (Sprite2D)          # Miękki ciemny owal pod ciałem (daje poczucie kontaktu z ziemią w 3/4)
-├── AnimatedSprite2D                 # 32x32 px, pivot u dołu (przy łapkach pod poprawne Y-Sort!)
-├── GutTintSprite (Sprite2D)         # Delikatny półprzezroczysty prześwit w brzuchu
-├── CollisionShape2D (Circle/Capsule)# Mały hitbox przy dolnej części ciała (ok. 12x8 px) pod ciasne tunele
-├── WaterDetector (Area2D)           # Mask: Layer 3 (WaterZone)
-├── ExposureDetector (Area2D)        # Mask: Layer 5 (ExposureZone)
-├── InteractionPivot (Node2D)        # Obraca się zgodnie z kierunkiem patrzenia (up/down/left/right)
-│   └── PierceHitbox (Area2D)        # Aktywowany krótko w PierceState (Mask: Layer 4)
-├── PointLight2D (opcjonalny)        # Bardzo subtelna ciepła poświata wokół gracza w ciemnych tunelach
-├── StateMachine (Node) [StateMachine.gd]
-│   ├── Crawl [CrawlState.gd]
-│   ├── Swim [SwimState.gd]
-│   ├── Pierce [PierceState.gd]
-│   ├── Curling [CurlingState.gd]
-│   ├── Tun [TunState.gd]
-│   ├── Timelapse [TimelapseState.gd]
-│   └── Dehydrated [DehydratedState.gd]
-└── AudioPlayers (Node)              # CrawlSFX, SplashSFX, PierceSFX, CurlSFX
-```
-
-### Kluczowe reguły techniczne
-- **Mały hitbox w ciasnych korytarzach:** Korytarze mają szerokość 2–3 kafli (`32–48 px`), dlatego `CollisionShape2D` musi znajdować się wyłącznie u podstawy niesporczaka i mieć rozmiar mniejszy niż sprajt (ok. `12x8 px`), co gwarantuje gładkie zakręcanie bez haczenia o rogi ścian.
-- **Poprawne `Y-Sort`:** Zarówno `Player`, jak i wszystkie meble, lampy oraz obiekty w `WorldMVP.tscn` muszą mieć punkt zaczepienia (origin) u swojej podstawy (na wysokości styku z podłogą).
-- **Opór napięcia powierzchniowego:** Gdy `Player` znajduje się w `SwimState` i wyjdzie poza krawędź `WaterZone`, skrypt nie przełącza go od razu na pełną prędkość na lądzie — przez `surface_tension_delay` (`0.22 s`) prędkość jest zredukowana o 70% i towarzyszy jej drobny efekt cząsteczkowy pękającej kropli.
-- **Przejścia między warstwami (`WorldMVP.tscn`):** W MVP warstwa Gęstwiny (`Thicket`) i wycinek Korony (`Canopy`) leżą na jednej scenie w oddzielonych przestrzennie sekcjach (np. przesuniętych o `2000 px`). Wejście w `StrataPassage` wykonuje płynne przejście kamery (`fade` `0.3 s`), przenosi gracza do odpowiadającego otworu, zmienia `CanvasModulate` (z ciemnego mchu na jasne słońce) i emituje `EventBus.strata_changed`. Dzięki temu `GameState`, rośliny w bazie i `WindDropPoint` działają w jednym spójnym świecie bez przeładowywania scen.
+## 4. Warstwy w `MossCrossSection.tscn`
+1. `BackParallax` (`Parallax2D`, `scroll_scale = (0.35, 0.35)`, `z_index = -30`): ciemne tło leśne + sylwetki mchu + snopy światła.
+2. `InaccessibleDepth` (`Node2D`, `z_index = -10`): niedostępne, niekolizyjne masy korzeni, ślepych szczelin i wiszących kropel w tle.
+3. `Terrain` + `Gameplay` (`z_index = 0`): kolizyjne bryły `OrganicMass`, naturalna norka startowa pod łukiem korzenia, trasy Korony / Gęstwiny / Podłoża, `Player`, `GlowSpore`, `ResourceNode`, `SoftBarrier`, `GrowSpot`, `ShelterSpot`.
+4. `WaterLayer` (`z_index = 6`): wszystkie kieszenie i pionowe kominy `WaterZone`.
+5. `ForeParallax` (`Parallax2D`, `scroll_scale = (1.2, 1.15)`, `z_index = 20`): pierwszoplanowe liście i łodygi mchu w rogach kadru.
+6. `AtmosphereLayer` (`layer = 40`) & `HUD` (`layer = 50`) & `TransitionLayer` (`layer = 60`).

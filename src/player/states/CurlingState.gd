@@ -29,6 +29,12 @@ func physics_update(delta: float) -> void:
 	var progress := clampf(_elapsed / maxf(0.05, player.curl_duration), 0.0, 1.0)
 	EventBus.curl_progress_changed.emit(progress)
 
+	player.velocity.x = move_toward(player.velocity.x, 0.0, player.crawl_friction * delta)
+	if not player.is_in_water():
+		player.apply_gravity(delta)
+	player.move_and_slide()
+	player.update_slope_tilt(delta, 0.0, 10.0)
+
 	player.update_hydration(delta, false)
 	if player.hydration <= 0.0:
 		state_machine.transition_to(&"Dehydrated")

@@ -18,13 +18,18 @@ func exit() -> void:
 
 
 func physics_update(delta: float) -> void:
-	player.velocity = Vector2.ZERO
+	player.velocity.x = 0.0
+	if not player.is_in_water():
+		player.apply_gravity(delta)
+	player.move_and_slide()
+	player.update_slope_tilt(delta, 0.0, 10.0)
 	player.update_hydration(delta, true)
 
 
 func _on_timelapse_finished(was_blown_away: bool, target_drop_position: Vector2) -> void:
 	if was_blown_away:
 		player.global_position = target_drop_position
+		player.velocity = Vector2.ZERO
 		GameState.drop_non_gut_items()
 		GameState.set_strata(&"thicket")
 		player.hydration = maxf(player.hydration, 45.0)

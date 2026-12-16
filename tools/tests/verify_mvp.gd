@@ -13,47 +13,64 @@ func _assert(cond: bool, msg: String) -> void:
 		push_error("[FAIL] " + msg)
 
 
+func _count_tilemap_layers(node: Node) -> int:
+	var count := 1 if node is TileMapLayer else 0
+	for ch in node.get_children():
+		count += _count_tilemap_layers(ch)
+	return count
+
+
 func _ready() -> void:
 	call_deferred("_run_tests")
 
 
 func _run_tests() -> void:
-	# 1. Project settings checks
+	# 1. Project settings checks (side-view gravity, clear color, viewport, main scene)
 	_assert(int(ProjectSettings.get_setting("display/window/size/viewport_width")) == 480, "Viewport width == 480")
 	_assert(int(ProjectSettings.get_setting("display/window/size/viewport_height")) == 270, "Viewport height == 270")
 	_assert(int(ProjectSettings.get_setting("rendering/textures/canvas_textures/default_texture_filter")) == 0, "Texture filter == Nearest (0)")
-	_assert(is_zero_approx(float(ProjectSettings.get_setting("physics/2d/default_gravity"))), "Default 2D gravity == 0.0")
-	_assert(str(ProjectSettings.get_setting("application/run/main_scene")) == "res://src/world/WorldMVP.tscn", "Main scene == WorldMVP.tscn")
+	_assert(is_equal_approx(float(ProjectSettings.get_setting("physics/2d/default_gravity")), 420.0), "Default 2D gravity == 420.0")
+	var cc: Color = ProjectSettings.get_setting("rendering/environment/defaults/default_clear_color")
+	_assert(cc.is_equal_approx(Color(0.0313726, 0.054902, 0.0431373, 1.0)), "Default clear color == #080E0B")
+	_assert(str(ProjectSettings.get_setting("application/run/main_scene")) == "res://src/world/MossCrossSection.tscn", "Main scene == MossCrossSection.tscn")
 
-	# 2. Load and instantiate WorldMVP
-	var world_ps: PackedScene = load("res://src/world/WorldMVP.tscn")
-	_assert(world_ps != null, "WorldMVP.tscn loads cleanly")
+	# 2. Load and instantiate MossCrossSection
+	var world_ps: PackedScene = load("res://src/world/MossCrossSection.tscn")
+	_assert(world_ps != null, "MossCrossSection.tscn loads cleanly")
 	var world: Node = world_ps.instantiate()
 	get_tree().root.add_child(world)
 	await get_tree().process_frame
 	await get_tree().physics_frame
 
-	var player: Player = world.get_node_or_null("YSort/Player") as Player
-	_assert(player != null, "Player node exists in YSort")
+	_assert(_count_tilemap_layers(world) == 0, "Zero TileMapLayer nodes anywhere in MossCrossSection")
+
+	var player: Player = world.get_node_or_null("Gameplay/Player") as Player
+	_assert(player != null, "Player node exists in Gameplay")
 	if player == null:
 		world.free()
 		print("RESULTS: %d passed, %d failed" % [_passed, _failed])
 		get_tree().quit(1)
 		return
 
-	_assert(player.motion_mode == CharacterBody2D.MOTION_MODE_FLOATING, "Player uses MOTION_MODE_FLOATING")
-	_assert(player.sprite.sprite_frames != null and player.sprite.sprite_frames.has_animation(&"crawl_side"), "Player has crawl_side 32x32 animation")
-	_assert(player.sprite.sprite_frames.has_animation(&"pierce_down"), "Player has pierce_down animation")
-	_assert(player.sprite.sprite_frames.has_animation(&"tun_idle"), "Player has tun_idle animation")
+	_assert(player.motion_mode == CharacterBody2D.MOTION_MODE_GROUNDED, "Player uses MOTION_MODE_GROUNDED")
+	_assert(player.floor_max_angle >= deg_to_rad(60.0) and player.floor_snap_length >= 8.0, "Player configured for slope crawling (floor_max_angle >= 60 deg, snap >= 8)")
 	_assert(player.state_machine.get_state_name() == &"Crawl", "Player starts in Crawl state")
 
-	# 2b. M2 Visuals, Sprite Strips (32x32), Tileset, Props, Lighting, Particles & Water Shader
+	var cam := player.get_node_or_null("Camera2D") as Camera2D
+	_assert(
+		cam != null and cam.position_smoothing_enabled and cam.limit_left == 0 and cam.limit_top == 0 and cam.limit_right == 1680 and cam.limit_bottom == 760,
+		"Player Camera2D has smoothing & strict map limits (0, 0, 1680, 760)"
+	)
+
+	# 2b. 32x24 Side-View Player Sprites
 	var expected_anims := {
-		&"idle_down": 4, &"idle_up": 4, &"idle_side": 4,
-		&"crawl_down": 6, &"crawl_up": 6, &"crawl_side": 6,
-		&"swim_down": 4, &"swim_up": 4, &"swim_side": 4,
-		&"pierce_down": 4, &"pierce_up": 4, &"pierce_side": 4,
-		&"curl_in": 6, &"tun_idle": 2, &"dehydrated": 3,
+		&"idle_side": 4,
+		&"crawl_side": 6,
+		&"swim_side": 4,
+		&"pierce_side": 4,
+		&"curl_in": 6,
+		&"tun_idle": 2,
+		&"dehydrated": 3,
 	}
 	var all_anims_ok := true
 	for anim_name in expected_anims:
@@ -65,140 +82,119 @@ func _run_tests() -> void:
 			all_anims_ok = false
 			break
 		var tex := player.sprite.sprite_frames.get_frame_texture(anim_name, 0)
-		if tex == null or tex.get_size() != Vector2(32, 32):
+		if tex == null or tex.get_size() != Vector2(32, 24):
 			all_anims_ok = false
 			break
-	_assert(all_anims_ok, "All 15 player animations present with exact frame counts & 32x32 size")
+	_assert(all_anims_ok, "All 7 side-view player animations loaded with exact frame counts & 32x24 size")
 
-	var wall_layer := world.get_node_or_null("YSort/WallLayer") as TileMapLayer
-	var overhang_layer := world.get_node_or_null("OverhangLayer") as TileMapLayer
-	_assert(wall_layer != null and wall_layer.y_sort_enabled, "WallLayer has y_sort_enabled = true")
-	_assert(overhang_layer != null and not overhang_layer.get_used_cells().is_empty(), "OverhangLayer populated with ceiling overhangs")
+	# 2c. 5-Layer Cross-Section, OrganicMass, WaterZone polygons, Restrained Bloom & Zero Human Structures
+	var back_par := world.get_node_or_null("BackParallax") as Parallax2D
+	var depth_layer := world.get_node_or_null("InaccessibleDepth") as Node2D
+	var terrain := world.get_node_or_null("Terrain") as Node2D
+	var water_layer := world.get_node_or_null("WaterLayer") as Node2D
+	var fore_par := world.get_node_or_null("ForeParallax") as Parallax2D
+	_assert(back_par != null and back_par.scroll_scale.is_equal_approx(Vector2(0.35, 0.35)) and back_par.z_index == -30, "Layer -3 BackParallax active at scale 0.35")
+	_assert(depth_layer != null and depth_layer.z_index == -10, "Layer -2 InaccessibleDepth active at z_index -10")
+	_assert(terrain != null and terrain.get_child_count() >= 5, "Layer 0 Terrain populated with OrganicMass blocks")
+	_assert(water_layer != null and water_layer.z_index == 6 and water_layer.get_child_count() >= 4, "Layer +1 WaterLayer populated with curved WaterZone pockets")
+	_assert(fore_par != null and fore_par.scroll_scale.is_equal_approx(Vector2(1.2, 1.15)) and fore_par.z_index == 20, "Layer +2 ForeParallax active at scale 1.2")
 
-	var lamp1 := world.get_node_or_null("YSort/BurrowLamp1") as CozyLamp
-	var lamp2 := world.get_node_or_null("YSort/BurrowLamp2") as CozyLamp
-	var shelf := world.get_node_or_null("YSort/BarkShelf") as Sprite2D
-	var beam := world.get_node_or_null("YSort/TimberBeam") as Sprite2D
-	var chest := world.get_node_or_null("YSort/SeedChest") as Sprite2D
-	var jars := world.get_node_or_null("YSort/ShellJars") as Sprite2D
-	var rug := world.get_node_or_null("YSort/MossRug") as Sprite2D
+	var first_mass := world.get_node_or_null("Terrain/BurrowBaseFloor") as OrganicMass
+	var mass_poly := first_mass.get_node_or_null("BodyPolygon") as Polygon2D if first_mass != null else null
+	var mass_col := first_mass.get_node_or_null("CollisionPolygon2D") as CollisionPolygon2D if first_mass != null else null
+	var mass_edges := first_mass.get_node_or_null("EdgeDetails") as Node2D if first_mass != null else null
 	_assert(
-		lamp1 != null and lamp2 != null and shelf != null and beam != null and chest != null and jars != null and rug != null,
-		"Burrow props (lamps, shelf, beam, chest, jars, rug) exist with textures"
+		first_mass != null and mass_poly != null and mass_poly.polygon.size() > 20 and mass_col != null and mass_col.polygon.size() > 20,
+		"OrganicMass generates subdivided Polygon2D and matching CollisionPolygon2D"
 	)
-	_assert(chest != null and chest.texture != null and jars != null and jars.texture != null, "SeedChest and ShellJars have loaded textures")
-	if lamp1 != null:
-		lamp1.is_lit = false
-		var off_ok := not lamp1.light.enabled
-		lamp1.is_lit = true
-		var on_ok := lamp1.light.enabled
-		_assert(off_ok and on_ok, "CozyLamp toggles PointLight2D enabled with is_lit")
+	_assert(
+		mass_poly != null and mass_poly.material is ShaderMaterial and (mass_poly.material as ShaderMaterial).shader.resource_path.ends_with("organic_moss_earth.gdshader"),
+		"OrganicMass uses world-space organic_moss_earth.gdshader"
+	)
+	_assert(mass_edges != null and mass_edges.get_child_count() >= 5, "OrganicMass procedurally generates edge moss & rootlets")
 
-	var thicket_dust := world.get_node_or_null("ThicketDustParticles") as GPUParticles2D
-	var canopy_pollen := world.get_node_or_null("CanopyPollenParticles") as GPUParticles2D
-	_assert(thicket_dust != null and canopy_pollen != null, "ThicketDustParticles and CanopyPollenParticles exist")
+	# Confirm zero artificial human furniture/lamps remain
+	var has_human_props := (
+		world.get_node_or_null("Gameplay/BarkShelf") != null
+		or world.get_node_or_null("Gameplay/SeedChest") != null
+		or world.get_node_or_null("Gameplay/BurrowLamp1") != null
+	)
+	_assert(not has_human_props, "Zero artificial human structures (no planks/chests/lamps)")
 
-	var wz_check := world.get_node_or_null("WaterPocket1") as Area2D
-	var wv := wz_check.get_node_or_null("WaterVisual") as ColorRect if wz_check != null else null
-	var wmat := wv.material as ShaderMaterial if wv != null else null
-	_assert(wmat != null and wmat.shader != null and wmat.shader.resource_path.ends_with("water.gdshader"), "WaterPocket1 uses ShaderMaterial with water.gdshader")
-
-	# 2c. M2 Overhaul checks (Glow WorldEnvironment, CanvasModulate #304547, Vignette, GlowSpores, Beams, Compact Pixel HUD, Non-Checkerboard Floor)
 	var world_env := world.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	var p_light := player.get_node_or_null("PointLight2D") as PointLight2D
 	_assert(
-		world_env != null and world_env.environment != null and world_env.environment.glow_enabled and world_env.environment.background_mode == Environment.BG_CANVAS,
-		"WorldEnvironment active with BG_CANVAS and Glow enabled"
+		world_env != null and world_env.environment != null and world_env.environment.glow_enabled
+		and world_env.environment.glow_intensity <= 0.40 and world_env.environment.glow_hdr_threshold >= 1.0,
+		"WorldEnvironment Glow restrained (intensity <= 0.40, threshold >= 1.0)"
+	)
+	_assert(p_light != null and p_light.energy <= 0.28, "Player PointLight2D energy <= 0.28 (no overblown bloom)")
+
+	var wp_junc := world.get_node_or_null("WaterLayer/WaterPoolJunction") as WaterZone
+	var wp_poly := wp_junc.get_node_or_null("WaterVisual") as Polygon2D if wp_junc != null else null
+	var wp_meniscus := wp_junc.get_node_or_null("MeniscusContainer") as Node2D if wp_junc != null else null
+	_assert(
+		wp_junc != null and wp_poly != null and wp_poly.polygon.size() > 16 and wp_meniscus != null and wp_meniscus.get_child_count() >= 1,
+		"WaterZone uses curved Polygon2D with water.gdshader and crisp Meniscus lines"
 	)
 
-	var cmod := world.get_node_or_null("CanvasModulate") as CanvasModulate
-	_assert(cmod != null and cmod.color.is_equal_approx(Color(0.188, 0.271, 0.278, 1.0)), "CanvasModulate starts in cool twilight #304547")
-
-	var atmo_vig := world.get_node_or_null("AtmosphereLayer/AmbientVignette") as ColorRect
-	var vig_mat := atmo_vig.material as ShaderMaterial if atmo_vig != null else null
-	_assert(vig_mat != null and vig_mat.shader != null and vig_mat.shader.resource_path.ends_with("ambient_vignette.gdshader"), "AmbientVignette active on AtmosphereLayer")
-
-	if lamp1 != null:
-		var lamp_halo := lamp1.get_node_or_null("HaloSprite") as Sprite2D
-		_assert(lamp_halo != null and lamp1.light != null and lamp1.light.texture is GradientTexture2D, "CozyLamp uses GradientTexture2D PointLight2D and additive HaloSprite")
-
-	var spore_count := 0
-	for child in world.get_node("YSort").get_children():
-		if child is GlowSpore:
-			spore_count += 1
-	_assert(spore_count >= 4, "At least 4 GlowSpore lights placed along Thicket walls")
-
-	var beam1 := world.get_node_or_null("ThicketSunbeam1") as Polygon2D
-	_assert(beam1 != null and beam1.polygon.size() == 4, "Diagonal Polygon2D sunbeam shafts present in Thicket")
-
-	var hud_node := world.get_node_or_null("HUD")
-	var inv_panel := hud_node.get_node_or_null("InventoryPanel") as NinePatchRect if hud_node != null else null
-	var vial_lbl := hud_node.get_node_or_null("VialPanel/VialLabel") as Label if hud_node != null else null
-	var vial_font := vial_lbl.get_theme_font(&"font") if vial_lbl != null else null
-	_assert(inv_panel != null and inv_panel.size.x <= 80.0, "Compact HUD InventoryPanel width <= 80px")
-	_assert(vial_font != null and vial_font.resource_path.ends_with("pixel_8px.fnt"), "HUD uses crisp pixel_8px.fnt bitmap font")
-
-	var floor_layer := world.get_node_or_null("FloorLayer") as TileMapLayer
-	var seen_floor_tiles := {}
-	if floor_layer != null:
-		for cell in floor_layer.get_used_cells():
-			if cell.x < 58:
-				seen_floor_tiles[floor_layer.get_cell_atlas_coords(cell)] = true
-	_assert(seen_floor_tiles.size() >= 4, "Thicket FloorLayer uses >= 4 organic floor variants (no 2-tile checkerboard)")
-
-	# 3. M1: Crawl movement & tunnel cornering
-	var start_pos := player.global_position
-	Input.action_press(&"move_right")
-	for _i in range(15):
-		await get_tree().physics_frame
-	Input.action_release(&"move_right")
-	_assert(player.global_position.x > start_pos.x + 4.0, "Player moves right in CrawlState")
-	_assert(player.facing_cardinal == &"side", "Player facing updates to side")
-
-	# 2-tile tunnel cornering test (x: 7..8 -> 128px, turning right into y: 23..24 -> 384px)
-	player.global_position = Vector2(128, 272)
-	Input.action_press(&"move_down")
-	for _i in range(120):
-		await get_tree().physics_frame
-		if player.global_position.y >= 380.0:
-			break
-	Input.action_release(&"move_down")
-	Input.action_press(&"move_right")
-	for _i in range(20):
-		await get_tree().physics_frame
-	Input.action_release(&"move_right")
-	_assert(player.global_position.x > 140.0, "Player turns smoothly in 2-tile-wide corridor")
-
-	# 4. M1: WaterZone -> SwimState -> Surface tension delay (0.22s)
-	var water1: Area2D = world.get_node("WaterPocket1")
-	player.global_position = water1.global_position
+	# 3. Grounded Crawl & Slope Walking (no jumping)
 	for _i in range(6):
 		await get_tree().physics_frame
-	_assert(player.is_in_water(), "Player detects WaterZone")
-	_assert(player.state_machine.get_state_name() == &"Swim", "Player transitions to SwimState in water")
+	_assert(player.is_on_floor(), "Player rests grounded on moss floor under gravity")
+	var start_pos := player.global_position
+	Input.action_press(&"move_right")
+	for _i in range(18):
+		await get_tree().physics_frame
+	Input.action_release(&"move_right")
+	_assert(player.global_position.x > start_pos.x + 8.0 and player.is_on_floor(), "Player crawls smoothly right along grounded moss floor")
+
+	# Slope crawling along East Slope Arch (from ~1215,198 down-right toward ~1365,265)
+	player.global_position = Vector2(1210, 198)
+	for _i in range(8):
+		await get_tree().physics_frame
+	Input.action_press(&"move_right")
+	for _i in range(36):
+		await get_tree().physics_frame
+	Input.action_release(&"move_right")
+	_assert(player.global_position.x > 1290.0 and player.global_position.y > 225.0 and player.is_on_floor(), "Player crawls down curved Canopy-to-East slope staying grounded")
+	_assert(absf(player.visual_root.rotation) > 0.08, "Player VisualRoot tilts smoothly to match floor normal on slope")
+
+	# 4. WaterZone Swimming (360 deg, Chimney Climb & Surface Tension Exit)
+	var chim := world.get_node("WaterLayer/WaterChimneyWest") as WaterZone
+	player.global_position = Vector2(455, 405)
+	for _i in range(6):
+		await get_tree().physics_frame
+	_assert(player.is_in_water() and player.state_machine.get_state_name() == &"Swim", "Player enters SwimState inside curved WaterZone")
+	_assert(chim != null, "WaterChimneyWest present connecting Thicket and Canopy")
 
 	player.hydration = 50.0
-	for _i in range(12):
+	Input.action_press(&"move_up")
+	for _i in range(28):
 		await get_tree().physics_frame
-	_assert(player.hydration > 52.0, "Hydration regenerates in WaterZone")
+	Input.action_release(&"move_up")
+	_assert(player.global_position.y < 365.0 and player.hydration > 54.0, "Player swims upward in vertical water chimney and regenerates hydration")
 
-	# Exit water -> surface tension delay active before Crawl
-	player.global_position = water1.global_position + Vector2(0, 64)
+	# Surface tension exit when moving above water onto Canopy edge
+	player.global_position = Vector2(315, 168)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_assert(player.surface_tension_timer > 0.0, "Surface tension delay activates on water exit")
-	for _i in range(18):
+	for _i in range(20):
 		await get_tree().physics_frame
-	_assert(player.state_machine.get_state_name() == &"Crawl", "Player returns to Crawl after surface tension delay")
+	_assert(player.state_machine.get_state_name() == &"Crawl", "Player returns to CrawlState after surface tension delay")
 
-	# 5. M1: Curling (1.5s) -> TunState (pauses drying)
+	# 5. Curling (1.5s) -> TunState (pauses drying)
+	player.reset_to_spawn()
+	for _i in range(5):
+		await get_tree().physics_frame
 	var curl_press := InputEventAction.new()
 	curl_press.action = &"curl"
 	curl_press.pressed = true
 	Input.parse_input_event(curl_press)
 	await get_tree().physics_frame
 	_assert(player.state_machine.get_state_name() == &"Curling", "Holding curl enters CurlingState")
-	var curl_state := player.state_machine.current_state
-	curl_state.physics_update(1.55)
+	player.state_machine.current_state.physics_update(1.55)
 	var curl_release := InputEventAction.new()
 	curl_release.action = &"curl"
 	curl_release.pressed = false
@@ -212,62 +208,43 @@ func _run_tests() -> void:
 		await get_tree().physics_frame
 	_assert(is_equal_approx(player.hydration, hyd_before_tun), "TunState pauses hydration drain")
 
-	# 6. M1: Late curling -> DehydratedState on 0 hydration & Crawl -> DehydratedState
+	# 6. Late curling & 0 hydration -> DehydratedState
 	player.state_machine.transition_to(&"Crawl")
 	await get_tree().physics_frame
 	WeatherManager.set_phase(WeatherManager.WeatherPhase.DROUGHT)
 	player.hydration = 0.5
-	var late_curl_press := InputEventAction.new()
-	late_curl_press.action = &"curl"
-	late_curl_press.pressed = true
-	Input.parse_input_event(late_curl_press)
+	Input.parse_input_event(curl_press)
 	await get_tree().physics_frame
-	_assert(player.state_machine.get_state_name() == &"Curling", "Holding curl enters CurlingState before drying out")
 	player.state_machine.current_state.physics_update(0.8)
-	var late_curl_release := InputEventAction.new()
-	late_curl_release.action = &"curl"
-	late_curl_release.pressed = false
-	Input.parse_input_event(late_curl_release)
+	Input.parse_input_event(curl_release)
 	await get_tree().physics_frame
-	_assert(player.state_machine.get_state_name() == &"Dehydrated", "Late curling dries out to DehydratedState before Tun completes")
+	_assert(player.state_machine.get_state_name() == &"Dehydrated", "Late curling dries out to DehydratedState")
 
 	player.reset_to_shelter()
 	WeatherManager.set_phase(WeatherManager.WeatherPhase.HUMID)
 	await get_tree().physics_frame
-	player.state_machine.transition_to(&"Crawl")
-	await get_tree().physics_frame
-	player.hydration = 0.01
-	WeatherManager.set_phase(WeatherManager.WeatherPhase.DROUGHT)
-	for _i in range(10):
-		await get_tree().physics_frame
-	_assert(player.state_machine.get_state_name() == &"Dehydrated", "Zero hydration triggers DehydratedState")
-	player.reset_to_shelter()
-	WeatherManager.set_phase(WeatherManager.WeatherPhase.HUMID)
-	await get_tree().physics_frame
 
-	# 7. M2 & M3: ExposureZones & StrataPassage & Timelapse wind blow-away
-	_assert(player.get_current_exposure() == 0, "Burrow ExposureZone reads SHELTERED (0)")
-	var canopy_pos := Vector2(2240, 208)
-	player.global_position = canopy_pos
+	# 7. ExposureZones, Strata Auto-Update, Wind Blow-Away, AltShelter, Q Sense
+	_assert(player.get_current_exposure() == 0, "Natural Burrow ExposureZone reads SHELTERED (0)")
+	player.global_position = Vector2(260, 168)
 	for _i in range(5):
+		await get_tree().process_frame
 		await get_tree().physics_frame
-	_assert(player.get_current_exposure() == 2, "Canopy ExposureZone reads EXPOSED (2)")
+	_assert(player.get_current_exposure() == 2 and GameState.current_strata == &"canopy", "Canopy position updates Exposure EXPOSED (2) & strata canopy")
 
 	GameState.add_item(&"pollen", 2, Color(1.0, 0.89, 0.43, 0.72))
 	player.state_machine.transition_to(&"Timelapse", {"duration": 0.1, "force_blow_away": 1})
 	for _i in range(12):
 		await get_tree().process_frame
 		await get_tree().physics_frame
-	var drop_node: Node2D = world.get_node("WindDropEast")
-	_assert(player.global_position.distance_to(drop_node.global_position) < 8.0, "Exposed timelapse blows player to WindDropPoint")
+	var drop_node: Node2D = world.get_node("Gameplay/WindDropEast")
+	_assert(player.global_position.distance_to(drop_node.global_position) < 8.0, "Exposed timelapse blows player to WindDropEast")
 	_assert(GameState.get_item_count(&"pollen") == 1, "Blow-away drops non-gut items while preserving 1 gut item")
 
-	# Claim alternative ShelterSpot
-	var alt_shelter: ShelterSpot = world.get_node("YSort/AltShelter")
+	var alt_shelter: ShelterSpot = world.get_node("Gameplay/AltShelter")
 	alt_shelter.interact(player)
 	_assert(GameState.active_shelter_pos.distance_to(alt_shelter.global_position) < 4.0, "Claiming AltShelter updates GameState.active_shelter_pos")
 
-	# Sense Q signal
 	var sense_received := [false]
 	EventBus.shelter_sense_triggered.connect(func(_pos): sense_received[0] = true)
 	var sense_ev := InputEventAction.new()
@@ -276,21 +253,19 @@ func _run_tests() -> void:
 	player._unhandled_input(sense_ev)
 	_assert(sense_received[0], "Sense [Q] emits shelter_sense_triggered")
 
-	# 8. M4: PierceState harvesting Algae/Pollen, breaking SoftBarrier, and GrowSpot loop
-	var algae1: ResourceNode = world.get_node("YSort/Algae1")
-	player.global_position = algae1.global_position + Vector2(-12, 0)
+	# 8. Pierce harvesting, SoftBarrier breaking, GrowSpot loop
+	var algae1: ResourceNode = world.get_node("Gameplay/Algae1")
+	player.global_position = algae1.global_position + Vector2(-12, 2)
 	player.set_facing_vector(Vector2.RIGHT)
 	for _i in range(3):
 		await get_tree().physics_frame
 	player.state_machine.transition_to(&"Pierce")
 	for _i in range(25):
 		await get_tree().physics_frame
-	_assert(algae1.is_collected, "PierceState harvests AlgaeCluster ResourceNode")
-	_assert(GameState.get_item_count(&"algae") >= 1, "Inventory gains harvested algae")
-	_assert(player.gut_tint_sprite.visible, "GutTintSprite updates visibility/tint on harvest")
+	_assert(algae1.is_collected and GameState.get_item_count(&"algae") >= 1 and player.gut_tint_sprite.visible, "Pierce harvests Algae1, updates inventory and GutTintSprite")
 
-	var barrier: SoftBarrier = world.get_node("YSort/ShortcutBarrier")
-	player.global_position = barrier.global_position + Vector2(-16, 0)
+	var barrier: SoftBarrier = world.get_node("Gameplay/ShortcutBarrier")
+	player.global_position = barrier.global_position + Vector2(-18, -1)
 	player.set_facing_vector(Vector2.RIGHT)
 	for _hit in range(3):
 		player.state_machine.transition_to(&"Pierce")
@@ -298,8 +273,7 @@ func _run_tests() -> void:
 			await get_tree().physics_frame
 	_assert(not is_instance_valid(barrier) or barrier.is_broken, "3 pierces break SoftBarrier")
 
-	# GrowSpot plant -> timelapse grow -> refill hydration
-	var grow_spot: GrowSpot = world.get_node("YSort/GrowSpot")
+	var grow_spot: GrowSpot = world.get_node("Gameplay/GrowSpot")
 	grow_spot.interact(player)
 	_assert(grow_spot.stage == GrowSpot.Stage.PLANTED, "GrowSpot accepts algae and enters PLANTED")
 	WeatherManager.start_timelapse(0, 0.08, 0)
@@ -311,11 +285,14 @@ func _run_tests() -> void:
 	grow_spot.interact(player)
 	_assert(is_equal_approx(player.hydration, player.max_hydration), "Interacting with GROWN GrowSpot refills hydration to 100%")
 
-	# 9. HUD & Audio checks
+	# 9. Compact Pixel HUD & Audio checks
 	var hud := world.get_node_or_null("HUD")
-	var tl_overlay := world.get_node_or_null("TimelapseOverlay")
-	var amb: AudioStreamPlayer = world.get_node_or_null("AmbiencePlayer")
-	_assert(hud != null and tl_overlay != null, "HUD and TimelapseOverlay present in WorldMVP")
+	var inv_panel := hud.get_node_or_null("InventoryPanel") as NinePatchRect if hud != null else null
+	var vial_lbl := hud.get_node_or_null("VialPanel/VialLabel") as Label if hud != null else null
+	var vial_font := vial_lbl.get_theme_font(&"font") if vial_lbl != null else null
+	var amb := world.get_node_or_null("AmbiencePlayer") as AudioStreamPlayer
+	_assert(inv_panel != null and inv_panel.size.x <= 68.0, "Ultra-compact HUD InventoryPanel width <= 68px")
+	_assert(vial_font != null and vial_font.resource_path.ends_with("pixel_8px.fnt"), "HUD uses crisp pixel_8px.fnt font")
 	_assert(amb != null and amb.stream != null, "AmbiencePlayer audio stream loaded")
 
 	world.free()

@@ -10,7 +10,7 @@ func enter(_msg: Dictionary = {}) -> void:
 	_timer = 0.32
 	_hit_applied = false
 	_hit_targets.clear()
-	player.velocity *= 0.25
+	player.velocity.x *= 0.25
 	player.play_directional_anim(&"pierce")
 	player.pierce_hitbox.monitoring = true
 	if player.pierce_sfx.stream != null:
@@ -22,7 +22,9 @@ func exit() -> void:
 
 
 func physics_update(delta: float) -> void:
-	player.velocity = player.velocity.move_toward(Vector2.ZERO, 400.0 * delta)
+	player.velocity.x = move_toward(player.velocity.x, 0.0, 400.0 * delta)
+	if not player.is_in_water():
+		player.apply_gravity(delta)
 	player.move_and_slide()
 	player.update_hydration(delta, false)
 

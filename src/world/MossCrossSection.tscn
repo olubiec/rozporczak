@@ -1,0 +1,608 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/world/MossCrossSection.gd" id="1_e86sw"]
+[ext_resource type="PackedScene" path="res://src/world/OrganicMass.tscn" id="2_3yaf7"]
+[ext_resource type="Script" path="res://src/world/OrganicMass.gd" id="3_ydanf"]
+[ext_resource type="PackedScene" path="res://src/world/ExposureZone.tscn" id="4_q6ewt"]
+[ext_resource type="Script" path="res://src/world/ExposureZone.gd" id="5_6pd55"]
+[ext_resource type="PackedScene" path="res://src/world/GlowSpore.tscn" id="6_a8dc0"]
+[ext_resource type="Script" path="res://src/world/GlowSpore.gd" id="7_iep7e"]
+[ext_resource type="PackedScene" path="res://src/world/ShelterSpot.tscn" id="8_bn3dc"]
+[ext_resource type="Script" path="res://src/world/ShelterSpot.gd" id="9_dv302"]
+[ext_resource type="PackedScene" path="res://src/interactables/GrowSpot.tscn" id="10_7aise"]
+[ext_resource type="Script" path="res://src/interactables/GrowSpot.gd" id="11_r7n0g"]
+[ext_resource type="PackedScene" path="res://src/interactables/SoftBarrier.tscn" id="12_r6hk8"]
+[ext_resource type="Script" path="res://src/interactables/SoftBarrier.gd" id="13_12lcm"]
+[ext_resource type="PackedScene" path="res://src/interactables/ResourceNode.tscn" id="14_hbsmw"]
+[ext_resource type="Script" path="res://src/interactables/ResourceNode.gd" id="15_qs36r"]
+[ext_resource type="PackedScene" path="res://src/world/WindDropPoint.tscn" id="16_q6xg0"]
+[ext_resource type="Script" path="res://src/world/WindDropPoint.gd" id="17_djxfm"]
+[ext_resource type="PackedScene" path="res://src/player/Player.tscn" id="18_hu1oj"]
+[ext_resource type="Script" path="res://src/player/Player.gd" id="19_xo4p3"]
+[ext_resource type="PackedScene" path="res://src/world/WaterZone.tscn" id="20_d0f37"]
+[ext_resource type="Script" path="res://src/world/WaterZone.gd" id="21_dd0bs"]
+[ext_resource type="Shader" path="res://assets/shaders/ambient_vignette.gdshader" id="22_tbjjw"]
+[ext_resource type="PackedScene" path="res://src/ui/HUD.tscn" id="23_lae5e"]
+[ext_resource type="Script" path="res://src/ui/HUD.gd" id="24_jgpki"]
+[ext_resource type="PackedScene" path="res://src/ui/TimelapseOverlay.tscn" id="25_s6y77"]
+[ext_resource type="Script" path="res://src/ui/TimelapseOverlay.gd" id="26_ocoy2"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/sense_arrow.png" id="27_3ffr3"]
+
+[sub_resource type="Environment" id="Environment_mutmh"]
+background_mode = 3
+glow_enabled = true
+glow_intensity = 0.35
+glow_strength = 0.7
+glow_bloom = 0.12
+glow_blend_mode = 2
+glow_hdr_threshold = 1.05
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_njjui"]
+blend_mode = 1
+
+[sub_resource type="Gradient" id="Gradient_m48j5"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 0.9, 0.6, 0, 1.05, 0.94, 0.68, 0.55, 1, 0.9, 0.6, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_e56nt"]
+gradient = SubResource("Gradient_m48j5")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_p5u8w"]
+emission_shape = 3
+emission_box_extents = Vector3(800, 220, 1)
+initial_velocity_min = 2.0
+initial_velocity_max = 6.0
+gravity = Vector3(1.5, -2.5, 0)
+color_ramp = SubResource("GradientTexture1D_e56nt")
+
+[sub_resource type="Gradient" id="Gradient_by3ge"]
+offsets = PackedFloat32Array(0, 0.45, 1)
+colors = PackedColorArray(1, 0.95, 0.65, 0, 1.1, 1, 0.65, 0.65, 1, 0.9, 0.55, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_1c1ft"]
+gradient = SubResource("Gradient_by3ge")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_qrswu"]
+emission_shape = 3
+emission_box_extents = Vector3(760, 95, 1)
+initial_velocity_min = 4.0
+initial_velocity_max = 10.0
+gravity = Vector3(4, 7, 0)
+color_ramp = SubResource("GradientTexture1D_1c1ft")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_fex5h"]
+shader = ExtResource("22_tbjjw")
+shader_parameter/vignette_color = Color(0.03, 0.055, 0.045, 1)
+shader_parameter/intensity = 0.3
+shader_parameter/inner_radius = 0.48
+shader_parameter/outer_radius = 0.96
+
+[node name="MossCrossSection" type="Node2D" unique_id=1629893331]
+script = ExtResource("1_e86sw")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1820654845]
+environment = SubResource("Environment_mutmh")
+
+[node name="CanvasModulate" type="CanvasModulate" parent="." unique_id=756012297]
+color = Color(0.32, 0.42, 0.42, 1)
+
+[node name="BackParallax" type="Parallax2D" parent="." unique_id=292457570]
+z_index = -30
+scroll_scale = Vector2(0.35, 0.35)
+
+[node name="ForestDepthBackdrop" type="Polygon2D" parent="BackParallax" unique_id=1398525872]
+color = Color(0.035, 0.068, 0.052, 1)
+polygon = PackedVector2Array(-500, -350, 2100, -350, 2100, 1050, -500, 1050)
+
+[node name="CanopySkyGlow" type="Polygon2D" parent="BackParallax" unique_id=2130800205]
+polygon = PackedVector2Array(-500, -350, 2100, -350, 2100, 175, -500, 175)
+vertex_colors = PackedColorArray(0.24, 0.39, 0.25, 1, 0.24, 0.39, 0.25, 1, 0.055, 0.105, 0.08, 1, 0.055, 0.105, 0.08, 1)
+
+[node name="DistantStalk0" type="Polygon2D" parent="BackParallax" unique_id=1722675737]
+color = Color(0.051, 0.11, 0.082, 0.9)
+polygon = PackedVector2Array(18.4, 800, 34.6, 503, 58, 260, 72.4, 276, 65.2, 503, 61.6, 800)
+
+[node name="DistantStalk1" type="Polygon2D" parent="BackParallax" unique_id=768683890]
+color = Color(0.075, 0.155, 0.112, 0.85)
+polygon = PackedVector2Array(192.4, 800, 190.6, 459, 198, 180, 211.9, 196, 229.7, 459, 247.6, 800)
+
+[node name="DistantStalk2" type="Polygon2D" parent="BackParallax" unique_id=1904588469]
+color = Color(0.058, 0.125, 0.092, 0.9)
+polygon = PackedVector2Array(390.8, 800, 404.2, 492, 424, 240, 436.6, 256, 431.4, 492, 429.2, 800)
+
+[node name="DistantStalk3" type="Polygon2D" parent="BackParallax" unique_id=857227459]
+color = Color(0.082, 0.172, 0.122, 0.85)
+polygon = PackedVector2Array(588.8, 800, 591.2, 437, 604, 140, 620.6, 156, 635.4, 437, 651.2, 800)
+
+[node name="DistantStalk4" type="Polygon2D" parent="BackParallax" unique_id=1167013186]
+color = Color(0.062, 0.13, 0.096, 0.9)
+polygon = PackedVector2Array(786, 800, 804, 481, 830, 220, 846, 236, 838, 481, 834, 800)
+
+[node name="DistantStalk5" type="Polygon2D" parent="BackParallax" unique_id=67760014]
+color = Color(0.048, 0.102, 0.076, 0.92)
+polygon = PackedVector2Array(946.4, 800, 951.6, 420.5, 968, 110, 986.4, 126, 999.2, 420.5, 1013.6, 800)
+
+[node name="DistantStalk6" type="Polygon2D" parent="BackParallax" unique_id=535281721]
+color = Color(0.078, 0.165, 0.118, 0.85)
+polygon = PackedVector2Array(1133.6, 800, 1155.4, 464.5, 1186, 190, 1204, 206, 1192.8, 464.5, 1186.4, 800)
+
+[node name="DistantStalk7" type="Polygon2D" parent="BackParallax" unique_id=581153179]
+color = Color(0.056, 0.118, 0.088, 0.9)
+polygon = PackedVector2Array(1327.2, 800, 1325.8, 475.5, 1332, 210, 1343.5, 226, 1358.1, 475.5, 1372.8, 800)
+
+[node name="Sunbeam0" type="Polygon2D" parent="BackParallax" unique_id=654366996]
+material = SubResource("CanvasItemMaterial_njjui")
+polygon = PackedVector2Array(80, -140, 180, -140, 310, 320, 150, 320)
+vertex_colors = PackedColorArray(1, 0.953, 0.69, 0.15, 1, 0.953, 0.69, 0.14, 1, 0.953, 0.69, 0, 1, 0.953, 0.69, 0)
+
+[node name="Sunbeam1" type="Polygon2D" parent="BackParallax" unique_id=1582537982]
+material = SubResource("CanvasItemMaterial_njjui")
+polygon = PackedVector2Array(370, -140, 465, -140, 610, 340, 455, 340)
+vertex_colors = PackedColorArray(1, 0.953, 0.69, 0.15, 1, 0.953, 0.69, 0.14, 1, 0.953, 0.69, 0, 1, 0.953, 0.69, 0)
+
+[node name="Sunbeam2" type="Polygon2D" parent="BackParallax" unique_id=102157615]
+material = SubResource("CanvasItemMaterial_njjui")
+polygon = PackedVector2Array(690, -140, 790, -140, 930, 360, 760, 360)
+vertex_colors = PackedColorArray(1, 0.953, 0.69, 0.15, 1, 0.953, 0.69, 0.14, 1, 0.953, 0.69, 0, 1, 0.953, 0.69, 0)
+
+[node name="Sunbeam3" type="Polygon2D" parent="BackParallax" unique_id=2102463443]
+material = SubResource("CanvasItemMaterial_njjui")
+polygon = PackedVector2Array(1010, -140, 1130, -140, 1300, 390, 1110, 390)
+vertex_colors = PackedColorArray(1, 0.953, 0.69, 0.15, 1, 0.953, 0.69, 0.14, 1, 0.953, 0.69, 0, 1, 0.953, 0.69, 0)
+
+[node name="InaccessibleDepth" type="Node2D" parent="." unique_id=2036869056]
+z_index = -10
+
+[node name="BgMossCurtainWest" type="StaticBody2D" parent="InaccessibleDepth" unique_id=1222953847 instance=ExtResource("2_3yaf7")]
+collision_mask = 0
+script = ExtResource("3_ydanf")
+control_points = PackedVector2Array(60, 210, 360, 200, 560, 225, 540, 445, 340, 465, 90, 455)
+seed_offset = 11
+enable_collision = false
+mass_tint = Color(0.46, 0.54, 0.49, 1)
+foliage_tint = Color(0.42, 0.52, 0.46, 1)
+
+[node name="BgMossCurtainMid" type="StaticBody2D" parent="InaccessibleDepth" unique_id=2131314480 instance=ExtResource("2_3yaf7")]
+collision_mask = 0
+script = ExtResource("3_ydanf")
+control_points = PackedVector2Array(520, 210, 1180, 205, 1540, 340, 1520, 620, 480, 645)
+seed_offset = 22
+enable_collision = false
+mass_tint = Color(0.46, 0.54, 0.49, 1)
+foliage_tint = Color(0.42, 0.52, 0.46, 1)
+
+[node name="BgDeepRootBank" type="StaticBody2D" parent="InaccessibleDepth" unique_id=1858407017 instance=ExtResource("2_3yaf7")]
+collision_mask = 0
+script = ExtResource("3_ydanf")
+control_points = PackedVector2Array(180, 465, 620, 485, 1380, 470, 1420, 725, 160, 725)
+seed_offset = 33
+enable_collision = false
+mass_tint = Color(0.46, 0.54, 0.49, 1)
+foliage_tint = Color(0.42, 0.52, 0.46, 1)
+
+[node name="BlindFissure0" type="Polygon2D" parent="InaccessibleDepth" unique_id=997698]
+color = Color(0.039, 0.067, 0.051, 0.88)
+polygon = PackedVector2Array(180, 305, 260, 294, 335, 308, 290, 326, 205, 324)
+
+[node name="BlindFissure1" type="Polygon2D" parent="InaccessibleDepth" unique_id=1552452893]
+color = Color(0.039, 0.067, 0.051, 0.88)
+polygon = PackedVector2Array(690, 285, 780, 274, 855, 290, 815, 312, 710, 308)
+
+[node name="BlindFissure2" type="Polygon2D" parent="InaccessibleDepth" unique_id=1207465846]
+color = Color(0.039, 0.067, 0.051, 0.88)
+polygon = PackedVector2Array(980, 300, 1110, 290, 1165, 314, 1070, 330, 970, 322)
+
+[node name="BlindFissure3" type="Polygon2D" parent="InaccessibleDepth" unique_id=2602323]
+color = Color(0.039, 0.067, 0.051, 0.88)
+polygon = PackedVector2Array(490, 545, 620, 535, 685, 558, 590, 574, 480, 566)
+
+[node name="BlindFissure4" type="Polygon2D" parent="InaccessibleDepth" unique_id=112908561]
+color = Color(0.039, 0.067, 0.051, 0.88)
+polygon = PackedVector2Array(860, 520, 990, 505, 1090, 526, 1010, 548, 870, 544)
+
+[node name="BgDrop0" type="Polygon2D" parent="InaccessibleDepth" unique_id=154623766]
+position = Vector2(760, 292)
+color = Color(0.14, 0.36, 0.42, 0.55)
+polygon = PackedVector2Array(-10, -4, 0, -8, 11, -3, 14, 4, 4, 9, -8, 7)
+
+[node name="BgDrop1" type="Polygon2D" parent="InaccessibleDepth" unique_id=241927759]
+position = Vector2(1065, 312)
+color = Color(0.14, 0.36, 0.42, 0.55)
+polygon = PackedVector2Array(-10, -4, 0, -8, 11, -3, 14, 4, 4, 9, -8, 7)
+
+[node name="BgDrop2" type="Polygon2D" parent="InaccessibleDepth" unique_id=894551725]
+position = Vector2(945, 526)
+color = Color(0.14, 0.36, 0.42, 0.55)
+polygon = PackedVector2Array(-10, -4, 0, -8, 11, -3, 14, 4, 4, 9, -8, 7)
+
+[node name="Terrain" type="Node2D" parent="." unique_id=1238107544]
+
+[node name="LeftBoundaryMass" type="StaticBody2D" parent="Terrain" unique_id=1396167062 instance=ExtResource("2_3yaf7")]
+collision_mask = 0
+script = ExtResource("3_ydanf")
+control_points = PackedVector2Array(-70, -40, 125, -40, 128, 178, 102, 245, 122, 345, 118, 424, 148, 465, 142, 790, -70, 790)
+seed_offset = 101
+
+[node name="BurrowCanopyArch" type="StaticBody2D" parent="Terrain" unique_id=681032301 instance=ExtResource("2_3yaf7")]
+collision_mask = 0
+script = ExtResource("3_ydanf")
+control_points = PackedVector2Array(102, 184, 195, 173, 290, 178, 345, 190, 418, 190, 422, 245, 414, 305, 355, 326, 265, 316, 175, 324, 108, 346, 94, 260)
+seed_offset = 102
+
+[node name="EastCanopySlopeArch" type="StaticBody2D" parent="Terrain" unique_id=2073098040 instance=ExtResource("2_3yaf7")]
+collision_mask = 0
+script = ExtResource("3_ydanf")
+control_points = PackedVector2Array(496, 190, 615, 181, 745, 175, 880, 186, 940, 192, 1005, 180, 1140, 182, 1245, 215, 1365, 272, 1488, 340, 1495, 365, 1410, 355, 1295, 340, 1170, 336, 1020, 336, 950, 378, 920, 404, 890, 378, 820, 336, 675, 332, 540, 344, 506, 285)
+seed_offset = 103
+
+[node name="BurrowBaseFloor" type="StaticBody2D" parent="Terrain" unique_id=242106727 instance=ExtResource("2_3yaf7")]
+collision_mask = 0
+script = ExtResource("3_ydanf")
+control_points = PackedVector2Array(105, 422, 185, 422, 255, 422, 325, 424, 382, 434, 414, 480, 422, 540, 510, 598, 615, 622, 630, 785, 105, 785)
+seed_offset = 104
+
+[node name="CentralThicketBridge" type="StaticBody2D" parent="Terrain" unique_id=1848846792 instance=ExtResource("2_3yaf7")]
+collision_mask = 0
+script = ExtResource("3_ydanf")
+control_points = PackedVector2Array(534, 435, 665, 438, 805, 438, 920, 441, 1055, 444, 1225, 442, 1345, 438, 1362, 465, 1352, 515, 1225, 526, 1060, 528, 1015, 592, 970, 528, 820, 524, 670, 526, 548, 510, 526, 468)
+seed_offset = 105
+
+[node name="EastCavernWall" type="StaticBody2D" parent="Terrain" unique_id=340629186 instance=ExtResource("2_3yaf7")]
+collision_mask = 0
+script = ExtResource("3_ydanf")
+control_points = PackedVector2Array(1438, 436, 1498, 435, 1595, 412, 1605, 315, 1585, 195, 1615, -40, 1760, -40, 1760, 790, 1425, 790, 1425, 550, 1432, 465)
+seed_offset = 106
+
+[node name="SubstrateFloor" type="StaticBody2D" parent="Terrain" unique_id=1090632007 instance=ExtResource("2_3yaf7")]
+collision_mask = 0
+script = ExtResource("3_ydanf")
+control_points = PackedVector2Array(410, 520, 505, 592, 640, 620, 790, 626, 940, 622, 1015, 625, 1145, 624, 1305, 618, 1445, 616, 1465, 785, 390, 785)
+seed_offset = 107
+
+[node name="InaccessibleMicroCrevice0" type="Polygon2D" parent="Terrain" unique_id=1330794401]
+z_index = 2
+color = Color(0.032, 0.055, 0.043, 0.95)
+polygon = PackedVector2Array(695, 668, 820, 660, 885, 672, 815, 682, 705, 680)
+
+[node name="InaccessibleMicroCrevice1" type="Polygon2D" parent="Terrain" unique_id=1241142954]
+z_index = 2
+color = Color(0.032, 0.055, 0.043, 0.95)
+polygon = PackedVector2Array(1060, 674, 1210, 664, 1285, 676, 1195, 688, 1070, 686)
+
+[node name="Gameplay" type="Node2D" parent="." unique_id=373649209]
+z_index = 1
+
+[node name="BurrowShelterZone" type="Area2D" parent="Gameplay" unique_id=359874000 instance=ExtResource("4_q6ewt")]
+position = Vector2(260, 378)
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+script = ExtResource("5_6pd55")
+exposure = 0
+zone_size = Vector2(300, 125)
+
+[node name="CanopyWestExposure" type="Area2D" parent="Gameplay" unique_id=446477651 instance=ExtResource("4_q6ewt")]
+position = Vector2(265, 130)
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+script = ExtResource("5_6pd55")
+exposure = 2
+strata = &"canopy"
+zone_size = Vector2(360, 180)
+
+[node name="CanopyEastExposure" type="Area2D" parent="Gameplay" unique_id=1443855811 instance=ExtResource("4_q6ewt")]
+position = Vector2(1025, 155)
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+script = ExtResource("5_6pd55")
+exposure = 2
+strata = &"canopy"
+zone_size = Vector2(1060, 235)
+
+[node name="ThicketJunctionPartial" type="Area2D" parent="Gameplay" unique_id=799554017 instance=ExtResource("4_q6ewt")]
+position = Vector2(465, 360)
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+script = ExtResource("5_6pd55")
+zone_size = Vector2(160, 220)
+
+[node name="ThicketTunnelPartial" type="Area2D" parent="Gameplay" unique_id=2123267883 instance=ExtResource("4_q6ewt")]
+position = Vector2(845, 395)
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+script = ExtResource("5_6pd55")
+zone_size = Vector2(610, 130)
+
+[node name="AltShelterZone" type="Area2D" parent="Gameplay" unique_id=1010036427 instance=ExtResource("4_q6ewt")]
+position = Vector2(1245, 390)
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+script = ExtResource("5_6pd55")
+exposure = 0
+zone_size = Vector2(220, 120)
+
+[node name="SubstrateShelterZone" type="Area2D" parent="Gameplay" unique_id=1763990372 instance=ExtResource("4_q6ewt")]
+position = Vector2(920, 585)
+collision_layer = 16
+collision_mask = 0
+monitoring = false
+script = ExtResource("5_6pd55")
+exposure = 0
+strata = &"substrate"
+zone_size = Vector2(1060, 140)
+
+[node name="BurrowSporeWest" type="Node2D" parent="Gameplay" unique_id=356134476 instance=ExtResource("6_a8dc0")]
+position = Vector2(150, 420)
+script = ExtResource("7_iep7e")
+is_amber = true
+base_energy = 0.78
+
+[node name="BurrowSporeMid" type="Node2D" parent="Gameplay" unique_id=1265214892 instance=ExtResource("6_a8dc0")]
+position = Vector2(222, 420)
+script = ExtResource("7_iep7e")
+is_amber = true
+base_energy = 0.72
+
+[node name="BurrowSporeCeiling" type="Node2D" parent="Gameplay" unique_id=1425505322 instance=ExtResource("6_a8dc0")]
+position = Vector2(288, 326)
+script = ExtResource("7_iep7e")
+is_amber = true
+base_energy = 0.6
+
+[node name="ThicketSpore1" type="Node2D" parent="Gameplay" unique_id=2005351432 instance=ExtResource("6_a8dc0")]
+position = Vector2(610, 434)
+script = ExtResource("7_iep7e")
+base_energy = 0.56
+
+[node name="ThicketSpore2" type="Node2D" parent="Gameplay" unique_id=1631242292 instance=ExtResource("6_a8dc0")]
+position = Vector2(785, 436)
+script = ExtResource("7_iep7e")
+base_energy = 0.52
+
+[node name="ThicketSpore3" type="Node2D" parent="Gameplay" unique_id=1305976825 instance=ExtResource("6_a8dc0")]
+position = Vector2(1130, 440)
+script = ExtResource("7_iep7e")
+is_amber = true
+
+[node name="SubSpore1" type="Node2D" parent="Gameplay" unique_id=1425590547 instance=ExtResource("6_a8dc0")]
+position = Vector2(560, 608)
+script = ExtResource("7_iep7e")
+base_energy = 0.62
+
+[node name="SubSpore2" type="Node2D" parent="Gameplay" unique_id=308695717 instance=ExtResource("6_a8dc0")]
+position = Vector2(815, 622)
+script = ExtResource("7_iep7e")
+base_energy = 0.65
+
+[node name="SubSpore3" type="Node2D" parent="Gameplay" unique_id=749684501 instance=ExtResource("6_a8dc0")]
+position = Vector2(1210, 620)
+script = ExtResource("7_iep7e")
+base_energy = 0.62
+
+[node name="StartShelter" type="Area2D" parent="Gameplay" unique_id=157275067 instance=ExtResource("8_bn3dc")]
+position = Vector2(185, 420)
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("9_dv302")
+is_starting_shelter = true
+shelter_label = "Norka w Korzeniach"
+
+[node name="AltShelter" type="Area2D" parent="Gameplay" unique_id=265101202 instance=ExtResource("8_bn3dc")]
+position = Vector2(1240, 440)
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("9_dv302")
+shelter_label = "Wschodnia Wneka"
+
+[node name="GrowSpot" type="Area2D" parent="Gameplay" unique_id=1791060469 instance=ExtResource("10_7aise")]
+position = Vector2(258, 420)
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("11_r7n0g")
+
+[node name="GrowSpot2" type="Area2D" parent="Gameplay" unique_id=555289091 instance=ExtResource("10_7aise")]
+position = Vector2(304, 421)
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("11_r7n0g")
+
+[node name="ShortcutBarrier" type="StaticBody2D" parent="Gameplay" unique_id=947248180 instance=ExtResource("12_r6hk8")]
+position = Vector2(920, 441)
+collision_mask = 0
+script = ExtResource("13_12lcm")
+
+[node name="DeepBarrier" type="StaticBody2D" parent="Gameplay" unique_id=849044747 instance=ExtResource("12_r6hk8")]
+position = Vector2(1015, 625)
+collision_mask = 0
+script = ExtResource("13_12lcm")
+
+[node name="Pollen1" type="Area2D" parent="Gameplay" unique_id=1355124649 instance=ExtResource("14_hbsmw")]
+position = Vector2(252, 174)
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("15_qs36r")
+resource_type = 1
+
+[node name="Pollen2" type="Area2D" parent="Gameplay" unique_id=1397438678 instance=ExtResource("14_hbsmw")]
+position = Vector2(745, 173)
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("15_qs36r")
+resource_type = 1
+
+[node name="Pollen3" type="Area2D" parent="Gameplay" unique_id=1974981491 instance=ExtResource("14_hbsmw")]
+position = Vector2(1140, 180)
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("15_qs36r")
+resource_type = 1
+
+[node name="Algae1" type="Area2D" parent="Gameplay" unique_id=714308555 instance=ExtResource("14_hbsmw")]
+position = Vector2(640, 618)
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("15_qs36r")
+
+[node name="Algae2" type="Area2D" parent="Gameplay" unique_id=1865046958 instance=ExtResource("14_hbsmw")]
+position = Vector2(860, 622)
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("15_qs36r")
+
+[node name="Algae3" type="Area2D" parent="Gameplay" unique_id=1535751414 instance=ExtResource("14_hbsmw")]
+position = Vector2(1145, 622)
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("15_qs36r")
+
+[node name="WindDropEast" type="Marker2D" parent="Gameplay" unique_id=623205846 groups=["wind_drop_points"] instance=ExtResource("16_q6xg0")]
+position = Vector2(1532, 378)
+script = ExtResource("17_djxfm")
+
+[node name="Player" type="CharacterBody2D" parent="Gameplay" unique_id=537903061 instance=ExtResource("18_hu1oj")]
+position = Vector2(215, 418)
+collision_layer = 2
+floor_constant_speed = true
+floor_max_angle = 1.0821
+floor_snap_length = 8.0
+script = ExtResource("19_xo4p3")
+
+[node name="WaterLayer" type="Node2D" parent="." unique_id=1697382197]
+z_index = 6
+
+[node name="WaterPoolJunction" type="Area2D" parent="WaterLayer" unique_id=1623445792 instance=ExtResource("20_d0f37")]
+z_index = 6
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+script = ExtResource("21_dd0bs")
+control_points = PackedVector2Array(362, 424, 430, 414, 546, 424, 562, 476, 536, 535, 460, 565, 390, 520, 362, 466)
+seed_offset = 201
+
+[node name="WaterChimneyWest" type="Area2D" parent="WaterLayer" unique_id=1897967572 instance=ExtResource("20_d0f37")]
+z_index = 6
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+script = ExtResource("21_dd0bs")
+control_points = PackedVector2Array(408, 182, 455, 176, 506, 182, 512, 295, 502, 430, 455, 438, 412, 430, 404, 295)
+seed_offset = 202
+
+[node name="CanopyDewWest" type="Area2D" parent="WaterLayer" unique_id=698706611 instance=ExtResource("20_d0f37")]
+z_index = 6
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+script = ExtResource("21_dd0bs")
+control_points = PackedVector2Array(315, 176, 345, 170, 376, 176, 380, 196, 345, 204, 310, 195)
+seed_offset = 203
+
+[node name="CanopyDewEast" type="Area2D" parent="WaterLayer" unique_id=1580464491 instance=ExtResource("20_d0f37")]
+z_index = 6
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+script = ExtResource("21_dd0bs")
+control_points = PackedVector2Array(905, 178, 942, 172, 978, 179, 976, 200, 940, 207, 906, 199)
+seed_offset = 204
+
+[node name="WaterPocketEast" type="Area2D" parent="WaterLayer" unique_id=952520126 instance=ExtResource("20_d0f37")]
+z_index = 6
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+script = ExtResource("21_dd0bs")
+control_points = PackedVector2Array(1476, 336, 1545, 330, 1598, 355, 1598, 432, 1532, 452, 1476, 444, 1480, 386)
+seed_offset = 205
+
+[node name="WaterChimneyDeep" type="Area2D" parent="WaterLayer" unique_id=1295382856 instance=ExtResource("20_d0f37")]
+z_index = 6
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+script = ExtResource("21_dd0bs")
+control_points = PackedVector2Array(1346, 430, 1395, 424, 1442, 432, 1444, 535, 1438, 624, 1392, 632, 1344, 622, 1340, 530)
+seed_offset = 206
+
+[node name="ThicketDustParticles" type="GPUParticles2D" parent="." unique_id=120768919]
+position = Vector2(840, 440)
+amount = 65
+lifetime = 8.0
+preprocess = 4.0
+process_material = SubResource("ParticleProcessMaterial_p5u8w")
+
+[node name="CanopyPollenParticles" type="GPUParticles2D" parent="." unique_id=1546941796]
+position = Vector2(840, 115)
+amount = 45
+lifetime = 6.0
+preprocess = 3.0
+process_material = SubResource("ParticleProcessMaterial_qrswu")
+
+[node name="ForeParallax" type="Parallax2D" parent="." unique_id=274514860]
+z_index = 20
+scroll_scale = Vector2(1.2, 1.15)
+
+[node name="ForeCornerLeftBottom" type="Polygon2D" parent="ForeParallax" unique_id=128930258]
+color = Color(0.039, 0.075, 0.055, 0.88)
+polygon = PackedVector2Array(-40, 560, 35, 590, 85, 675, 140, 820, -60, 820)
+
+[node name="ForeLeafArchWest" type="Polygon2D" parent="ForeParallax" unique_id=219490633]
+color = Color(0.067, 0.125, 0.086, 0.82)
+polygon = PackedVector2Array(180, -35, 245, -35, 228, 36, 195, 64, 170, 22)
+
+[node name="ForeLeafArchMid" type="Polygon2D" parent="ForeParallax" unique_id=1376845460]
+color = Color(0.067, 0.125, 0.086, 0.82)
+polygon = PackedVector2Array(775, -35, 850, -35, 835, 42, 790, 58, 760, 18)
+
+[node name="ForeCornerRightBottom" type="Polygon2D" parent="ForeParallax" unique_id=642911280]
+color = Color(0.039, 0.075, 0.055, 0.88)
+polygon = PackedVector2Array(1580, 620, 1690, 540, 1760, 820, 1510, 820)
+
+[node name="ForeHangingStemEast" type="Polygon2D" parent="ForeParallax" unique_id=1499703691]
+color = Color(0.039, 0.075, 0.055, 0.88)
+polygon = PackedVector2Array(1380, -35, 1435, -35, 1420, 48, 1385, 72, 1368, 25)
+
+[node name="AtmosphereLayer" type="CanvasLayer" parent="." unique_id=308503183]
+layer = 40
+
+[node name="AmbientVignette" type="ColorRect" parent="AtmosphereLayer" unique_id=1200237157]
+material = SubResource("ShaderMaterial_fex5h")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="HUD" type="CanvasLayer" parent="." unique_id=1502154508 instance=ExtResource("23_lae5e")]
+layer = 50
+script = ExtResource("24_jgpki")
+
+[node name="TimelapseOverlay" type="CanvasLayer" parent="." unique_id=241837115 instance=ExtResource("25_s6y77")]
+layer = 60
+visible = false
+script = ExtResource("26_ocoy2")
+
+[node name="SenseArrow" type="Sprite2D" parent="." unique_id=742810236]
+visible = false
+z_index = 25
+texture = ExtResource("27_3ffr3")
+
+[node name="AmbiencePlayer" type="AudioStreamPlayer" parent="." unique_id=541069244]
+volume_db = -14.0
+
+[node name="WindPlayer" type="AudioStreamPlayer" parent="." unique_id=1308277608]
+volume_db = -48.0

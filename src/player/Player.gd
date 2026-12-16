@@ -1,19 +1,11 @@
 class_name Player
 extends CharacterBody2D
 
-const SPRITE_FRAME_SIZE := Vector2i(32, 32)
+const SPRITE_FRAME_SIZE := Vector2i(32, 24)
 const ANIM_CONFIGS := {
-	&"idle_down": {"path": "res://assets/sprites/player/idle_down.png", "fps": 5.0, "loop": true},
-	&"idle_up": {"path": "res://assets/sprites/player/idle_up.png", "fps": 5.0, "loop": true},
 	&"idle_side": {"path": "res://assets/sprites/player/idle_side.png", "fps": 5.0, "loop": true},
-	&"crawl_down": {"path": "res://assets/sprites/player/crawl_down.png", "fps": 8.0, "loop": true},
-	&"crawl_up": {"path": "res://assets/sprites/player/crawl_up.png", "fps": 8.0, "loop": true},
 	&"crawl_side": {"path": "res://assets/sprites/player/crawl_side.png", "fps": 8.0, "loop": true},
-	&"swim_down": {"path": "res://assets/sprites/player/swim_down.png", "fps": 6.0, "loop": true},
-	&"swim_up": {"path": "res://assets/sprites/player/swim_up.png", "fps": 6.0, "loop": true},
 	&"swim_side": {"path": "res://assets/sprites/player/swim_side.png", "fps": 6.0, "loop": true},
-	&"pierce_down": {"path": "res://assets/sprites/player/pierce_down.png", "fps": 12.0, "loop": false},
-	&"pierce_up": {"path": "res://assets/sprites/player/pierce_up.png", "fps": 12.0, "loop": false},
 	&"pierce_side": {"path": "res://assets/sprites/player/pierce_side.png", "fps": 12.0, "loop": false},
 	&"curl_in": {"path": "res://assets/sprites/player/curl_in.png", "fps": 4.0, "loop": false},
 	&"tun_idle": {"path": "res://assets/sprites/player/tun_idle.png", "fps": 2.0, "loop": true},
@@ -21,14 +13,16 @@ const ANIM_CONFIGS := {
 }
 
 @export_group("Movement")
-@export var crawl_speed: float = 64.0
-@export var crawl_accel: float = 480.0
-@export var crawl_friction: float = 520.0
-@export var swim_speed: float = 68.0
-@export var swim_accel: float = 220.0
-@export var swim_drag: float = 95.0
+@export var crawl_speed: float = 68.0
+@export var crawl_accel: float = 520.0
+@export var crawl_friction: float = 540.0
+@export var swim_speed: float = 78.0
+@export var swim_accel: float = 260.0
+@export var swim_drag: float = 105.0
 @export var surface_tension_delay: float = 0.22
 @export var surface_tension_speed_mult: float = 0.30
+@export var gravity: float = 420.0
+@export var max_fall_speed: float = 240.0
 
 @export_group("Tun & Curling")
 @export var curl_duration: float = 1.5
@@ -41,17 +35,18 @@ const ANIM_CONFIGS := {
 @export var dehydrated_speed_multiplier: float = 0.65
 
 var hydration: float = 100.0
-var facing_vec: Vector2 = Vector2.DOWN
-var facing_cardinal: StringName = &"down"
+var facing_vec: Vector2 = Vector2.RIGHT
+var facing_cardinal: StringName = &"side"
 var spawn_position: Vector2 = Vector2.ZERO
 var current_water_zones: Array[Area2D] = []
 var current_exposure_zones: Array[Area2D] = []
 var current_interactables: Array[Area2D] = []
 var surface_tension_timer: float = 0.0
 
-@onready var shadow_sprite: Sprite2D = $ShadowSprite
-@onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
-@onready var gut_tint_sprite: Sprite2D = $GutTintSprite
+@onready var visual_root: Node2D = $VisualRoot
+@onready var shadow_sprite: Sprite2D = $VisualRoot/ShadowSprite
+@onready var sprite: AnimatedSprite2D = $VisualRoot/AnimatedSprite2D
+@onready var gut_tint_sprite: Sprite2D = $VisualRoot/GutTintSprite
 @onready var collision_shape: CollisionShape2D = $CollisionShape2D
 @onready var water_detector: Area2D = $WaterDetector
 @onready var exposure_detector: Area2D = $ExposureDetector
@@ -68,7 +63,13 @@ var surface_tension_timer: float = 0.0
 
 
 func _ready() -> void:
-	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	motion_mode = CharacterBody2D.MOTION_MODE_GROUNDED
+	floor_max_angle = deg_to_rad(62.0)
+	floor_snap_length = 8.0
+	floor_constant_speed = true
+	floor_stop_on_slope = true
+	gravity = float(ProjectSettings.get_setting("physics/2d/default_gravity", 420.0))
+
 	spawn_position = global_position
 	if GameState.active_shelter_pos == Vector2.ZERO:
 		GameState.set_active_shelter(spawn_position)
@@ -106,13 +107,24 @@ func _physics_process(delta: float) -> void:
 	state_machine.process_physics(delta)
 
 
+func apply_gravity(delta: float) -> void:
+	velocity.y = minf(max_fall_speed, velocity.y + gravity * delta)
+
+
+func update_slope_tilt(delta: float, target_angle: float, weight: float = 12.0) -> void:
+	if visual_root == null:
+		return
+	var clamped := clampf(target_angle, deg_to_rad(-55.0), deg_to_rad(55.0))
+	visual_root.rotation = lerp_angle(visual_root.rotation, clamped, clampf(weight * delta, 0.0, 1.0))
+
+
 func is_in_water() -> bool:
 	return not current_water_zones.is_empty()
 
 
 func get_current_exposure() -> int:
 	if current_exposure_zones.is_empty():
-		return 1 # PARTIAL default
+		return 1
 	var has_sheltered := false
 	var highest := 0
 	for zone in current_exposure_zones:
@@ -147,18 +159,15 @@ func get_speed_multiplier() -> float:
 
 
 func set_facing_vector(dir: Vector2) -> void:
-	if dir.length_squared() < 0.01:
+	if dir.length_squared() < 0.002:
 		return
 	facing_vec = dir.normalized()
-	if absf(facing_vec.x) >= absf(facing_vec.y):
-		facing_cardinal = &"side"
-		sprite.flip_h = facing_vec.x < 0.0
-	elif facing_vec.y < 0.0:
-		facing_cardinal = &"up"
-		sprite.flip_h = false
-	else:
-		facing_cardinal = &"down"
-		sprite.flip_h = false
+	facing_cardinal = &"side"
+	if absf(facing_vec.x) > 0.05:
+		var flip := facing_vec.x < 0.0
+		sprite.flip_h = flip
+		if gut_tint_sprite != null:
+			gut_tint_sprite.flip_h = flip
 	interaction_pivot.rotation = facing_vec.angle()
 
 
@@ -212,6 +221,8 @@ func reset_to_shelter() -> void:
 	global_position = target
 	velocity = Vector2.ZERO
 	surface_tension_timer = 0.0
+	if visual_root != null:
+		visual_root.rotation = 0.0
 	hydration = maxf(hydration, max_hydration * 0.65)
 	EventBus.hydration_changed.emit(hydration, max_hydration)
 	EventBus.curl_progress_changed.emit(0.0)
@@ -222,6 +233,8 @@ func reset_to_spawn() -> void:
 	global_position = spawn_position
 	velocity = Vector2.ZERO
 	surface_tension_timer = 0.0
+	if visual_root != null:
+		visual_root.rotation = 0.0
 	hydration = max_hydration
 	EventBus.hydration_changed.emit(hydration, max_hydration)
 	EventBus.curl_progress_changed.emit(0.0)

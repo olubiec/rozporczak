@@ -42,10 +42,10 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="VialPanel" type="NinePatchRect" parent="."]
-offset_left = 6.0
-offset_top = 6.0
-offset_right = 42.0
-offset_bottom = 70.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = 34.0
+offset_bottom = 60.0
 texture = ExtResource("3_panel")
 patch_margin_left = 6
 patch_margin_top = 6
@@ -54,36 +54,36 @@ patch_margin_bottom = 8
 
 [node name="VialFill" type="TextureRect" parent="VialPanel"]
 layout_mode = 0
-offset_left = 11.0
-offset_top = 12.0
-offset_right = 23.0
-offset_bottom = 44.0
+offset_left = 9.0
+offset_top = 10.0
+offset_right = 19.0
+offset_bottom = 38.0
 texture = ExtResource("4_vfill")
 expand_mode = 1
 stretch_mode = 0
 
 [node name="VialMeniscus" type="TextureRect" parent="VialPanel"]
 layout_mode = 0
-offset_left = 11.0
-offset_top = 12.0
-offset_right = 23.0
-offset_bottom = 15.0
+offset_left = 9.0
+offset_top = 10.0
+offset_right = 19.0
+offset_bottom = 13.0
 texture = ExtResource("5_vmen")
 
 [node name="VialFrame" type="TextureRect" parent="VialPanel"]
 layout_mode = 0
-offset_left = 7.0
-offset_top = 6.0
-offset_right = 27.0
-offset_bottom = 50.0
+offset_left = 5.0
+offset_top = 5.0
+offset_right = 23.0
+offset_bottom = 43.0
 texture = ExtResource("6_vframe")
 
 [node name="VialLabel" type="Label" parent="VialPanel"]
 layout_mode = 0
-offset_left = 2.0
-offset_top = 49.0
-offset_right = 33.0
-offset_bottom = 59.0
+offset_left = 1.0
+offset_top = 42.0
+offset_right = 28.0
+offset_bottom = 52.0
 theme_override_colors/font_color = Color(0.922, 0.863, 0.725, 1)
 theme_override_colors/font_shadow_color = Color(0.141, 0.086, 0.055, 1)
 theme_override_constants/shadow_offset_x = 1
@@ -94,10 +94,10 @@ text = "100%"
 horizontal_alignment = 1
 
 [node name="WeatherPanel" type="NinePatchRect" parent="."]
-offset_left = 382.0
-offset_top = 6.0
-offset_right = 474.0
-offset_bottom = 36.0
+offset_left = 388.0
+offset_top = 4.0
+offset_right = 476.0
+offset_bottom = 30.0
 texture = ExtResource("3_panel")
 patch_margin_left = 6
 patch_margin_top = 6
@@ -106,26 +106,28 @@ patch_margin_bottom = 8
 
 [node name="Medallion" type="TextureRect" parent="WeatherPanel"]
 layout_mode = 0
-offset_left = 5.0
-offset_top = 4.0
-offset_right = 27.0
-offset_bottom = 26.0
+offset_left = 4.0
+offset_top = 3.0
+offset_right = 24.0
+offset_bottom = 23.0
 texture = ExtResource("7_med")
+expand_mode = 1
 
 [node name="WeatherIcon" type="TextureRect" parent="WeatherPanel"]
 layout_mode = 0
-offset_left = 8.0
-offset_top = 7.0
-offset_right = 24.0
-offset_bottom = 23.0
+offset_left = 7.0
+offset_top = 6.0
+offset_right = 21.0
+offset_bottom = 20.0
 texture = ExtResource("8_whumid")
+expand_mode = 1
 
 [node name="WeatherLabel" type="Label" parent="WeatherPanel"]
 layout_mode = 0
-offset_left = 29.0
-offset_top = 10.0
-offset_right = 86.0
-offset_bottom = 20.0
+offset_left = 25.0
+offset_top = 8.0
+offset_right = 80.0
+offset_bottom = 18.0
 theme_override_colors/font_color = Color(0.922, 0.863, 0.725, 1)
 theme_override_colors/font_shadow_color = Color(0.141, 0.086, 0.055, 1)
 theme_override_constants/shadow_offset_x = 1
@@ -135,10 +137,10 @@ theme_override_font_sizes/font_size = 8
 text = "WILGOTNO"
 
 [node name="InventoryPanel" type="NinePatchRect" parent="."]
-offset_left = 6.0
-offset_top = 240.0
-offset_right = 74.0
-offset_bottom = 264.0
+offset_left = 4.0
+offset_top = 244.0
+offset_right = 64.0
+offset_bottom = 266.0
 texture = ExtResource("3_panel")
 patch_margin_left = 6
 patch_margin_top = 6
@@ -147,18 +149,18 @@ patch_margin_bottom = 8
 
 [node name="AlgaeIcon" type="TextureRect" parent="InventoryPanel"]
 layout_mode = 0
-offset_left = 6.0
-offset_top = 7.0
-offset_right = 16.0
-offset_bottom = 17.0
+offset_left = 5.0
+offset_top = 6.0
+offset_right = 15.0
+offset_bottom = 16.0
 texture = ExtResource("9_algae")
 
 [node name="AlgaeCount" type="Label" parent="InventoryPanel"]
 layout_mode = 0
-offset_left = 18.0
-offset_top = 8.0
-offset_right = 34.0
-offset_bottom = 18.0
+offset_left = 16.0
+offset_top = 7.0
+offset_right = 30.0
+offset_bottom = 17.0
 theme_override_colors/font_color = Color(0.922, 0.863, 0.725, 1)
 theme_override_colors/font_shadow_color = Color(0.141, 0.086, 0.055, 1)
 theme_override_constants/shadow_offset_x = 1
@@ -169,18 +171,18 @@ text = "0"
 
 [node name="PollenIcon" type="TextureRect" parent="InventoryPanel"]
 layout_mode = 0
-offset_left = 36.0
-offset_top = 7.0
-offset_right = 46.0
-offset_bottom = 17.0
+offset_left = 31.0
+offset_top = 6.0
+offset_right = 41.0
+offset_bottom = 16.0
 texture = ExtResource("10_pollen")
 
 [node name="PollenCount" type="Label" parent="InventoryPanel"]
 layout_mode = 0
-offset_left = 48.0
-offset_top = 8.0
-offset_right = 64.0
-offset_bottom = 18.0
+offset_left = 42.0
+offset_top = 7.0
+offset_right = 56.0
+offset_bottom = 17.0
 theme_override_colors/font_color = Color(0.922, 0.863, 0.725, 1)
 theme_override_colors/font_shadow_color = Color(0.141, 0.086, 0.055, 1)
 theme_override_constants/shadow_offset_x = 1

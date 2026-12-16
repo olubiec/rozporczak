@@ -22,9 +22,13 @@ func handle_input(event: InputEvent) -> void:
 
 
 func physics_update(delta: float) -> void:
-	player.velocity = Vector2.ZERO
+	player.velocity.x = move_toward(player.velocity.x, 0.0, player.crawl_friction * delta)
+	if not player.is_in_water():
+		player.apply_gravity(delta)
+	player.move_and_slide()
+	player.update_slope_tilt(delta, 0.0, 10.0)
 	player.play_anim(&"tun_idle")
-	player.update_hydration(delta, true) # Paused drying in Tun
+	player.update_hydration(delta, true)
 
 	if WeatherManager.current_phase == WeatherManager.WeatherPhase.DROUGHT and not _triggered:
 		_drought_wait += delta

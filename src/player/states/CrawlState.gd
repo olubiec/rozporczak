@@ -6,6 +6,7 @@ var _step_timer: float = 0.0
 
 func enter(_msg: Dictionary = {}) -> void:
 	_step_timer = 0.0
+	player.motion_mode = CharacterBody2D.MOTION_MODE_GROUNDED
 	player.play_directional_anim(&"idle")
 
 
@@ -24,12 +25,12 @@ func physics_update(delta: float) -> void:
 		state_machine.transition_to(&"Swim")
 		return
 
-	var input_vec := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
+	var axis_x := Input.get_axis(&"move_left", &"move_right")
 	var max_spd := player.crawl_speed * player.get_speed_multiplier()
 
-	if input_vec.length_squared() > 0.01:
-		player.set_facing_vector(input_vec)
-		player.velocity = player.velocity.move_toward(input_vec * max_spd, player.crawl_accel * delta)
+	if absf(axis_x) > 0.05:
+		player.set_facing_vector(Vector2(axis_x, 0.0))
+		player.velocity.x = move_toward(player.velocity.x, axis_x * max_spd, player.crawl_accel * delta)
 		player.play_directional_anim(&"crawl")
 		_step_timer -= delta
 		if _step_timer <= 0.0:
@@ -37,10 +38,22 @@ func physics_update(delta: float) -> void:
 			if player.crawl_sfx.stream != null:
 				player.crawl_sfx.play()
 	else:
-		player.velocity = player.velocity.move_toward(Vector2.ZERO, player.crawl_friction * delta)
+		player.velocity.x = move_toward(player.velocity.x, 0.0, player.crawl_friction * delta)
 		player.play_directional_anim(&"idle")
 
+	player.apply_gravity(delta)
 	player.move_and_slide()
+
+	if player.is_on_floor():
+		var slope_angle := player.get_floor_normal().angle() + PI * 0.5
+		player.update_slope_tilt(delta, slope_angle, 12.0)
+		if player.shadow_sprite != null:
+			player.shadow_sprite.visible = true
+	else:
+		player.update_slope_tilt(delta, 0.0, 8.0)
+		if player.shadow_sprite != null:
+			player.shadow_sprite.visible = false
+
 	player.update_hydration(delta, false)
 
 	if player.hydration <= 0.0:

@@ -13,7 +13,11 @@ func enter(_msg: Dictionary = {}) -> void:
 
 
 func physics_update(delta: float) -> void:
-	player.velocity = Vector2.ZERO
+	player.velocity.x = 0.0
+	if not player.is_in_water():
+		player.apply_gravity(delta)
+	player.move_and_slide()
+	player.update_slope_tilt(delta, 0.0, 10.0)
 	_recover_timer -= delta
 	if _recover_timer <= 0.0:
 		player.reset_to_shelter()

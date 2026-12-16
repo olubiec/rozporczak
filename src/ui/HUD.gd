@@ -1,7 +1,7 @@
 extends CanvasLayer
 
-const VIAL_TOP_Y := 12.0
-const VIAL_MAX_H := 32.0
+const VIAL_TOP_Y := 10.0
+const VIAL_MAX_H := 28.0
 
 var _hydration_ratio: float = 1.0
 var _vial_base_pos: Vector2 = Vector2.ZERO
@@ -87,10 +87,10 @@ func _on_weather_phase_changed(phase: int) -> void:
 	weather_label.text = label_txt
 	# Keep WeatherPanel snugly fitted to text width (no wasted blank box)
 	var text_w := float(label_txt.length()) * 6.0
-	var panel_w := clampf(38.0 + text_w, 72.0, 110.0)
+	var panel_w := clampf(33.0 + text_w, 66.0, 102.0)
 	weather_panel.size.x = panel_w
-	weather_panel.position.x = 474.0 - panel_w
-	weather_label.size.x = text_w + 8.0
+	weather_panel.position.x = 476.0 - panel_w
+	weather_label.size.x = text_w + 6.0
 
 
 func _on_inventory_updated(items: Dictionary) -> void:
