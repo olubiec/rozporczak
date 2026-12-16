@@ -1,58 +1,47 @@
 class_name CrawlState
 extends PlayerState
 
-var _wobble_time: float = 0.0
+var _step_timer: float = 0.0
 
 
 func enter(_msg: Dictionary = {}) -> void:
-	_wobble_time = 0.0
-	player.set_tun_collision(false)
-	player.sprite.rotation = 0.0
-	player.sprite.scale = Vector2.ONE
+	_step_timer = 0.0
+	player.play_directional_anim(&"idle")
 
 
-func exit() -> void:
-	player.sprite.scale = Vector2.ONE
+func handle_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"curl"):
+		state_machine.transition_to(&"Curling")
+	elif event.is_action_pressed(&"pierce"):
+		state_machine.transition_to(&"Pierce")
+	elif event.is_action_pressed(&"interact"):
+		if not player.try_interact():
+			state_machine.transition_to(&"Pierce")
 
 
 func physics_update(delta: float) -> void:
-	player.update_hydration(delta, false)
-
-	if player.hydration <= 0.0:
-		state_machine.transition_to(&"Dehydrated")
-		return
-
 	if player.is_in_water():
 		state_machine.transition_to(&"Swim")
 		return
 
-	if Input.is_action_pressed(&"curl"):
-		state_machine.transition_to(&"Curling")
-		return
+	var input_vec := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
+	var max_spd := player.crawl_speed * player.get_speed_multiplier()
 
-	var vert_input := Input.get_axis(&"move_up", &"move_down")
-	if player.can_climb() and absf(vert_input) > 0.1:
-		state_machine.transition_to(&"Climb")
-		return
-
-	var dir_x := Input.get_axis(&"move_left", &"move_right")
-	var max_speed := player.crawl_speed * player.get_speed_multiplier()
-
-	if absf(dir_x) > 0.05:
-		player.set_facing(dir_x)
-		player.velocity.x = move_toward(player.velocity.x, dir_x * max_speed, player.crawl_accel * delta)
-		player.play_anim(&"crawl")
-		_wobble_time += delta * 9.0
-		var stretch := sin(_wobble_time) * 0.025
-		player.sprite.scale = Vector2(1.0 + stretch, 1.0 - stretch)
+	if input_vec.length_squared() > 0.01:
+		player.set_facing_vector(input_vec)
+		player.velocity = player.velocity.move_toward(input_vec * max_spd, player.crawl_accel * delta)
+		player.play_directional_anim(&"crawl")
+		_step_timer -= delta
+		if _step_timer <= 0.0:
+			_step_timer = 0.24
+			if player.crawl_sfx.stream != null:
+				player.crawl_sfx.play()
 	else:
-		player.velocity.x = move_toward(player.velocity.x, 0.0, player.crawl_friction * delta)
-		player.play_anim(&"idle")
-		player.sprite.scale = player.sprite.scale.lerp(Vector2.ONE, minf(1.0, delta * 12.0))
-
-	if not player.is_on_floor():
-		player.velocity.y += player.gravity * delta
-	else:
-		player.velocity.y = 0.0
+		player.velocity = player.velocity.move_toward(Vector2.ZERO, player.crawl_friction * delta)
+		player.play_directional_anim(&"idle")
 
 	player.move_and_slide()
+	player.update_hydration(delta, false)
+
+	if player.hydration <= 0.0:
+		state_machine.transition_to(&"Dehydrated")

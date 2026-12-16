@@ -13,6 +13,8 @@ enum ExposureLevel {
 		exposure = value
 		queue_redraw()
 
+@export var strata: StringName = &"thicket"
+
 @export var zone_size: Vector2 = Vector2(160, 96):
 	set(value):
 		zone_size = value

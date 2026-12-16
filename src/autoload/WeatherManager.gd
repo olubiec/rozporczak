@@ -6,13 +6,44 @@ enum WeatherPhase {
 	DROUGHT = 2,
 }
 
+const PHASE_DURATIONS := {
+	WeatherPhase.HUMID: 45.0,
+	WeatherPhase.DRYING_WARNING: 20.0,
+	WeatherPhase.DROUGHT: 25.0,
+}
+
 var current_phase: WeatherPhase = WeatherPhase.HUMID
+var phase_timer: float = 0.0
+var auto_cycle: bool = true
+var is_timelapse_active: bool = false
+
+var _timelapse_remaining: float = 0.0
+var _timelapse_exposure: int = 0
+var _force_blow_away: int = -1 # -1 random, 0 false, 1 true
+
+
+func _process(delta: float) -> void:
+	if is_timelapse_active:
+		_timelapse_remaining -= delta
+		if _timelapse_remaining <= 0.0:
+			_finish_timelapse()
+		return
+
+	if not auto_cycle:
+		return
+
+	phase_timer += delta
+	var limit: float = float(PHASE_DURATIONS.get(current_phase, 45.0))
+	if phase_timer >= limit:
+		phase_timer = 0.0
+		cycle_phase()
 
 
 func set_phase(phase: WeatherPhase) -> void:
 	if current_phase == phase:
 		return
 	current_phase = phase
+	phase_timer = 0.0
 	EventBus.weather_phase_changed.emit(int(current_phase))
 
 
@@ -35,9 +66,65 @@ func get_drying_multiplier() -> float:
 func get_phase_label() -> String:
 	match current_phase:
 		WeatherPhase.HUMID:
-			return "HUMID"
+			return "WILGOTNO"
 		WeatherPhase.DRYING_WARNING:
-			return "DRYING"
+			return "WYSYCHANIE"
 		WeatherPhase.DROUGHT:
-			return "DROUGHT"
-	return "HUMID"
+			return "SUSZA"
+	return "WILGOTNO"
+
+
+func start_timelapse(exposure_level: int, duration_sec: float = 3.5, force_blow_away: int = -1) -> void:
+	if is_timelapse_active:
+		return
+	is_timelapse_active = true
+	_timelapse_exposure = exposure_level
+	_timelapse_remaining = maxf(0.05, duration_sec)
+	_force_blow_away = force_blow_away
+	EventBus.timelapse_requested.emit(exposure_level)
+
+
+func get_blow_away_chance(exposure_level: int) -> float:
+	match exposure_level:
+		0:
+			return 0.0
+		1:
+			return 0.35
+		_:
+			return 0.85
+
+
+func _finish_timelapse() -> void:
+	is_timelapse_active = false
+	var was_blown_away := false
+	if _force_blow_away == 1:
+		was_blown_away = true
+	elif _force_blow_away == 0:
+		was_blown_away = false
+	else:
+		was_blown_away = randf() < get_blow_away_chance(_timelapse_exposure)
+
+	var drop_pos := Vector2.ZERO
+	if was_blown_away:
+		drop_pos = _pick_farthest_drop_point()
+
+	phase_timer = 0.0
+	set_phase(WeatherPhase.HUMID)
+	EventBus.grow_cycle_completed.emit()
+	EventBus.timelapse_finished.emit(was_blown_away, drop_pos)
+
+
+func _pick_farthest_drop_point() -> Vector2:
+	var points := get_tree().get_nodes_in_group("wind_drop_points")
+	if points.is_empty():
+		return GameState.active_shelter_pos
+	var best_pos: Vector2 = (points[0] as Node2D).global_position
+	var best_dist: float = -1.0
+	for p in points:
+		if p is Node2D:
+			var pos: Vector2 = (p as Node2D).global_position
+			var d := pos.distance_squared_to(GameState.active_shelter_pos)
+			if d > best_dist:
+				best_dist = d
+				best_pos = pos
+	return best_pos

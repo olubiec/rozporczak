@@ -1,0 +1,52 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/ui/TimelapseOverlay.gd" id="1_tl"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/wood_panel_9patch.png" id="2_panel"]
+
+[node name="TimelapseOverlay" type="CanvasLayer"]
+layer = 60
+visible = false
+script = ExtResource("1_tl")
+
+[node name="Veil" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.18, 0.14, 0.09, 0.38)
+
+[node name="Banner" type="NinePatchRect" parent="."]
+offset_left = 88.0
+offset_top = 84.0
+offset_right = 392.0
+offset_bottom = 166.0
+texture = ExtResource("2_panel")
+patch_margin_left = 6
+patch_margin_top = 6
+patch_margin_right = 6
+patch_margin_bottom = 6
+
+[node name="TitleLabel" type="Label" parent="Banner"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 14.0
+offset_right = 292.0
+offset_bottom = 32.0
+theme_override_colors/font_color = Color(0.96, 0.85, 0.56, 1)
+theme_override_font_sizes/font_size = 11
+text = "TIMELAPSE"
+horizontal_alignment = 1
+
+[node name="DescLabel" type="Label" parent="Banner"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 36.0
+offset_right = 290.0
+offset_bottom = 70.0
+theme_override_colors/font_color = Color(0.92, 0.86, 0.72, 1)
+theme_override_font_sizes/font_size = 9
+text = "..."
+horizontal_alignment = 1
+autowrap_mode = 2

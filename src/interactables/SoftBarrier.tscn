@@ -1,0 +1,44 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/interactables/SoftBarrier.gd" id="1_barrier"]
+[ext_resource type="Texture2D" path="res://assets/sprites/props/soft_barrier.png" id="2_tex"]
+
+[sub_resource type="GDScript" id="GDScript_hitarea"]
+script/source = "extends Area2D
+
+func on_pierced(_player: Player) -> void:
+	var p := get_parent()
+	if p != null and p.has_method(\"apply_pierce\"):
+		p.call(\"apply_pierce\")
+"
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_solid"]
+size = Vector2(28, 16)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_hit"]
+size = Vector2(32, 20)
+
+[node name="SoftBarrier" type="StaticBody2D"]
+collision_layer = 1
+collision_mask = 0
+script = ExtResource("1_barrier")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+position = Vector2(0, -8)
+texture = ExtResource("2_tex")
+hframes = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_solid")
+
+[node name="HitArea" type="Area2D" parent="."]
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = SubResource("GDScript_hitarea")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HitArea"]
+shape = SubResource("RectangleShape2D_hit")
+
+[node name="BreakSFX" type="AudioStreamPlayer" parent="."]
+volume_db = -5.0

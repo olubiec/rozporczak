@@ -1,0 +1,29 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/world/GlowSpore.gd" id="1_spore"]
+[ext_resource type="Texture2D" path="res://assets/sprites/props/glow_mushroom_teal.png" id="2_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/vfx/radial_light_grad.tres" id="3_light"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_add"]
+blend_mode = 1
+
+[node name="GlowSpore" type="Node2D"]
+script = ExtResource("1_spore")
+
+[node name="HaloSprite" type="Sprite2D" parent="."]
+material = SubResource("CanvasItemMaterial_add")
+position = Vector2(0, -6)
+scale = Vector2(0.24, 0.24)
+modulate = Color(0.58, 1.1, 0.82, 0.24)
+texture = ExtResource("3_light")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+position = Vector2(0, -7)
+texture = ExtResource("2_tex")
+
+[node name="PointLight2D" type="PointLight2D" parent="."]
+position = Vector2(0, -6)
+color = Color(0.471, 0.878, 0.659, 1)
+energy = 0.55
+texture = ExtResource("3_light")
+texture_scale = 1.05

@@ -1,66 +1,49 @@
 class_name SwimState
 extends PlayerState
 
-var _exit_timer: float = 0.0
+var _exit_timer: float = -1.0
 
 
 func enter(_msg: Dictionary = {}) -> void:
-	_exit_timer = 0.0
-	player.set_tun_collision(false)
-	player.sprite.rotation = 0.0
-	player.sprite.scale = Vector2.ONE
-	player.play_anim(&"swim")
+	_exit_timer = -1.0
+	player.play_directional_anim(&"swim")
+	var splash := load("res://assets/audio/sfx/water_splash.wav")
+	if splash != null:
+		player.splash_sfx.stream = splash
+		player.splash_sfx.play()
 
 
-func exit() -> void:
-	_exit_timer = 0.0
-	player.sprite.rotation = 0.0
-	player.sprite.scale = Vector2.ONE
+func handle_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"curl"):
+		state_machine.transition_to(&"Curling")
+	elif event.is_action_pressed(&"pierce"):
+		state_machine.transition_to(&"Pierce")
+	elif event.is_action_pressed(&"interact"):
+		if not player.try_interact():
+			state_machine.transition_to(&"Pierce")
 
 
 func physics_update(delta: float) -> void:
-	player.update_hydration(delta, false)
-
-	if Input.is_action_pressed(&"curl"):
-		state_machine.transition_to(&"Curling")
-		return
+	if not player.is_in_water():
+		if _exit_timer < 0.0:
+			_exit_timer = player.surface_tension_delay
+			player.trigger_surface_tension_exit()
+		_exit_timer -= delta
+		if _exit_timer <= 0.0:
+			state_machine.transition_to(&"Crawl")
+			return
+	else:
+		_exit_timer = -1.0
 
 	var input_vec := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
-	if absf(input_vec.x) > 0.05:
-		player.set_facing(input_vec.x)
+	var max_spd := player.swim_speed * player.get_speed_multiplier()
 
-	player.play_anim(&"swim")
-
-	if player.is_in_water():
-		_exit_timer = 0.0
-		player.sprite.scale = player.sprite.scale.lerp(Vector2.ONE, minf(1.0, delta * 12.0))
-		var target_tilt := clampf(player.velocity.y * 0.0025 * player.facing_dir, -0.22, 0.22)
-		player.sprite.rotation = lerpf(player.sprite.rotation, target_tilt, minf(1.0, delta * 8.0))
-		if input_vec.length() > 0.05:
-			var target_vel := input_vec.normalized() * player.swim_speed
-			player.velocity = player.velocity.move_toward(target_vel, player.swim_accel * delta)
-		else:
-			player.velocity = player.velocity.move_toward(Vector2.ZERO, player.swim_drag * delta)
+	if input_vec.length_squared() > 0.01:
+		player.set_facing_vector(input_vec)
+		player.velocity = player.velocity.move_toward(input_vec * max_spd, player.swim_accel * delta)
 	else:
-		# Surface tension resistance at the droplet boundary
-		if input_vec.length() > 0.1:
-			_exit_timer += delta
-			# Slow creep against meniscus while pushing out; never pull back into water while actively pushing
-			player.velocity = input_vec.normalized() * 10.0
-			var ratio := clampf(_exit_timer / maxf(0.01, player.surface_tension_delay), 0.0, 1.0)
-			player.sprite.scale = Vector2(1.0 + 0.14 * ratio, 1.0 - 0.1 * ratio)
+		player.velocity = player.velocity.move_toward(Vector2.ZERO, player.swim_drag * delta)
 
-			if _exit_timer >= player.surface_tension_delay:
-				player.sprite.scale = Vector2.ONE
-				player.velocity = input_vec.normalized() * player.surface_exit_pop
-				if player.can_climb():
-					state_machine.transition_to(&"Climb")
-				else:
-					state_machine.transition_to(&"Crawl")
-				return
-		else:
-			_exit_timer = 0.0
-			player.sprite.scale = Vector2.ONE
-			player.velocity = (player.last_in_water_pos - player.global_position) * 8.0
-
+	player.play_directional_anim(&"swim")
 	player.move_and_slide()
+	player.update_hydration(delta, false)

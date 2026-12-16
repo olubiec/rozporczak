@@ -1,46 +1,53 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://src/player/Player.gd" id="1_player"]
 [ext_resource type="Script" path="res://src/player/StateMachine.gd" id="2_fsm"]
 [ext_resource type="Script" path="res://src/player/states/CrawlState.gd" id="3_crawl"]
-[ext_resource type="Script" path="res://src/player/states/ClimbState.gd" id="4_climb"]
-[ext_resource type="Script" path="res://src/player/states/SwimState.gd" id="5_swim"]
+[ext_resource type="Script" path="res://src/player/states/SwimState.gd" id="4_swim"]
+[ext_resource type="Script" path="res://src/player/states/PierceState.gd" id="5_pierce"]
 [ext_resource type="Script" path="res://src/player/states/CurlingState.gd" id="6_curling"]
 [ext_resource type="Script" path="res://src/player/states/TunState.gd" id="7_tun"]
-[ext_resource type="Script" path="res://src/player/states/DehydratedState.gd" id="8_dehydrated"]
+[ext_resource type="Script" path="res://src/player/states/TimelapseState.gd" id="8_timelapse"]
+[ext_resource type="Script" path="res://src/player/states/DehydratedState.gd" id="9_dehydrated"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/shadow.png" id="10_shadow"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/gut_tint.png" id="11_gut"]
+[ext_resource type="Texture2D" path="res://assets/sprites/vfx/radial_light_grad.tres" id="12_light"]
 
-[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_normal"]
-radius = 5.5
-height = 18.0
-
-[sub_resource type="CircleShape2D" id="CircleShape2D_tun"]
-radius = 5.5
+[sub_resource type="CircleShape2D" id="CircleShape2D_body"]
+radius = 4.5
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_water"]
+radius = 4.5
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_exposure"]
 radius = 5.0
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_climb"]
-radius = 6.0
+[sub_resource type="CircleShape2D" id="CircleShape2D_interact"]
+radius = 12.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_pierce"]
+radius = 9.0
 
 [node name="Player" type="CharacterBody2D"]
-z_index = 10
 collision_layer = 2
 collision_mask = 1
-floor_max_angle = 0.85
+motion_mode = 1
 script = ExtResource("1_player")
 
+[node name="ShadowSprite" type="Sprite2D" parent="."]
+position = Vector2(0, 1)
+texture = ExtResource("10_shadow")
+
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
-position = Vector2(0, -1)
+position = Vector2(0, -9)
 
-[node name="NormalCollisionShape" type="CollisionShape2D" parent="."]
-position = Vector2(0, 1)
-rotation = 1.5707964
-shape = SubResource("CapsuleShape2D_normal")
+[node name="GutTintSprite" type="Sprite2D" parent="."]
+visible = false
+position = Vector2(0, -8)
+texture = ExtResource("11_gut")
 
-[node name="TunCollisionShape" type="CollisionShape2D" parent="."]
-position = Vector2(0, 1)
-shape = SubResource("CircleShape2D_tun")
-disabled = true
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_body")
 
 [node name="WaterDetector" type="Area2D" parent="."]
 collision_layer = 0
@@ -48,22 +55,56 @@ collision_mask = 4
 monitorable = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="WaterDetector"]
-position = Vector2(0, 1)
 shape = SubResource("CircleShape2D_water")
 
-[node name="ClimbDetector" type="Area2D" parent="."]
+[node name="ExposureDetector" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 16
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ExposureDetector"]
+shape = SubResource("CircleShape2D_exposure")
+
+[node name="InteractDetector" type="Area2D" parent="."]
 collision_layer = 0
 collision_mask = 8
 monitorable = false
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="ClimbDetector"]
-position = Vector2(0, 1)
-shape = SubResource("CircleShape2D_climb")
+[node name="CollisionShape2D" type="CollisionShape2D" parent="InteractDetector"]
+shape = SubResource("CircleShape2D_interact")
 
-[node name="ExposureDetector" type="Area2D" parent="."]
+[node name="InteractionPivot" type="Node2D" parent="."]
+position = Vector2(0, -3)
+
+[node name="PierceHitbox" type="Area2D" parent="InteractionPivot"]
+position = Vector2(11, 0)
 collision_layer = 0
-collision_mask = 32
+collision_mask = 8
+monitoring = false
 monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="InteractionPivot/PierceHitbox"]
+shape = SubResource("CircleShape2D_pierce")
+
+[node name="PointLight2D" type="PointLight2D" parent="."]
+position = Vector2(0, -4)
+color = Color(1, 0.839, 0.6, 1)
+energy = 0.4
+texture = ExtResource("12_light")
+texture_scale = 0.95
+
+[node name="SurfaceDrops" type="CPUParticles2D" parent="."]
+emitting = false
+amount = 8
+lifetime = 0.28
+one_shot = true
+explosiveness = 0.9
+direction = Vector2(0, -1)
+spread = 110.0
+gravity = Vector2(0, 80)
+initial_velocity_min = 18.0
+initial_velocity_max = 38.0
+color = Color(0.702, 0.918, 0.937, 0.9)
 
 [node name="StateMachine" type="Node" parent="." node_paths=PackedStringArray("initial_state")]
 script = ExtResource("2_fsm")
@@ -72,11 +113,11 @@ initial_state = NodePath("Crawl")
 [node name="Crawl" type="Node" parent="StateMachine"]
 script = ExtResource("3_crawl")
 
-[node name="Climb" type="Node" parent="StateMachine"]
-script = ExtResource("4_climb")
-
 [node name="Swim" type="Node" parent="StateMachine"]
-script = ExtResource("5_swim")
+script = ExtResource("4_swim")
+
+[node name="Pierce" type="Node" parent="StateMachine"]
+script = ExtResource("5_pierce")
 
 [node name="Curling" type="Node" parent="StateMachine"]
 script = ExtResource("6_curling")
@@ -84,5 +125,25 @@ script = ExtResource("6_curling")
 [node name="Tun" type="Node" parent="StateMachine"]
 script = ExtResource("7_tun")
 
+[node name="Timelapse" type="Node" parent="StateMachine"]
+script = ExtResource("8_timelapse")
+
 [node name="Dehydrated" type="Node" parent="StateMachine"]
-script = ExtResource("8_dehydrated")
+script = ExtResource("9_dehydrated")
+
+[node name="AudioPlayers" type="Node" parent="."]
+
+[node name="CrawlSFX" type="AudioStreamPlayer" parent="AudioPlayers"]
+volume_db = -12.0
+
+[node name="SplashSFX" type="AudioStreamPlayer" parent="AudioPlayers"]
+volume_db = -8.0
+
+[node name="PierceSFX" type="AudioStreamPlayer" parent="AudioPlayers"]
+volume_db = -6.0
+
+[node name="CurlSFX" type="AudioStreamPlayer" parent="AudioPlayers"]
+volume_db = -8.0
+
+[node name="SenseSFX" type="AudioStreamPlayer" parent="AudioPlayers"]
+volume_db = -6.0

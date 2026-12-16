@@ -8,18 +8,18 @@ extends Area2D
 		_sync_visual_and_shape()
 		queue_redraw()
 
-@export var fill_color: Color = Color(0.353, 0.714, 0.761, 0.55): # #5AB6C2
+@export var fill_color: Color = Color(0.247, 0.592, 0.651, 0.68): # #3F97A6
 	set(value):
 		fill_color = value
 		_sync_shader_params()
 		queue_redraw()
 
-@export var deep_color: Color = Color(0.176, 0.431, 0.494, 0.62): # #2D6E7E
+@export var deep_color: Color = Color(0.122, 0.357, 0.420, 0.78): # #1F5B6B
 	set(value):
 		deep_color = value
 		_sync_shader_params()
 
-@export var meniscus_color: Color = Color(0.780, 0.949, 0.961, 0.92): # #C7F2F5
+@export var meniscus_color: Color = Color(0.780, 0.969, 0.980, 0.95): # #C7F7FA
 	set(value):
 		meniscus_color = value
 		_sync_shader_params()
@@ -27,6 +27,7 @@ extends Area2D
 
 @onready var _collision_shape: CollisionShape2D = $CollisionShape2D
 @onready var _water_visual: ColorRect = get_node_or_null("WaterVisual")
+@onready var _water_glow: PointLight2D = get_node_or_null("WaterGlow")
 
 
 func _ready() -> void:
@@ -45,6 +46,8 @@ func _sync_visual_and_shape() -> void:
 		_water_visual.position = -zone_size * 0.5
 		_water_visual.size = zone_size
 		_sync_shader_params()
+	if _water_glow != null:
+		_water_glow.texture_scale = maxf(0.8, maxf(zone_size.x, zone_size.y) / 56.0)
 
 
 func _sync_shader_params() -> void:

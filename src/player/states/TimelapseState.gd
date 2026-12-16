@@ -1,0 +1,36 @@
+class_name TimelapseState
+extends PlayerState
+
+
+func enter(msg: Dictionary = {}) -> void:
+	player.velocity = Vector2.ZERO
+	player.play_anim(&"tun_idle")
+	if not EventBus.timelapse_finished.is_connected(_on_timelapse_finished):
+		EventBus.timelapse_finished.connect(_on_timelapse_finished)
+	var duration := float(msg.get("duration", 3.5))
+	var force_blow := int(msg.get("force_blow_away", -1))
+	WeatherManager.start_timelapse(player.get_current_exposure(), duration, force_blow)
+
+
+func exit() -> void:
+	if EventBus.timelapse_finished.is_connected(_on_timelapse_finished):
+		EventBus.timelapse_finished.disconnect(_on_timelapse_finished)
+
+
+func physics_update(delta: float) -> void:
+	player.velocity = Vector2.ZERO
+	player.update_hydration(delta, true)
+
+
+func _on_timelapse_finished(was_blown_away: bool, target_drop_position: Vector2) -> void:
+	if was_blown_away:
+		player.global_position = target_drop_position
+		GameState.drop_non_gut_items()
+		GameState.set_strata(&"thicket")
+		player.hydration = maxf(player.hydration, 45.0)
+		EventBus.hydration_changed.emit(player.hydration, player.max_hydration)
+
+	if player.is_in_water():
+		state_machine.transition_to(&"Swim")
+	else:
+		state_machine.transition_to(&"Crawl")

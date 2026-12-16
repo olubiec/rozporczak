@@ -1,0 +1,24 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/world/ShelterSpot.gd" id="1_shelter"]
+[ext_resource type="Texture2D" path="res://assets/sprites/props/shelter_marker.png" id="2_tex"]
+[ext_resource type="PackedScene" path="res://src/world/CozyLamp.tscn" id="3_lamp"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_shelter"]
+radius = 14.0
+
+[node name="ShelterSpot" type="Area2D"]
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("1_shelter")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+position = Vector2(0, -6)
+texture = ExtResource("2_tex")
+
+[node name="CozyLamp" parent="." instance=ExtResource("3_lamp")]
+position = Vector2(12, -2)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_shelter")
