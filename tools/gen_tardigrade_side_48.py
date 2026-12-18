@@ -39,119 +39,72 @@ def capsule(x0, y0, x1, y1, r):
     d = np.linalg.norm(p - (a + t[..., None] * (b - a)), axis=-1)
     return d <= r
 
-GROUND = 29          # claw tips rest on row 29
-BELLY = 22           # flat-ish belly line
+GROUND = 29
+BELLY = 20
 
-# ---- body silhouette: heavy barrel, highest mid-body, no neck ----
-body = (ell(11.5, 16, 6, 6) | ell(18.5, 14, 8, 8) | ell(26.5, 14, 8, 8)
-        | ell(34, 16.5, 6.2, 5.8) | ell(40, 18.5, 3.4, 2.8))
+# ---- simple plump bear-like body: one rounded loaf + blunt snout ----
+body = (ell(20, 13, 14, 8) | ell(31, 14, 9, 7.5) | ell(39, 16.5, 5, 4.6) | ell(42.5, 17.5, 2.8, 2.6))
 body &= yy <= BELLY
-# soften belly corners
-body &= ~((yy >= BELLY - 1) & ((xx < 9) | (xx > 40)))
+body &= ~((yy >= BELLY - 1) & ((xx < 9) | (xx > 42)))
 
-# ---- legs (near side), stubby lobes ----
-near_legs = [(34, 2.4), (26.5, 2.4), (19, 2.4)]
-far_legs = [(37, 2.2), (29.5, 2.2), (22, 2.2)]
-leg_near = np.zeros_like(body)
-leg_far = np.zeros_like(body)
-for x, r in near_legs:
-    leg_near |= capsule(x, BELLY - 2, x + 0.6, GROUND - 2.2, r)
-for x, r in far_legs:
-    leg_far |= capsule(x, BELLY - 3, x + 0.6, GROUND - 2.8, r - 0.3)
-# 4th pair: rear, angled back and down (grasping anchor)
-leg_near |= capsule(9.5, 19, 5.5, GROUND - 2.2, 2.4)
-leg_far |= capsule(12, 19, 9, GROUND - 2.8, 2.0)
+# ---- 4 pairs of short thick stump legs, evenly spaced, all vertical ----
+near_x = [10.5, 18.5, 26.5, 34]
+far_x = [14.5, 22.5, 30.5, 38]
+leg_near = np.zeros_like(body); leg_far = np.zeros_like(body)
+for x in near_x:
+    leg_near |= capsule(x, BELLY - 3, x, GROUND - 2, 2.3)
+for x in far_x:
+    leg_far |= capsule(x, BELLY - 3, x, GROUND - 3, 1.9)
 leg_far &= ~(body | leg_near)
-
 silh = body | leg_near
 
-# ---- shading: dark-field = bright edges, denser center, top light ----
 dist = ndi.distance_transform_edt(silh)
 img = np.zeros((H, W, 4), np.uint8)
-
 def put(mask, col):
-    img[mask, :3] = col
-    img[mask, 3] = 255
+    img[mask, :3] = col; img[mask, 3] = 255
 
-# far legs first (behind), dimmer
 put(leg_far, C["leg_far"])
-fe = leg_far & ~ndi.binary_erosion(leg_far)
-put(fe & (yy < GROUND - 3), C["out_bot"])
-
-# body + near legs ramp
 ramp = [C["deep"], C["base"], C["mid"], C["light"]]
-top_bias = np.clip((19 - yy) / 11, 0, 1)            # brighter on back
-edge_glow = np.clip(1.6 - dist * 0.45, 0, 1)        # translucent edge
-val = 0.25 + 0.55 * top_bias + 0.45 * edge_glow - 0.25 * (yy > BELLY - 3)
-bayer = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0
-dith = bayer[(yy.astype(int) % 4), (xx.astype(int) % 4)]
-idx = np.clip((val * len(ramp) + (dith - 0.5) * 0.15).astype(int), 0, len(ramp) - 1)
+top_bias = np.clip((19 - yy) / 11, 0, 1)
+val = 0.15 + 0.85 * top_bias
+idx = np.clip((val * len(ramp)).astype(int), 0, len(ramp) - 1)
 for i, col in enumerate(ramp):
     put(silh & (idx == i), col)
-# legs a touch deeper than body
+# legs: flat base tone with darker foot
 legs_only = leg_near & ~body
-put(legs_only & (idx >= 2), C["base"])
-put(legs_only & (yy >= GROUND - 4), C["deep"])
+put(legs_only, C["base"])
+put(legs_only & (xx < np.array(near_x)[np.argmin(np.abs(xx[..., None] - np.array(near_x)), -1)] - 0.5), C["deep"])
+put(legs_only & (yy >= GROUND - 3), C["deep"])
 
-# ---- internal anatomy seen through ----
-# gut: soft olive blob, low in mid-body (not a stripe)
-gut = ell(23, 17.5, 5.0, 2.0) | ell(28.5, 17.5, 2.6, 1.6)
-gut &= dist >= 2.5
+# soft translucent gut hint + a few cells
+gut = ell(24, 15.5, 4.5, 1.8) & (dist >= 2.5)
 put(gut, C["gut"])
-put(gut & (yy >= 19), C["gut_d"])
-# storage cells drifting
-for (x, y) in [(15, 13), (20, 11), (12, 17), (30, 12), (17, 18), (26, 20)]:
-    if silh[y, x] and not gut[y, x]:
-        put(np.zeros_like(silh) | ((xx == x) & (yy == y)), C["cream"])
-# buccal apparatus: stylets (bright line) + pharyngeal bulb (ring)
-for x in range(37, 42):
-    img[18, x, :3] = C["cream"]; img[18, x, 3] = 255
-for (x, y) in [(34, 17), (35, 17), (33, 18), (36, 18), (34, 19), (35, 19)]:
-    img[y, x, :3] = C["rim"]
-img[18, 34, :3] = C["fold"]; img[18, 35, :3] = C["fold"]
-# eyespot: muted, inside head
-img[15, 37, :3] = C["fold"]
+for (x, y) in [(15, 10), (21, 8), (29, 9), (13, 14)]:
+    if silh[y, x]:
+        img[y, x, :3] = C["cream"]
+# dorsal folds: 3 short marks
+for fx in (14, 22, 30):
+    top = int(np.argmax(silh[:, fx]))
+    for k in range(2, 4):
+        img[top + k, fx, :3] = C["fold"]
 
-# ---- cuticle folds on back (short arcs, loaf rhythm) ----
-for fx in (16, 23, 31):
-    col_top = int(np.argmax(silh[:, fx]))
-    for k in range(1, 3):
-        img[col_top + k, fx, :3] = C["fold"]
-# belly creases where legs join
-for x, _ in near_legs:
-    img[BELLY - 1, int(x) - 2, :3] = C["fold"]
-
-# ---- outline (outside silhouette), two-tone ----
-outline = ndi.binary_dilation(silh, structure=np.ones((3, 3))) & ~silh & ~leg_far
-outline &= ~ndi.binary_dilation(silh, structure=np.array([[0,0,0],[0,1,0],[0,0,0]]))
-o = ndi.binary_dilation(silh) & ~silh   # 4-connected, crisper
+# outline
+o = ndi.binary_dilation(silh) & ~silh
 o &= ~leg_far | (yy < BELLY)
-put(o & (yy < 17), C["out_top"])
-put(o & (yy >= 17), C["out_bot"])
-
-# ---- dark-field rim light: 1px inside the top edge ----
-inner_edge = silh & ~ndi.binary_erosion(silh)
-rim = inner_edge & (yy < 15) & (xx > 7)
-put(rim, C["rim"])
-# snout edge glow
-put(inner_edge & ell(41, 18, 2.4, 2.4) & (yy < 18), C["rim"])
-
-# mouth ring at snout tip
-img[18, 43, :3] = C["out_bot"]; img[18, 43, 3] = 255
-img[19, 43, :3] = C["out_bot"]; img[19, 43, 3] = 255
-img[17, 43, :3] = C["fold"]; img[20, 42, :3] = C["fold"]
-
-# ---- claws: double hook, glowing (calcified / autofluorescent) ----
-def claws(x, y, forward=1):
-    pts = [(x + forward, y), (x + 2 * forward, y + 1), (x - forward * 0, y + 1)]
-    for (px, py) in pts:
-        if 0 <= px < W and 0 <= py < H:
-            img[py, px, :3] = C["cream"]; img[py, px, 3] = 255
-for x, _ in near_legs:
-    claws(int(x + 0.6), GROUND - 1)
-claws(4, GROUND - 1, forward=-1)
-for x, _ in far_legs:
-    img[GROUND - 1, int(x) + 2, :3] = C["light"]; img[GROUND - 1, int(x) + 2, 3] = 255
+put(o & (yy < 15), C["out_top"])
+put(o & (yy >= 15), C["out_bot"])
+# rim light along top edge
+inner = silh & ~ndi.binary_erosion(silh)
+put(inner & (yy < 11) & (xx > 8), C["rim"])
+# face: tiny muted eye + mouth dot
+img[14, 38, :3] = C["out_bot"]
+img[18, 44, :3] = C["out_bot"]; img[18, 44, 3] = 255
+# claws: two cream pixels per foot
+for x in near_x:
+    for dx in (-1, 1):
+        img[GROUND - 1, int(round(x)) + dx, :3] = C["cream"]; img[GROUND - 1, int(round(x)) + dx, 3] = 255
+for x in far_x:
+    img[GROUND - 2, int(round(x)), :3] = C["light"]; img[GROUND - 2, int(round(x)), 3] = 255
 
 Image.fromarray(img, "RGBA").save(os.path.join(OUT_DIR, "tardigrade_side_48.png"))
 
