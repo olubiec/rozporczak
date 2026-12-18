@@ -58,7 +58,7 @@ Przekrój pionowy poduszki mchu (np. *Bryum*, *Grimmia*, *Hypnum* na kamieniu/ko
 - Mieszkańcy: niesporczaki z oczami. W pełnej wersji także opancerzone heterotardigrady w typie *Echiniscus*, typowe dla suchych, wystawionych mchów i porostów [~].
 
 ### 3.2 Gęstwina (`Thicket`): starsze pędy i kąty liściowe
-- Grube łodyżki jako słupy, liście odchylone od łodygi jak dachówki. W **kątach liściowych** (wklęsłej nasadzie liścia przy łodydze) woda kapilarna zostaje najdłużej [~]. Że niesporczaki *wybierają* je na kryjówkę, to **[?] hipoteza projektowa**: brak danych, ale logiczna.
+- Grube łodyżki jako słupy, liście odchylone od łodygi jak dachówki. W **kątach liściowych** (wklęsłej nasadzie liścia przy łodydze) magazynuje się woda kapilarna. **[✔]** Badanie *Syntrichia* (AoB Plants 2023) pokazuje, że pochwiaste nasady liści tworzą sieć przestrzeni kapilarnych, a pojemność zależy od kąta i wklęsłości liścia względem łodygi. Woda płynie od podstawy łodygi w górę. Że niesporczaki *wybierają* te miejsca na kryjówkę, to nadal **[?] hipoteza projektowa**.
 - Liście zaczynają żółknąć. Między pędami są mostki wodne i błony.
 - `PARTIAL`. Tu jest **norka startowa = kąt liściowy**, nie jama w ziemi.
 - Mieszkańcy: *Macrobiotus*, *Ramazzottius* (wszystkożerne i roślinożerne, przekłuwają komórki mchu i glonów).
@@ -121,6 +121,11 @@ W tej skali dominuje napięcie powierzchniowe [~]. Woda nie tworzy płaskich sta
 5. **Pokarm z biologii:** przekłuwanie **komórek liścia mchu** (zielone, w Koronie i Gęstwinie), kolonii glonów (mokre ściany) i pyłku (Korona, opadający). Treść barwi brzuch (`GutTint`): zielony, żółty, oliwkowy.
 6. **Podłoże jako strefa „ślepa”:** ciemno, sylwetki ledwie widoczne. Zmysł `Q` (wibracja / chemia) pokazuje ścieżkę do bazy i pozycje nicieni pulsującymi konturami. Uzasadnienie w Matsko i in. 2026.
 7. **Susza jako wyścig do menisku:** biologicznie niesporczak zwija się tam, gdzie stoi, i to nadal działa (beczułka przeżyje). Wybór gracza dotyczy tego, gdzie się obudzi: w kącie liściowym zostaje, na otwartym liściu wiatr lub deszcz go przeniosą.
+
+---
+
+## 6a. Dodatkowe fakty → mechaniki
+Pełna tabela (prędkość chodu, śliski kwarc, powolne wysychanie jako uzasadnienie schronu, transport ślimakiem, linienie i stylety, jaja w wylinkach) jest w `docs/REFERENCES.md` §3.
 
 ---
 
