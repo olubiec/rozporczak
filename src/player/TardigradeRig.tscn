@@ -6,12 +6,6 @@
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_tardigrade"]
 resource_local_to_scene = true
 shader = ExtResource("2_shader")
-shader_parameter/outline_color = Color(0.231, 0.106, 0.051, 1)
-shader_parameter/edge_shade_color = Color(0.49, 0.247, 0.094, 1)
-shader_parameter/tun_base_color = Color(0.561, 0.302, 0.118, 1)
-shader_parameter/tun_shadow_color = Color(0.361, 0.18, 0.071, 1)
-shader_parameter/tun_dryness = 0.0
-shader_parameter/dehydrated_amount = 0.0
 
 [node name="TardigradeRig" type="Node2D"]
 script = ExtResource("1_rig")

@@ -34,15 +34,16 @@ Dziki, nieuporządkowany mikro-ekosystem oglądany z boku jak przekrój prawdziw
 
 ---
 
-## 5. Paleta barw i anatomia niesporczaka (Side-View `32 x 24 px`)
-- **Kontur górny:** ciepły ciemny bursztyn `#7A3B18` (zero czystej czerni `#000000`).
-- **Kontur dolny i oczy:** `#421E12` (z 1-pikselowym odbiciem `#FFF0C2` w oku).
-- **Korpus (półprzezroczysty bursztyn):** `#DE8B35` baza, `#F5BE62` górne światło, `#A64E22` wewnętrzne fałdki, `#FFF0C2` mokry refleks grzbietu i pazurki.
-- **Anatomia:** Wydłużony, pulchny kształt wodnego misia (~22x13 px) bez ostrych kolców na grzbiecie, zaokrąglony wystający ryjek z przodu z ciemnym otworem, dwa oczka nad ryjkiem, 4 pary pulchnych zaokrąglonych łapek pod brzuchem oraz oliwkowy prześwit treści wewnątrz brzucha.
-- **Animacje w `assets/sprites/player/` (`32 x 24 px` każda klatka):**
-  `idle_side.png` (4 kl.), `crawl_side.png` (6 kl.), `swim_side.png` (4 kl.), `pierce_side.png` (4 kl.), `curl_in.png` (6 kl.), `tun_idle.png` (2 kl.), `dehydrated.png` (3 kl.), `gut_tint.png`, `shadow.png`.
+## 5. Niesporczak — „wodny miś” (Side-View, ok. `30 x 17 px` z obrysem)
+Proceduralny, sprężysty rig (`src/player/TardigradeRig.gd`) rasteryzowany w natywnej rozdzielczości do `SubViewport` i wyświetlany przez `assets/shaders/tardigrade_pixel.gdshader`.
 
----
+- **Sylwetka:** pękata, jędrna beczułka (turgor) — korpus ok. `27 x 12 px`, proporcja długość:wysokość ≈ `2.1:1`. Głowa + 3 segmenty tułowia + segment tylny tworzą JEDNĄ ciągłą bryłę z miękkimi „poduszkowymi” fałdkami (płytkie wcięcia grzbietu, krótkie bruzdy tylko w górnej połowie — nigdy pierścienie dżdżownicy).
+- **ZERO OCZU:** przód głowy jest tępy i zaokrąglony, zakończony mięsistym teleskopowym stożkiem gębowym z ciemniejszym pierścieniem i ciemnym otworem `#3E1D0E`. Wewnątrz głowy tylko delikatny kształt `V` sztyletów i okrągła gardziel (wyraźniejsze w `PierceState`; końcówki sztyletów wysuwają się z otworu). Żadnych jasnych kropek na głowie.
+- **Łapki:** 4 pary krótkich, grubych, stożkowatych łapek: 4 bliżej kamery (pełny kolor + ciepła krawędź `#9C5022` na dolnej połowie), 4 dalsze przyciemnione i przesunięte do przodu. 3 przednie pary w dół/lekko w przód, 4. para wyrasta z końca ciała i jest skierowana do tyłu (kotwica). Mleczne opuszki `#EDD8B5`, pazurki `#FFF5DC` jako „miękkie” piksele (bez obrysu).
+- **Paleta:** baza `#D98A36`, światło grzbietu `#F2BC63`, mokry połysk `#FFF0C2` (oszczędnie, 1 px), bruzdy `#A9581F`, brzuch `#B9692B` / `#8F4A1E`, obrys `#3E1D0E` (bez czerni). Jelito `#B26A28` prześwituje subtelnie i przyjmuje odcień z `EventBus.player_gut_color_changed`. Tun: matowy bursztyn `#A8622A` / `#6E3816` / `#C98A45`.
+- **Render:** jeden 1-px obrys wokół całej złożonej bryły (shader), mokry górny rim, jasność ograniczona do `0.94` (brak przepalenia Glow). Shader jest `unshaded`, a `CanvasModulate` sceny działa częściowo (`scene_light_influence`), żeby bohater był zawsze czytelny.
+- **Ruch:** sztywny kręgosłup (stałe długości ogniw, sprężynowe kąty z twardym limitem), max ~1 px kompresji na krok, spokojny chód `~38 px/s`, macanie głową i 1. parą łapek na postoju/krawędzi, niezdarne wiosłowanie w toni, zwijanie w beczułkę z wciągnięciem 8 łapek.
+- **Strojenie:** wszystkie parametry kształtu, sztywności, chodu, łapek i kolorów są `@export` w inspektorze `TardigradeRig`. Podgląd: `tools/rig_capture/rig_capture.gd` (zrzuty klatek przez `xvfb-run`).
 
 ## 6. HUD („Stare drewno” — maksymalnie kompaktowy)
 - Ostra czcionka pikselowa `pixel_8px.fnt` bez wygładzania na siatce `480 x 270`.
