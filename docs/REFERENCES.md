@@ -9,7 +9,7 @@ Linki z wyszukiwania sprawdziłem tylko co do istnienia strony. Do YouTube podaj
 
 ### Ruch i chód
 - **Nirody i in. 2021 (PNAS), filmy chodu na żelu.** [Rockefeller University](https://www.rockefeller.edu/news/30904-the-physics-behind-a-water-bears-lumbering-gait/) · [Oxford](https://www.ox.ac.uk/news/2021-09-28-the-physics-behind-a-water-bears-lumbering-gait) · [Live Science](https://livescience.com/how-do-tardigrades-walk.html) · [Smithsonian](https://www.smithsonianmag.com/smart-news/tardigrades-trot-around-insects-180978580/) · [Cosmos (film)](https://cosmosmagazine.com/science/watch-a-tardigrade-go-for-a-walk) · [artykuł PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC8536314)
-  *Do gry:* **główna referencja animacji `crawl`**. Pazurki działają jak kotwiczki: łapka sięga, chwyta i podciąga ciało. Na gładkim szkle niesporczak się ślizga.
+  *Do gry:* **główna referencja animacji `crawl`** (zob. też `docs/reference/NIESPORCZAK_REFERENCJE.md`). Pazurki działają jak kotwiczki: łapka sięga, chwyta i podciąga ciało. Na gładkim szkle niesporczak się ślizga.
 - **Martin Kristiansen, film telefonem w świetle spolaryzowanym** (mięśnie zmieniają kolor czerwony↔niebieski). [Inside Science / AIP](https://www.aip.org/inside-science/microscopic-marvels-flexing-tardigrades-and-the-snaking-filaments-of-a-moss-plant)
   *Do gry:* pomysł na shader „polaryzacji” dla zmysłu `Q` albo dla trybu mikroskopu w intro.
 - **„Dance of the Water Bear”, mikroskop DIY z kamerki.** [Scientific American](https://www.scientificamerican.com/blog/oscillator/dance-of-the-water-bear/)
@@ -62,7 +62,7 @@ Szukaj w YouTube: `Journey to the Microcosmos tardigrade`. Odcinki:
 
 | Fakt (źródło) | Mechanika / decyzja w grze |
 |---|---|
-| Spacer to ok. **0,5 długości ciała/s**, sprint ok. **2 dł./s**. Chód podobny do owadów, pazurki jak kotwiczki, **na gładkim szkle się ślizgają** (Nirody 2021, PNAS) | Prędkość bazowa ok. 2–3 dł./s (44–66 px/s, czyli lekko przyspieszona realność), z „ciężkim”, kroczącym feelingiem. **Kwarc = śliski** (mniejsza przyczepność na stromych fasetach), **liść, łodyga i ryzoidy = przyczepne**. To daje naturalne zróżnicowanie podłoża. |
+| Spacer to ok. **0,5 długości ciała/s**, sprint ok. **2 dł./s**. Chód podobny do owadów, pazurki jak kotwiczki, **na gładkim szkle się ślizgają** (Nirody 2021, PNAS) | Obecne `~28–32 px/s` przy ciele 28 px to ok. 1 dł./s, czyli w realnym zakresie. Zostawiamy, z „ciężkim”, kroczącym feelingiem. Ewentualny sprint do ok. 2 dł./s (56 px/s). **Kwarc = śliski** (mniejsza przyczepność na stromych fasetach), **liść, łodyga i ryzoidy = przyczepne**. To daje naturalne zróżnicowanie podłoża. |
 | Formowanie beczułki to **aktywny proces mięśniowy**: wymaga energii i sprawnych mięśni (*Richtersius coronifer*, [PMC3877342](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3877342/)) | Uzasadnia `curl_duration` i zasadę „zdąż albo zapłać”: przy zerowej wilgotności nie da się już zwinąć. |
 | **Powolne wysychanie jest kluczowe dla przeżycia**, a szybkie zwiększa śmiertelność ([przegląd PMC9168880](https://pmc.ncbi.nlm.nih.gov/articles/PMC9168880)) | **Najlepsze biologiczne uzasadnienie schronu!** W kącie liściowym woda schodzi powoli, więc beczułka jest „zdrowa”. Na otwartym liściu szybkie wyschnięcie daje karę: np. dłuższe budzenie się albo utratę części zasobów, a nie tylko ryzyko wiatru. |
 | Beczułka zmniejsza utratę wody mniej więcej o połowę (zależnie od gatunku) | Stan `CURLING` stopniowo spowalnia utratę `hydration`, zanim beczułka się domknie. |

@@ -1,67 +1,114 @@
-# Art Bible — Organiczny Side-View 2D (Kępka Mchu)
+# Art Bible — Low-Res Cozy Pixel Art (`320x180`) i Dzika Natura
 
-## 1. Kierunek wizualny
-Dziki mikro-ekosystem oglądany z boku w **prawdziwej skali niesporczaka (~0,35 mm)**: przekrój poduszki mchu pod mikroskopem. Bez kafelków, kątów 90° i ludzkich konstrukcji. **Świat budują rośliny, nie ziemia**: grube łodyżki mchu jako słupy, wielkie, wygięte, jednowarstwowe listki jako kładki i dachy (35–200 px), rude filce ryzoidów (mech nie ma korzeni) i ziarna piasku wielkie jak głazy. Torf i ziemia pojawiają się dopiero na dnie. Woda nie tworzy płaskich stawów, tylko filmy, meniski w kątach liściowych, mostki-klepsydry i kule rosy. Szczegóły biologiczne i tabela skali: `docs/HABITAT_RESEARCH.md`.
+## 1. Filozofia stylu: dlaczego niższa rozdzielczość (`320x180`)
+Przy próbie rysowania niesporczaka w wysokiej rozdzielczości (`48x32` lub proceduralny rig wielosegmentowy) na pierwszy plan wychodzą mięsiste, robakowe detale. Obniżenie siatki gry do **`320x180 px`** i zamknięcie bohatera w zwartej, grubopikselowej ramce **`32x32 px`** (ciało ok. `28x17 px`) rozwiązuje ten problem u źródła:
+- Niesporczak pozostaje **w 100% wierny biologii** (brak oczu, charakterystyczny okrągły ryjek, 4 pary grubych łapek z tylną skierowaną do tyłu), ale dzięki grubym pikselom jest **pulchny, misiowaty, ciepły i natychmiast sympatyczny**.
+- Organiczne, nieregularne ściany z gęstej tkanki mchu skwantowane do pikseli `320x180` nabierają spójnego, rzemieślniczego uroku.
 
-### 1.1 Kotwica skali (1 px ≈ 15 µm)
-| Element | px | Element | px |
+---
+
+## 2. Parametry techniczne (Godot 4 + Aseprite)
+- **Rozdzielczość natywna viewportu:** `320 x 180 px` (16:9; czyste skalowanie całkowite: `x4` = 720p, `x6` = 1080p, `x8` = 1440p, `x12` = 4K).
+- **Filtr tekstur:** `Nearest` (wszystkie sprajty i czcionki idealnie ostre na siatce `320x180`).
+- **Płótno bohatera w Aseprite:** `32 x 32 px` (optyczne ciało niesporczaka ok. `28 x 17 px` — wyraźny, pękaty bohater zajmujący ok. 9% szerokości ekranu).
+- **Zero kwadratowej siatki w terenie:** Teren nie używa `TileMapLayer` — budowany jest z wielokątów (`OrganicMass`) teksturowanych w World-Space na siatce pikseli `320x180`.
+
+---
+
+## 2a. Skala świata (z researchu: `docs/HABITAT_RESEARCH.md`)
+**Kotwica:** ciało bohatera `28 px` ≈ `0,4 mm` (*Macrobiotus*), więc **`1 px ≈ 14 µm`**. Ekran `320 px` pokazuje ok. **`4,5 mm`** mchu. To świadomie bliski kadr: pojedynczy listek mchu często nie mieści się w całości na ekranie, i właśnie to sprzedaje skalę.
+
+| Element | Realnie | W grze (px) | Jak to rysować |
 |---|---|---|---|
-| Ciało bohatera | 22 | Łodyżka (średnica) | 8–20 |
-| Listek (długość) | 35–200 | Listek (grubość, rysowana) | 2–3 |
-| Ziarno piasku | 8–65 | Ryzoid / strzępka | 1–2 |
-| Pyłek, okrzemka | 2–7 | Kropla rosy | 8–65 |
+| Ciało niesporczaka | 0,3–0,5 mm | **28** (ramka 32×32) | bohater |
+| Listek mchu (długość) | 0,5–3 mm | **35–215** | wielka, wygięta, półprzezroczysta płyta: kładka albo dach |
+| Listek (grubość) | 1 warstwa komórek | 1, rysowane **2–3** | cienka krawędź, witraż pod światło |
+| Komórki liścia | ~10–20 × 20–80 µm | stylizowane **4×6 – 4×10** | siatka widoczna tylko pod światło |
+| Łodyżka | 0,1–0,3 mm | **7–21** | gruby słup, szkielet korytarzy |
+| Ryzoid / strzępka grzyba | 2–25 µm | **1** | jedyne 1-pikselowe linie na mapie |
+| Ziarno piasku | 0,1–1 mm | **7–70** | kanciasty kwarc z fasetami, głaz |
+| Pyłek, okrzemka | 20–100 µm | **2–7** | zasób albo znajdźka |
+| Kropla rosy | 0,1–1 mm | **7–70** | kula z soczewkowym zniekształceniem |
+| Kapelusz grzyba | mm–cm | > ekran | **nie rysujemy kapeluszy**, tylko świecącą grzybnię i zarodniki |
 
-### 1.2 Język kształtów: 4 bryły zamiast szumu
-1. **Liść** (`MossLeaf`): długa, wygięta płyta. Półprzezroczysta pod światło, z siatką komórek (stylizowane 3×6–4×10 px) i ciemniejszym żeberkiem. Kolizja jednostronna od góry.
-2. **Łodyga** (`MossStem`): gruby, lekko wygięty słup. Pełna kolizja, szkielet korytarzy.
-3. **Filc ryzoidów** (`RhizoidTangle`): rude linie 1–2 px. Jedyny „drobny” detal na mapie.
-4. **Ziarno piasku** (`SandGrain`): kanciasty kwarc z fasetami i jasną krawędzią.
-
-**Zakazy:** 1-pikselowy szum na dużych powierzchniach („kasza”), płaskie poziome lustra wody, grzyby z kapeluszem (w tej skali owocnik jest większy niż cały ekran, więc zamiast nich świecą grzybnia i zarodniki), jednolite brązowe tło od góry do dołu.
-
-### 1.3 Reguła kontrastu
-Najjaśniejsze krawędzie i najwyższy kontrast mają **tylko** powierzchnie, po których można chodzić. Tło nie ma krawędzi jaśniejszej niż `#344A4C`, ani kropek czy szumu (2–3 tony: `#0E1714`, `#14211E`, `#1D302B`, dalej `#284038`). Pionowy gradient jasności: Korona jasna i zielona, Gęstwina w bursztynowo-zielonym półmroku, Podłoże ciemne i chłodne z ciepłymi punktami grzybni.
+**Materiały `OrganicMass.material_type` a biologia:** `FreshMoss` to żywe, zielone listki Korony. `TangledThicket` to łodyżki i żółknące listki Gęstwiny. `RhizoidMat` to rudy filc chwytników (mech nie ma korzeni!) w dolnej części pędów. `WetPeat` to obumarłe listki, torf i ziarna kwarcu Podłoża.
+**Reguła kontrastu:** najjaśniejsza krawędź należy tylko do powierzchni, po których można chodzić. Tło nie ma jasnych kropek ani szumu.
 
 ---
 
-## 2. Parametry techniczne (Godot 4.3+ / Aseprite)
-- **Rozdzielczość natywna viewportu:** `480 x 270 px` (skalowanie całkowite `integer`).
-- **Kolor tła silnika (`default_clear_color`):** `#080E0B` (głęboki ciemno-szmaragdowy cień — nigdy domyślna szarość).
-- **Filtr tekstur:** `Nearest` (ostry pixel art, brak rozmycia sprajtów).
-- **World-Space Pixel Quantization:** Shader terenu (`organic_moss_earth.gdshader`) oraz wody (`water.gdshader`) kwantuje współrzędne świata do `floor(world_pos)` — faktura ziemi, kamyczków i kaustyki ma ostrość `1 px` w siatce gry i nie rozciąga się na krzywiznach.
-- **Klatka bohatera (`32 x 24 px`, czyste paski PNG w `assets/sprites/player/`):** Gotowe do bezpośredniej podmiany 1:1 z Aseprite w widoku z boku.
+## 3. Wytyczne sprajtu niesporczaka (Aseprite, `32x32 px`)
+
+Sprajt rysowany ręcznie w Aseprite (czysty, zwarty pixel art — **bez** proceduralnego, wiotkiego riga Verlet).
+
+### Zasady anatomii i czytelności
+1. **ZERO OCZU:** Brak jakichkolwiek kropek udających oczy.
+2. **Wyraźny aparat gębowy („ryjek”):** Przód głowy łagodnie zwężony i zakończony okrągłym, rurkowatym otworem gębowym z ciemniejszym wnętrzem (`#421E12` / `#A64E22`) i jasną miodową krawędzią u góry (`#F5BE62`).
+3. **Pękata, misiowata sylwetka (proporcje ok. `1.7:1`):** Gładko zaokrąglony, ciągły łuk grzbietu bez ostrych garbów gąsienicy. 4 miękkie segmenty zaznaczone **wyłącznie wewnątrz bryły** czystymi, 1-pikselowymi pionowymi liniami cienia (`#A64E22`).
+4. **4 pary grubych, stożkowatych łapek + równe pazurki:**
+   - 4 bliższe łapki w kolorze bazowym (`#DE8B35`), dalsze łapki cofnięte i zacienione (`#421E12` / ciemny brąz) pod brzuchem (bez żadnych obcych kolorowych pikseli w prześwitach między nogami!).
+   - 3 przednie pary skierowane w dół/lekko w przód; **4. para (tylna) skierowana wyraźnie do tyłu** jako tylna kotwica.
+   - Na samym dole każdej łapki 1–2 czyste kremowe piksele pazurków (`#FFF0C2`), wyraźnie odcięte od konturu.
+5. **Półprzezroczyste wnętrze jako osobna warstwa:**
+   - Główny sprajt ciała jest w 100% bursztynowy (bez namalowanej na stałe zielonej plamy).
+   - Prześwit jelita (`GutTintSprite`) to oddzielny, mały półprzezroczysty owal PNG (krycie ok. `45–55%`, delikatnie „pod” linią fałdy segmentu) wyświetlany w środku tułowia i barwiony w Godocie zależnie od zjedzonego zasobu.
+
+### Ścisła 6-kolorowa paleta bohatera (zero pośrednich półtonów i czystej czerni)
+| Rola koloru | Hex | Zastosowanie |
+| :--- | :--- | :--- |
+| Kontur i głębokie cienie | `#421E12` | 1-pikselowy obrys zewnętrzny, dalsze łapki w cieniu, wnętrze ryjka |
+| Cień bursztynu (fałdy) | `#A64E22` | Pionowe załamania segmentów, spód brzucha, zaokrąglenie ryjka |
+| Bursztyn bazowy | `#DE8B35` | Cały korpus i bliższe łapki |
+| Jasny miód (światło) | `#F5BE62` | Górna linia grzbietu i górna krawędź ryjka |
+| Mleczne pazurki / połysk | `#FFF0C2` | Równe końcówki pazurków (1–2 px) i subtelny 2–3 px błysk na grzbiecie |
+| Prześwit brzucha (osobna warstwa) | `#7EA84E` / `#FFE36E` | Miękka, półprzezroczysta plamka w centrum tułowia (glony / pyłek) |
+
+### Zestaw animacji w Aseprite (`assets/sprites/player/`)
+Wszystkie animacje eksportowane jako czyste PNG (`32x32 px` na klatkę, postać zwrócona w prawo, w lewo odbijana przez `flip_h`):
+1. `idle.png` (4 klatki, 4 FPS) — spokojne „oddychanie” grzbietu o `1 px` + minimalne drgnięcie przedniego ryjka i przedniej łapki (efekt ślepego macania).
+2. `crawl.png` (6 klatek, 7 FPS) — powolne, miśkowate drepczenie: naprzemienne unoszenie łapek o `1–2 px` + opadanie i lekkie kołysanie całego grzbietu o `1 px`.
+3. `swim.png` (4 klatki, 6 FPS) — powolne, niezdarne wiosłowanie wszystkimi łapkami w zawieszeniu.
+4. `pierce.png` (4 klatki, 12 FPS) — minimalne cofnięcie ciała i błysk dwóch jasnych (`#FFF0C2`) sztyletów gębowych wysuwających się z ryjka.
+5. `curl_in.png` (6 klatek, rozłożone na `1.5 s`) — płynne wciąganie łapek pod brzuch, kurczenie korpusu w zwartą kulkę i matowienie barwy do głębszego bursztynu (`#9C5422` / `#6E3816`).
+6. `tun_idle.png` (2 klatki, 2 FPS) — twarda, sympatyczna, pomarszczona bursztynowa beczułka (`~15x14 px`), obracana kodem podczas staczania.
+7. `dehydrated.png` (3 klatki) — przyklapnięta, wysuszona postać po szoku osmotycznym.
 
 ---
 
-## 3. 5 Warstw głębi w przekroju mchu
-1. **Warstwa -3 (`Parallax2D`, scale `0.35`):** Rozmyte sylwetki dalekich łodyg i listków (2 tony, niski kontrast) + ukośne snopy słońca przesączone przez liście (zielonkawe, `BLEND_MODE_ADD`).
-2. **Warstwa -2 (`Z-index -10`, niedostępna natura):** Niekolizyjne łodygi i liście w drugim planie, ciemniejsze o 2 stopnie palety. Bez jasnych krawędzi.
-3. **Warstwa 0 (grywalna):**
-   - **Korona:** żywe liście `#2F5A2E`, `#4E8A48`, `#84BD58`, refleks `#C3E07A`. Siatka komórek widoczna pod światło, kule rosy na czubkach.
-   - **Gęstwina:** łodygi + starzejące się liście `#6B6A2A`, `#A0852F`, `#D2B25A`. **Norka startowa = kąt liściowy**: wklęsła kieszeń między łodygą a nasadą żółknącego liścia, z meniskiem wody. Ciepłe światło daje słońce przez bursztynowy liść (witraż).
-   - **Podłoże:** martwe liście i torf `#2E241C`, `#4A3424`, `#6B4A2E` (płaskie plamy), filc ryzoidów `#7A3B18`, `#A65A2A`, kwarc `#8C8A78`, `#C9C3A6`, `#EDE6C8`, strzępki `#E8F0D8` i świecące zarodniki (`GlowSpore`).
-4. **Warstwa +1 (`WaterZone`, `Z-index +6`):** Film (1–2 px połysku na mokrych krawędziach), wklęsłe meniski w kątach liściowych, mostki-klepsydry między listkami, kule rosy z soczewkowym zniekształceniem. Toń `#1F5B6B`, `#3F97A6`. Jasna linia `#C7F7FA` **tylko** na styku woda–powietrze. Kształt zależy od `fill` (pogoda).
-5. **Warstwa +2 (`Parallax2D`, scale `1.2`):** Rozmyte, ciemne krawędzie wielkich liści na pierwszym planie w rogach kadru.
+## 4. Środowisko — dzika natura, światło i brak sztuczności
+
+- **Paleta środowiska (chłodny półmrok vs ciepłe ogniska światła):**
+  - Puste tło za światem (`default_clear_color`): `#080E0B`.
+  - Chłodny półmrok w Gęstwinie (`CanvasModulate` w fazie `HUMID`): `#344A4C` — daje silny, przytulny kontrast z ciepłym bursztynem niesporczaka i lampionowych grzybków.
+  - Wnętrze poduszki mchu (`OrganicMass`) to **gęsta, mokra gąbka z łodyg, nakładających się fyloidów, ryzoidów i gnijących włókien** (skala 0.5 mm) — nie „ziemia z cienkim paskiem trawy”. Twarda paleta 5–6 kolorów na materiał: głęboka zieleń `#0E1A12`, torf `#1C1812`, oliwka `#2E4728`, `#4A6B34`, mech `#6D9142`, mineralny pył `#524B3E`.
+  - Cztery materiały (`material_type`): `FreshMoss` (jasne, mokre poduszki korony), `TangledThicket` (splątana gęstwina lodyg), `RhizoidMat` (maty ryzoidów i gnijących włókien), `WetPeat` (mokry, chłodny torf podłoża).
+  - Mech/fyloidy na górnych krawędziach: `#2E4728`, `#4A6B34`, `#6D9142`, jasne czubki `#8AAE55` (spiczaste kępki 3–6 px, nie linie).
+  - Korona mchu (słońce / UV): `#A6CF60`, `#F2EBB1`, ciepłe snopy światła w trybie `Additive` (alpha `0.10–0.16`).
+  - Woda w skali 0,4 mm nie tworzy płaskich stawów. Rysujemy ją jako film na powierzchniach, wklęsłe meniski w kątach liściowych, mostki-klepsydry między listkami i kule rosy (`HABITAT_RESEARCH.md` §4).
+  - Woda (`WaterZone`): półprzezroczysty turkus `#1F5B6B` / `#449AA8` (alpha `~0.68`) z subtelnym falowaniem UV i ostrym `1 px` jasnym meniskiem `#BCEEF2` wyłącznie na wolnej powierzchni woda–powietrze (przy ścianach: ciemna, wchłonięta krawędź, bez białej ramki) oraz `1 px` refrakcją tła.
+  - Naturalna norka (baza): **kąt liściowy**, czyli wklęsła kieszeń między łodyżką a nasadą żółknącego listka, z meniskiem wody, który wysycha ostatni (research: `HABITAT_RESEARCH.md` §3.2). Ciepłe światło daje słońce przesączone przez bursztynowy liść plus skupisko świecącej grzybni i zarodników (`#FFB85C`, miękki `PointLight2D`). Obecne grzybki z kapeluszami do podmiany: w tej skali kapelusz byłby większy niż ekran.
+- **Reguła proceduralnej faktury (shader `organic_moss_earth`):** trzy warstwy w przestrzeni świata skwantowanej do `1 px`: (1) komórki Voronoi, (2) włókna rozciągnięte w kierunku z ziarna (domain warp), (3) ziarno + dithering Bayer `4x4` dobierający kolor z twardej palety. Zero gładkich gradientów; głębia od krawędzi tunelu (`COLOR.r`) przyciemnia wnętrze, ale zawsze zostawia szum. Przy krawędziach rzadkie, chłodne `1 px` błyski wilgoci.
+- **Skala przejść (gracz ≈ `17 px`):** korytarze mają `24–38 px` prześwitu, przewężenia `20–24 px`, komory maks. `50–70 px`. Żadnych wielkich, pustych jaskiń ani cienkich, wiszących mostków — masa mchu jest zawsze gruba i włóknista.
+- **Kontrola `WorldEnvironment` Glow (zakaz przepalania bohatera):**
+  - Glow ustawiony bardzo powściągliwie (`glow_intensity = 0.30`, `glow_hdr_threshold = 1.10`, `glow_bloom = 0.10`), aby łapał wyłącznie kapelusze świecących grzybków, pyłki HDR i refleksy wody — **nigdy** nie może zamieniać 6-kolorowego niesporczaka w białą świecącą plamę.
+  - `PointLight2D` na samym graczu bardzo subtelny (`energy = 0.20`, ciepły `#FFD699`) — ma jedynie miękko wydobywać sylwetkę z najciemniejszego torfu.
+- **5 warstw głębi (`Z-index`):**
+  1. `-30` (`Parallax2D` `0.35`): ciemny las odległych łodyg + snopy słońca od góry.
+  2. `-15` / `-8` (`MossBackdropGenerator`): ciemna tylna ściana mchu ze ślepymi szczelinami `5–12 px` oraz dziesiątki przecinających się, zakrzywionych łodyg `2–5 px` z drobnymi liśćmi po obu stronach; `-10` pozostaje na niekolizyjne detale.
+  3. `0` (Warstwa gry): bryły `OrganicMass`, naturalna norka, grzybki, zasoby, bariery, `Player` (na `Z+5`).
+  4. `+8` rzadkie zwisające fragmenty liści i nici (alpha `0.85`) oraz `+15` (Woda): organiczne kieszenie `WaterZone` nakładające się półprzezroczyście na gracza i korzenie.
+  5. `+30` (`Parallax2D` `1.18` z generatora + `ForeParallax`): ciemniejsze, duże fragmenty liści mchu w narożnikach kadru i delikatnie zachodzące na krawędzie ekranu (efekt zaglądania do kępki) + `GPUParticles2D` unoszących się pyłków.
 
 ---
 
-## 4. Światło i proporcje Bloomu
-- `WorldEnvironment` (`BG_CANVAS`) działa bardzo oszczędnie, aby NIE przepalać bohatera na biało:
-  - `glow_intensity = 0.35`, `glow_strength = 0.70`, `glow_bloom = 0.12`, `glow_hdr_threshold = 1.05`.
-- Bezpośrednia aura gracza (`PointLight2D`) ma niską energię (`energy = 0.25`), zachowując pełne cieniowanie bursztynowego ciała, fałdek i ciepłych konturów.
+## 5. Mikro-HUD ze starego drewna i mosiądzu (skala `320x180`)
+
+W `320x180` każdy piksel interfejsu jest na wagę złota — HUD zachowuje klimat starego, rzeźbionego drewna i mosiądzu, ale jest **ultrakompaktowy**, aby 90%+ ekranu należało do dzikiego mchu:
+- **Czcionka:** ostra, malutka czcionka pikselowa `5–6 px` wysokości (np. `m3x6` / bitmapowa bez antyaliasingu).
+- **Kolory drewna i mosiądzu:** drewno `#24160E`, `#3D2518`, `#5E3B26`; mosiężne nity `1x1 px` `#DFB75B`; tekst `#EBDCB9`.
+- **Lewy górny róg (Fiolka wilgoci):** smukła szklana fiolka w mosiężnej oprawie (~`18 x 38 px`) z płynem i małym napisem procentowym pod spodem.
+- **Prawy górny róg (Medalion pogody):** wąski pasek dopasowany do treści (~`58 x 16 px`) z ikoną `8x8 px` (kropla / słońce / susza) i krótkim napisem.
+- **Lewy dolny róg (Ekwipunek):** cieniutki, dopasowany pasek (~`46 x 15 px`) na ikony pyłku i glonów + liczby.
 
 ---
 
-## 5. Paleta barw i anatomia niesporczaka (Side-View `32 x 24 px`)
-- **Kontur górny:** ciepły ciemny bursztyn `#7A3B18` (zero czystej czerni `#000000`).
-- **Kontur dolny i oczy:** `#421E12` (z 1-pikselowym odbiciem `#FFF0C2` w oku).
-- **Korpus (półprzezroczysty bursztyn):** `#DE8B35` baza, `#F5BE62` górne światło, `#A64E22` wewnętrzne fałdki, `#FFF0C2` mokry refleks grzbietu i pazurki.
-- **Anatomia:** Wydłużony, pulchny kształt wodnego misia (~22x13 px) bez ostrych kolców na grzbiecie, zaokrąglony wystający ryjek z przodu z ciemnym otworem, dwa oczka nad ryjkiem, 4 pary pulchnych zaokrąglonych łapek pod brzuchem oraz oliwkowy prześwit treści wewnątrz brzucha.
-- **Animacje w `assets/sprites/player/` (`32 x 24 px` każda klatka):**
-  `idle_side.png` (4 kl.), `crawl_side.png` (6 kl.), `swim_side.png` (4 kl.), `pierce_side.png` (4 kl.), `curl_in.png` (6 kl.), `tun_idle.png` (2 kl.), `dehydrated.png` (3 kl.), `gut_tint.png`, `shadow.png`.
-
----
-
-## 6. HUD („Stare drewno” — maksymalnie kompaktowy)
-- Ostra czcionka pikselowa `pixel_8px.fnt` bez wygładzania na siatce `480 x 270`.
-- Bardzo kompaktowe panele z ciemnego drewna i mosiężnych nitów w skrajnych rogach: mała fiolka wilgoci (lewy górny róg), mały medalion pogody (prawy górny róg) oraz wąski pasek glonów/pyłku (lewy dolny róg).
+Referencje ruchu, wyglądu i zachowań niesporczaka (dane chodu, pozy, przełożenie na animacje): [`docs/reference/NIESPORCZAK_REFERENCJE.md`](reference/NIESPORCZAK_REFERENCJE.md).

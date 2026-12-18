@@ -1,63 +1,66 @@
-# MVP Roadmap — Plan realizacji (Rzut 3/4, Kroki M1–M4)
+# MVP Roadmap — Plan realizacji (`320x180`, 2D Side-View, Kroki M1–M4)
 
-Celem MVP jest zbudowanie gęstego, klimatycznego wycinka kępki mchu (Gęstwina + mały wycinek Korony mchu) oferującego 5 minut kompletnej, grywalnej pętli. Po ukończeniu M4 weryfikujemy *vibe*, wygląd sprajtu i *feeling* przed dodawaniem dalszych systemów.
-
----
-
-## Kamień milowy M1: Laboratorium ruchu 3/4 i fizyki wody (Greybox)
-**Cel:** Płynne, przyjemne poruszanie się po ciasnych korytarzach bez zacinania na rogach i wyczuwalna różnica między gruntem a wodą.
-
-- [x] Inicjalizacja projektu Godot 4.3+ (`480x270`, filtr `Nearest`, grawitacja `0.0`, warstwy kolizji 1–6).
-- [x] Autoloady `EventBus.gd`, `GameState.gd` oraz szkielet `WeatherManager.gd`.
-- [x] `Player.tscn` (`MOTION_MODE_FLOATING`, mały hitbox u podstawy, `Y-Sort`) + `StateMachine.gd`.
-- [x] Stany `CrawlState` (8 kierunków) i `SwimState` (bezwładność w `WaterZone` + `0.22 s` oporu napięcia powierzchniowego przy wyjściu na brzeg).
-- [x] Zmienna `hydration` malejąca w terenie i regenerująca się w wodzie + testowy pasek w HUD.
-- [x] Stany `CurlingState` (`1.5 s` przytrzymania) -> `TunState` (pauza wysychania) oraz `DehydratedState` przy spóźnieniu (`hydration == 0`).
-- **Kryterium zaliczenia (DoD):** Niesporczak gładko zawraca w ciasnych tunelach o szerokości 2 kafelków, przyjemnie pływa w kieszeniach wody i reaguje na zwijanie na czas vs spóźnienie.
+Celem MVP jest zbudowanie jednej, w pełni organicznej, przytulnej mapy przekroju mchu (`MossCrossSection.tscn`) w niskiej rozdzielczości `320x180` z czystym, sympatycznym sprajtem niesporczaka `32x32 px` i kompletną 5-minutową pętlą rozgrywki.
 
 ---
 
-## Kamień milowy M2: Nowy sprajt, ciasne jamy i klimat „Mikro-Chaty”
-**Cel:** Gra na jednym screenie ma przytulny, bogaty w detale klimat *Core Keepera* połączony ze starym drewnem i ciepłymi lampami.
+## Kamień milowy M1: Fizyka 2D w `320x180`, pochyłości i „chodzenie w wodzie”
+**Cel:** Spokojny, sprężysty ruch po krzywych korzeniach, realistyczne zachowanie w wodzie i działający cykl zwijania.
 
-- [x] Przebudowany sprajt niesporczaka `32x32 px` w Aseprite (wg `ART_BIBLE.md`: pulchna sylwetka bez ostrych garbów, kolorowy bursztynowy kontur, pazurki, 1-pikselowe kołysanie chodu w 3 kierunkach: `down`, `up`, `side`, plus `curl_in`, `tun_idle`, `dehydrated`).
-- [x] Tileset `16x16` w rzucie 3/4: podłoże z ziemi i mchu, grube frontowe ścianki tuneli z korzonkami i gałązkami, deseczki z kory do bazy.
-- [x] Propsy bazy: `CozyLamp.tscn` (lampa z grzybowym kloszem i ciepłym migoczącym `PointLight2D`), belki stropowe, drobne półki/łupiny.
-- [x] Zbudowanie mapy `WorldMVP.tscn`:
-  - **Sekcja Gęstwiny (`Thicket`):** przytulna, oświetlona lampami norka startowa, ciasne korytarze z korzeni i mchu, 2 kieszenie wodne, skrót zablokowany miękkim zatorem oraz oddalony prawy rejon mapy z alternatywną wnęką (`ShelterSpot`).
-  - **Sekcja Korony (`Canopy`):** połączona przez `StrataPassage`; jasna, słoneczna strefa `EXPOSED` ze snopami światła i ziarnami pyłku.
-- [x] Oświetlenie (`CanvasModulate` + `PointLight2D`), `GPUParticles2D` (pyłki w powietrzu) oraz `water.gdshader`.
-- **Kryterium zaliczenia (DoD):** Wejście z ciemnych, ciasnych tuneli do ciepłej, rozświetlonej lampą norki z kory natychmiast daje poczucie przytulności i skali.
+- [ ] Ustawienia `project.godot`: viewport `320x180`, `integer` scaling, filtr `Nearest`, `default_clear_color = #080E0B`, grawitacja `280.0`, warstwy kolizji 1–5.
+- [ ] Autoloady `EventBus.gd`, `GameState.gd`, `WeatherManager.gd`.
+- [ ] `Player.tscn` z czystym `AnimatedSprite2D` + `GutTintSprite` (bez wiotkiego riga Verlet), `StateMachine.gd` oraz `VisualPivot` dopasowującym kąt do `get_floor_normal()`.
+- [ ] Stany `CrawlState` (`floor_max_angle = 62°`, spokojne tempo `~30 px/s`) i `SwimState` (rozróżnienie: niezdarny dryf w otwartej toni vs pewny chwyt przy ścianie przez `WaterGripDetector` + `0.22 s` oporu napięcia powierzchniowego).
+- [ ] System `hydration`, `CurlingState` (`1.5 s`) -> `TunState` (turlanie jako kulka, pauza wysychania) + kara `DehydratedState` przy spóźnieniu (`hydration == 0`).
+- **Kryterium zaliczenia (DoD):** Niesporczak płynnie pełza po krzywych korzeniach, miękko pochyla się do stoku, inaczej zachowuje się w otwartej wodzie niż przy ścianie i reaguje na zwijanie na czas vs spóźnienie.
+
+---
+
+## Kamień milowy M2: Sprajt `32x32`, organiczny teren i klimat dzikiej kępki
+**Cel:** Jeden ekran ma przytulny, dziki klimat: ciepły bursztyn bohatera na tle chłodnego, organicznego mchu i świecących grzybków.
+
+- [ ] Sprajt niesporczaka `32x32 px` w Aseprite (6 kolorów, wg `ART_BIBLE.md`): `idle`, `crawl`, `swim`, `curl_in`, `tun_idle`, `dehydrated` + osobny `gut_tint`.
+- [ ] `OrganicMass.gd` + shader `organic_moss_earth.gdshader` (World-Space `1 px`) oraz `WaterZone` z `water.gdshader`.
+- [ ] Naturalna norka startowa (`ShelterSpot`) pod łukiem korzenia, `GlowMushroom.tscn` z ciepłym `PointLight2D`.
+- [ ] Mapa `MossCrossSection.tscn`: Korona, Gęstwina, fragment Podłoża, 2 kieszenie wody, skrót zablokowany miękkim zatorem, oddalona strefa zrzutu z alternatywną wnęką.
+- [ ] 5 warstw głębi (`Parallax2D`, niedostępna natura, woda, pierwszy plan) oraz `CanvasModulate` + `GPUParticles2D` pyłków.
+- **Kryterium zaliczenia (DoD):** Wejście z ciemnego torfu do ciepłej, rozświetlonej grzybkami norki natychmiast daje poczucie przytulności i skali.
 
 ---
 
 ## Kamień milowy M3: Susza, Timelapse i porwanie przez wiatr
-**Cel:** Wdrożenie unikalnego haczyka biologicznego — napięcia w Koronie mchu i konsekwencji porwania przez wiatr.
+**Cel:** Unikalny haczyk biologiczny — napięcie w Koronie mchu i konsekwencje porwania przez wiatr.
 
-- [ ] Pełna logika `WeatherManager.gd`: cykl `HUMID` -> `DRYING_WARNING` (cieplejszy filtr światła, narastający szum wiatru) -> `DROUGHT`.
-- [ ] Strefy `ExposureZone` (`SHELTERED` w bazie i głębokich jamach, `PARTIAL` przy wyjściach, `EXPOSED` w Koronie).
-- [ ] `TimelapseState` + `TimelapseOverlay.tscn` (3–5 s przyspieszenia cyklu pogody, losowanie porwania przez wiatr zależnie od ekspozycji).
-- [ ] Punkty `WindDropPoint` (kieszenie wody z dala od startowej norki) oraz przejmowanie alternatywnej wnęki `ShelterSpot` jako nowej bazy (stara zostaje na mapie).
-- [ ] Impuls zmysłowy pod klawiszem `Q` wskazujący kierunek do aktywnej bazy.
-- **Kryterium zaliczenia (DoD):** Zwinięcie się na otwartej Koronie podczas suszy potrafi wywiać gracza w oddalony rejon Gęstwiny, stawiając go przed wyborem: powrót po śladzie `Q` czy założenie nowej norki.
+- [ ] Pełna logika `WeatherManager.gd`: cykl `HUMID` -> `DRYING_WARNING` -> `DROUGHT`.
+- [ ] Strefy `ExposureZone` (`SHELTERED`, `PARTIAL`, `EXPOSED`).
+- [ ] `TimelapseState` + `TimelapseOverlay.tscn` (3–5 s przyspieszenia cyklu pogody, losowanie porwania zależnie od ekspozycji).
+- [ ] Punkty `WindDropPoint` oraz przejmowanie alternatywnej wnęki `ShelterSpot` jako nowej bazy (stara zostaje na mapie).
+- [ ] Impuls zmysłowy pod `Q` wskazujący kierunek do aktywnej bazy.
+- **Kryterium zaliczenia (DoD):** Zwinięcie się na otwartej Koronie podczas suszy potrafi wywiać gracza w oddalony rejon kępki, stawiając go przed wyborem: powrót po śladzie `Q` czy założenie nowej norki.
 
 ---
 
 ## Kamień milowy M4: Sztylety, mini-farming, drewniany HUD i audio
 **Cel:** Zamknięcie 5-minutowej grywalnej pętli z docelowym klimatem interfejsu i dźwięku.
 
-- [ ] `PierceState` + animacja wysuwania sztyletów gębowych (`pierce_down/up/side`).
-- [ ] Obiekty `ResourceNode` (`PollenGrain` w Koronie, `AlgaeCluster` w wilgotnych tunelach) ze zmianą koloru prześwitu w brzuchu (`GutTintSprite`).
-- [ ] `SoftBarrier` blokujący skrót między strefą zrzutu po wietrze a starą bazą (do przekucia sztyletami).
-- [ ] `GrowSpot` w bazie: zasadzenie glonów -> po jednym cyklu timelapse/deszczu pojawia się kępka uzupełniająca nawilżenie.
-- [ ] Docelowy HUD w stylu starego drewna i mosiądzu (`HUD.tscn`: szklana fiolka wilgoci, medalion pogody, minimalistyczne ikony ekwipunku z ramką `NinePatchRect`).
-- [ ] Podstawowe audio: stłumiony szum mchu w tle, miękkie kroki, wyraźny plusk i opór wody, dźwięk sztyletów, narastający wiatr podczas suszy.
-- **Kryterium zaliczenia (DoD):** Pełny, klimatyczny przebieg od bazy, przez ciasne tunele i Koronę, aż po suszę, porwanie przez wiatr, przebicie skrótu i uprawę glonów w oświetlonej lampami norce.
+- [ ] `PierceState` + animacja `pierce.png` (sztylety gębowe).
+- [ ] `ResourceNode` (`PollenGrain`, `AlgaeCluster`) ze zmianą koloru `GutTintSprite`.
+- [ ] `SoftBarrier` blokujący skrót między strefą zrzutu a starą bazą.
+- [ ] `GrowSpot` w bazie: zasadzenie glonów -> po cyklu timelapse/deszczu kępka uzupełniająca nawilżenie.
+- [ ] Mikro-HUD z drewna i mosiądzu (`HUD.tscn`, skala `320x180`).
+- [ ] Podstawowe audio: szum mchu, miękkie kroki, plusk i opór wody, sztylety, narastający wiatr podczas suszy.
+- **Kryterium zaliczenia (DoD):** Pełny przebieg: baza, tunele, Korona, susza, porwanie przez wiatr, przebicie skrótu i uprawa glonów w norce.
 
 ---
 
 ## Świadome cięcia (NIE implementować w MVP)
-- Brak drzewka rozwoju, linienia i rozbudowanego craftingu z wieloma recepturami.
-- Brak pełnej warstwy Podłoża (okrzemki, mikroplastik) i przeciwników/fauny (nicienie, wrotki, skoczogonki).
-- Brak systemu budowania/przestawiania dowolnych mebli przez gracza (w MVP wystrój norki jest ułożony na stałe na mapie).
+- Brak drzewka rozwoju, linienia i rozbudowanego craftingu.
+- Brak pełnej warstwy Podłoża (okrzemki, mikroplastik) i fauny (nicienie, wrotki, skoczogonki).
+- Brak systemu budowania/przestawiania mebli — wystrój norki jest ułożony na stałe.
 - Brak systemu zapisu/wczytywania (`SaveSystem`).
+
+## Decyzje projektowe (otwarte pytania z planu faz A–H)
+
+1. **Stare sceny** (MovementLabM1, VerticalSliceMVP, WorldMVP) wraz z ich builderami i testami M1/M2 zostały usunięte. Jedyną sceną główną jest `MossCrossSection`, a regresję pilnuje `tools/tests/verify_mvp.gd`.
+2. **Oświetlenie**: trzymamy się kolorów z palety dosłownie (bez mnożnika ×2.6). Światło tylko dodaje nastrój przez shadery i `modulate`. Wartości dostroimy po pierwszym uruchomieniu w silniku.
+3. **Klatki sprite'a**: źródłem prawdy jest generator `tools/generators/build_tardigrade_atlas.py`. Zapisuje on atlas PNG (używany w grze) i `assets/aseprite_src/tardigrade_32.aseprite` (do podglądu i ręcznej obróbki). Ręczne poprawki w Aseprite oznaczają przejście na `.aseprite` jako źródło i wyłączenie generatora.

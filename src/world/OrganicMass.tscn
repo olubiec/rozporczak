@@ -6,9 +6,9 @@
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_earth"]
 resource_local_to_scene = true
 shader = ExtResource("2_shader")
+shader_parameter/seed_offset = 0.0
+shader_parameter/biome_mode = 1
 shader_parameter/tint_color = Color(1, 1, 1, 1)
-shader_parameter/noise_scale = 0.14
-shader_parameter/depth_shade = 0.12
 
 [node name="OrganicMass" type="StaticBody2D"]
 collision_layer = 1
@@ -17,6 +17,8 @@ script = ExtResource("1_mass")
 
 [node name="BodyPolygon" type="Polygon2D" parent="."]
 material = SubResource("ShaderMaterial_earth")
+
+[node name="DepthLayers" type="Node2D" parent="."]
 
 [node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="."]
 

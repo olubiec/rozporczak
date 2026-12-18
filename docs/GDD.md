@@ -1,68 +1,92 @@
-# Game Design Document — Project: Tardigrade (Kępka, 2D Side-View)
+# Game Design Document — Project: Tardigrade (2D Side-View, Low-Res Cozy)
 
 ## 1. Wizja i rdzeń rozgrywki
-Gra łączy przytulne, powolne prowadzenie naturalnej norki w kącie liściowym mchu z eksploracją w pełni dzikiego, pionowego przekroju kępki mchu w rzucie **2D z boku (side-view)**. Nie ma tu ludzkich konstrukcji. W realnej skali niesporczaka (~0,35 mm) świat tworzą **rośliny**: łodyżki mchu jak pnie, wielkie półprzezroczyste listki jak kładki i dachy, rude filce ryzoidów (mech nie ma korzeni), ziarna piasku jak głazy, a woda trzyma się ich jako filmy, meniski i mostki kapilarne. Biologia i skala: `docs/HABITAT_RESEARCH.md`.
+Gra łączy przytulną opiekę nad naturalną kryjówką (uprawa mikroorganizmów, gromadzenie zapasów, odkrywanie skrótów) z krótkimi, pełnymi klimatu ekspedycjami przez pionowy przekrój jednej, ciągłej kępki mchu.
 
 **Główna pętla (Core Loop):**
-1. **Naturalna Norka (Baza w Gęstwinie):** Kąt liściowy, czyli wklęsła kieszeń między łodyżką a nasadą żółknącego liścia, z meniskiem wody, który wysycha ostatni. Światło przesącza się przez bursztynowy liść. Regeneracja wilgoci i uprawa kolonii glonów na mokrej ścianie łodygi (`GrowSpot`).
-2. **Ekspedycja po przekroju mchu:** Pełzanie w lewo i prawo po listkach, łodyżkach i filcu ryzoidów oraz wspinanie się mostkami kapilarnymi między trzema strefami kępki: w górę do nasłonecznionej **Korony** (po pyłek) oraz w dół do ciemnego, wilgotnego **Podłoża** (po glony i ukryte szczeliny).
-3. **Zarządzanie wilgocią i decyzja podczas suszy:** Gdy nadchodzi fala suszy (`DRYING_WARNING -> DROUGHT`), gracz ocenia — zdąży ukryć się w osłoniętej jamie, czy zwinie się w beczułkę (`TUN`) na otwartym mchu, ryzykując porwanie przez wiatr?
-4. **Konsekwencja i odblokowanie skrótów:** Powrót z miejsca zrzutu z wykorzystaniem zmysłu bazy (`Q`) lub przejęcie ukrytej wschodniej wnęki (`ShelterSpot`) i przekłucie sztyletami zatorów z filcu ryzoidów i martwych liści (`SoftBarrier`).
+1. **Norka (Gęstwina):** Nawodnienie, zbiór wyrośniętych glonów, zaplanowanie krótkiego wyjścia.
+2. **Ekspedycja:** Wyprawa po listkach, łodyżkach i filcu ryzoidów w górę (na słoneczną koronę mchu po pyłek i rosę) lub w dół (do ciemnego, wilgotnego podłoża po rzadkie zasoby).
+3. **Zarządzanie wilgocią i decyzja podczas suszy:** Gdy nadchodzi fala suszy, gracz ocenia (biologia: beczułka przeżywa najlepiej przy **powolnym** wysychaniu, a w kącie liściowym woda schodzi najwolniej) — zdąży wrócić do osłoniętej jamy, czy musi zwinąć się w beczułkę tu i teraz, ryzykując porwanie przez wiatr?
+4. **Konsekwencja i rozwój:** Powrót z łupem (albo droga powrotna z miejsca zrzutu po wietrze / przejęcie nowej wnęki jako bazy), przebicie skrótów z filcu ryzoidów i martwych liści oraz rozbudowa upraw.
 
 ---
 
-## 2. Ruch i fizyka świata (2D Side-View po krzywiznach)
-Rezygnujemy zarówno z kafelkowych siatek `TileMapLayer`, jak i ze wspinaczki 360° po sufitach oraz klasycznego platformówkowego skakania:
+## 2. Ruch i fizyka (2D Side-View bez skakania i bez wspinaczki 360°)
 
-- **Pełzanie po pochyłościach (`CRAWL`, `MOTION_MODE_GROUNDED`):** Niesporczak porusza się płynnie w lewo i w prawo wzdłuż wygiętych listków, łodyżek i ziaren piasku (nachylenie tras `< 55°`, `floor_max_angle = 62°`, `floor_snap_length = 8.0`). Korpus bohatera płynnie przechyla się równolegle do normalnej podłoża, zachowując przyczepność i grawitację bez skakania.
-- **Ruch w wodzie (`WATER_CRAWL`, dawniej `SWIM`):** Niesporczaki słabo pływają, za to w wodzie chodzą pazurkami po każdej powierzchni. Wewnątrz `WaterZone` grawitacja znika, a bohater **przywiera do każdej ściany** (wspinaczka po łodydze w pionie). W otwartej toni porusza się tylko powolnym dryfem z niezgrabnym machaniem łapkami. Pionowe przejścia między strefami to **mostki kapilarne** (klepsydry) między listkami.
-- **Woda zależna od pogody (`WaterZone.fill`):** `HUMID` daje pełne mostki i połączone komory (więcej tras). W `DRYING_WARNING` mostki chudną, a rosa znika. W `DROUGHT` zostają tylko meniski w kątach liściowych, czyli mapa schronień. Rozerwany mostek zamyka pionową trasę.
-- **Napięcie powierzchniowe wody:** Wyjście z kieszeni wody na suchy mech stawia krótki, wyczuwalny opór (`0.22 s`) imitujący przebijanie błony powierzchniowej kropli w mikroskali.
+Niesporczak nie skacze jak bohater platformówki i nie chodzi do góry nogami po sufitach. Cały teren budowany jest jako organiczne, łagodne, kręte przejścia i naturalne kieszenie wody. Prędkość ok. `28–32 px/s` to ok. 1 długość ciała na sekundę, czyli w realnym zakresie (spacer 0,5, sprint 2 długości/s, Nirody i in. 2021). Pazurki działają jak kotwiczki, więc gładki kwarc może być śliski, a liście i ryzoidy przyczepne.
+
+- **Pełzanie po pochyłościach (`CRAWL`):** Spokojne, powolne, „miśkowate” drepczenie w lewo i prawo (`~28–32 px/s` w skali `320x180`). Korytarze i korzenie mają łagodne nachylenia (`< 58°`), po których niesporczak wchodzi płynnie, miękko pochylając swoją sylwetkę zgodnie z krzywizną podłoża (`get_floor_normal()`).
+- **Realistyczne „chodzenie w wodzie” (`SWIM`):** Prawdziwe niesporczaki nie pływają zwinnie jak ryby — one chodzą w wodzie:
+  - W otwartej przestrzeni kieszeni wody (`WaterZone`, z dala od ścian/korzeni) ruch jest wolniejszy, lekko dryfujący i niezdarny (`~22 px/s`), a łapki powoli wiosłują w poszukiwaniu oparcia.
+  - Gdy niesporczak zbliży się w wodzie do ściany, korzenia lub podłoża, jego pazurki „łapią” roślinność — zyskuje wtedy wyraźnie pewniejszy napęd i kontrolę (`~38 px/s`), co pozwala sprawnie pokonywać pionowe, zalane wodą kominy między piętrami mchu.
+- **Woda zależna od pogody (docelowo `WaterZone.fill`):** po deszczu mostki kapilarne są pełne i łączą komory. Przy wysychaniu chudną i się rozrywają, a w suszy zostają tylko meniski w kątach liściowych, czyli mapa schronień. Woda nasiąka od podstawy łodyg w górę (badanie *Syntrichia*, AoB Plants 2023), więc Korona wysycha pierwsza.
+- **Napięcie powierzchniowe wody:** Wyjście z kropli/kieszeni wody na suchy grunt wymaga krótkiego, wyczuwalnego „przebicia błony” (`~0.22 s` oporu na krawędzi tafli), co podkreśla mikroskopową skalę.
 
 ---
 
 ## 3. Biologia przełożona na mechaniki
 
+Wszystkie parametry liczbowe są zmiennymi `@export` w Godocie, skalibrowanymi pod rozdzielczość `320x180`.
+
 ### 3.1. Błona wodna i wilgotność (`hydration: 0.0 – 100.0`)
-- **Woda (`WaterZone`):** szybka regeneracja (`+30/s`).
-- **Podłoże / Głębokie jamy (`SHELTERED`):** minimalna utrata (`0.2x` bazowej utraty).
-- **Gęstwina (`PARTIAL`):** umiarkowana utrata (`1.0x`).
-- **Korona mchu (`EXPOSED`):** silna utrata od słońca i wiatru (`1.8x`, potęgowana podczas fali `DROUGHT`).
-- **Próg odwodnienia (`< 25%`):** prędkość ruchu spada o 35%, pojawia się sucha winieta oraz drżenie fiolki wilgoci w HUD.
+- **Woda (`WaterZone`):** szybka regeneracja (`+25/s`).
+- **Gęstwina (warstwa środkowa):** powolna utrata (`-1.5/s`).
+- **Podłoże (warstwa dolna — torf i korzenie):** minimalna utrata (`-0.5/s`).
+- **Korona mchu (warstwa górna — słońce / UV):** szybka utrata (`-6.0/s` normalnie, `-12.0/s` podczas suszy).
+- **Próg odwodnienia (`< 25%`):** prędkość spada o 40%, kolory na krawędziach ekranu lekko płowieją, pojawia się delikatna sucha winieta i sygnał ostrzegawczy.
 
 ### 3.2. Kryptobioza / Stan beczułki (`TUN`)
-- **Czas zwijania (`curl_duration`):** `1.5 s` ciągłego przytrzymania przycisku zwijania (`Space`).
+W obliczu suszy niesporczak wciąga wszystkie 4 pary łapek, wypiera wodę i wytwarza szklistą osłonę (anhydrobioza / witryfikacja).
+- **Czas zwijania (`curl_duration`):** `1.5 s` ciągłego przytrzymania przycisku (ruch zablokowany; puszczenie przycisku przerywa animację).
 - **Zasada „zdąż albo zapłać”:**
-  - Ukończenie zwijania przy `hydration > 0` -> stan `TUN`, pełna odporność na wysychanie i gotowość do przeczekania suszy (**Timelapse**).
-  - Spadek `hydration` do `0` przed końcem zwijania lub podczas marszu -> **Szok osmotyczny (`DEHYDRATED`)**: upuszczenie niesionych zasobów (poza 1 bezpieczną porcją w brzuchu) i wybudzenie w aktywnej norce.
+  - Zakończenie zwijania przy `hydration > 0` -> pełne bezpieczeństwo: pauza zużycia wilgoci, odporność na suszę, UV i (docelowo) drapieżniki.
+  - Spadek `hydration` do `0` przed końcem zwijania -> **Szok osmotyczny (`DEHYDRATED`)**. Gracz traci przytomność, upuszcza niesione zasoby (poza 1 bezpiecznym slotem „w brzuchu”) i budzi się dopiero po kolejnym deszczu w pobliskiej wilgotnej szczelinie.
+- **Fizyka w stanie `TUN`:** Niesporczak staje się zwartą, matowo-bursztynową kulką, która podlega grawitacji i może powoli staczać się po stromszych pochyłościach.
 
-### 3.3. Cykl pogody, Timelapse i porwanie przez wiatr
-1. **`HUMID`:** Rosisty, bezpieczny półmrok sprzyjający eksploracji.
-2. **`DRYING_WARNING`:** Zapowiedź suszy; światło ociepla się i narasta szum wiatru.
-3. **`DROUGHT`:** Gwałtowne wysychanie na powierzchni i w Koronie; aktywacja `TUN` uruchamia **Timelapse**:
-   - `SHELTERED` (`0%` porwania) — bezpieczne przeczekanie + 1 cykl wzrostu glonów w `GrowSpot` i odnowienie zasobów.
-   - `PARTIAL` (`35%` porwania).
-   - `EXPOSED` (`85%` porwania) — podmuch przenosi beczułkę nad kępką do odległej wschodniej kieszeni wodnej (`WindDropPoint`).
+### 3.3. Cykl pogody, Timelapse i porwanie przez wiatr (`WIND_DRIFT`)
+1. **`HUMID` (Wilgotno / Rosisto):** Bezpieczny czas na eksplorację i prace w bazie.
+2. **`DRYING_WARNING` (Wysychanie — 20–30 s):** Światło od góry robi się ostrzejsze i cieplejsze, narasta szum wiatru. Czas na powrót lub szukanie osłoniętej szczeliny.
+3. **`DROUGHT` (Susza):** Gwałtowny spadek wilgotności w koronie i na odsłoniętych łodygach. Zwinięcie się w `TUN` na dłużej niż `2.0 s` w trakcie suszy (lub ręczne przeczekanie) uruchamia **Timelapse** (3–5 s czasu rzeczywistego).
 
-### 3.4. Sztylety gębowe (`PIERCE`) i prześwit brzucha
-- Przekłuwanie komórek glonów (`AlgaeCluster`), ziaren pyłku (`PollenGrain`) oraz kruszenie miękkich zatorów z torfu i korzonków (`SoftBarrier`).
-- Treść w brzuchu delikatnie barwi półprzezroczyste wnętrze niesporczaka (`GutTintSprite`).
+| Typ strefy (`exposure`) | Szansa porwania przez wiatr | Efekt Timelapse |
+| :--- | :--- | :--- |
+| **`SHELTERED`** (norka/baza w kącie liściowym, głębokie szczeliny, podłoże) | **0%** | Bezpieczne przeczekanie do deszczu/rosy. Budzisz się na miejscu, a uprawy w bazie zaliczają 1 cykl wzrostu. |
+| **`PARTIAL`** (gęstwina łodyg) | **25%** | Zazwyczaj zostajesz na miejscu; przy silnym podmuchu staczasz się w dół do pobliskiej kieszeni. |
+| **`EXPOSED`** (korona mchu, otwarty szczyt) | **80%** | Silny poryw wyrywa beczułkę. Krótka sekwencja przelotu/turlania nad kępką mchu i wpadnięcie do oddalonej kieszeni wodnej (`WindDropPoint`). |
+
+### 3.4. Zgubiona norka vs nowy dom
+Po wylądowaniu w nieznanym rejonie kępki gracz ma pełną swobodę wyboru:
+- **Powrót do starej norki:** Impuls pod `Q` wskazuje kierunek do głównej bazy. Droga powrotna przez nieznane tunele często pozwala otworzyć skrót od drugiej strony.
+- **Założenie nowej norki:** W mchu istnieją naturalne, osłonięte kąty liściowe z meniskiem wody (`ShelterSpot`). Można przejąć wnękę jako nową bazę — stara norka **zostaje na mapie** wraz ze wszystkimi uprawami i zapasami.
+
+### 3.5. Sztylety gębowe (`PIERCE`) i półprzezroczysty brzuch
+- Niesporczak wysuwa z rurkowatego pyszczka parę jasnych sztyletów gębowych do zbierania zasobów, wysysania kropli soku z komórek roślinnych oraz kruszenia miękkich zatorów z torfu (`SoftBarrier`).
+- **Diegetyczne UI (`GutTintSprite`):** Na oddzielnej półprzezroczystej warstwie w centrum tułowia widać kolor ostatniego posiłku/niesionej treści (przygaszona oliwka `#7EA84E` po glonach, ciepłe złoto `#FFE36E` po pyłku).
 
 ---
 
-## 4. Struktura pionowego przekroju kępki mchu (`MossCrossSection`)
+## 4. Świat — przekrój jednej, dzikiej kępki mchu
 
-1. **Korona (`Canopy`, `y < 225`):** Żywe wierzchołki pędów: ciasne, zielone, jednowarstwowe listki z widoczną siatką komórek, kule rosy na czubkach, opadający pyłek. Pokarm to komórki liści i pyłek (`EXPOSED`).
-2. **Gęstwina (`Thicket`, `225 <= y <= 525`):** Grube łodyżki-słupy, żółknące liście jak dachówki, **kąty liściowe z meniskami** (norka startowa i alternatywna wschodnia `ShelterSpot`), mostki kapilarne do Korony i Podłoża (`PARTIAL`).
-3. **Podłoże (`Substrate`, `y > 525`):** Obumarłe, brązowe liście, filc rudych ryzoidów (materiał `SoftBarrier`), białe strzępki i świecące zarodniki (`GlowSpore`), ziarna kwarcu jak głazy, okrzemki i puste skorupki ameb. Najciemniej i najwilgotniej (`SHELTERED`). Kolonie glonów. W pełnej wersji: nicienie i drapieżny *Milnesium*. Ciemność uzasadnia zmysł `Q` (taksony bez oczu skupiają się w ciemnych mikrosiedliskach, Matsko i in. 2026).
+Cała mapa to ciasna, włóknista struktura wnętrza poduszki mchu (łodygi, fyloidy, ryzoidy, gnijące włókna) — bez otwartych, ziemnych jaskiń i bez „ziemi z trawką”. Korytarze mają `24–38 px` prześwitu, komory maks. `50–70 px`. Składa się z 3 płynnie połączonych warstw pionowych oraz bogatych warstw **częściowo niedostępnej natury** w tle i na pierwszym planie:
+1. **Korona mchu (Góra):** Jasne słońce, snopy światła, ekspozycja na UV i wiatr (`EXPOSED`), spadające ziarna pyłku, wiszące krople rosy.
+2. **Gęstwina (Środek):** Kręte przejścia między grubymi łodyżkami i żółknącymi listkami ułożonymi jak dachówki (`PARTIAL` / `SHELTERED`). Tu leży **naturalna norka startowa**: kąt liściowy, czyli wklęsła kieszeń między łodyżką a nasadą listka, z meniskiem wody, bursztynowym światłem przez liść i świecącą grzybnią (zero cegieł, desek czy prostokątnych pokoi).
+3. **Podłoże i chwytniki (Dół):** Obumarłe brązowe listki, ciemny mokry torf, rudy filc ryzoidów (mech nie ma korzeni), białe strzępki grzybów, ziarna kwarcu wielkie jak głazy (`7–70 px`), okrzemki i puste skorupki ameb. Wilgotne szczeliny (`SHELTERED`), w tym liczne ślepe mikropęknięcia, w które nie da się wejść. Najciemniejsza strefa, co uzasadnia zmysł `Q`: taksony bez oczu skupiają się w ciemnych mikrosiedliskach (Matsko i in. 2026).
 
 ---
 
-## 5. Poza MVP (Notatki biologiczne do pełnej wersji)
+## 5. Zakres MVP vs pełna gra
 
-- **Fauna kępki:** *Milnesium* (drapieżnik, je też mniejsze niesporczaki) jako „boss” Podłoża, patrolujące nicienie, wrotki (neutralne, odciągają drapieżnika), opancerzony *Echiniscus* jako NPC w Koronie.
-- **Nowe biomy z realnych siedlisk:** torfowiec *Sphagnum* (labirynt w wielkich komórkach wodonośnych z porami), piasek międzyziarnowy na plaży (*Batillipes*), otwór krioknitowy na lodowcu (*Hypsibius klebelsbergi*). Patrz `HABITAT_RESEARCH.md` §5.
+### Zakres MVP (M1–M4):
+- **Jedna ciągła mapa przekroju (`MossCrossSection.tscn`, ok. 3–4 ekrany szerokości x 2.5–3 wysokości):** Korona, Gęstwina z naturalną norką startową, kieszenie wody jako połączenia pionowe, skrót zablokowany miękkim zatorem, oddalona strefa zrzutu po wietrze z 1 alternatywną wnęką (`ShelterSpot`) oraz fragment mrocznego Podłoża.
+- **2 zasoby:** `PollenGrain` (ziarno pyłku z Korony) i `AlgaeCluster` (glony z wilgotnych jam, sadzone w bazie na `GrowSpot`).
+- **1 przeszkoda:** `SoftBarrier` (zbity torf/korzonki do przekucia sztyletami).
+- **Kompaktowy, niskorozdzielczościowy HUD w stylu starego drewna i mosiądzu.**
 
-- **Anoksybioza (stojące, odtlenione kieszenie wody):** W głębokich, dusznych kieszeniach wody pozbawionych tlenu niesporczak nie zwija się w beczułkę (`TUN`), lecz puchnie i sztywnieje w bezruchu jak wyprostowany balonik — unikalne zagrożenie głębinowe i stan pośredni wymagający wypłukania świeżą wodą lub przeczekania zmiany warunków.
-- **Intro z zoomem mikroskopowym (`0x -> 40x -> 100x -> 400x`):** Płynne przejście z menu głównego do rozgrywki w formie ciągłego zbliżenia obiektywu mikroskopu — od zwyczajnej, pozornie nieruchomej kępki mchu w lesie (`0x`), przez gąszcz listków (`40x`–`100x`), aż prosto do wnętrza wilgotnych tuneli w skali `400x`, gdzie w świetle przechodzącym i ciemnym polu budzi się półprzezroczysty niesporczak.
-- **Linienie (Ecdysis):** W późniejszych etapach cyklu życiowego niesporczak może dosłownie wypełzać ze starej, szklanej skórki (np. jako reset/oczyszczenie statusów lub ślad zostawiany w kryjówce).
+### Poza MVP (do rozbudowy po zatwierdzeniu prototypu):
+- **Biologiczne drzewko rozwoju (linienie / `Exuvium`):** grubszy oskórek, twardsze sztylety, szybsze zwijanie, większy zapas w brzuchu, bioluminescencja.
+- **Anoksybioza:** w stojących, głębokich kieszeniach wody bez tlenu niesporczak sztywnieje i puchnie w bezruchu zamiast zwijać się w `TUN`.
+- **Kolejne surowce i mikrofauna:** okrzemki, zarodniki grzybów, mikroplastik (twardy, ale zatruwa uprawy); wrotki (wiry wodne), nicienie (drapieżniki w podłożu — obrona przez `TUN`), skoczogonki (strącają pyłek i krople z powierzchni).
+- **Fauna z biologii:** drapieżny *Milnesium* (je wrotki, nicienie i mniejsze niesporczaki) jako „boss” Podłoża, opancerzony *Echiniscus* jako NPC Korony.
+- **Wydarzenie „Ślimak”:** ślimaki realnie przenoszą niesporczaki, ale ich śluz szkodzi beczułkom. Daje to szybki transport po mapie z ryzykiem.
+- **Nowe biomy z realnych siedlisk:** torfowiec *Sphagnum*, piasek plaży (*Batillipes*), otwór krioknitowy na lodowcu (`HABITAT_RESEARCH.md` §5).
+- **Intro z zoomem mikroskopowym:** płynne zbliżenie `0x -> 40x -> 100x -> 400x` od zwykłej kępki mchu w głąb norki.

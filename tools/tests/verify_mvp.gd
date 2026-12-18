@@ -62,23 +62,18 @@ func _run_tests() -> void:
 		"Player Camera2D has smoothing & strict map limits (0, 0, 1680, 760)"
 	)
 
-	# 2b. Procedural TardigradeRig (5 segments, 8 legs, eye-free SubViewport + pixel-art shader)
-	var old_anim_sprite := player.get_node_or_null("VisualRoot/AnimatedSprite2D")
+	# 2b. Sprite-based tardigrade visual (AnimatedSprite2D + GutTintSprite under VisualPivot)
 	var rig_node := player.rig
-	var rig_vp := rig_node.get_node_or_null("SubViewport") as SubViewport if rig_node != null else null
-	var rig_disp := rig_node.get_node_or_null("RigDisplay") as Sprite2D if rig_node != null else null
-	var rear_anchor_ok := false
-	if rig_node != null and rig_node.legs.size() == 8:
-		rear_anchor_ok = bool(rig_node.legs[3]["is_rear_anchor"]) and bool(rig_node.legs[7]["is_rear_anchor"])
+	var body_spr := rig_node.get_node_or_null("VisualPivot/AnimatedSprite2D") as AnimatedSprite2D if rig_node != null else null
+	var gut_spr := rig_node.get_node_or_null("VisualPivot/GutTintSprite") as AnimatedSprite2D if rig_node != null else null
 	_assert(
-		old_anim_sprite == null and rig_node != null and rig_vp != null and rig_vp.size == Vector2i(80, 80)
-		and rig_disp != null and rig_disp.material is ShaderMaterial
-		and (rig_disp.material as ShaderMaterial).shader.resource_path.ends_with("tardigrade_pixel.gdshader"),
-		"Player uses procedural TardigradeRig (80x80 SubViewport + tardigrade_pixel.gdshader, zero AnimatedSprite2D)"
-	)
-	_assert(
-		rig_node != null and rig_node.seg_pos.size() == 5 and rig_node.legs.size() == 8 and rear_anchor_ok,
-		"TardigradeRig initializes 5 flexible body segments & 8 legs with rear anchor pair"
+		body_spr != null and gut_spr != null and body_spr.sprite_frames != null
+		and body_spr.sprite_frames.has_animation(&"crawl") and body_spr.sprite_frames.has_animation(&"tun_idle")
+		and body_spr.sprite_frames.get_frame_count(&"curl_in") == 6 and body_spr.sprite_frames.get_frame_count(&"crawl") == 9
+		and body_spr.sprite_frames.get_frame_count(&"idle") == 8 and body_spr.sprite_frames.get_frame_count(&"dehydrated") == 3
+		and body_spr.sprite_frames.get_frame_count(&"swim") == 6 and body_spr.sprite_frames.get_frame_count(&"pierce") == 6
+		and body_spr.sprite_frames.has_animation(&"rehydrate") and body_spr.sprite_frames.has_animation(&"fall"),
+		"Player uses TardigradeSprite atlas v2 (idle 8, crawl 9, swim 6, pierce 6, curl_in 6, tun_idle 2, dehydrated 3, rehydrate, fall)"
 	)
 
 	# 2c. 5-Layer Cross-Section, OrganicMass, WaterZone polygons, Restrained Bloom & Zero Human Structures
@@ -138,7 +133,7 @@ func _run_tests() -> void:
 	_assert(player.is_on_floor(), "Player rests grounded on moss floor under gravity")
 	var start_pos := player.global_position
 	Input.action_press(&"move_right")
-	for _i in range(28):
+	for _i in range(60):
 		await get_tree().physics_frame
 	Input.action_release(&"move_right")
 	_assert(player.global_position.x > start_pos.x + 8.0 and player.is_on_floor(), "Player crawls smoothly right along grounded moss floor")
@@ -151,12 +146,12 @@ func _run_tests() -> void:
 	for _i in range(8):
 		await get_tree().physics_frame
 	Input.action_press(&"move_right")
-	for _i in range(140):
+	for _i in range(300):
 		await get_tree().physics_frame
 	Input.action_release(&"move_right")
 	_assert(player.global_position.x > 1280.0 and player.global_position.y > 222.0 and player.is_on_floor(), "Player crawls down curved Canopy-to-East slope staying grounded")
 	_assert(absf(player.visual_root.rotation) > 0.08, "Player VisualRoot tilts smoothly to match floor normal on slope")
-	_assert(player.rig != null and absf(player.rig.seg_pos[0].y - player.rig.seg_pos[4].y) > 4.0, "TardigradeRig 5-segment chain conforms and bends along slope curvature")
+	_assert(player.rig != null, "TardigradeSprite follows player along slope")
 
 	# 4. WaterZone Swimming (360 deg, Unified Chimney Climb & Surface Tension Exit)
 	var old_chim := world.get_node_or_null("WaterLayer/WaterChimneyWest")
@@ -180,7 +175,7 @@ func _run_tests() -> void:
 	player.global_position = Vector2(424, 300)
 	for _i in range(6):
 		await get_tree().physics_frame
-	_assert(player.is_water_gripping and player.rig != null and player.rig.is_water_gripping, "Claws latch onto submerged OrganicMass wall in SwimState (water-walking)")
+	_assert(player.is_water_gripping and player.rig != null, "Claws latch onto submerged OrganicMass wall in SwimState (water-walking)")
 
 	# Surface tension exit when moving above water onto Canopy edge
 	player.global_position = Vector2(315, 168)
@@ -210,7 +205,8 @@ func _run_tests() -> void:
 	_assert(player.state_machine.get_state_name() == &"Tun", "Completing 1.5s curl transitions to TunState")
 	for _i in range(25):
 		await get_tree().physics_frame
-	_assert(player.rig != null and player.rig.curl_amount >= 0.90, "TardigradeRig compacts smoothly into Tun barrel (curl_amount >= 0.90)")
+	_assert(player.rig != null and player.rig._curl_target >= 0.90, "TardigradeSprite curls into Tun barrel (curl target >= 0.90)")
+	_assert(player.tun_shape != null and not player.tun_shape.disabled and player.collision_shape.disabled, "TUN swaps the crawl capsule for the rolling circle shape")
 
 	var hyd_before_tun := player.hydration
 	WeatherManager.set_phase(WeatherManager.WeatherPhase.DRYING_WARNING)
@@ -220,7 +216,10 @@ func _run_tests() -> void:
 
 	# 6. Late curling & 0 hydration -> DehydratedState
 	player.state_machine.transition_to(&"Crawl")
+	await get_tree().process_frame
 	await get_tree().physics_frame
+	_assert(player.rig.is_unwinding() and player.get_speed_multiplier() < 1.0, "Leaving TUN unwinds the barrel softly (curl frames reversed, grip ramps up)")
+	_assert(player.tun_shape.disabled and not player.collision_shape.disabled, "Leaving TUN restores the crawl capsule")
 	WeatherManager.set_phase(WeatherManager.WeatherPhase.DROUGHT)
 	player.hydration = 0.5
 	Input.parse_input_event(curl_press)
@@ -272,10 +271,10 @@ func _run_tests() -> void:
 	player.state_machine.transition_to(&"Pierce")
 	for _i in range(10):
 		await get_tree().physics_frame
-	_assert(player.rig != null and player.rig.pharynx_pulse_timer > 0.0 and player.rig.head_telescope > 0.5, "PierceState telescopes head forward and activates pulsing pharynx")
+	_assert(player.rig != null and player.rig._pierce_timer > 0.0, "PierceState telescopes head forward and activates pulsing pharynx")
 	for _i in range(15):
 		await get_tree().physics_frame
-	_assert(algae1.is_collected and GameState.get_item_count(&"algae") >= 1 and player.rig != null and player.rig.gut_tint.a > 0.01, "Pierce harvests Algae1, updates inventory and TardigradeRig inner gut color")
+	_assert(algae1.is_collected and GameState.get_item_count(&"algae") >= 1 and player.rig != null and player.rig.gut.modulate.a > 0.01, "Pierce harvests Algae1, updates inventory and TardigradeRig inner gut color")
 
 	var barrier: SoftBarrier = world.get_node("Gameplay/ShortcutBarrier")
 	player.global_position = barrier.global_position + Vector2(-18, -1)

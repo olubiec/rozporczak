@@ -18,31 +18,31 @@ Dokument źródłowy dla `ART_BIBLE.md`, `GDD.md` i generatora mapy. Oznaczenia 
 
 ## 2. Skala: kotwica pikselowa
 
-Bohater ma ~22 px długości ciała przy realnych ~0,3–0,5 mm. Przyjmujemy **1 px ≈ 15 µm** (≈ 0,33 mm ciała / 22 px).
-Ekran 480 px ≈ **7 mm** mchu (przy 320 px byłoby to ≈ 4,8 mm, patrz §8).
+Sprite bohatera ma ramkę 32×32, a ciało ok. **28 px** długości przy realnych ~0,3–0,5 mm (*Macrobiotus* ~0,4 mm). Przyjmujemy **1 px ≈ 14 µm**.
+Ekran **320×180** pokazuje ok. **4,5 × 2,5 mm** mchu. Wartości px poniżej przeliczone z tej kotwicy (zaokrąglenia ±10%).
 
 | Obiekt | Realny rozmiar | W grze (px) | Jak wygląda w tej skali |
 |---|---|---|---|
-| Niesporczak (Macrobiotus/Ramazzottius) | 0,3–0,5 mm | 22 (ciało) | bohater |
-| Listek mchu: długość | ~0,5–3 mm [~] | **35–200** | wielka wygięta kładka lub dach |
+| Niesporczak (Macrobiotus/Ramazzottius) | 0,3–0,5 mm | 28 (ciało) | bohater |
+| Listek mchu: długość | ~0,5–3 mm [~] | **35–215** | wielka wygięta kładka lub dach |
 | Listek: grubość | 1 warstwa komórek (~10–20 µm) [✔] | **1–2** (rysować 2–3) | cienka, półprzezroczysta płyta-witraż |
 | Komórka liścia | ~10–20 × 20–80 µm [~] | 1×2 – 1×5 → **stylizacja 3×6 – 4×10** | siatka „cegiełek” widoczna pod światło |
 | Żeberko (costa) | <1/5 szerokości liścia [✔] | 2–4 | ciemniejszy grzbiet przez środek liścia |
-| Łodyżka mchu | ~0,1–0,3 mm [~] | **8–20** | gruby, pionowo-ukośny pień: główna ściana/słup |
+| Łodyżka mchu | ~0,1–0,3 mm [~] | **7–21** | gruby, pionowo-ukośny pień: główna ściana/słup |
 | Ryzoid (chwytnik) | ~10–25 µm średnicy [~] | **1–2** | rude liny, splątane w filc |
 | Strzępka grzyba | 2–10 µm [~] | 1 (jasna) | cieniutka biała nitka, pajęczyna |
-| Ziarno piasku (drobny–gruby) | 0,1–1 mm [~] | **8–65** | kanciasty, półprzezroczysty głaz kwarcu |
+| Ziarno piasku (drobny–gruby) | 0,1–1 mm [~] | **7–70** | kanciasty, półprzezroczysty głaz kwarcu |
 | Ziarno pyłku | 20–100 µm [~] | 2–7 | kulka z ornamentem, zasób |
 | Okrzemka | 10–100 µm [~] | 2–7 | szklane pudełeczko z prążkami |
 | Komórka glonu / kolonia | 5–20 µm / kolonie większe | 1 / 6–20 | zielone grona na mokrych ścianach |
-| Wrotek | 0,1–0,5 mm [~] | 8–30 | fauna: konkurent/ofiara Milnesium |
-| Nicień | 0,3–1 mm × ~20 µm [~] | 20–65 × 2 | długi wijący się „wąż”: zagrożenie |
-| Ameba skorupkowa (skorupka) | 30–150 µm [~] | 2–10 | puste urny: rekwizyt, kryjówka |
-| Kropla rosy na czubku liścia | 0,1–1 mm [~] | 8–65 | perfekcyjna kula: soczewka światła |
+| Wrotek | 0,1–0,5 mm [~] | 7–35 | fauna: konkurent/ofiara Milnesium |
+| Nicień | 0,3–1 mm × ~20 µm [~] | 21–70 × 1–2 | długi wijący się „wąż”: zagrożenie |
+| Ameba skorupkowa (skorupka) | 30–150 µm [~] | 2–11 | puste urny: rekwizyt, kryjówka |
+| Kropla rosy na czubku liścia | 0,1–1 mm [~] | 7–70 | perfekcyjna kula: soczewka światła |
 
 **Konsekwencje:**
-- Korytarz 24–38 px ≈ 0,36–0,57 mm. To realna szerokość szczelin między listkami.
-- Ziarna piasku to **8–65 px, nie 1 px**. Na Podłożu są głazami i ścianami.
+- Korytarz 24–38 px ≈ 0,34–0,53 mm. To realna szerokość szczelin między listkami.
+- Ziarna piasku to **7–70 px, nie 1 px**. Na Podłożu są głazami i ścianami.
 - Ryzoidy i strzępki to **jedyne** elementy rysowane 1–2 px liniami. Wszystko inne to duże, czytelne bryły.
 
 ---
@@ -147,17 +147,17 @@ Pełna tabela (prędkość chodu, śliski kwarc, powolne wysychanie jako uzasadn
 
 ---
 
-## 8. Rozbieżności do decyzji
+## 8. Decyzje (zamknięte)
 
-- **Rozdzielczość:** repo (`project.godot`, `ART_BIBLE.md`) ma `480×270`, a notatki do grafik mówią o `320×180`. Przy 320×180 bohater zajmuje 10% szerokości ekranu, a ekran pokazuje ok. 4,8 mm mchu, czyli tylko 1–3 listki. Rekomendacja: **zostać przy 480×270**, żeby zmieścić więcej struktury kępki przy tym samym rozmiarze bohatera. Tabela skali z §2 działa dla obu wariantów.
-- **Materiały `FreshMoss / TangledThicket / RhizoidMat / WetPeat`** nie istnieją jeszcze w kodzie (`organic_moss_earth.gdshader` ma jeden materiał). Proponowane mapowanie: `FreshMoss` → liść żywy, `TangledThicket` → łodygi + starzejące liście, `RhizoidMat` → filc ryzoidów, `WetPeat` → martwy liść/torf + piasek.
+- **Rozdzielczość: `320×180`** (tak jest w `project.godot`). Sprite niesporczaka 32×32 (ciało 28 px) jest zaprojektowany pod tę siatkę i zajmuje ok. 9% szerokości ekranu. Przy 480×270 zrobiłby się za mały i stracił czytelność. Koszt: na ekranie mieści się ok. 4,5 mm mchu, więc pojedyncze listki (35–215 px) często wychodzą poza kadr. To zaleta: sprzedaje skalę, jakby kamera była przyklejona do mikroskopu.
+- **Materiały: `FreshMoss / TangledThicket / RhizoidMat / WetPeat`** istnieją w kodzie (`OrganicMass.material_type` → shader `biome_mode`). Biologiczne przypisanie: FreshMoss = żywe listki Korony, TangledThicket = łodyżki i żółknące listki Gęstwiny, RhizoidMat = filc chwytników w dole pędów, WetPeat = martwe listki, torf i kwarc Podłoża. Szczegóły w `ART_BIBLE.md` §2a.
 
 ---
 
 ## 9. Plan wdrożenia (techniczny, kolejność)
 
 1. `MossStem` (`@tool`, splajn + grubość, pełna kolizja) zamiast części `OrganicMass` w Koronie i Gęstwinie.
-2. `MossLeaf` (`@tool`, krzywa Béziera + grubość 3–5 px, `one_way_collision`, shader siatki komórek + translucencja od tylnego światła).
+2. `MossLeaf` (`@tool`, krzywa Béziera + grubość 2–3 px, `one_way_collision`, shader siatki komórek + translucencja od tylnego światła).
 3. `SandGrain` (wielokąt 5–8 wierzchołków, fasety, kolizja) i `RhizoidTangle` (`Line2D`, bez kolizji albo jako strefa spowolnienia).
 4. `WaterZone.fill` + kotwica + rozrywanie mostków. Podpięcie pod `WeatherManager`.
 5. `SwimState` → `WaterCrawlState` (przyczepność do ścian w wodzie, dryf w toni).
