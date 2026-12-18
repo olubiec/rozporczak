@@ -1,0 +1,169 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/world/InfiniteMoss.gd" id="1_e86sw"]
+[ext_resource type="PackedScene" path="res://src/world/OrganicMass.tscn" id="2_3yaf7"]
+[ext_resource type="Script" path="res://src/world/OrganicMass.gd" id="3_ydanf"]
+[ext_resource type="PackedScene" path="res://src/world/ExposureZone.tscn" id="4_q6ewt"]
+[ext_resource type="Script" path="res://src/world/ExposureZone.gd" id="5_6pd55"]
+[ext_resource type="PackedScene" path="res://src/world/GlowSpore.tscn" id="6_a8dc0"]
+[ext_resource type="Script" path="res://src/world/GlowSpore.gd" id="7_iep7e"]
+[ext_resource type="PackedScene" path="res://src/world/ShelterSpot.tscn" id="8_bn3dc"]
+[ext_resource type="Script" path="res://src/world/ShelterSpot.gd" id="9_dv302"]
+[ext_resource type="PackedScene" path="res://src/interactables/GrowSpot.tscn" id="10_7aise"]
+[ext_resource type="Script" path="res://src/interactables/GrowSpot.gd" id="11_r7n0g"]
+[ext_resource type="PackedScene" path="res://src/interactables/SoftBarrier.tscn" id="12_r6hk8"]
+[ext_resource type="Script" path="res://src/interactables/SoftBarrier.gd" id="13_12lcm"]
+[ext_resource type="PackedScene" path="res://src/interactables/ResourceNode.tscn" id="14_hbsmw"]
+[ext_resource type="Script" path="res://src/interactables/ResourceNode.gd" id="15_qs36r"]
+[ext_resource type="PackedScene" path="res://src/world/WindDropPoint.tscn" id="16_q6xg0"]
+[ext_resource type="Script" path="res://src/world/WindDropPoint.gd" id="17_djxfm"]
+[ext_resource type="PackedScene" path="res://src/player/Player.tscn" id="18_hu1oj"]
+[ext_resource type="Script" path="res://src/player/Player.gd" id="19_xo4p3"]
+[ext_resource type="PackedScene" path="res://src/world/WaterZone.tscn" id="20_d0f37"]
+[ext_resource type="Script" path="res://src/world/WaterZone.gd" id="21_dd0bs"]
+[ext_resource type="Shader" path="res://assets/shaders/ambient_vignette.gdshader" id="22_tbjjw"]
+[ext_resource type="PackedScene" path="res://src/ui/HUD.tscn" id="23_lae5e"]
+[ext_resource type="Script" path="res://src/ui/HUD.gd" id="24_jgpki"]
+[ext_resource type="PackedScene" path="res://src/ui/TimelapseOverlay.tscn" id="25_s6y77"]
+[ext_resource type="Script" path="res://src/ui/TimelapseOverlay.gd" id="26_ocoy2"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/sense_arrow.png" id="27_3ffr3"]
+[ext_resource type="Script" path="res://src/world/MossBackdropGenerator.gd" id="28_backdrop"]
+[ext_resource type="Shader" path="res://assets/shaders/light_shafts.gdshader" id="29_shafts"]
+[ext_resource type="Shader" path="res://assets/shaders/atmosphere_grade.gdshader" id="30_grade"]
+
+[sub_resource type="Environment" id="Environment_mutmh"]
+background_mode = 3
+glow_enabled = true
+glow_intensity = 0.35
+glow_strength = 0.7
+glow_bloom = 0.12
+glow_blend_mode = 2
+glow_hdr_threshold = 1.05
+
+[sub_resource type="Gradient" id="Gradient_m48j5"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 0.9, 0.6, 0, 1.05, 0.94, 0.68, 0.55, 1, 0.9, 0.6, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_e56nt"]
+gradient = SubResource("Gradient_m48j5")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_p5u8w"]
+emission_shape = 3
+emission_box_extents = Vector3(800, 220, 1)
+initial_velocity_min = 2.0
+initial_velocity_max = 6.0
+gravity = Vector3(1.5, -2.5, 0)
+color_ramp = SubResource("GradientTexture1D_e56nt")
+
+[sub_resource type="Gradient" id="Gradient_by3ge"]
+offsets = PackedFloat32Array(0, 0.45, 1)
+colors = PackedColorArray(1, 0.95, 0.65, 0, 1.1, 1, 0.65, 0.65, 1, 0.9, 0.55, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_1c1ft"]
+gradient = SubResource("Gradient_by3ge")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_qrswu"]
+emission_shape = 3
+emission_box_extents = Vector3(760, 95, 1)
+initial_velocity_min = 4.0
+initial_velocity_max = 10.0
+gravity = Vector3(4, 7, 0)
+color_ramp = SubResource("GradientTexture1D_1c1ft")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_fex5h"]
+shader = ExtResource("30_grade")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_shafts"]
+shader = ExtResource("29_shafts")
+
+[node name="InfiniteMoss" type="Node2D" unique_id=2052617695]
+script = ExtResource("1_e86sw")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1134269759]
+environment = SubResource("Environment_mutmh")
+
+[node name="CanvasModulate" type="CanvasModulate" parent="." unique_id=1221440615]
+color = Color(0.66, 0.8, 0.78, 1)
+
+[node name="BackParallax" type="Parallax2D" parent="." unique_id=1403078204]
+z_index = -30
+scroll_scale = Vector2(0.35, 0.35)
+repeat_size = Vector2(2600, 0)
+repeat_times = 5
+
+[node name="ForestDepthBackdrop" type="Polygon2D" parent="BackParallax" unique_id=456472753]
+color = Color(0.035, 0.068, 0.052, 1)
+polygon = PackedVector2Array(-500, -350, 2100, -350, 2100, 1050, -500, 1050)
+
+[node name="CanopySkyGlow" type="Polygon2D" parent="BackParallax" unique_id=1189740873]
+polygon = PackedVector2Array(-500, -350, 2100, -350, 2100, 175, -500, 175)
+vertex_colors = PackedColorArray(0.24, 0.39, 0.25, 1, 0.24, 0.39, 0.25, 1, 0.055, 0.105, 0.08, 1, 0.055, 0.105, 0.08, 1)
+
+[node name="Terrain" type="Node2D" parent="." unique_id=551039983]
+
+[node name="Gameplay" type="Node2D" parent="." unique_id=2139161458]
+z_index = 1
+
+[node name="Player" type="CharacterBody2D" parent="Gameplay" unique_id=2125441002 instance=ExtResource("18_hu1oj")]
+position = Vector2(215, 418)
+collision_layer = 2
+floor_constant_speed = true
+floor_max_angle = 1.0821
+floor_snap_length = 8.0
+script = ExtResource("19_xo4p3")
+
+[node name="WaterLayer" type="Node2D" parent="." unique_id=461203237]
+z_index = 6
+
+[node name="LightShafts" type="Polygon2D" parent="."]
+z_index = 7
+material = SubResource("ShaderMaterial_shafts")
+polygon = PackedVector2Array(-120, -80, 1820, -80, 1820, 560, -120, 560)
+
+[node name="ThicketDustParticles" type="GPUParticles2D" parent="." unique_id=1121209277]
+position = Vector2(840, 440)
+amount = 65
+lifetime = 8.0
+preprocess = 4.0
+process_material = SubResource("ParticleProcessMaterial_p5u8w")
+
+[node name="CanopyPollenParticles" type="GPUParticles2D" parent="." unique_id=342304618]
+position = Vector2(840, 115)
+amount = 45
+lifetime = 6.0
+preprocess = 3.0
+process_material = SubResource("ParticleProcessMaterial_qrswu")
+
+[node name="ForeParallax" type="Parallax2D" parent="." unique_id=1024111466]
+z_index = 20
+scroll_scale = Vector2(1.2, 1.15)
+
+[node name="AtmosphereLayer" type="CanvasLayer" parent="." unique_id=1176643496]
+layer = 40
+
+[node name="AmbientVignette" type="ColorRect" parent="AtmosphereLayer" unique_id=371568640]
+material = SubResource("ShaderMaterial_fex5h")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="HUD" type="CanvasLayer" parent="." unique_id=287739390 instance=ExtResource("23_lae5e")]
+layer = 50
+script = ExtResource("24_jgpki")
+
+[node name="TimelapseOverlay" type="CanvasLayer" parent="." unique_id=1058866269 instance=ExtResource("25_s6y77")]
+layer = 60
+visible = false
+script = ExtResource("26_ocoy2")
+
+[node name="SenseArrow" type="Sprite2D" parent="." unique_id=1907608000]
+visible = false
+z_index = 25
+texture = ExtResource("27_3ffr3")
+
+[node name="AmbiencePlayer" type="AudioStreamPlayer" parent="." unique_id=1004362065]
+volume_db = -14.0
+
+[node name="WindPlayer" type="AudioStreamPlayer" parent="." unique_id=424231217]
+volume_db = -48.0

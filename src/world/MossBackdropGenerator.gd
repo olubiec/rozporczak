@@ -38,6 +38,8 @@ const GEN_META := &"backdrop_gen"
 @export var deep_shoot_spacing: float = 62.0
 @export var near_shoot_spacing: float = 150.0
 @export var fore_leaf_count: int = 16
+## Tylko elementy w Parallax2D (dalekie pedy, duze liscie na pierwszym planie).
+@export var parallax_only: bool = false
 
 var _rng := RandomNumberGenerator.new()
 
@@ -84,8 +86,11 @@ func rebuild() -> void:
 	_clear_generated(get_node_or_null(fore_parallax_path))
 	_rng.seed = generator_seed
 
-	_build_atmosphere()
 	_build_far_shoots()
+	if parallax_only:
+		_build_fore_leaves()
+		return
+	_build_atmosphere()
 	_build_shoot_layer("DeepShoots", -14, deep_shoot_spacing, 0.55, 0.5, 1.0, 0.0)
 	_build_shoot_layer("NearShoots", -12, near_shoot_spacing, 1.0, 0.0, 1.6, 0.18)
 	_build_substrate_props()

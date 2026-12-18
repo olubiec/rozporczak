@@ -144,3 +144,10 @@ W `320x180` każdy piksel interfejsu jest na wagę złota — HUD zachowuje klim
 ---
 
 Referencje ruchu, wyglądu i zachowań niesporczaka (dane chodu, pozy, przełożenie na animacje): [`docs/reference/NIESPORCZAK_REFERENCJE.md`](reference/NIESPORCZAK_REFERENCJE.md).
+
+
+---
+
+## 2c. Świat nieskończony i organiczny
+
+Świat nie jest już układany ręcznie. Powstaje z seeda (`docs/WORLDGEN.md`): wzgórza mchu, zwisające liście-dachy, jaskinie z głazami kwarcu i basenami. Zasada artystyczna: **nic nie jest regularne**. Brzeg każdej bryły ma szum (grubo i drobno), nachylenia zmieniają się co kilkadziesiąt pikseli, a warstwy (Korona, Gęstwina, Ryzoidy, Podłoże) przechodzą jedna w drugą po falującej granicy, nie po linii.

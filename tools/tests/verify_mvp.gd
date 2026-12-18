@@ -32,7 +32,7 @@ func _run_tests() -> void:
 	_assert(is_equal_approx(float(ProjectSettings.get_setting("physics/2d/default_gravity")), 280.0), "Default 2D gravity == 280.0")
 	var cc: Color = ProjectSettings.get_setting("rendering/environment/defaults/default_clear_color")
 	_assert(cc.is_equal_approx(Color(0.0313726, 0.054902, 0.0431373, 1.0)), "Default clear color == #080E0B")
-	_assert(str(ProjectSettings.get_setting("application/run/main_scene")) == "res://src/world/MossCrossSection.tscn", "Main scene == MossCrossSection.tscn")
+	_assert(str(ProjectSettings.get_setting("application/run/main_scene")) == "res://src/world/InfiniteMoss.tscn", "Main scene == InfiniteMoss.tscn (swiat z seeda; stary poziom zostaje jako scena testowa)")
 
 	# 2. Load and instantiate MossCrossSection
 	var world_ps: PackedScene = load("res://src/world/MossCrossSection.tscn")
