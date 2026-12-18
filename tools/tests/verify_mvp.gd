@@ -26,10 +26,10 @@ func _ready() -> void:
 
 func _run_tests() -> void:
 	# 1. Project settings checks (side-view gravity, clear color, viewport, main scene)
-	_assert(int(ProjectSettings.get_setting("display/window/size/viewport_width")) == 480, "Viewport width == 480")
-	_assert(int(ProjectSettings.get_setting("display/window/size/viewport_height")) == 270, "Viewport height == 270")
+	_assert(int(ProjectSettings.get_setting("display/window/size/viewport_width")) == 320, "Viewport width == 320")
+	_assert(int(ProjectSettings.get_setting("display/window/size/viewport_height")) == 180, "Viewport height == 180")
 	_assert(int(ProjectSettings.get_setting("rendering/textures/canvas_textures/default_texture_filter")) == 0, "Texture filter == Nearest (0)")
-	_assert(is_equal_approx(float(ProjectSettings.get_setting("physics/2d/default_gravity")), 420.0), "Default 2D gravity == 420.0")
+	_assert(is_equal_approx(float(ProjectSettings.get_setting("physics/2d/default_gravity")), 280.0), "Default 2D gravity == 280.0")
 	var cc: Color = ProjectSettings.get_setting("rendering/environment/defaults/default_clear_color")
 	_assert(cc.is_equal_approx(Color(0.0313726, 0.054902, 0.0431373, 1.0)), "Default clear color == #080E0B")
 	_assert(str(ProjectSettings.get_setting("application/run/main_scene")) == "res://src/world/MossCrossSection.tscn", "Main scene == MossCrossSection.tscn")
@@ -53,7 +53,7 @@ func _run_tests() -> void:
 		return
 
 	_assert(player.motion_mode == CharacterBody2D.MOTION_MODE_GROUNDED, "Player uses MOTION_MODE_GROUNDED")
-	_assert(player.floor_max_angle >= deg_to_rad(60.0) and player.floor_snap_length >= 8.0, "Player configured for slope crawling (floor_max_angle >= 60 deg, snap >= 8)")
+	_assert(player.floor_max_angle >= deg_to_rad(60.0) and player.floor_snap_length >= 6.0, "Player configured for slope crawling (floor_max_angle >= 60 deg, snap >= 6)")
 	_assert(player.state_machine.get_state_name() == &"Crawl", "Player starts in Crawl state")
 
 	var cam := player.get_node_or_null("Camera2D") as Camera2D
@@ -274,7 +274,7 @@ func _run_tests() -> void:
 	_assert(player.rig != null and player.rig._pierce_timer > 0.0, "PierceState telescopes head forward and activates pulsing pharynx")
 	for _i in range(15):
 		await get_tree().physics_frame
-	_assert(algae1.is_collected and GameState.get_item_count(&"algae") >= 1 and player.rig != null and player.rig.gut.modulate.a > 0.01, "Pierce harvests Algae1, updates inventory and TardigradeRig inner gut color")
+	_assert(algae1.is_collected and GameState.get_item_count(&"algae") >= 1 and player.rig != null and player.rig.gut.modulate.a > 0.01, "Pierce harvests Algae1, updates inventory and TardigradeSprite gut tint")
 
 	var barrier: SoftBarrier = world.get_node("Gameplay/ShortcutBarrier")
 	player.global_position = barrier.global_position + Vector2(-18, -1)
