@@ -147,3 +147,64 @@ Narzędzia: generator w Pythonie (`tools/`) do bazowych brył i cieniowania, a d
 1. **Rozmiar klatki:** 48×32 (rekomendowane, z aparatem gębowym) czy 32×24 (prościej)?
 2. **Oczy:** kropka 1 px (rekomendowane) czy całkiem bez oczu?
 3. **Kierunek „okaz w ciemnym polu”** z rim-lightem zamiast poświaty: OK?
+
+---
+
+## 8. Research (źródła i wnioski dla gry)
+
+### 8.1. Wygląd i budowa
+| Fakt | Źródło | Co z tego wynika dla sprite’a |
+|---|---|---|
+| Większość gatunków ma 0,3–0,5 mm długości. Ciało jest wypełnione bezbarwnym płynem (hemocel), bez układu krążenia i oddechowego. | [Wikipedia – Tardigrade](https://en.wikipedia.org/wiki/Tardigrade), [ASU Ask a Biologist](https://askabiologist.asu.edu/tardigrade-anatomy) | Przezroczystość jest zgodna z biologią. Kolor ciała pochodzi z tkanek i pokarmu, nie z „krwi”. |
+| Kolory (czerwono-pomarańczowe, brązowe) dają karotenoidy z pożywienia (Raman na żywym *Echiniscus blumi*). | [Tardigrade Ecology – MicrobeWiki](https://microbewiki.kenyon.edu/index.php/Tardigrade_Ecology), [Wikipedia](https://en.wikipedia.org/wiki/Tardigrade) | Bursztyn jest uzasadniony. **Nowa mechanika (opcja):** dieta lekko zmienia odcień ciała, nie tylko jelita. |
+| Oczy to odwrócone ocelle z kubkiem barwnikowym, osadzone **w płatach mózgu, pod kutykulą**. Jest jedna komórka barwnikowa na oko, czyli w praktyce „jeden piksel”. | [Comments on the eyes of tardigrades (PubMed 18089118)](https://pubmed.ncbi.nlm.nih.gov/18089118/), preprint 2026 o *H. exemplaris* ([Sciety](https://sciety.org/articles/activity/10.64898/2026.04.15.718617)) | Potwierdza kropkę 1 px. **Korekta:** kropka ma leżeć **wewnątrz** głowy, przytłumiona (`#7A3B18` zamiast `#421E12`), a nie na konturze jak oko maskotki. |
+| Aparat gębowy ma 4 części: pierścień gębowy, rurkę gębową, układ sztyletów i gardziel z płytkami (placoidami). Sztylety i rurka zawierają wapń. | [Guidetti i in. 2012, Zoomorphology](https://dx.doi.org/10.1007/s00435-012-0149-0), [J. Limnol. 2013](https://www.jlimnol.it/jlimnol/article/download/jlimnol.2013.s1.e4/pdf/2181) | Wapń mocno rozprasza światło, więc w ciemnym polu sztylety i placoidy **świecą jaśniej** niż ciało. Uzasadnia rysowanie ich kremową kreską i jasnym pierścieniem gardzieli. |
+| U *Macrobiotus* aparat gębowy i pazurki silnie autofluoryzują. | [J. Limnol. 2007 (*M. tonollii*)](https://jlimnol.it/jlimnol/article/download/jlimnol.2007.s1.158/220/439) | Pazurki i sztylety w kolorze `#FFF0C2` mają podstawę w naturze. To naturalna „aura” postaci. |
+| Eutardigrada mają zwykle parę podwójnych pazurków na nogę. Kształt pazurków i aparatu gębowego to główne cechy rozpoznawcze rodzajów. | [ABRS – Eutardigrada](https://biodiversity.org.au/afd/taxa/EUTARDIGRADA) | Rysujemy 2 pazurki na nogę, podwójne haczyki. |
+| Komórki zapasowe swobodnie pływają w jamie ciała i dzielą się, gdy zwierzę rośnie. | [PubMed 38411464](https://pubmed.ncbi.nlm.nih.gov/38411464/) | Dryfujące kuleczki są zgodne z biologią. **Opcja:** ich liczba mogłaby rosnąć razem z „najedzeniem” lub postępem. |
+
+### 8.2. Jedzenie
+- Mechanizm: dwa sztylety przebijają ścianę komórki glonu, a mięśniowa gardziel wysysa zawartość przez rurkę. Większość gatunków jest roślinożerna, a *Milnesium* jest drapieżnikiem. Źródła: [SICB – Pharyngeal structures and piercing stylets](https://sicb.org/?p=17153), [Wikipedia](https://en.wikipedia.org/wiki/Tardigrade).
+- Dla gry: `PIERCE` zgadza się z biologią w 100%. Animację rozpisuję tak:
+  1. przyssanie pierścienia
+  2. wysunięcie sztyletów
+  3. rytmiczne pompowanie gardzieli
+  4. komórka glonu blednie
+  5. jelito się barwi
+
+### 8.3. Chód
+- Badanie: Nirody, Duran, Johnston, Cohen, *PNAS* 2021, na *Hypsibius exemplaris*. Źródła: [PMC8536314](https://pmc.ncbi.nlm.nih.gov/articles/PMC8536314), [Oxford News](https://www.ox.ac.uk/news/2021-09-28-the-physics-behind-a-water-bears-lumbering-gait), [ScienceDaily](https://www.sciencedaily.com/releases/2021/08/210827184153.htm).
+- Wzorzec kroków przypomina owady (tetrapodalny):
+  - Koordynacja w obrębie jednej strony ciała jest stała.
+  - Przesunięcie fazy między lewą a prawą stroną zmienia się z prędkością.
+- Najwolniejszy chód to około 0,5 długości ciała na sekundę.
+- **Na miękkim podłożu przechodzą w chód „podskokowy” (bounding).** Dla gry: na grząskim torfie lub błocie przełączamy animację na `crawl_soft` z parami nóg w fazie. Ta sama mechanika, inny „feeling” terenu, za darmo.
+- **4. para nóg:**
+  - Ma najmniej mięśni.
+  - Jej ruch jest najbardziej zmienny i najmniej zależy od prędkości.
+  - Według autorów służy głównie do **chwytania**, a nie do napędu.
+  - Potwierdza „ciągniętą kotwicę” z §2.2. Opcja: przytrzymanie pozycji na stromych stokach.
+
+### 8.4. Beczułka (tun) i odwodnienie
+- Zwierzę skraca się wzdłuż osi i wciąga nogi. Źródła: [Nature Sci. Rep. 2020](https://www.nature.com/articles/s41598-020-61165-1), [PMC7062702](https://pmc.ncbi.nlm.nih.gov/articles/PMC7062702).
+- U *Richtersius coronifer* objętość spada **o około 87%**. Skrócenie ogranicza długość sztywnych sztyletów, a narządy (bańka gardzieli, jelito) przesuwają się. Źródło: [PLoS One 2013, PMC3877342](https://pmc.ncbi.nlm.nih.gov/articles/PMC3877342/).
+- Do zwinięcia potrzebna jest **praca mięśni i energia z mitochondriów**. To proces aktywny, a nie biernie wysychanie. Źródło: to samo co wyżej.
+- **Korekta konceptu:** beczułka ma być mniejsza niż „połowa długości”, około 40% długości i wyraźnie niższa. Wewnątrz widać przesuniętą, jasną bańkę gardzieli, czyli wapienny „rdzeń”. To ładny detal identyfikujący tun.
+- Mechanika `curl_duration = 1.5 s` i zasada „zdąż albo zapłać” z GDD mają twarde biologiczne uzasadnienie: bez energii i wody zwierzę nie zdąży się zwinąć.
+
+### 8.5. Linienie i jaja (do GDD „poza MVP”)
+- Przy linieniu niesporczak wyrzuca sztylety i cały aparat gębowy. W stadium *simplex* usta zamykają fałdy kutykuli, więc **nie może jeść**, dopóki nowe sztylety nie odrosną. Źródła: [PMC10924213](https://pmc.ncbi.nlm.nih.gov/articles/PMC10924213), [Encyclopedia.com](https://encyclopedia.com/environment/encyclopedias-almanacs-transcripts-and-maps/tardigrada-water-bears).
+- Wiele gatunków składa jaja do zrzuconej skórki (wylinki), a jaja składane swobodnie często są ozdobne. Źródło: [Guidetti 2024, Org. Divers. Evol.](https://link.springer.com/article/10.1007/s13127-024-00642-1).
+- Dla gry:
+  - Linienie może być resetem statusów z krótkim „głodem” (brak `PIERCE`).
+  - Wylinka w norce to dekoracja i ślad postępu.
+  - Ozdobne jaja *Macrobiotus* to świetne znajdźki.
+
+### 8.6. Zmiany w koncepcie wynikające z researchu
+1. Oczy: 1 px **wewnątrz** głowy, przytłumione, pod kutykulą.
+2. Sztylety, placoidy i pazurki są najjaśniejszymi elementami w ciemnym polu (wapń i autofluorescencja).
+3. Beczułka: około 40% długości ciała, widoczna przesunięta bańka gardzieli.
+4. Nowy wariant chodu `crawl_soft` (bounding) na miękkim podłożu.
+5. Opcjonalnie: odcień ciała zależny od diety (karotenoidy).
+
+Nie potwierdziłem źródłowo zachowania przy pływaniu (nieskoordynowane wierzganie). Opis w §2.2 opiera się na obserwacjach z nagrań, a nie na publikacji.
