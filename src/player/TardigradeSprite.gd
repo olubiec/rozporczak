@@ -21,7 +21,7 @@ const CURL_FRAMES := 6
 # name, row, frame count, fps, loop
 const ANIMS := [
 	[&"idle", 0, 8, 4.0, true],
-	[&"crawl", 1, 9, 12.0, true],  # one 0.75 s wave cycle at crawl_speed
+	[&"crawl", 1, 9, 18.75, true],  # one 0.48 s cycle = 6 px stride at crawl_speed 16
 	[&"swim", 2, 6, 8.0, true],
 	[&"pierce", 3, 6, 18.0, false],
 	[&"curl_in", 4, 6, 0.0, false],
