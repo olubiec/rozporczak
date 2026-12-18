@@ -33,9 +33,9 @@ tardigrade-moss/
 │   ├── ARCHITECTURE.md
 │   └── MVP_ROADMAP.md
 ├── assets/
-│   ├── aseprite_src/          # Źródła .aseprite (tardigrade_32x32.aseprite, props, ui_wood)
+│   ├── aseprite_src/          # Źródła .aseprite (tardigrade_32.aseprite — 12 tagów animacji, warstwy body/gut; tileset, mikroskop)
 │   ├── sprites/
-│   │   ├── player/            # Czyste spritesheety PNG 32x32 (idle, crawl, swim, pierce, curl_in, tun_idle, dehydrated, gut_tint)
+│   │   ├── player/            # Atlas tardigrade_32.png + tardigrade_gut_32.png (12 animacji, 62 klatki 32x32), shadow.png
 │   │   ├── props/             # Grzybki, kępki mchu, korzonki, zasoby
 │   │   └── ui/                # Fiolka, ikony pogody, ramki NinePatchRect ze starego drewna
 │   ├── shaders/               # organic_moss_earth.gdshader, water.gdshader, screen_dry.gdshader

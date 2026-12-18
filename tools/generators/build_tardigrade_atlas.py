@@ -571,7 +571,7 @@ def write_aseprite(rows, sheet, gut):
             durs.append(round(1000.0 / ANIM_FPS[name]))
         tags.append((name, start, len(frames) - 1, TAG_RGB[r % len(TAG_RGB)]))
     pal = [(0, 0, 0, 0)] + [(*v, 255) for v in P.values()]
-    out = os.path.join(OUT_DIR, "tardigrade_32.aseprite")
+    out = os.path.join(ROOT, "assets", "aseprite_src", "tardigrade_32.aseprite")
     aseprite_writer.write(out, F, F, ["body", "gut"], frames, durs, tags, pal)
     info = aseprite_writer.read_summary(out)
     assert info["frames"] == len(frames) and info["layers"] == ["body", "gut"]
