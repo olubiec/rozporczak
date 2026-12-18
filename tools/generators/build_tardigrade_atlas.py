@@ -18,7 +18,8 @@ Rows (one animation per row, frames left to right):
 See docs/reference/NIESPORCZAK_REFERENCJE.md for the reference data.
 
 Outputs tardigrade_32.png and tardigrade_gut_32.png (white oval, alpha ~50%,
-tinted in-engine through modulate). Run from anywhere:
+tinted in-engine through modulate), plus tardigrade_32.aseprite with the same
+frames: layers body + gut, one tag per animation, per-frame durations. Run from anywhere:
   python3 tools/generators/build_tardigrade_atlas.py [--preview out.png]
 """
 import math
@@ -27,6 +28,8 @@ import sys
 
 import numpy as np
 from PIL import Image
+
+import aseprite_writer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
@@ -536,6 +539,7 @@ def build():
     Image.fromarray(sheet).save(os.path.join(OUT_DIR, "tardigrade_32.png"))
     Image.fromarray(gut).save(os.path.join(OUT_DIR, "tardigrade_gut_32.png"))
     print([(n, len(f)) for n, f, _ in rows])
+    write_aseprite(rows, sheet, gut)
     if "--preview" in sys.argv:
         out = sys.argv[sys.argv.index("--preview") + 1]
         prev = Image.new("RGBA", (sheet.shape[1], sheet.shape[0]), (24, 40, 36, 255))
@@ -544,6 +548,35 @@ def build():
         g[..., :3] = (0x7E, 0xA8, 0x4E)
         prev.alpha_composite(Image.fromarray(g))
         prev.resize((prev.width * 5, prev.height * 5), Image.NEAREST).save(out)
+
+
+# Playback rates mirrored from TardigradeSprite.ANIMS (curl_in is driven by
+# code; 14 fps here just to preview it in Aseprite).
+ANIM_FPS = {"idle": 4, "crawl": 12, "swim": 8, "pierce": 18, "curl_in": 14,
+            "tun_idle": 2, "dehydrated": 3, "rear_up": 5, "turn": 14,
+            "reach": 8, "rehydrate": 9, "fall": 10}
+TAG_RGB = [(0x4E, 0xA8, 0x7E), (0xDE, 0x8B, 0x35), (0x3E, 0x7E, 0xC8),
+           (0xC8, 0x3E, 0x3E), (0x9C, 0x54, 0x22), (0x6E, 0x38, 0x16)]
+
+
+def write_aseprite(rows, sheet, gut):
+    """Same frames as the PNG atlas, as a layered, tagged .aseprite file:
+    one tag per animation (row), layers body + gut (tinted in-engine)."""
+    frames, durs, tags = [], [], []
+    for r, (name, fr, _) in enumerate(rows):
+        start = len(frames)
+        for c in range(len(fr)):
+            sl = (slice(r * F, (r + 1) * F), slice(c * F, (c + 1) * F))
+            frames.append([sheet[sl].copy(), gut[sl].copy()])
+            durs.append(round(1000.0 / ANIM_FPS[name]))
+        tags.append((name, start, len(frames) - 1, TAG_RGB[r % len(TAG_RGB)]))
+    pal = [(0, 0, 0, 0)] + [(*v, 255) for v in P.values()]
+    out = os.path.join(OUT_DIR, "tardigrade_32.aseprite")
+    aseprite_writer.write(out, F, F, ["body", "gut"], frames, durs, tags, pal)
+    info = aseprite_writer.read_summary(out)
+    assert info["frames"] == len(frames) and info["layers"] == ["body", "gut"]
+    assert [t[0] for t in info["tags"]] == [n for n, _, _ in rows]
+    print("aseprite:", info["frames"], "frames,", info["cels"], "cels,", len(info["tags"]), "tags")
 
 
 if __name__ == "__main__":
