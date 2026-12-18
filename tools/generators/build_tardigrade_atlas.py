@@ -2,17 +2,19 @@
 """Builds the 32x32 tardigrade animation atlas (v2) from tardigrade_base32.png.
 
 Rows (one animation per row, frames left to right):
-  0 idle       4 f   breathing + snout nod
+  0 idle       8 f   settle, sniff (head dips), front-foot tap
   1 crawl      9 f   metachronal wave gait (L3->L2->L1, phase 1/3, duty ~0.75),
                      far-side leg in antiphase, 3 body pulses per cycle
-  2 swim       4 f   paddling legs
-  3 pierce     4 f   wind-up, telescoping snout + stylet, recover
+  2 swim       6 f   rear-to-front paddle wave, body rocks
+  3 pierce     6 f   brace, coil, lunge, stylets out, pump, withdraw
   4 curl_in    6 f   SDF morph body -> barrel, legs retract, palette darkens
   5 tun_idle   2 f   barrel breathing
   6 dehydrated 3 f   progressive shrivel
   7 rear_up    6 f   front half lifts, front legs paw the air, head sways
   8 turn       3 f   body re-extends after turning around (bend)
   9 reach      3 f   front dips over an edge, front legs feel downward
+ 10 rehydrate  6 f   swells back from dehydrated, overshoot, legs push out
+ 11 fall       4 f   legs spread and flail, head up
 See docs/reference/NIESPORCZAK_REFERENCJE.md for the reference data.
 
 Outputs tardigrade_32.png and tardigrade_gut_32.png (white oval, alpha ~50%,
@@ -172,12 +174,17 @@ LEG_B = compose(LEG_FAR, LEG_2)
 
 
 # ---------------------------------------------------------------- idle / crawl / swim
+IDLE_N = 8  # 2 s loop: slow settle, a sniff (head dips), one front-foot tap
+
+
 def idle(i):
-    sink = [0, 0, 1, 1][i]
-    nod = [0, 1, 1, 0][i]
+    sink = [0, 0, 0, 1, 1, 1, 0, 0][i]
+    nod = [0, 0, 1, 1, 0, 0, 0, 0][i]
+    tap = 1 if i == 5 else 0  # L1 lifts and re-plants in place
     head = cols(body, range(23, F))
     trunk = cols(body, range(0, 23))
-    return compose(legs, shift(trunk, 0, sink), shift(head, 0, sink + nod))
+    lg = compose(LEG_4, LEG_FAR, LEG_3, LEG_2, shift(LEG_1, 0, -tap))
+    return compose(lg, shift(trunk, 0, sink), shift(head, 0, sink + nod))
 
 
 # Metachronal wave (Anderson et al. 2024): each leg swings for 2 of 9 frames
@@ -200,12 +207,32 @@ def crawl(i):
     return compose(*layers, shift(body, 0, CRAWL_BOB[i]))
 
 
+# Swimming: legs paddle in a rear-to-front wave with a bigger stroke than on
+# the ground (no stance phase - a leg pulled "up" retracts into the body),
+# the body rocks along with the strokes.
+SWIM_N = 6
+SWIM_OFFSETS = [(LEG_4, 0), (LEG_3, 1), (LEG_2, 2), (LEG_1, 3), (LEG_FAR, 4)]
+SWIM_PHASE = [(-1, 0), (0, 1), (1, 2), (1, 1), (0, 0), (-1, 0)]
+SWIM_BOB = [0, 0, 1, 1, 0, 0]
+
+
 def swim(i):
-    dx = [-1, 0, 1, 0][i]
-    up = [0, 1, 0, 1][i]
-    la = shift(LEG_A, dx, -up)
-    lb = shift(LEG_B, -dx, -(1 - up))
-    return compose(la, lb, shift(body, 0, [0, 0, 1, 0][i]))
+    layers = []
+    for leg, off in SWIM_OFFSETS:
+        dx, up = SWIM_PHASE[(i - off) % SWIM_N]
+        layers.append(shift(leg, dx, -up))
+    head = cols(body, range(23, F))
+    trunk = cols(body, range(0, 23))
+    b = SWIM_BOB[i]
+    return compose(*layers, shift(trunk, 0, b), shift(head, 0, b + [0, 0, 0, -1, 0, 0][i]))
+
+
+# Falling: all legs spread and flail, head up.
+def fall(i):
+    la = shift(LEG_A, [0, 1, 0, -1][i], -[1, 0, 1, 2][i])
+    lb = shift(LEG_B, [0, -1, 0, 1][i], -[1, 2, 1, 0][i])
+    b = bend_front(body, 16, [1, 2, 1, 1][i])
+    return outline(compose(la, lb, b))
 
 
 # ---------------------------------------------------------------- rear_up / reach
@@ -260,19 +287,25 @@ def turn(i):
 
 
 # ---------------------------------------------------------------- pierce
+# 6 frames: brace back, coil, lunge, stylets out, stylets pump, withdraw.
+PIERCE_N = 6
+
+
 def pierce(i):
-    if i == 0:
-        return compose(legs, shift(body, -1, 0))
-    reach = [0, 2, 3, 1][i]
-    b = stretch_front(body, 23, reach)
-    o = compose(legs, b)
-    if i == 2:  # stylets out
+    back = [-1, -1, 0, 0, 0, 0][i]
+    sink = [0, 1, 0, 0, 0, 0][i]
+    reach = [0, 0, 2, 3, 3, 1][i]
+    brace = [0, 0, 1, 1, 1, 0][i]  # L1 plants forward for the lunge
+    b = shift(stretch_front(body, 23, reach), back, sink)
+    lg = compose(LEG_4, LEG_FAR, LEG_3, LEG_2, shift(LEG_1, brace, 0))
+    o = compose(lg, b)
+    if i in (3, 4):  # stylets out of the mouth cone; pumping on frame 4
         bx0, by0, bx1, by1 = bbox(b)
-        sy = 15
-        for x in (bx1, bx1 + 1):
+        n = 2 if i == 3 else 1
+        for x in range(bx1, bx1 + n):
             if x < F:
-                o[sy, x, :3] = P["d"]
-                o[sy, x, 3] = 255
+                o[15, x, :3] = P["d"]
+                o[15, x, 3] = 255
     return o
 
 
@@ -355,30 +388,53 @@ def curl_frame(t, bw=None, bh=None, step=None):
 
 
 # ---------------------------------------------------------------- dehydrated
-def dehydrated(i):
-    sx, sy = [(0.96, 0.92), (0.92, 0.84), (0.88, 0.76)][i]
+DRY_MAPS = [
+    {"d": "c", "c": "b"},
+    {"d": "b", "c": "b", "b": "a"},
+    {"d": "b", "c": "a", "b": "cl", "a": "cd"},
+]
+
+
+def scaled(sx, sy, dry=None, wrinkles=0):
     im = Image.fromarray(base)
     bb = im.getbbox()
     c = im.crop(bb)
     w, h = c.size
-    nw, nh = round(w * sx), round(h * sy)
+    nw, nh = min(F, round(w * sx)), min(FEET_ROW + 1, round(h * sy))
     c = c.resize((nw, nh), Image.NEAREST)
     o = Image.new("RGBA", (F, F), (0, 0, 0, 0))
-    o.paste(c, (bb[0] + (w - nw) // 2, FEET_ROW + 1 - nh))
+    o.paste(c, (max(0, bb[0] + (w - nw) // 2), FEET_ROW + 1 - nh))
     o = np.array(o)
-    maps = [
-        {"d": "c", "c": "b"},
-        {"d": "b", "c": "b", "b": "a"},
-        {"d": "b", "c": "a", "b": "cl", "a": "cd"},
-    ]
-    o = recolor(o, maps[i])
-    if i >= 1:  # wrinkles
+    if dry is not None:
+        o = recolor(o, DRY_MAPS[dry])
+    if wrinkles:
         x0, y0, x1, y1 = bbox(o)
-        for fx in range(x0 + 3, x1 - 3, 3 if i == 2 else 4):
+        for fx in range(x0 + 3, x1 - 3, wrinkles):
             for y in range(y0 + 2, min(y1, LEG_Y + 1)):
                 if o[y, fx, 3] and tone(o[y, fx]) != "dk":
                     o[y, fx, :3] = P["cd"]
     return outline(o)
+
+
+def dehydrated(i):
+    sx, sy = [(0.96, 0.92), (0.92, 0.84), (0.88, 0.76)][i]
+    return scaled(sx, sy, i, [0, 4, 3][i])
+
+
+# Rehydration: the shrivelled body swells with water, overshoots a little
+# (soft cuticle), the folds smooth out, the legs push out and test the ground.
+def rehydrate(i):
+    if i == 0:
+        return scaled(0.88, 0.76, 2, 3)
+    if i == 1:
+        return scaled(0.92, 0.86, 1, 4)
+    if i == 2:
+        return scaled(0.98, 0.96, 0, 0)
+    if i == 3:
+        return scaled(1.03, 1.06)
+    if i == 4:
+        return outline(compose(LEG_4, LEG_FAR, LEG_3, shift(LEG_2, 0, -1), shift(LEG_1, 1, -1), body))
+    return base.copy()
 
 
 # ---------------------------------------------------------------- gut mask
@@ -456,16 +512,18 @@ def gut_mask(frame, curl_t=0.0, flip_u=False):
 def build():
     curl_ts = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
     rows = [
-        ("idle", [idle(i) for i in range(4)], [0.0] * 4),
+        ("idle", [idle(i) for i in range(IDLE_N)], [0.0] * IDLE_N),
         ("crawl", [crawl(i) for i in range(CRAWL_N)], [0.0] * CRAWL_N),
-        ("swim", [swim(i) for i in range(4)], [0.0] * 4),
-        ("pierce", [pierce(i) for i in range(4)], [0.0] * 4),
+        ("swim", [swim(i) for i in range(SWIM_N)], [0.0] * SWIM_N),
+        ("pierce", [pierce(i) for i in range(PIERCE_N)], [0.0] * PIERCE_N),
         ("curl_in", [curl_frame(t) for t in curl_ts], curl_ts),
         ("tun_idle", [curl_frame(1.0), curl_frame(1.0, bw=17, bh=12)], [1.0, 1.0]),
         ("dehydrated", [dehydrated(i) for i in range(3)], [0.0] * 3),
         ("rear_up", [rear_up(i) for i in range(6)], [0.0] * 6),
         ("turn", [turn(i) for i in range(3)], [0.0] * 3),
         ("reach", [reach(i) for i in range(3)], [0.0] * 3),
+        ("rehydrate", [rehydrate(i) for i in range(6)], [0.0] * 6),
+        ("fall", [fall(i) for i in range(4)], [0.0] * 4),
     ]
     cols_n = max(len(f) for _, f, _ in rows)
     sheet = np.zeros((F * len(rows), F * cols_n, 4), np.uint8)

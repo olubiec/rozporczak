@@ -238,6 +238,16 @@ func get_speed_multiplier() -> float:
 	return mult
 
 
+## True when the ground ends just ahead of the snout (for the edge-reach pose).
+func is_edge_ahead(probe_ahead: float = 11.0, probe_depth: float = 10.0) -> bool:
+	if not is_on_floor():
+		return false
+	var dir := -1.0 if facing_left else 1.0
+	var from := global_position + Vector2(dir * probe_ahead, -4.0)
+	var q := PhysicsRayQueryParameters2D.create(from, from + Vector2(0.0, 4.0 + probe_depth), collision_mask, [get_rid()])
+	return get_world_2d().direct_space_state.intersect_ray(q).is_empty()
+
+
 func set_facing_vector(dir: Vector2) -> void:
 	if dir.length_squared() < 0.002:
 		return

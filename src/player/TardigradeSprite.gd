@@ -8,7 +8,8 @@ extends Node2D
 ##  - curl_in frames driven by a smoothed curl amount (curls in AND unwinds),
 ##  - barrel rolling about its own centre while in TUN,
 ##  - one-shot behaviours: rear_up (idle fidget), turn (after turning around),
-##    reach (front dips over an edge, via set_edge_reach).
+##    reach (front dips over an edge, via set_edge_reach), rehydrate (after
+##    drying out), fall (legs flail while airborne).
 ## Gait / timing data: docs/reference/NIESPORCZAK_REFERENCJE.md.
 
 const ATLAS_BODY := "res://assets/sprites/player/tardigrade_32.png"
@@ -19,18 +20,24 @@ const BARREL_CENTER := Vector2(0.0, -6.5)
 const CURL_FRAMES := 6
 # name, row, frame count, fps, loop
 const ANIMS := [
-	[&"idle", 0, 4, 4.0, true],
+	[&"idle", 0, 8, 4.0, true],
 	[&"crawl", 1, 9, 12.0, true],  # one 0.75 s wave cycle at crawl_speed
-	[&"swim", 2, 4, 6.0, true],
-	[&"pierce", 3, 4, 12.0, false],
+	[&"swim", 2, 6, 8.0, true],
+	[&"pierce", 3, 6, 18.0, false],
 	[&"curl_in", 4, 6, 0.0, false],
 	[&"tun_idle", 5, 2, 2.0, true],
 	[&"dehydrated", 6, 3, 3.0, false],
 	[&"rear_up", 7, 6, 5.0, false],
 	[&"turn", 8, 3, 14.0, false],
 	[&"reach", 9, 3, 8.0, false],
+	[&"rehydrate", 10, 6, 9.0, false],
+	[&"fall", 11, 4, 10.0, true],
 ]
-const ONESHOT_FROM := {&"rear_up": [&"idle"], &"turn": [&"idle", &"crawl"]}
+const ONESHOT_FROM := {
+	&"rear_up": [&"idle"],
+	&"turn": [&"idle", &"crawl"],
+	&"rehydrate": [&"idle", &"crawl", &"swim"],
+}
 
 @export_group("Softness")
 @export var squash_stiffness: float = 210.0
@@ -48,6 +55,9 @@ const ONESHOT_FROM := {&"rear_up": [&"idle"], &"turn": [&"idle", &"crawl"]}
 ## Seconds of idling before the tardigrade rears up to sniff the air.
 @export var rear_up_delay: Vector2 = Vector2(5.0, 11.0)
 @export var footfall_impulse: float = -0.32
+## Falling faster than this (px/s) for fall_delay seconds plays "fall".
+@export var fall_speed: float = 45.0
+@export var fall_delay: float = 0.12
 
 @onready var pivot: Node2D = $VisualPivot
 @onready var body: AnimatedSprite2D = $VisualPivot/AnimatedSprite2D
@@ -76,6 +86,9 @@ var _oneshot: StringName = &""
 var _idle_t: float = 0.0
 var _next_rear: float = 8.0
 var _edge_reach: bool = false
+var _climbing: bool = false
+var _air_t: float = 0.0
+var _falling: bool = false
 
 
 func _ready() -> void:
@@ -162,6 +175,7 @@ func set_anim_state(anim_name: StringName) -> void:
 		m = &"tun_idle"
 	elif s.begins_with("dehydrated"):
 		m = &"dehydrated"
+	_climbing = s.begins_with("climb")
 	if m != _mode:
 		if m == &"crawl" and _mode == &"idle":
 			add_squash_impulse(0.6)  # first push off: a soft stretch
@@ -201,10 +215,16 @@ func is_unwinding() -> bool:
 
 
 func set_dehydrated(active: bool) -> void:
+	var was := _dehydrated
 	_dehydrated = active
 	if active:
 		add_squash_impulse(-1.0)
-	_refresh_anim()
+		_refresh_anim()
+	elif was:
+		add_squash_impulse(1.1)  # swells back with water
+		_play_oneshot(&"rehydrate")
+	else:
+		_refresh_anim()
 
 
 func trigger_pierce(duration: float = 0.32) -> void:
@@ -247,6 +267,8 @@ func _refresh_anim() -> void:
 		target = &"pierce"
 	elif _oneshot != &"":
 		target = _oneshot
+	elif _falling and (_mode == &"idle" or _mode == &"crawl"):
+		target = &"fall"
 	elif _edge_reach and _mode == &"idle":
 		target = &"reach"
 	_apply_anim(target)
@@ -299,7 +321,19 @@ func _update_idle_fidget(delta: float) -> void:
 		_play_oneshot(&"rear_up")
 
 
+func _update_fall(delta: float) -> void:
+	var airborne := false
+	if _player != null and not _climbing:
+		airborne = not _player.is_on_floor() and _player.velocity.y > fall_speed
+	_air_t = _air_t + delta if airborne else 0.0
+	var f := _air_t >= fall_delay
+	if f != _falling:
+		_falling = f
+		_refresh_anim()
+
+
 func _process(delta: float) -> void:
+	_update_fall(delta)
 	_update_idle_fidget(delta)
 	if _pierce_timer > 0.0:
 		_pierce_timer -= delta

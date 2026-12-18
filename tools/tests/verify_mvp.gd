@@ -70,8 +70,10 @@ func _run_tests() -> void:
 		body_spr != null and gut_spr != null and body_spr.sprite_frames != null
 		and body_spr.sprite_frames.has_animation(&"crawl") and body_spr.sprite_frames.has_animation(&"tun_idle")
 		and body_spr.sprite_frames.get_frame_count(&"curl_in") == 6 and body_spr.sprite_frames.get_frame_count(&"crawl") == 9
-		and body_spr.sprite_frames.get_frame_count(&"idle") == 4 and body_spr.sprite_frames.get_frame_count(&"dehydrated") == 3,
-		"Player uses TardigradeSprite atlas v2 (idle 4, crawl 9, curl_in 6, tun_idle 2, dehydrated 3)"
+		and body_spr.sprite_frames.get_frame_count(&"idle") == 8 and body_spr.sprite_frames.get_frame_count(&"dehydrated") == 3
+		and body_spr.sprite_frames.get_frame_count(&"swim") == 6 and body_spr.sprite_frames.get_frame_count(&"pierce") == 6
+		and body_spr.sprite_frames.has_animation(&"rehydrate") and body_spr.sprite_frames.has_animation(&"fall"),
+		"Player uses TardigradeSprite atlas v2 (idle 8, crawl 9, swim 6, pierce 6, curl_in 6, tun_idle 2, dehydrated 3, rehydrate, fall)"
 	)
 
 	# 2c. 5-Layer Cross-Section, OrganicMass, WaterZone polygons, Restrained Bloom & Zero Human Structures

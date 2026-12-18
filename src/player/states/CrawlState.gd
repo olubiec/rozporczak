@@ -9,6 +9,11 @@ func enter(_msg: Dictionary = {}) -> void:
 	player.play_directional_anim(&"idle")
 
 
+func exit() -> void:
+	if player.rig != null:
+		player.rig.set_edge_reach(false)
+
+
 func handle_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"curl"):
 		state_machine.transition_to(&"Curling")
@@ -43,6 +48,8 @@ func physics_update(delta: float) -> void:
 	player.apply_gravity(delta)
 	player.soft_move_and_slide()
 	player.update_floor_tilt(delta)
+	if player.rig != null:
+		player.rig.set_edge_reach(absf(player.velocity.x) <= 2.0 and player.is_edge_ahead())
 	if player.shadow_sprite != null:
 		player.shadow_sprite.visible = player.is_on_floor()
 
