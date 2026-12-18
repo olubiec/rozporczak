@@ -58,3 +58,9 @@ Celem MVP jest zbudowanie jednej, w pełni organicznej, przytulnej mapy przekroj
 - Brak pełnej warstwy Podłoża (okrzemki, mikroplastik) i fauny (nicienie, wrotki, skoczogonki).
 - Brak systemu budowania/przestawiania mebli — wystrój norki jest ułożony na stałe.
 - Brak systemu zapisu/wczytywania (`SaveSystem`).
+
+## Decyzje projektowe (otwarte pytania z planu faz A–H)
+
+1. **Stare sceny** (MovementLabM1, VerticalSliceMVP, WorldMVP) wraz z ich builderami i testami M1/M2 zostały usunięte. Jedyną sceną główną jest `MossCrossSection`, a regresję pilnuje `tools/tests/verify_mvp.gd`.
+2. **Oświetlenie**: trzymamy się kolorów z palety dosłownie (bez mnożnika ×2.6). Światło tylko dodaje nastrój przez shadery i `modulate`. Wartości dostroimy po pierwszym uruchomieniu w silniku.
+3. **Klatki sprite'a**: źródłem prawdy jest generator `tools/generators/build_tardigrade_atlas.py`. Zapisuje on atlas PNG (używany w grze) i `assets/aseprite_src/tardigrade_32.aseprite` (do podglądu i ręcznej obróbki). Ręczne poprawki w Aseprite oznaczają przejście na `.aseprite` jako źródło i wyłączenie generatora.
