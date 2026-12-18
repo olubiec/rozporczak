@@ -1,0 +1,15 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/player/TardigradeSprite.gd" id="1_spr"]
+
+[node name="TardigradeSprite" type="Node2D"]
+texture_filter = 1
+script = ExtResource("1_spr")
+
+[node name="VisualPivot" type="Node2D" parent="."]
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="VisualPivot"]
+texture_filter = 1
+
+[node name="GutTintSprite" type="AnimatedSprite2D" parent="VisualPivot"]
+texture_filter = 1

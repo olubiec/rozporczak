@@ -1,16 +1,16 @@
 @tool
 class_name OrganicMass
 extends StaticBody2D
+## Gesta masa mchu (poduszka 0.5 mm): kontur z dwuoktawowym szumem, shader komorek/wlokien
+## oraz proceduralne detale (fyloidy, ryzoidy, detrytus) wokol calego obrysu.
 
-const MOSS_DARK := Color(0.114, 0.239, 0.149, 1.0)    # #1D3D26
-const MOSS_DEEP := Color(0.176, 0.349, 0.208, 1.0)    # #2D5935
-const MOSS_MID := Color(0.306, 0.541, 0.282, 1.0)     # #4E8A48
-const MOSS_LIGHT := Color(0.518, 0.741, 0.345, 1.0)   # #84BD58
-const CEILING_SHADOW := Color(0.055, 0.086, 0.067, 1.0)
-const ROOT_DARK := Color(0.180, 0.141, 0.110, 1.0)    # #2E241C
-const ROOT_WARM := Color(0.247, 0.188, 0.141, 1.0)    # #3F3024
-const ROOT_MOSSY := Color(0.122, 0.169, 0.129, 1.0)   # #1F2B21
-const SIDE_EARTH := Color(0.141, 0.110, 0.086, 1.0)   # #241C16
+const SHADER_PATH := "res://assets/shaders/organic_moss_earth.gdshader"
+const DEPTH_LAYERS := [
+	[3.0, 0.28],
+	[6.5, 0.55],
+	[11.0, 0.82],
+	[17.0, 1.0],
+]
 
 @export var control_points: PackedVector2Array = PackedVector2Array([
 	Vector2(-80, -24),
@@ -32,6 +32,19 @@ const SIDE_EARTH := Color(0.141, 0.110, 0.086, 1.0)   # #241C16
 		if is_node_ready():
 			rebuild()
 
+## 0 = wyliczany deterministycznie z pozycji globalnej.
+@export var structure_seed: int = 0:
+	set(value):
+		structure_seed = value
+		if is_node_ready():
+			rebuild()
+
+@export_enum("FreshMoss", "TangledThicket", "RhizoidMat", "WetPeat") var material_type: int = 1:
+	set(value):
+		material_type = value
+		if is_node_ready():
+			rebuild()
+
 @export_range(4.0, 20.0, 0.5) var segment_length: float = 7.0:
 	set(value):
 		segment_length = value
@@ -41,6 +54,18 @@ const SIDE_EARTH := Color(0.141, 0.110, 0.086, 1.0)   # #241C16
 @export_range(0.0, 12.0, 0.25) var noise_amplitude: float = 3.5:
 	set(value):
 		noise_amplitude = value
+		if is_node_ready():
+			rebuild()
+
+@export_range(0.0, 10.0, 0.25) var edge_roughness: float = 4.5:
+	set(value):
+		edge_roughness = value
+		if is_node_ready():
+			rebuild()
+
+@export_range(0.0, 3.0, 0.05) var foliage_density: float = 1.0:
+	set(value):
+		foliage_density = value
 		if is_node_ready():
 			rebuild()
 
@@ -60,7 +85,7 @@ const SIDE_EARTH := Color(0.141, 0.110, 0.086, 1.0)   # #241C16
 	set(value):
 		mass_tint = value
 		if is_node_ready():
-			_sync_shader_tint()
+			_sync_shader_params(0.0)
 
 @export var foliage_tint: Color = Color(1.0, 1.0, 1.0, 1.0):
 	set(value):
@@ -68,12 +93,21 @@ const SIDE_EARTH := Color(0.141, 0.110, 0.086, 1.0)   # #241C16
 		if is_node_ready() and edge_details != null:
 			edge_details.modulate = foliage_tint
 
+var _material_unique: bool = false
+var _shader_seed: float = 0.0
+
 @onready var body_polygon: Polygon2D = $BodyPolygon
 @onready var collision_polygon: CollisionPolygon2D = $CollisionPolygon2D
 @onready var edge_details: Node2D = $EdgeDetails
+@onready var depth_layers: Node2D = get_node_or_null("DepthLayers")
 
 
 func _ready() -> void:
+	if depth_layers == null:
+		depth_layers = Node2D.new()
+		depth_layers.name = "DepthLayers"
+		add_child(depth_layers)
+		move_child(depth_layers, body_polygon.get_index() + 1)
 	rebuild()
 
 
@@ -85,36 +119,96 @@ func rebuild() -> void:
 	if base_pts.size() < 3:
 		return
 
-	var curved_pts := _subdivide_catmull_rom(base_pts, maxf(4.0, segment_length))
-	var organic_pts := _apply_organic_noise(curved_pts)
-	organic_pts = _smooth_loop(organic_pts, 1)
+	var rseed := _resolve_seed()
+	_shader_seed = float(rseed % 997)
 
-	if Geometry2D.triangulate_polygon(organic_pts).is_empty():
-		organic_pts = _smooth_loop(curved_pts, 1)
-		if Geometry2D.triangulate_polygon(organic_pts).is_empty():
-			organic_pts = base_pts
+	var dense := _subdivide_catmull_rom(base_pts, 4.0)
+	var normals := _compute_normals(dense, 1)
 
-	body_polygon.polygon = organic_pts
-	_sync_shader_tint()
+	# Kolizja: wygladzony kontur (tylko gruba oktawa), wizual: gruba + drobna z ostrymi zebami
+	var smooth_pts := _smooth_loop(_displace(dense, normals, rseed, false), 3)
+	var visual_pts := _displace(dense, normals, rseed, true)
+
+	if Geometry2D.triangulate_polygon(smooth_pts).is_empty():
+		smooth_pts = _smooth_loop(dense, 1)
+		if Geometry2D.triangulate_polygon(smooth_pts).is_empty():
+			smooth_pts = base_pts
+	if Geometry2D.triangulate_polygon(visual_pts).is_empty():
+		visual_pts = smooth_pts
+
+	_ensure_material()
+	body_polygon.color = Color(0.0, 0.0, 0.0, 1.0)
+	body_polygon.polygon = visual_pts
+	_sync_shader_params(_shader_seed)
+	_rebuild_depth_layers(smooth_pts)
 
 	if enable_collision:
 		collision_layer = 1
 		collision_polygon.disabled = false
-		collision_polygon.polygon = organic_pts
+		collision_polygon.polygon = smooth_pts
 	else:
 		collision_layer = 0
 		collision_polygon.disabled = true
 		collision_polygon.polygon = PackedVector2Array()
 
-	_rebuild_edge_details(organic_pts)
+	_rebuild_edge_details(visual_pts, rseed)
 
 
-func _sync_shader_tint() -> void:
+func _resolve_seed() -> int:
+	if structure_seed != 0:
+		return absi(structure_seed)
+	var gp := global_position
+	var h := (int(roundf(gp.x)) * 73856093) ^ (int(roundf(gp.y)) * 19349663) ^ (seed_offset * 83492791)
+	return absi(h) & 0x7fffffff
+
+
+func _ensure_material() -> void:
+	var mat := body_polygon.material as ShaderMaterial
+	if mat == null:
+		mat = ShaderMaterial.new()
+		mat.shader = load(SHADER_PATH) as Shader
+		body_polygon.material = mat
+		_material_unique = true
+	elif not _material_unique:
+		mat = mat.duplicate() as ShaderMaterial
+		body_polygon.material = mat
+		_material_unique = true
+
+
+func _sync_shader_params(_unused: float = 0.0) -> void:
 	if body_polygon == null:
 		return
 	var mat := body_polygon.material as ShaderMaterial
-	if mat != null:
-		mat.set_shader_parameter(&"tint_color", mass_tint)
+	if mat == null:
+		return
+	mat.set_shader_parameter(&"tint_color", mass_tint)
+	mat.set_shader_parameter(&"biome_mode", material_type)
+	mat.set_shader_parameter(&"seed_offset", _shader_seed)
+
+
+func _rebuild_depth_layers(smooth_pts: PackedVector2Array) -> void:
+	if depth_layers == null:
+		return
+	_clear_children(depth_layers)
+	var mat := body_polygon.material
+	for layer in DEPTH_LAYERS:
+		var inset: float = layer[0]
+		var depth: float = layer[1]
+		var polys := Geometry2D.offset_polygon(smooth_pts, -inset, Geometry2D.JOIN_ROUND)
+		for poly in polys:
+			if poly.size() < 3:
+				continue
+			var pg := Polygon2D.new()
+			pg.polygon = poly
+			pg.color = Color(depth, 0.0, 0.0, 1.0)
+			pg.material = mat
+			depth_layers.add_child(pg)
+
+
+func _clear_children(node: Node) -> void:
+	for child in node.get_children():
+		node.remove_child(child)
+		child.queue_free()
 
 
 func _ensure_clockwise(pts: PackedVector2Array) -> PackedVector2Array:
@@ -144,7 +238,7 @@ func _subdivide_catmull_rom(pts: PackedVector2Array, seg_len: float) -> PackedVe
 		var p2 := pts[(i + 1) % n]
 		var p3 := pts[(i + 2) % n]
 		var edge_len := p1.distance_to(p2)
-		var steps := clampi(int(ceilf(edge_len / seg_len)), 1, 24)
+		var steps := clampi(int(ceilf(edge_len / seg_len)), 1, 120)
 		for s in range(steps):
 			var t := float(s) / float(steps)
 			out.append(_catmull_rom(p0, p1, p2, p3, t))
@@ -162,30 +256,47 @@ func _catmull_rom(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float) 
 	)
 
 
-func _apply_organic_noise(pts: PackedVector2Array) -> PackedVector2Array:
-	if noise_amplitude <= 0.01 or pts.size() < 3:
-		return pts
-	var noise := FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.seed = seed_offset * 131 + 101
-	noise.frequency = 0.028
-
+## Normalne zewnetrzne (kontur zgodny z ruchem wskazowek zegara na ekranie, y w dol).
+func _compute_normals(pts: PackedVector2Array, window: int) -> PackedVector2Array:
 	var n := pts.size()
 	var out := PackedVector2Array()
 	out.resize(n)
 	for i in range(n):
-		var prev := pts[(i - 1 + n) % n]
-		var curr := pts[i]
-		var next := pts[(i + 1) % n]
-		var tangent := (next - prev)
-		if tangent.length_squared() < 0.0001:
-			out[i] = curr
-			continue
-		var outward := Vector2(tangent.y, -tangent.x).normalized()
-		# Keep walkable top slopes gently undulating so character never snags
-		var amp := noise_amplitude * (0.42 if outward.y < -0.35 else 1.0)
-		var sample := noise.get_noise_2d(curr.x + float(seed_offset) * 19.0, curr.y - float(seed_offset) * 13.0)
-		out[i] = curr + outward * (sample * amp)
+		var t := pts[(i + window) % n] - pts[((i - window) % n + n) % n]
+		out[i] = Vector2(t.y, -t.x).normalized() if t.length_squared() > 0.0001 else Vector2.UP
+	return out
+
+
+func _displace(pts: PackedVector2Array, normals: PackedVector2Array, rseed: int, fine: bool) -> PackedVector2Array:
+	var n := pts.size()
+	var out := PackedVector2Array()
+	out.resize(n)
+
+	var coarse := FastNoiseLite.new()
+	coarse.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	coarse.seed = rseed
+	coarse.frequency = 0.028
+
+	var teeth := FastNoiseLite.new()
+	teeth.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	teeth.seed = rseed + 7
+	teeth.frequency = 0.13
+
+	var origin := global_position
+	for i in range(n):
+		var nrm := normals[i]
+		var w := origin + pts[i]
+		var is_top := nrm.y < -0.35
+		var amp := noise_amplitude * (0.42 if is_top else 1.0)
+		var d := coarse.get_noise_2d(w.x, w.y) * amp
+		if fine and edge_roughness > 0.01:
+			# grzebieniowy (ridged) szum daje ostre zeby kierowane na zewnatrz
+			var v := teeth.get_noise_2d(w.x, w.y)
+			var peak := maxf(0.0, 1.0 - absf(v) * 2.2)
+			peak *= peak
+			var rough := edge_roughness * (0.45 if is_top else 1.0)
+			d += rough * (peak * 0.9 - 0.3)
+		out[i] = pts[i] + nrm * d
 	return out
 
 
@@ -201,185 +312,179 @@ func _smooth_loop(pts: PackedVector2Array, passes: int) -> PackedVector2Array:
 			var prev := res[(i - 1 + n) % n]
 			var curr := res[i]
 			var nxt := res[(i + 1) % n]
-			next_pts[i] = prev * 0.2 + curr * 0.6 + nxt * 0.2
+			next_pts[i] = prev * 0.25 + curr * 0.5 + nxt * 0.25
 		res = next_pts
 	return res
 
 
-func _rebuild_edge_details(pts: PackedVector2Array) -> void:
+# --------------------------------------------------------------------------------------
+# Detale krawedzi
+# --------------------------------------------------------------------------------------
+
+func _hc(h: String) -> Color:
+	return Color.html(h)
+
+
+func _leaf_palette() -> Array:
+	match material_type:
+		0:
+			return [_hc("6D9142"), _hc("4A6B34"), _hc("8AAE55"), _hc("4A6B34"), _hc("2E4728")]
+		2:
+			return [_hc("2E4728"), _hc("3F3024"), _hc("4A6B34"), _hc("2E4728"), _hc("524B3E")]
+		3:
+			return [_hc("1F3326"), _hc("2E4728"), _hc("2B3A2F"), _hc("3A5A4A"), _hc("2E4728")]
+		_:
+			return [_hc("4A6B34"), _hc("2E4728"), _hc("3A5A2C"), _hc("6D9142"), _hc("2E4728")]
+
+
+func _pick(rng: RandomNumberGenerator, arr: Array) -> Color:
+	return arr[rng.randi() % arr.size()]
+
+
+func _rebuild_edge_details(pts: PackedVector2Array, rseed: int) -> void:
 	if edge_details == null:
 		return
-	for child in edge_details.get_children():
-		child.queue_free()
-
+	_clear_children(edge_details)
 	edge_details.modulate = foliage_tint
-	if not add_edge_foliage or pts.size() < 4:
+	if not add_edge_foliage or pts.size() < 12 or foliage_density <= 0.01:
 		return
 
 	var rng := RandomNumberGenerator.new()
-	rng.seed = int(seed_offset) * 977 + 4242
+	rng.seed = rseed * 977 + 4242
 
 	var n := pts.size()
-	var normals: Array[Vector2] = []
-	normals.resize(n)
-	for i in range(n):
-		var prev := pts[(i - 1 + n) % n]
-		var nxt := pts[(i + 1) % n]
-		var t := nxt - prev
-		normals[i] = Vector2(t.y, -t.x).normalized() if t.length_squared() > 0.0001 else Vector2.UP
+	var nrms := _compute_normals(pts, 5)
+	var batches := {}
+	var leaf_pal := _leaf_palette()
+	var stem_pal: Array = [_hc("6B6A3E"), _hc("4A6B34"), _hc("524B3E"), _hc("3F3024")]
+	var grain_pal: Array = [_hc("524B3E"), _hc("3F3024"), _hc("1C1812"), _hc("2E4728")]
+	var rhiz_pal: Array = [_hc("5A4630"), _hc("3F3024"), _hc("2E2418"), _hc("524B3E")]
+	var algae_pal: Array = [_hc("3C6B4A"), _hc("2E4728"), _hc("4A6B34")]
+	var dew := _hc("BCEEF2")
+	var dens := maxf(0.1, foliage_density)
 
-	# 1. Classify vertices and collect contiguous runs for top moss, ceiling shadow, and rough walls
-	var top_run := PackedVector2Array()
-	var bottom_run := PackedVector2Array()
-	var side_run := PackedVector2Array()
-
-	for i in range(n + 1):
-		var idx := i % n
-		var p := pts[idx]
-		var nrm := normals[idx]
-		var is_top := nrm.y < -0.55
-		var is_bottom := nrm.y > 0.35
-		var is_side := (not is_top) and (not is_bottom)
-
-		if is_top:
-			top_run.append(p + nrm * 0.5)
-		elif top_run.size() >= 3 and _polyline_length(top_run) >= 12.0:
-			_spawn_moss_carpet_run(top_run, rng)
-			top_run = PackedVector2Array()
-		else:
-			top_run = PackedVector2Array()
-
-		if is_bottom:
-			bottom_run.append(p + nrm * 0.4)
-		elif bottom_run.size() >= 2:
-			_spawn_ceiling_run(bottom_run)
-			bottom_run = PackedVector2Array()
-		else:
-			bottom_run = PackedVector2Array()
-
-		if is_side:
-			side_run.append(p)
-		elif side_run.size() >= 2:
-			_spawn_side_run(side_run)
-			side_run = PackedVector2Array()
-		else:
-			side_run = PackedVector2Array()
-
-	# Wrap-around flush
-	if top_run.size() >= 3 and _polyline_length(top_run) >= 12.0:
-		_spawn_moss_carpet_run(top_run, rng)
-	if bottom_run.size() >= 2:
-		_spawn_ceiling_run(bottom_run)
-	if side_run.size() >= 2:
-		_spawn_side_run(side_run)
-
-	# 2. Scattered irregular tufts, blades, and dangling rhizoids along perimeter
-	var accum_dist: float = 0.0
-	var next_tuft_at: float = rng.randf_range(6.0, 12.0)
-	var next_root_at: float = rng.randf_range(10.0, 20.0)
-	var next_side_root_at: float = rng.randf_range(16.0, 28.0)
+	var accum := 0.0
+	var next_top := 0.0
+	var next_wall := 0.0
+	var next_ceil := 0.0
 
 	for i in range(n):
-		var a := pts[i]
-		var b := pts[(i + 1) % n]
-		var seg := a.distance_to(b)
-		accum_dist += seg
-		var nrm := normals[i]
-		var mid := (a + b) * 0.5
+		var p := pts[i]
+		var nrm := nrms[i]
+		accum += p.distance_to(pts[(i + 1) % n])
 
-		if nrm.y < -0.55 and accum_dist >= next_tuft_at:
-			_spawn_moss_tuft(mid, nrm, rng)
-			next_tuft_at = accum_dist + rng.randf_range(8.5, 16.0)
-		elif nrm.y > 0.35 and accum_dist >= next_root_at:
-			_spawn_dangling_rootlet(mid, rng)
-			next_root_at = accum_dist + rng.randf_range(11.0, 24.0)
-		elif absf(nrm.y) <= 0.35 and accum_dist >= next_side_root_at:
-			_spawn_side_rootlet(mid, nrm, rng)
-			next_side_root_at = accum_dist + rng.randf_range(18.0, 34.0)
+		if nrm.y < -0.3:
+			if accum >= next_top:
+				next_top = accum + rng.randf_range(2.4, 4.6) / dens
+				var count := rng.randi_range(1, 3)
+				for _k in range(count):
+					_spawn_phylloid(batches, p + Vector2(rng.randf_range(-1.5, 1.5), 0.0), nrm, rng, leaf_pal)
+		elif nrm.y > 0.4:
+			if accum >= next_ceil:
+				next_ceil = accum + rng.randf_range(5.0, 11.0) / dens
+				_spawn_rhizoid(batches, p, nrm, rng, rhiz_pal, algae_pal, dew)
+		else:
+			if accum >= next_wall:
+				next_wall = accum + rng.randf_range(4.0, 8.0) / dens
+				_spawn_wall_detail(batches, p, nrm, rng, stem_pal, grain_pal)
+
+	for key in batches:
+		var b: Dictionary = batches[key]
+		var poly := Polygon2D.new()
+		poly.polygon = b["pts"]
+		poly.polygons = b["polys"]
+		poly.color = b["color"]
+		poly.antialiased = false
+		edge_details.add_child(poly)
 
 
-func _make_line(points: PackedVector2Array, color: Color, width: float, z_off: int = 1) -> Line2D:
+func _add_shape(batches: Dictionary, color: Color, shape: PackedVector2Array) -> void:
+	var key := color.to_html(true)
+	if not batches.has(key):
+		batches[key] = {"color": color, "pts": PackedVector2Array(), "polys": []}
+	var b: Dictionary = batches[key]
+	var pts: PackedVector2Array = b["pts"]
+	var base := pts.size()
+	pts.append_array(shape)
+	b["pts"] = pts
+	var idx := PackedInt32Array()
+	for k in range(shape.size()):
+		idx.append(base + k)
+	(b["polys"] as Array).append(idx)
+
+
+func _spawn_phylloid(batches: Dictionary, pos: Vector2, nrm: Vector2, rng: RandomNumberGenerator, pal: Array) -> void:
+	var dir := (nrm + Vector2(0.0, -0.35)).normalized().rotated(rng.randf_range(-0.95, 0.95))
+	var perp := Vector2(-dir.y, dir.x)
+	var length := rng.randf_range(3.0, 6.0)
+	var w := rng.randf_range(0.8, 1.6)
+	var base := pos - nrm * 0.8
+	var bend := perp * rng.randf_range(-1.0, 1.0)
+	var tip := base + dir * length + bend
+	var shape := PackedVector2Array([
+		base - perp * w,
+		base + dir * length * 0.45 - perp * w * 1.15 + bend * 0.4,
+		tip,
+		base + dir * length * 0.55 + perp * w * 1.15 + bend * 0.4,
+		base + perp * w,
+	])
+	_add_shape(batches, _pick(rng, pal), shape)
+
+
+func _spawn_wall_detail(batches: Dictionary, p: Vector2, nrm: Vector2, rng: RandomNumberGenerator, stem_pal: Array, grain_pal: Array) -> void:
+	var tangent := Vector2(-nrm.y, nrm.x)
+	var roll := rng.randf()
+	if roll < 0.42:
+		# postrzepiony czubek lodygi
+		var dir := (nrm + Vector2(0.0, 0.3)).normalized().rotated(rng.randf_range(-0.5, 0.5))
+		var perp := Vector2(-dir.y, dir.x)
+		var length := rng.randf_range(2.0, 5.0)
+		var w := rng.randf_range(0.6, 1.2)
+		var base := p - nrm * 0.8
+		_add_shape(batches, _pick(rng, stem_pal), PackedVector2Array([
+			base - perp * w, base + dir * length, base + perp * w,
+		]))
+	elif roll < 0.72:
+		# ziarno detrytusu tuz pod powierzchnia
+		var g := p - nrm * rng.randf_range(0.5, 2.5) + tangent * rng.randf_range(-2.0, 2.0)
+		var gx := floorf(g.x)
+		var gy := floorf(g.y)
+		var gw := 1.0 + float(rng.randi_range(0, 1))
+		_add_shape(batches, _pick(rng, grain_pal), PackedVector2Array([
+			Vector2(gx, gy), Vector2(gx + gw, gy), Vector2(gx + gw, gy + 1.0), Vector2(gx, gy + 1.0),
+		]))
+	else:
+		# nawis 2-4 px
+		var len_o := rng.randf_range(2.0, 4.0)
+		var base := p - nrm * 1.0
+		_add_shape(batches, _pick(rng, grain_pal), PackedVector2Array([
+			base - tangent * 1.8, base + nrm * len_o + Vector2(0.0, 1.0), base + tangent * 1.8,
+		]))
+
+
+func _spawn_rhizoid(batches: Dictionary, p: Vector2, nrm: Vector2, rng: RandomNumberGenerator, rhiz_pal: Array, algae_pal: Array, dew: Color) -> void:
+	var is_algae := rng.randf() < 0.28
+	var length := rng.randf_range(4.0, 18.0)
+	if is_algae:
+		length = rng.randf_range(3.0, 9.0)
+	var phase := rng.randf() * TAU
+	var sway := rng.randf_range(0.8, 2.6)
+	var down := Vector2(nrm.x * 0.5, 1.0).normalized()
 	var line := Line2D.new()
-	line.points = points
-	line.default_color = color
-	line.width = width
+	var lp := PackedVector2Array()
+	var steps := 4
+	for k in range(steps + 1):
+		var t := float(k) / float(steps)
+		lp.append(p - nrm * 0.5 + down * (length * t) + Vector2(sin(phase + t * 4.2) * sway * t, 0.0))
+	line.points = lp
+	line.width = 1.0
 	line.antialiased = false
-	line.begin_cap_mode = Line2D.LINE_CAP_ROUND
-	line.end_cap_mode = Line2D.LINE_CAP_ROUND
-	line.joint_mode = Line2D.LINE_JOINT_ROUND
-	line.z_index = z_off
-	return line
-
-
-func _spawn_moss_carpet_run(pts: PackedVector2Array, rng: RandomNumberGenerator) -> void:
-	# Base dark moss cushion underglow
-	edge_details.add_child(_make_line(pts, MOSS_DARK, 5.4, 1))
-
-	# Uneven mid-green moss strip tucked tightly against the surface rim
-	var mid_pts := PackedVector2Array()
-	var hi_pts := PackedVector2Array()
-	for p in pts:
-		var wob := rng.randf_range(-0.9, 0.6)
-		mid_pts.append(Vector2(p.x, p.y - 0.8 + wob * 0.6))
-		hi_pts.append(Vector2(p.x, p.y - 1.5 + wob * 0.45))
-
-	var curve := Curve.new()
-	curve.add_point(Vector2(0.0, 0.65))
-	curve.add_point(Vector2(0.35, 1.05))
-	curve.add_point(Vector2(0.7, 0.8))
-	curve.add_point(Vector2(1.0, 0.65))
-
-	var mid_line := _make_line(mid_pts, MOSS_MID if rng.randf() > 0.3 else MOSS_DEEP, 3.6, 2)
-	mid_line.width_curve = curve
-	edge_details.add_child(mid_line)
-
-	var hi_line := _make_line(hi_pts, MOSS_LIGHT, 1.4, 3)
-	edge_details.add_child(hi_line)
-
-
-func _polyline_length(pts: PackedVector2Array) -> float:
-	var total := 0.0
-	for i in range(pts.size() - 1):
-		total += pts[i].distance_to(pts[i + 1])
-	return total
-
-
-func _spawn_ceiling_run(pts: PackedVector2Array) -> void:
-	edge_details.add_child(_make_line(pts, CEILING_SHADOW, 3.4, 1))
-
-
-func _spawn_side_run(pts: PackedVector2Array) -> void:
-	edge_details.add_child(_make_line(pts, SIDE_EARTH, 2.4, 1))
-
-
-func _spawn_moss_tuft(pos: Vector2, nrm: Vector2, rng: RandomNumberGenerator) -> void:
-	var blades := rng.randi_range(2, 4)
-	for _b in range(blades):
-		var base := pos + Vector2(rng.randf_range(-3.5, 3.5), rng.randf_range(-1.0, 0.5))
-		var h := rng.randf_range(3.5, 8.5)
-		var tilt := rng.randf_range(-3.0, 3.0)
-		var tip := base + (nrm * 0.7 + Vector2(0, -0.3)).normalized() * h + Vector2(tilt, 0.0)
-		var w := rng.randf_range(1.1, 2.1)
-		var col := MOSS_LIGHT if rng.randf() > 0.55 else (MOSS_MID if rng.randf() > 0.35 else MOSS_DEEP)
-		edge_details.add_child(_make_line(PackedVector2Array([base, tip]), col, w, 3))
-
-
-func _spawn_dangling_rootlet(pos: Vector2, rng: RandomNumberGenerator) -> void:
-	var length := rng.randf_range(7.0, 24.0)
-	var mid_dx := rng.randf_range(-4.5, 4.5)
-	var end_dx := mid_dx + rng.randf_range(-3.5, 3.5)
-	var p0 := pos + Vector2(0, -1.0)
-	var p1 := pos + Vector2(mid_dx, length * 0.52)
-	var p2 := pos + Vector2(end_dx, length)
-	var col := ROOT_WARM if rng.randf() > 0.5 else (ROOT_DARK if rng.randf() > 0.35 else ROOT_MOSSY)
-	edge_details.add_child(_make_line(PackedVector2Array([p0, p1, p2]), col, rng.randf_range(1.0, 1.9), 2))
-	if rng.randf() > 0.62 and length > 12.0:
-		var fork_end := p1 + Vector2(rng.randf_range(-6.0, 6.0), rng.randf_range(4.0, 9.0))
-		edge_details.add_child(_make_line(PackedVector2Array([p1, fork_end]), ROOT_DARK, 1.0, 2))
-
-
-func _spawn_side_rootlet(pos: Vector2, nrm: Vector2, rng: RandomNumberGenerator) -> void:
-	var len_val := rng.randf_range(4.0, 10.0)
-	var p0 := pos - nrm * 1.0
-	var p1 := pos + nrm * len_val + Vector2(0.0, rng.randf_range(1.5, 5.0))
-	edge_details.add_child(_make_line(PackedVector2Array([p0, p1]), ROOT_DARK, rng.randf_range(1.0, 1.6), 2))
+	line.default_color = _pick(rng, algae_pal if is_algae else rhiz_pal)
+	edge_details.add_child(line)
+	if rng.randf() < 0.14:
+		var tip := lp[lp.size() - 1]
+		var tx := floorf(tip.x)
+		var ty := floorf(tip.y) + 1.0
+		_add_shape(batches, dew, PackedVector2Array([
+			Vector2(tx, ty), Vector2(tx + 1.0, ty), Vector2(tx + 1.0, ty + 1.0), Vector2(tx, ty + 1.0),
+		]))

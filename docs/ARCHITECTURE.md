@@ -64,7 +64,8 @@ tardigrade-moss/
     ├── world/
     │   ├── MossCrossSection.tscn  # Główna ciągła mapa przekroju mchu (Korona -> Gęstwina -> Podłoże)
     │   ├── OrganicMass.tscn       # Proceduralna bryła terenu (Polygon2D + CollisionPolygon2D + mech/korzonki)
-    │   ├── OrganicMass.gd         # Generator gładkich krzywych bez kątów 90° + obrastanie krawędzi wg normalnych
+    │   ├── OrganicMass.gd         # Kontur 2-oktawowy (structure_seed, material_type) + fyloidy/ryzoidy/detrytus wokół obrysu
+    │   ├── MossBackdropGenerator.gd # Tło: ściana tylna (z -15), łodygi (z -8), zwisające fragmenty (z +8), Parallax2D z liśćmi (z 30)
     │   ├── WaterZone.tscn         # Organiczny wielokąt wody (Area2D + water.gdshader)
     │   ├── ExposureZone.tscn      # Area2D (SHELTERED / PARTIAL / EXPOSED)
     │   ├── ShelterSpot.tscn       # Naturalna wnęka pod korzeniem (baza startowa + alternatywna)
@@ -151,7 +152,11 @@ Player (CharacterBody2D, motion_mode = GROUNDED) [Player.gd]
 ## 5. Generator organicznego terenu (`OrganicMass.gd`)
 
 - Każda masa ziemi/korzeni na mapie to zamknięty, domknięty wielokąt (brak luźnych, wiszących w powietrzu pojedynczych nitek mchu).
-- `OrganicMass.gd` wygładza bazowe punkty (Catmull-Rom) i dodaje delikatny szum `FastNoiseLite`, generując jednocześnie `Polygon2D` i `CollisionPolygon2D`.
-- Shader `organic_moss_earth.gdshader` mapuje teksturę w **World-Space skwantowanym do `1.0 px` siatki `320x180`**, dzięki czemu stykające się bryły płynnie zlewają się w jedną masę torfu bez widocznych szwów.
-- Krawędzie obrastają automatycznie wg kierunku normalnej: góra = gruba, nierówna poduszka mchu + drobne źdźbła; dół (stropy) = cień + zwisające korzonki; boki = szorstka ziemia.
+- `OrganicMass.gd` wygładza bazowe punkty (Catmull-Rom), a kontur wizualny dostaje dwuoktawowy szum: gruby `FastNoiseLite` + drobne, ostre zęby (`edge_roughness`), wierzchołek co 3–5 px. `CollisionPolygon2D` używa wygładzonej wersji tego samego konturu (bez zębów), więc gracz się nie zahacza.
+- Eksporty: `structure_seed` (`0` = deterministycznie z `global_position`), `material_type` (`FreshMoss`, `TangledThicket`, `RhizoidMat`, `WetPeat`), `edge_roughness`, `foliage_density` oraz zgodne wstecznie `control_points`, `seed_offset`, `segment_length`, `noise_amplitude`, `enable_collision`, `add_edge_foliage`, `mass_tint`, `foliage_tint`.
+- Głębia od krawędzi: `Polygon2D` nie ma kolorów wewnątrz, więc `OrganicMass` rysuje zagnieżdżone, odsunięte (`Geometry2D.offset_polygon`) wielokąty w węźle `DepthLayers` z `COLOR.r` = `0.28 / 0.55 / 0.82 / 1.0`. Każda instancja ma własny `ShaderMaterial` (`seed_offset`, `biome_mode`, `tint_color`).
+- Shader `organic_moss_earth.gdshader` mapuje fakturę (Voronoi + włókna + ziarno z ditheringiem Bayer `4x4`, twarda paleta 5–6 kolorów) w **World-Space skwantowanym do `1.0 px` siatki `320x180`**, dzięki czemu stykające się bryły płynnie zlewają się w jedną masę bez widocznych szwów.
+- Krawędzie obrastają wg normalnej (małe `Polygon2D`, batchowane kolorami, zamiast `Line2D` trawy): góra/skosy = nakładające się spiczaste kępki fyloidów 3–6 px; ściany = postrzępione czubki łodyg, ziarna detrytusu i nawisy 2–4 px; stropy = ryzoidy `1 px` (4–18 px długości), nici glonów i rzadkie piksele rosy.
+- `MossBackdropGenerator.gd` (`@tool`, seedowany, `world_rect = Rect2(0, 0, 1680, 760)`) buduje ścianę tylną ze shaderem (biom `WetPeat`), łodygi tła, zwisające fragmenty i `Parallax2D` (`scroll_scale 1.18`, `z_index 30`).
+- `WaterZone` tworzy kapilarny menisk: jasna linia `#BCEEF2` (`1 px`) tylko na górnej, wolnej powierzchni (brzegi lekko unoszą się przy ścianach, wklęsły łuk), ściany i dno dostają ciemną, wchłoniętą krawędź; `water.gdshader` robi `1 px` refrakcję tła (`hint_screen_texture`) i dryfujące pyłki.
 - Sąsiadujące strefy wody (`WaterZone`) łączone są w pojedyncze wielokąty bez podwójnych linii przecięcia.

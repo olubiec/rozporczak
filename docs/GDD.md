@@ -66,10 +66,10 @@ Po wylądowaniu w nieznanym rejonie kępki gracz ma pełną swobodę wyboru:
 
 ## 4. Świat — przekrój jednej, dzikiej kępki mchu
 
-Cała mapa jest organiczna, nieregularna i składa się z 3 płynnie połączonych warstw pionowych oraz bogatych warstw **częściowo niedostępnej natury** w tle i na pierwszym planie:
+Cała mapa to ciasna, włóknista struktura wnętrza poduszki mchu (łodygi, fyloidy, ryzoidy, gnijące włókna) — bez otwartych, ziemnych jaskiń i bez „ziemi z trawką”. Korytarze mają `24–38 px` prześwitu, komory maks. `50–70 px`. Składa się z 3 płynnie połączonych warstw pionowych oraz bogatych warstw **częściowo niedostępnej natury** w tle i na pierwszym planie:
 1. **Korona mchu (Góra):** Jasne słońce, snopy światła, ekspozycja na UV i wiatr (`EXPOSED`), spadające ziarna pyłku, wiszące krople rosy.
 2. **Gęstwina (Środek):** Kręte, nierówne jamy i łagodne, falujące ścieżki z korzeni oraz mchu (`PARTIAL` / `SHELTERED`). Tu leży **naturalna norka startowa** — zaokrąglona jama pod grubym łukiem korzenia, wyścielona gęstym mchem i oświetlona dziko rosnącymi, świecącymi grzybkami (zero cegieł, desek czy prostokątnych pokoi).
-3. **Podłoże i chwytniki (Dół):** Ciemny torf, grube korzenie, wilgotne szczeliny (`SHELTERED`), w tym liczne ślepe mikropęknięcia, w które nie da się wejść.
+3. **Podłoże i chwytniki (Dół):** Ciemny, mokry torf z matami ryzoidów, grube korzenie, wilgotne szczeliny (`SHELTERED`), w tym liczne ślepe mikropęknięcia, w które nie da się wejść.
 
 ---
 

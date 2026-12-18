@@ -5,13 +5,13 @@ const WORLD_RECT := Rect2i(0, 0, 1680, 760)
 const CANOPY_Y_THRESHOLD := 235.0
 const SUBSTRATE_Y_THRESHOLD := 515.0
 
-const THICKET_HUMID_MOD := Color(0.32, 0.42, 0.42, 1.0)
-const THICKET_DRYING_MOD := Color(0.42, 0.39, 0.33, 1.0)
-const THICKET_DROUGHT_MOD := Color(0.50, 0.41, 0.30, 1.0)
+const THICKET_HUMID_MOD := Color(0.42, 0.60, 0.57, 1.0) # chlodny zmierzch lesny (baza #283B38 x2.6)
+const THICKET_DRYING_MOD := Color(0.50, 0.58, 0.50, 1.0)
+const THICKET_DROUGHT_MOD := Color(0.58, 0.54, 0.44, 1.0)
 
-const SUBSTRATE_HUMID_MOD := Color(0.24, 0.33, 0.34, 1.0)
-const SUBSTRATE_DRYING_MOD := Color(0.31, 0.32, 0.28, 1.0)
-const SUBSTRATE_DROUGHT_MOD := Color(0.37, 0.33, 0.25, 1.0)
+const SUBSTRATE_HUMID_MOD := Color(0.34, 0.50, 0.50, 1.0)
+const SUBSTRATE_DRYING_MOD := Color(0.42, 0.48, 0.43, 1.0)
+const SUBSTRATE_DROUGHT_MOD := Color(0.50, 0.46, 0.37, 1.0)
 
 const CANOPY_HUMID_MOD := Color(0.96, 0.93, 0.80, 1.0)
 const CANOPY_DRYING_MOD := Color(0.97, 0.86, 0.65, 1.0)

@@ -10,7 +10,7 @@ shader = ExtResource("2_shader")
 shader_parameter/deep_color = Color(0.122, 0.357, 0.42, 0.72)
 shader_parameter/shallow_color = Color(0.247, 0.592, 0.651, 0.62)
 shader_parameter/caustic_color = Color(0.557, 0.878, 0.91, 0.85)
-shader_parameter/meniscus_color = Color(0.78, 0.969, 0.98, 0.95)
+shader_parameter/meniscus_color = Color(0.737, 0.933, 0.949, 0.95)
 shader_parameter/wave_speed = 1.4
 shader_parameter/wave_amp = 0.022
 

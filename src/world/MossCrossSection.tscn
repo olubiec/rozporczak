@@ -27,6 +27,7 @@
 [ext_resource type="PackedScene" path="res://src/ui/TimelapseOverlay.tscn" id="25_s6y77"]
 [ext_resource type="Script" path="res://src/ui/TimelapseOverlay.gd" id="26_ocoy2"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/sense_arrow.png" id="27_3ffr3"]
+[ext_resource type="Script" path="res://src/world/MossBackdropGenerator.gd" id="28_backdrop"]
 
 [sub_resource type="Environment" id="Environment_mutmh"]
 background_mode = 3
@@ -84,7 +85,7 @@ script = ExtResource("1_e86sw")
 environment = SubResource("Environment_mutmh")
 
 [node name="CanvasModulate" type="CanvasModulate" parent="." unique_id=1221440615]
-color = Color(0.32, 0.42, 0.42, 1)
+color = Color(0.42, 0.6, 0.57, 1)
 
 [node name="BackParallax" type="Parallax2D" parent="." unique_id=1403078204]
 z_index = -30
@@ -153,70 +154,8 @@ vertex_colors = PackedColorArray(1, 0.953, 0.69, 0.15, 1, 0.953, 0.69, 0.14, 1, 
 [node name="InaccessibleDepth" type="Node2D" parent="." unique_id=2017207432]
 z_index = -10
 
-[node name="BgMossCurtainWest" type="StaticBody2D" parent="InaccessibleDepth" unique_id=883454403 instance=ExtResource("2_3yaf7")]
-collision_mask = 0
-script = ExtResource("3_ydanf")
-control_points = PackedVector2Array(60, 210, 360, 200, 560, 225, 540, 445, 340, 465, 90, 455)
-seed_offset = 11
-enable_collision = false
-add_edge_foliage = false
-mass_tint = Color(0.46, 0.54, 0.49, 1)
-foliage_tint = Color(0.42, 0.52, 0.46, 1)
-
-[node name="BgMossCurtainMid" type="StaticBody2D" parent="InaccessibleDepth" unique_id=997937922 instance=ExtResource("2_3yaf7")]
-collision_mask = 0
-script = ExtResource("3_ydanf")
-control_points = PackedVector2Array(520, 210, 1180, 205, 1540, 340, 1520, 620, 480, 645)
-seed_offset = 22
-enable_collision = false
-add_edge_foliage = false
-mass_tint = Color(0.46, 0.54, 0.49, 1)
-foliage_tint = Color(0.42, 0.52, 0.46, 1)
-
-[node name="BgDeepRootBank" type="StaticBody2D" parent="InaccessibleDepth" unique_id=6027660 instance=ExtResource("2_3yaf7")]
-collision_mask = 0
-script = ExtResource("3_ydanf")
-control_points = PackedVector2Array(180, 465, 620, 485, 1380, 470, 1420, 725, 160, 725)
-seed_offset = 33
-enable_collision = false
-add_edge_foliage = false
-mass_tint = Color(0.46, 0.54, 0.49, 1)
-foliage_tint = Color(0.42, 0.52, 0.46, 1)
-
-[node name="BlindFissure0" type="Polygon2D" parent="InaccessibleDepth" unique_id=1325681374]
-color = Color(0.039, 0.067, 0.051, 0.88)
-polygon = PackedVector2Array(180, 305, 260, 294, 335, 308, 290, 326, 205, 324)
-
-[node name="BlindFissure1" type="Polygon2D" parent="InaccessibleDepth" unique_id=524696674]
-color = Color(0.039, 0.067, 0.051, 0.88)
-polygon = PackedVector2Array(690, 285, 780, 274, 855, 290, 815, 312, 710, 308)
-
-[node name="BlindFissure2" type="Polygon2D" parent="InaccessibleDepth" unique_id=763849802]
-color = Color(0.039, 0.067, 0.051, 0.88)
-polygon = PackedVector2Array(980, 300, 1110, 290, 1165, 314, 1070, 330, 970, 322)
-
-[node name="BlindFissure3" type="Polygon2D" parent="InaccessibleDepth" unique_id=1087324302]
-color = Color(0.039, 0.067, 0.051, 0.88)
-polygon = PackedVector2Array(490, 545, 620, 535, 685, 558, 590, 574, 480, 566)
-
-[node name="BlindFissure4" type="Polygon2D" parent="InaccessibleDepth" unique_id=1218387404]
-color = Color(0.039, 0.067, 0.051, 0.88)
-polygon = PackedVector2Array(860, 520, 990, 505, 1090, 526, 1010, 548, 870, 544)
-
-[node name="BgDrop0" type="Polygon2D" parent="InaccessibleDepth" unique_id=1662669302]
-position = Vector2(760, 292)
-color = Color(0.14, 0.36, 0.42, 0.55)
-polygon = PackedVector2Array(-10, -4, 0, -8, 11, -3, 14, 4, 4, 9, -8, 7)
-
-[node name="BgDrop1" type="Polygon2D" parent="InaccessibleDepth" unique_id=1335166945]
-position = Vector2(1065, 312)
-color = Color(0.14, 0.36, 0.42, 0.55)
-polygon = PackedVector2Array(-10, -4, 0, -8, 11, -3, 14, 4, 4, 9, -8, 7)
-
-[node name="BgDrop2" type="Polygon2D" parent="InaccessibleDepth" unique_id=843718667]
-position = Vector2(945, 526)
-color = Color(0.14, 0.36, 0.42, 0.55)
-polygon = PackedVector2Array(-10, -4, 0, -8, 11, -3, 14, 4, 4, 9, -8, 7)
+[node name="MossBackdrop" type="Node2D" parent="."]
+script = ExtResource("28_backdrop")
 
 [node name="Terrain" type="Node2D" parent="." unique_id=551039983]
 
@@ -225,42 +164,49 @@ collision_mask = 0
 script = ExtResource("3_ydanf")
 control_points = PackedVector2Array(-70, -40, 120, -40, 120, 184, 114, 265, 114, 346, 114, 424, 118, 520, 120, 790, -70, 790)
 seed_offset = 101
+material_type = 1
 
 [node name="BurrowCanopyArch" type="StaticBody2D" parent="Terrain" unique_id=201392311 instance=ExtResource("2_3yaf7")]
 collision_mask = 0
 script = ExtResource("3_ydanf")
-control_points = PackedVector2Array(102, 184, 195, 173, 290, 178, 345, 190, 418, 190, 422, 245, 414, 305, 355, 326, 265, 316, 175, 324, 108, 346, 94, 260)
+control_points = PackedVector2Array(102, 184, 195, 173, 290, 178, 345, 190, 418, 188, 426, 240, 426, 330, 424, 388, 380, 392, 330, 390, 312, 374, 270, 363, 210, 364, 166, 374, 140, 390, 112, 392, 96, 330, 94, 260)
 seed_offset = 102
+material_type = 0
 
 [node name="EastCanopySlopeArch" type="StaticBody2D" parent="Terrain" unique_id=134312706 instance=ExtResource("2_3yaf7")]
 collision_mask = 0
 script = ExtResource("3_ydanf")
-control_points = PackedVector2Array(496, 190, 615, 181, 745, 175, 880, 186, 940, 192, 1005, 180, 1140, 182, 1245, 215, 1365, 272, 1488, 340, 1495, 365, 1410, 355, 1295, 340, 1170, 336, 1020, 336, 950, 378, 920, 404, 890, 378, 820, 336, 675, 332, 540, 344, 506, 285)
+control_points = PackedVector2Array(472, 196, 540, 186, 615, 181, 745, 175, 880, 186, 940, 192, 1005, 180, 1140, 182, 1245, 215, 1365, 272, 1488, 340, 1502, 372, 1494, 404, 1440, 404, 1380, 404, 1330, 402, 1290, 386, 1240, 380, 1190, 386, 1160, 402, 1100, 404, 1020, 404, 900, 404, 800, 404, 675, 404, 560, 404, 490, 404, 472, 396, 470, 340, 470, 260)
 seed_offset = 103
+material_type = 0
 
 [node name="BurrowBaseFloor" type="StaticBody2D" parent="Terrain" unique_id=1614680692 instance=ExtResource("2_3yaf7")]
 collision_mask = 0
 script = ExtResource("3_ydanf")
-control_points = PackedVector2Array(114, 422, 185, 422, 255, 422, 325, 424, 382, 434, 414, 480, 422, 540, 510, 598, 615, 622, 630, 785, 105, 785)
+control_points = PackedVector2Array(114, 422, 185, 422, 255, 422, 325, 424, 385, 424, 420, 426, 426, 470, 426, 540, 426, 620, 426, 785, 105, 785)
 seed_offset = 104
+material_type = 2
 
 [node name="CentralThicketBridge" type="StaticBody2D" parent="Terrain" unique_id=1638458302 instance=ExtResource("2_3yaf7")]
 collision_mask = 0
 script = ExtResource("3_ydanf")
-control_points = PackedVector2Array(534, 435, 665, 438, 805, 438, 920, 441, 1055, 444, 1225, 442, 1345, 438, 1362, 465, 1352, 515, 1225, 526, 1060, 528, 1015, 592, 970, 528, 820, 524, 670, 526, 548, 510, 526, 468)
+control_points = PackedVector2Array(474, 436, 540, 438, 665, 438, 805, 438, 920, 441, 1055, 444, 1225, 442, 1330, 438, 1364, 441, 1366, 480, 1364, 540, 1362, 586, 1300, 588, 1225, 586, 1060, 586, 920, 586, 820, 586, 670, 586, 540, 586, 474, 586, 470, 540, 470, 480)
 seed_offset = 105
+material_type = 1
 
 [node name="EastCavernWall" type="StaticBody2D" parent="Terrain" unique_id=191694467 instance=ExtResource("2_3yaf7")]
 collision_mask = 0
 script = ExtResource("3_ydanf")
-control_points = PackedVector2Array(1438, 436, 1498, 435, 1595, 412, 1605, 315, 1585, 195, 1615, -40, 1760, -40, 1760, 790, 1425, 790, 1425, 550, 1432, 465)
+control_points = PackedVector2Array(1412, 438, 1500, 436, 1570, 434, 1580, 400, 1578, 300, 1568, 195, 1600, -40, 1760, -40, 1760, 790, 1412, 790, 1410, 700, 1412, 620, 1412, 540, 1412, 470)
 seed_offset = 106
+material_type = 1
 
 [node name="SubstrateFloor" type="StaticBody2D" parent="Terrain" unique_id=1981407858 instance=ExtResource("2_3yaf7")]
 collision_mask = 0
 script = ExtResource("3_ydanf")
-control_points = PackedVector2Array(410, 520, 505, 592, 640, 620, 790, 626, 940, 622, 1015, 625, 1145, 624, 1305, 618, 1445, 616, 1465, 785, 390, 785)
+control_points = PackedVector2Array(420, 630, 440, 622, 505, 622, 640, 622, 790, 624, 940, 622, 1015, 625, 1145, 624, 1305, 620, 1412, 620, 1470, 622, 1470, 785, 420, 785)
 seed_offset = 107
+material_type = 3
 
 [node name="InaccessibleMicroCrevice0" type="Polygon2D" parent="Terrain" unique_id=200133994]
 z_index = 2
@@ -352,7 +298,7 @@ is_amber = true
 base_energy = 0.72
 
 [node name="BurrowSporeCeiling" type="Node2D" parent="Gameplay" unique_id=1967537932 instance=ExtResource("6_a8dc0")]
-position = Vector2(288, 326)
+position = Vector2(288, 372)
 script = ExtResource("7_iep7e")
 is_amber = true
 base_energy = 0.6
@@ -378,12 +324,12 @@ script = ExtResource("7_iep7e")
 base_energy = 0.62
 
 [node name="SubSpore2" type="Node2D" parent="Gameplay" unique_id=136505782 instance=ExtResource("6_a8dc0")]
-position = Vector2(815, 622)
+position = Vector2(815, 606)
 script = ExtResource("7_iep7e")
 base_energy = 0.65
 
 [node name="SubSpore3" type="Node2D" parent="Gameplay" unique_id=1903276171 instance=ExtResource("6_a8dc0")]
-position = Vector2(1210, 620)
+position = Vector2(1210, 606)
 script = ExtResource("7_iep7e")
 base_energy = 0.62
 
@@ -494,7 +440,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 script = ExtResource("21_dd0bs")
-control_points = PackedVector2Array(410, 182, 456, 175, 504, 182, 512, 245, 508, 315, 506, 390, 522, 418, 552, 428, 562, 476, 536, 535, 460, 565, 390, 520, 362, 466, 366, 424, 396, 414, 406, 386, 404, 305, 406, 238)
+control_points = PackedVector2Array(428, 192, 448, 186, 468, 192, 470, 260, 470, 340, 470, 420, 470, 540, 468, 612, 448, 618, 428, 612, 426, 540, 426, 420, 426, 340, 426, 260)
 seed_offset = 201
 
 [node name="CanopyDewWest" type="Area2D" parent="WaterLayer" unique_id=1945460955 instance=ExtResource("20_d0f37")]
@@ -521,7 +467,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 script = ExtResource("21_dd0bs")
-control_points = PackedVector2Array(1476, 336, 1545, 330, 1598, 355, 1598, 432, 1532, 452, 1476, 444, 1480, 386)
+control_points = PackedVector2Array(1504, 404, 1535, 398, 1568, 404, 1572, 424, 1540, 436, 1506, 434, 1500, 418)
 seed_offset = 205
 
 [node name="WaterChimneyDeep" type="Area2D" parent="WaterLayer" unique_id=933255297 instance=ExtResource("20_d0f37")]
@@ -530,7 +476,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 script = ExtResource("21_dd0bs")
-control_points = PackedVector2Array(1346, 430, 1395, 424, 1442, 432, 1444, 535, 1438, 624, 1392, 632, 1344, 622, 1340, 530)
+control_points = PackedVector2Array(1368, 436, 1388, 431, 1408, 436, 1410, 520, 1408, 612, 1388, 618, 1368, 612, 1366, 520)
 seed_offset = 206
 
 [node name="ThicketDustParticles" type="GPUParticles2D" parent="." unique_id=1121209277]

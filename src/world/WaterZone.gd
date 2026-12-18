@@ -30,7 +30,7 @@ extends Area2D
 		deep_color = value
 		_sync_shader_params()
 
-@export var meniscus_color: Color = Color(0.780, 0.969, 0.980, 0.95): # #C7F7FA
+@export var meniscus_color: Color = Color(0.737, 0.933, 0.949, 0.95): # #BCEEF2
 	set(value):
 		meniscus_color = value
 		if is_node_ready():
@@ -169,44 +169,66 @@ func _rebuild_meniscus(pts: PackedVector2Array) -> void:
 	if _meniscus_container == null:
 		return
 	for ch in _meniscus_container.get_children():
+		_meniscus_container.remove_child(ch)
 		ch.queue_free()
 	if pts.size() < 4:
 		return
 
 	var n := pts.size()
-	var upper_run := PackedVector2Array()
-	var lower_run := PackedVector2Array()
-
-	for i in range(n + 1):
-		var idx := i % n
-		var prev := pts[(idx - 1 + n) % n]
-		var curr := pts[idx]
-		var nxt := pts[(idx + 1) % n]
-		var t := nxt - prev
+	# Klasyfikacja: gora (wolna powierzchnia woda-powietrze), sciana (zmoczona krawedz), dol
+	var kind := PackedInt32Array()
+	kind.resize(n)
+	var normals := PackedVector2Array()
+	normals.resize(n)
+	for i in range(n):
+		var t := pts[(i + 1) % n] - pts[(i - 1 + n) % n]
 		var nrm := Vector2(t.y, -t.x).normalized() if t.length_squared() > 0.0001 else Vector2.UP
+		normals[i] = nrm
+		kind[i] = 0 if nrm.y < -0.55 else (2 if nrm.y > 0.55 else 1)
 
-		if nrm.y < 0.30:
-			upper_run.append(curr - nrm * 0.5)
-		elif upper_run.size() >= 2:
-			_add_meniscus_line(upper_run, meniscus_color, 1.5, 2)
-			_add_meniscus_line(upper_run, Color(0.557, 0.878, 0.910, 0.45), 3.0, 1)
-			upper_run = PackedVector2Array()
-		else:
-			upper_run = PackedVector2Array()
+	# Znajdz poczatek, ktory nie lezy w srodku biegu (zeby biegi nie byly rozciete na szwie)
+	var start := 0
+	for i in range(n):
+		if kind[i] != kind[(i - 1 + n) % n]:
+			start = i
+			break
 
-		if nrm.y >= 0.30:
-			lower_run.append(curr - nrm * 0.4)
-		elif lower_run.size() >= 2:
-			_add_meniscus_line(lower_run, Color(0.071, 0.208, 0.251, 0.82), 1.5, 1)
-			lower_run = PackedVector2Array()
-		else:
-			lower_run = PackedVector2Array()
+	var run := PackedVector2Array()
+	var run_kind := kind[start]
+	for step in range(n + 1):
+		var idx := (start + step) % n
+		if step < n and kind[idx] == run_kind:
+			run.append(pts[idx] - normals[idx] * 0.4)
+			continue
+		_emit_meniscus_run(run, run_kind)
+		run = PackedVector2Array()
+		if step < n:
+			run_kind = kind[idx]
+			run.append(pts[idx] - normals[idx] * 0.4)
 
-	if upper_run.size() >= 2:
-		_add_meniscus_line(upper_run, meniscus_color, 1.5, 2)
-		_add_meniscus_line(upper_run, Color(0.557, 0.878, 0.910, 0.45), 3.0, 1)
-	if lower_run.size() >= 2:
-		_add_meniscus_line(lower_run, Color(0.071, 0.208, 0.251, 0.82), 1.5, 1)
+
+func _emit_meniscus_run(run: PackedVector2Array, run_kind: int) -> void:
+	if run.size() < 2:
+		return
+	if run_kind == 0:
+		# Kapilarny menisk: brzegi linii wznosza sie przy scianach (wklesly luk)
+		var arc := PackedVector2Array()
+		var total := 0.0
+		for i in range(run.size() - 1):
+			total += run[i].distance_to(run[i + 1])
+		var acc := 0.0
+		for i in range(run.size()):
+			if i > 0:
+				acc += run[i].distance_to(run[i - 1])
+			var edge_d := minf(acc, total - acc)
+			var lift := 2.0 * clampf(1.0 - edge_d / 7.0, 0.0, 1.0)
+			arc.append(run[i] + Vector2(0.0, -roundf(lift)))
+		_add_meniscus_line(arc, meniscus_color, 1.0, 2)
+	elif run_kind == 1:
+		# Zmoczona sciana: ciemna, wchlonieta krawedz zamiast bialej ramki
+		_add_meniscus_line(run, Color(0.043, 0.137, 0.173, 0.85), 2.0, 1)
+	else:
+		_add_meniscus_line(run, Color(0.043, 0.137, 0.173, 0.9), 2.0, 1)
 
 
 func _add_meniscus_line(pts: PackedVector2Array, col: Color, w: float, z_off: int) -> void:

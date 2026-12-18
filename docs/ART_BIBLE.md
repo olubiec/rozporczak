@@ -3,7 +3,7 @@
 ## 1. Filozofia stylu: dlaczego niższa rozdzielczość (`320x180`)
 Przy próbie rysowania niesporczaka w wysokiej rozdzielczości (`48x32` lub proceduralny rig wielosegmentowy) na pierwszy plan wychodzą mięsiste, robakowe detale. Obniżenie siatki gry do **`320x180 px`** i zamknięcie bohatera w zwartej, grubopikselowej ramce **`32x32 px`** (ciało ok. `28x17 px`) rozwiązuje ten problem u źródła:
 - Niesporczak pozostaje **w 100% wierny biologii** (brak oczu, charakterystyczny okrągły ryjek, 4 pary grubych łapek z tylną skierowaną do tyłu), ale dzięki grubym pikselom jest **pulchny, misiowaty, ciepły i natychmiast sympatyczny**.
-- Organiczne, nieregularne ściany z ziemi i mchu skwantowane do pikseli `320x180` nabierają spójnego, rzemieślniczego uroku.
+- Organiczne, nieregularne ściany z gęstej tkanki mchu skwantowane do pikseli `320x180` nabierają spójnego, rzemieślniczego uroku.
 
 ---
 
@@ -58,20 +58,23 @@ Wszystkie animacje eksportowane jako czyste PNG (`32x32 px` na klatkę, postać 
 - **Paleta środowiska (chłodny półmrok vs ciepłe ogniska światła):**
   - Puste tło za światem (`default_clear_color`): `#080E0B`.
   - Chłodny półmrok w Gęstwinie (`CanvasModulate` w fazie `HUMID`): `#344A4C` — daje silny, przytulny kontrast z ciepłym bursztynem niesporczaka i lampionowych grzybków.
-  - Przekrój torfu i korzeni (`OrganicMass`): `#131A14`, `#1F241B`, `#2E241C`, `#3F3024` (ciągła faktura World-Space, zero szachownicy i krawędzi kafli).
-  - Mech obrastający górne krawędzie: `#2B5434`, `#4B8546`, `#82BA56`.
+  - Wnętrze poduszki mchu (`OrganicMass`) to **gęsta, mokra gąbka z łodyg, nakładających się fyloidów, ryzoidów i gnijących włókien** (skala 0.5 mm) — nie „ziemia z cienkim paskiem trawy”. Twarda paleta 5–6 kolorów na materiał: głęboka zieleń `#0E1A12`, torf `#1C1812`, oliwka `#2E4728`, `#4A6B34`, mech `#6D9142`, mineralny pył `#524B3E`.
+  - Cztery materiały (`material_type`): `FreshMoss` (jasne, mokre poduszki korony), `TangledThicket` (splątana gęstwina lodyg), `RhizoidMat` (maty ryzoidów i gnijących włókien), `WetPeat` (mokry, chłodny torf podłoża).
+  - Mech/fyloidy na górnych krawędziach: `#2E4728`, `#4A6B34`, `#6D9142`, jasne czubki `#8AAE55` (spiczaste kępki 3–6 px, nie linie).
   - Korona mchu (słońce / UV): `#A6CF60`, `#F2EBB1`, ciepłe snopy światła w trybie `Additive` (alpha `0.10–0.16`).
-  - Woda (`WaterZone`): półprzezroczysty turkus `#1F5B6B` / `#449AA8` (alpha `~0.68`) z subtelnym falowaniem UV i ostrym `1 px` jasnym meniskiem `#C7F7FA` na krawędzi.
+  - Woda (`WaterZone`): półprzezroczysty turkus `#1F5B6B` / `#449AA8` (alpha `~0.68`) z subtelnym falowaniem UV i ostrym `1 px` jasnym meniskiem `#BCEEF2` wyłącznie na wolnej powierzchni woda–powietrze (przy ścianach: ciemna, wchłonięta krawędź, bez białej ramki) oraz `1 px` refrakcją tła.
   - Naturalna norka (baza): miękka jama pod łukiem korzenia, gęstsza poduszka mchu i skupisko świecących, dzikich grzybków z kapeluszami-kloszami (`#FFB85C`, miękki `PointLight2D`).
+- **Reguła proceduralnej faktury (shader `organic_moss_earth`):** trzy warstwy w przestrzeni świata skwantowanej do `1 px`: (1) komórki Voronoi, (2) włókna rozciągnięte w kierunku z ziarna (domain warp), (3) ziarno + dithering Bayer `4x4` dobierający kolor z twardej palety. Zero gładkich gradientów; głębia od krawędzi tunelu (`COLOR.r`) przyciemnia wnętrze, ale zawsze zostawia szum. Przy krawędziach rzadkie, chłodne `1 px` błyski wilgoci.
+- **Skala przejść (gracz ≈ `17 px`):** korytarze mają `24–38 px` prześwitu, przewężenia `20–24 px`, komory maks. `50–70 px`. Żadnych wielkich, pustych jaskiń ani cienkich, wiszących mostków — masa mchu jest zawsze gruba i włóknista.
 - **Kontrola `WorldEnvironment` Glow (zakaz przepalania bohatera):**
   - Glow ustawiony bardzo powściągliwie (`glow_intensity = 0.30`, `glow_hdr_threshold = 1.10`, `glow_bloom = 0.10`), aby łapał wyłącznie kapelusze świecących grzybków, pyłki HDR i refleksy wody — **nigdy** nie może zamieniać 6-kolorowego niesporczaka w białą świecącą plamę.
   - `PointLight2D` na samym graczu bardzo subtelny (`energy = 0.20`, ciepły `#FFD699`) — ma jedynie miękko wydobywać sylwetkę z najciemniejszego torfu.
 - **5 warstw głębi (`Z-index`):**
   1. `-30` (`Parallax2D` `0.35`): ciemny las odległych łodyg + snopy słońca od góry.
-  2. `-10` (Niedostępna natura): ciemniejsze, niekolizyjne łodygi, ślepe szczeliny w torfie i odległe krople wody za ścieżką gracza.
+  2. `-15` / `-8` (`MossBackdropGenerator`): ciemna tylna ściana mchu ze ślepymi szczelinami `5–12 px` oraz dziesiątki przecinających się, zakrzywionych łodyg `2–5 px` z drobnymi liśćmi po obu stronach; `-10` pozostaje na niekolizyjne detale.
   3. `0` (Warstwa gry): bryły `OrganicMass`, naturalna norka, grzybki, zasoby, bariery, `Player` (na `Z+5`).
-  4. `+15` (Woda): organiczne kieszenie `WaterZone` nakładające się półprzezroczyście na gracza i korzenie.
-  5. `+30` (`Parallax2D` `1.20`): ciemniejsze, duże fragmenty liści mchu w narożnikach kadru i delikatnie zachodzące na krawędzie ekranu (efekt zaglądania do kępki) + `GPUParticles2D` unoszących się pyłków.
+  4. `+8` rzadkie zwisające fragmenty liści i nici (alpha `0.85`) oraz `+15` (Woda): organiczne kieszenie `WaterZone` nakładające się półprzezroczyście na gracza i korzenie.
+  5. `+30` (`Parallax2D` `1.18` z generatora + `ForeParallax`): ciemniejsze, duże fragmenty liści mchu w narożnikach kadru i delikatnie zachodzące na krawędzie ekranu (efekt zaglądania do kępki) + `GPUParticles2D` unoszących się pyłków.
 
 ---
 

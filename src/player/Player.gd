@@ -45,7 +45,7 @@ var water_grip_point: Vector2 = Vector2.ZERO
 
 @onready var visual_root: Node2D = $VisualRoot
 @onready var shadow_sprite: Sprite2D = $VisualRoot/ShadowSprite
-@onready var rig: TardigradeRig = $VisualRoot/TardigradeRig
+@onready var rig: TardigradeSprite = $VisualRoot/TardigradeSprite
 @onready var collision_shape: CollisionShape2D = $CollisionShape2D
 @onready var water_detector: Area2D = $WaterDetector
 @onready var exposure_detector: Area2D = $ExposureDetector
