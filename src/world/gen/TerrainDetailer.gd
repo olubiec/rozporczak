@@ -72,21 +72,32 @@ func _leaf_blade(batches: Dictionary, root: Vector2, dir: Vector2, length: float
 
 
 func _quartz(batches: Dictionary, c: Vector2, r: float, rng: RandomNumberGenerator) -> void:
-	var sides := rng.randi_range(5, 7)
-	var rot := rng.randf() * TAU
+	# otoczak: nieregularna, obla bryla (kilka harmonicznych), bez ostrych krawedzi
+	var p1 := rng.randf() * TAU
+	var p2 := rng.randf() * TAU
+	var p3 := rng.randf() * TAU
+	var squash := rng.randf_range(0.6, 0.9)
+	var n := 16
 	var body := PackedVector2Array()
-	for k in range(sides):
-		var a := rot + TAU * float(k) / float(sides)
-		body.append(c + Vector2(cos(a), sin(a) * 0.8) * r * rng.randf_range(0.85, 1.1))
+	var shade := PackedVector2Array()
+	var lit := PackedVector2Array()
+	var hi := PackedVector2Array()
+	for k in range(n):
+		var a := TAU * float(k) / float(n)
+		var rr := r * (1.0 + 0.18 * sin(a * 2.0 + p1) + 0.12 * sin(a * 3.0 + p2) + 0.06 * sin(a * 5.0 + p3))
+		var pt := c + Vector2(cos(a), sin(a) * squash) * rr
+		body.append(pt)
+		var facing := Vector2(cos(a), sin(a)).dot(Vector2(-0.6, -0.8))
+		if facing > -0.1:
+			lit.append(pt)
+		if facing > 0.45:
+			hi.append(c + (pt - c) * 0.8)
 	_add_shape(batches, Color(C_QUARTZ[3]), body)
-	var top := PackedVector2Array()
-	for p in body:
-		if p.y < c.y:
-			top.append(p)
-	if top.size() >= 2:
-		top.append(c + Vector2(r * 0.2, r * 0.1))
-		_add_shape(batches, Color(C_QUARTZ[0]), top)
-		var hi := PackedVector2Array([top[0], top[1], c + Vector2(0, -r * 0.2)])
+	if lit.size() >= 2:
+		lit.append(c + Vector2(r * 0.25, r * 0.15))
+		_add_shape(batches, Color(C_QUARTZ[0]), lit)
+	if hi.size() >= 2:
+		hi.append(c + Vector2(-r * 0.1, -r * 0.1))
 		_add_shape(batches, Color(C_QUARTZ[1]), hi)
 
 

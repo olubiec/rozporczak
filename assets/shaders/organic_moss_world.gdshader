@@ -124,10 +124,8 @@ vec3 mat_fresh_moss(vec2 wp, float seed, float k) {
 	}
 	// siatka komorek (stylizacja 4x9 px), widoczna tylko na oswietlonej polowie
 	if (best.y < 0.05 && best.y > -0.72 && k > 0.5) {
-		vec2 lq = vec2(q.x, q.y + floor(q.x / 9.0) * 2.0);
-		bool wall_x = mod(lq.x, 9.0) < 1.0;
-		bool wall_y = mod(lq.y, 4.0) < 1.0;
-		if (wall_x || wall_y) col = mix(col, c_mid, 0.55);
+		float fl = vnoise(vec2(q.x * 0.32, q.y * 0.55) + seed * 3.1);
+		if (fl > 0.7) col = mix(col, c_mid, 0.5);
 	}
 	// refleks na samym czubku
 	if (best.x > 0.55 && best.y < -0.4 && best_h > 0.6) col = c_refl;
@@ -280,19 +278,17 @@ vec3 quartz_grain(vec2 wp, float cell, float seed, float prob, float rmin, float
 			vec2 o = hash22(c + seed * 1.3) * 0.5 + 0.25;
 			vec2 center = (c + o) * cell;
 			float R = mix(rmin, rmax, hash21(c + seed + 3.0)) * cell;
-			float sides = floor(mix(5.0, 8.0, hash21(c + seed + 5.0)));
 			float rot = hash21(c + seed + 7.0) * 6.2831;
+			float h1 = hash21(c + seed + 5.0) * 6.2831;
+			float h2 = hash21(c + seed + 8.0) * 6.2831;
 			vec2 r = wp - center;
-			float a = atan(r.y, r.x) - rot;
-			float seg = 6.2831 / sides;
-			float sector = floor(a / seg);
-			float ca = cos(a - (sector + 0.5) * seg) / cos(seg * 0.5);
-			float dist = length(r) * ca / R; // 1.0 = brzeg wielokata
+			float a = atan(r.y, r.x);
+			// nieregularna, obla bryla: promien falowany kilkoma harmonicznymi
+			float rr = 1.0 + 0.2 * sin(a * 2.0 + h1) + 0.14 * sin(a * 3.0 + h2) + 0.07 * sin(a * 5.0 + rot);
+			float dist = length(r) / (R * rr);
 			if (dist < 1.0 && dist < best) {
 				best = dist;
-				float face = (sector + 0.5) * seg + rot; // kierunek normalnej fasety
-				// swiatlo z lewej-gory
-				float lit = dot(vec2(cos(face), sin(face)), normalize(vec2(-0.6, -0.8)));
+				float lit = dot(vec2(cos(a), sin(a)), normalize(vec2(-0.6, -0.8)));
 				res = vec3(1.0, lit * 0.5 + 0.5, dist);
 			}
 		}
@@ -331,7 +327,7 @@ vec3 mat_wet_peat(vec2 wp, float seed, float k) {
 				float f = rel.y / hw;
 				col = f < -0.5 ? c_p3 : c_p2;
 				// zmarszczki: ukosne bruzdy co 7 px
-				if (mod(lq.x - rel.y * 6.0, 7.0) < 1.0 && k > 0.5) col = c_p1;
+				if (vnoise(vec2(lq.x * 0.3 - rel.y * 3.0, lq.y * 0.8) + seed) > 0.72 && k > 0.5) col = c_p1;
 			}
 		}
 	}
@@ -382,18 +378,21 @@ void fragment() {
 
 	vec3 col;
 	vec3 deep;
+	// organiczna deformacja przestrzeni: zadna siatka ani linia nie zostaje prosta
+	vec2 ww = wp + vec2(vnoise(wp * 0.011 + seed) - 0.5, vnoise(wp * 0.011 + seed + 31.0) - 0.5) * 46.0
+		+ vec2(vnoise(wp * 0.043 + seed + 5.0) - 0.5, vnoise(wp * 0.043 + seed + 61.0) - 0.5) * 9.0;
 	int bm = by_depth ? world_biome(wp, seed) : biome_mode;
 	if (bm == 0) {
-		col = mat_fresh_moss(wp, seed, k);
+		col = mat_fresh_moss(ww, seed, k);
 		deep = hx(14.0, 30.0, 20.0);
 	} else if (bm == 1) {
-		col = mat_tangled_thicket(wp, seed, k);
+		col = mat_tangled_thicket(ww, seed, k);
 		deep = hx(16.0, 20.0, 13.0);
 	} else if (bm == 2) {
-		col = mat_rhizoid_mat(wp, seed, k);
+		col = mat_rhizoid_mat(ww, seed, k);
 		deep = hx(22.0, 15.0, 11.0);
 	} else {
-		col = mat_wet_peat(wp, seed, k);
+		col = mat_wet_peat(ww, seed, k);
 		deep = hx(18.0, 14.0, 11.0);
 	}
 

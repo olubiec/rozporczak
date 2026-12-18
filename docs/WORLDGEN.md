@@ -28,3 +28,9 @@ Główna scena to `src/world/InfiniteMoss.tscn`. Stary, ręcznie ułożony pozio
 - `tools/dev/slope_stats.gd`: statystyka nachyleń powierzchni (czy da się przejść).
 - `tools/dev/CaptureInfinite.tscn`: zrzuty z kilku miejsc świata i pomiar czasów klatek.
 - `tools/dev/WalkTest.tscn`: automatyczny marsz przez szwy chunków.
+
+## Organicznosc wizualna (bez siatek i wielokatow)
+- Shader `organic_moss_world`: wspolrzedne materialow sa deformowane domain-warpem (dwie skale), wiec zadna kreska ani komorka nie zostaje prosta.
+- Siatka komorek na liściach mchu i regularne zmarszczki torfu zastapione plamami z szumu.
+- Ziarna kwarcu (shader) i otoczaki (`TerrainDetailer._quartz`) to obłe bryły z harmonicznych, nie wielokąty.
+- Tafle wody: lekko wypukły menisk zamiast płaskiego prostokąta, poligon walidowany triangulacją.

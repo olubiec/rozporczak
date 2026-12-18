@@ -451,11 +451,18 @@ func _find_pool(x: float, y0: float, max_half: float, max_depth: float) -> Packe
 			return none
 		bottoms.append(Vector2(px, by - 1.0))
 	var out := PackedVector2Array()
-	out.append(Vector2(xl, ys)) # kotwica
-	out.append(Vector2(xl, ys))
-	out.append(Vector2(xr, ys))
+	# tafla: lekko wypukla (menisk) i zaokraglone rogi zamiast plaskiego prostokata
+	var wph := _rng.randf() * TAU
+	var tops := 6
+	for k in range(tops + 1):
+		var u := float(k) / float(tops)
+		var edge := 1.0 - absf(u * 2.0 - 1.0) # 0 przy brzegach, 1 w srodku
+		var py := ys + 2.0 * (1.0 - minf(1.0, edge * 3.0)) - 1.2 * sin(u * PI) + sin(u * 7.0 + wph) * 0.5
+		out.append(Vector2(lerpf(xl, xr, u), py))
 	for k in range(bottoms.size() - 1, -1, -1):
 		out.append(bottoms[k])
+	if Geometry2D.triangulate_polygon(out).is_empty():
+		return none
 	return out
 
 
