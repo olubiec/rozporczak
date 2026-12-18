@@ -2,33 +2,39 @@ class_name Player
 extends CharacterBody2D
 
 @export_group("Movement")
-@export var crawl_speed: float = 38.0
+@export var crawl_speed: float = 30.0
 @export var crawl_accel: float = 180.0
 @export var crawl_friction: float = 210.0
+## Exponential response (1/s): soft, gooey start and stop instead of linear ramps.
+@export var crawl_response: float = 6.5
+@export var crawl_brake: float = 9.0
 @export var swim_speed: float = 54.0
 @export var swim_accel: float = 155.0
 @export var swim_drag: float = 80.0
-@export var swim_open_speed: float = 30.0
+@export var swim_open_speed: float = 22.0
 @export var swim_open_accel: float = 52.0
 @export var swim_open_drag: float = 28.0
-@export var swim_grip_speed: float = 56.0
+@export var swim_grip_speed: float = 38.0
 @export var swim_grip_accel: float = 175.0
 @export var swim_grip_drag: float = 135.0
-@export var swim_grip_radius: float = 18.0
+@export var swim_grip_radius: float = 14.0
 @export var surface_tension_delay: float = 0.22
 @export var surface_tension_speed_mult: float = 0.30
-@export var gravity: float = 420.0
+@export var gravity: float = 280.0
 @export var max_fall_speed: float = 240.0
 
 @export_group("Tun & Curling")
 @export var curl_duration: float = 1.5
+@export var tun_roll_gravity: float = 0.55
+@export var tun_roll_friction: float = 26.0
+@export var tun_max_roll_speed: float = 60.0
 
 @export_group("Biology & Hydration")
 @export var max_hydration: float = 100.0
-@export var water_regen_rate: float = 30.0
+@export var water_regen_rate: float = 25.0
 @export var air_drain_rate: float = 1.8
 @export var dehydrated_threshold: float = 25.0
-@export var dehydrated_speed_multiplier: float = 0.65
+@export var dehydrated_speed_multiplier: float = 0.60
 
 var hydration: float = 100.0
 var facing_vec: Vector2 = Vector2.RIGHT
@@ -42,11 +48,14 @@ var surface_tension_timer: float = 0.0
 var is_water_gripping: bool = false
 var water_grip_normal: Vector2 = Vector2.UP
 var water_grip_point: Vector2 = Vector2.ZERO
+var smoothed_floor_normal: Vector2 = Vector2.UP
+var _was_on_floor: bool = true
 
 @onready var visual_root: Node2D = $VisualRoot
 @onready var shadow_sprite: Sprite2D = $VisualRoot/ShadowSprite
 @onready var rig: TardigradeSprite = $VisualRoot/TardigradeSprite
 @onready var collision_shape: CollisionShape2D = $CollisionShape2D
+@onready var tun_shape: CollisionShape2D = $TunShape
 @onready var water_detector: Area2D = $WaterDetector
 @onready var exposure_detector: Area2D = $ExposureDetector
 @onready var interact_detector: Area2D = $InteractDetector
@@ -64,10 +73,10 @@ var water_grip_point: Vector2 = Vector2.ZERO
 func _ready() -> void:
 	motion_mode = CharacterBody2D.MOTION_MODE_GROUNDED
 	floor_max_angle = deg_to_rad(62.0)
-	floor_snap_length = 8.0
+	floor_snap_length = 6.0
 	floor_constant_speed = true
 	floor_stop_on_slope = true
-	gravity = float(ProjectSettings.get_setting("physics/2d/default_gravity", 420.0))
+	gravity = float(ProjectSettings.get_setting("physics/2d/default_gravity", 280.0))
 
 	spawn_position = global_position
 	if GameState.active_shelter_pos == Vector2.ZERO:
@@ -109,6 +118,49 @@ func _physics_process(delta: float) -> void:
 
 func apply_gravity(delta: float) -> void:
 	velocity.y = minf(max_fall_speed, velocity.y + gravity * delta)
+
+
+## move_and_slide + soft landing squash + smoothed floor normal for the tilt.
+func soft_move_and_slide() -> void:
+	var fall_speed := velocity.y
+	move_and_slide()
+	var on_floor := is_on_floor()
+	if on_floor and not _was_on_floor and rig != null:
+		rig.notify_landed(fall_speed)
+	_was_on_floor = on_floor
+
+
+## Exponential approach: frame-rate independent, eases into the target speed.
+func approach_speed_x(target: float, response: float, delta: float) -> void:
+	velocity.x = lerpf(velocity.x, target, 1.0 - exp(-response * delta))
+	if absf(velocity.x - target) < 0.5:
+		velocity.x = target
+
+
+## Slope tilt from a low-passed floor normal: no snapping at polygon vertices.
+func update_floor_tilt(delta: float) -> void:
+	if is_on_floor():
+		var n := get_floor_normal()
+		smoothed_floor_normal = smoothed_floor_normal.lerp(n, clampf(14.0 * delta, 0.0, 1.0)).normalized()
+		update_slope_tilt(delta, smoothed_floor_normal.angle() + PI * 0.5, 10.0)
+	else:
+		smoothed_floor_normal = smoothed_floor_normal.lerp(Vector2.UP, clampf(6.0 * delta, 0.0, 1.0)).normalized()
+		update_slope_tilt(delta, 0.0, 6.0)
+
+
+## TUN: swap the 16x11 crawling capsule for an ~11x11 circle that can roll.
+func set_tun_shape(enabled: bool) -> void:
+	if tun_shape == null:
+		return
+	collision_shape.set_deferred(&"disabled", enabled)
+	tun_shape.set_deferred(&"disabled", not enabled)
+
+
+## Called by TardigradeSprite on crawl footfalls (frames 0 and 3).
+func on_footstep() -> void:
+	if crawl_sfx.stream != null and is_on_floor():
+		crawl_sfx.pitch_scale = randf_range(0.92, 1.08)
+		crawl_sfx.play()
 
 
 func update_slope_tilt(delta: float, target_angle: float, weight: float = 12.0) -> void:
@@ -179,6 +231,9 @@ func get_speed_multiplier() -> float:
 		mult *= dehydrated_speed_multiplier
 	if surface_tension_timer > 0.0 and not is_in_water():
 		mult *= surface_tension_speed_mult
+	if rig != null:
+		# while the barrel is still unwinding the legs only gradually find grip
+		mult *= 1.0 - clampf(rig.get_curl_amount(), 0.0, 1.0)
 	return mult
 
 
@@ -251,6 +306,9 @@ func reset_to_shelter() -> void:
 		rig.set_curl_target(0.0)
 		rig.set_dehydrated(false)
 		rig.snap_to_player()
+	set_tun_shape(false)
+	smoothed_floor_normal = Vector2.UP
+	reset_physics_interpolation()
 	hydration = maxf(hydration, max_hydration * 0.65)
 	EventBus.hydration_changed.emit(hydration, max_hydration)
 	EventBus.curl_progress_changed.emit(0.0)
@@ -269,6 +327,9 @@ func reset_to_spawn() -> void:
 		rig.set_curl_target(0.0)
 		rig.set_dehydrated(false)
 		rig.snap_to_player()
+	set_tun_shape(false)
+	smoothed_floor_normal = Vector2.UP
+	reset_physics_interpolation()
 	hydration = max_hydration
 	EventBus.hydration_changed.emit(hydration, max_hydration)
 	EventBus.curl_progress_changed.emit(0.0)

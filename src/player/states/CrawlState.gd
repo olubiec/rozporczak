@@ -1,11 +1,8 @@
 class_name CrawlState
 extends PlayerState
 
-var _step_timer: float = 0.0
-
 
 func enter(_msg: Dictionary = {}) -> void:
-	_step_timer = 0.0
 	player.motion_mode = CharacterBody2D.MOTION_MODE_GROUNDED
 	if player.rig != null:
 		player.rig.set_curl_target(0.0)
@@ -32,29 +29,22 @@ func physics_update(delta: float) -> void:
 
 	if absf(axis_x) > 0.05:
 		player.set_facing_vector(Vector2(axis_x, 0.0))
-		player.velocity.x = move_toward(player.velocity.x, axis_x * max_spd, player.crawl_accel * delta)
-		player.play_directional_anim(&"crawl")
-		_step_timer -= delta
-		if _step_timer <= 0.0:
-			_step_timer = 0.36
-			if player.crawl_sfx.stream != null:
-				player.crawl_sfx.play()
+		# reversing: brake first (soft turn), then ease up to speed
+		var response := player.crawl_brake if player.velocity.x * axis_x < -1.0 else player.crawl_response
+		player.approach_speed_x(axis_x * max_spd, response, delta)
 	else:
-		player.velocity.x = move_toward(player.velocity.x, 0.0, player.crawl_friction * delta)
+		player.approach_speed_x(0.0, player.crawl_brake, delta)
+	# the gait follows the actual speed, not the key press (no moonwalking)
+	if absf(player.velocity.x) > 2.0:
+		player.play_directional_anim(&"crawl")
+	else:
 		player.play_directional_anim(&"idle")
 
 	player.apply_gravity(delta)
-	player.move_and_slide()
-
-	if player.is_on_floor():
-		var slope_angle := player.get_floor_normal().angle() + PI * 0.5
-		player.update_slope_tilt(delta, slope_angle, 12.0)
-		if player.shadow_sprite != null:
-			player.shadow_sprite.visible = true
-	else:
-		player.update_slope_tilt(delta, 0.0, 8.0)
-		if player.shadow_sprite != null:
-			player.shadow_sprite.visible = false
+	player.soft_move_and_slide()
+	player.update_floor_tilt(delta)
+	if player.shadow_sprite != null:
+		player.shadow_sprite.visible = player.is_on_floor()
 
 	player.update_hydration(delta, false)
 

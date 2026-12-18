@@ -1,0 +1,405 @@
+#!/usr/bin/env python3
+"""Builds the 32x32 tardigrade animation atlas (v2) from tardigrade_base32.png.
+
+Rows (one animation per row, frames left to right):
+  0 idle       4 f   breathing + snout nod
+  1 crawl      6 f   wave gait, two leg groups in counter-phase, body bob
+  2 swim       4 f   paddling legs
+  3 pierce     4 f   wind-up, telescoping snout + stylet, recover
+  4 curl_in    6 f   SDF morph body -> barrel, legs retract, palette darkens
+  5 tun_idle   2 f   barrel breathing
+  6 dehydrated 3 f   progressive shrivel
+
+Outputs tardigrade_32.png and tardigrade_gut_32.png (white oval, alpha ~50%,
+tinted in-engine through modulate). Run from anywhere:
+  python3 tools/generators/build_tardigrade_atlas.py [--preview out.png]
+"""
+import math
+import os
+import sys
+
+import numpy as np
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
+OUT_DIR = os.path.join(ROOT, "assets", "sprites", "player")
+F = 32
+LEG_Y = 19
+FEET_ROW = 24  # last opaque row; sprite offset puts row 25 at y = 0
+
+P = {
+    "dk": (0x42, 0x1E, 0x12),
+    "a": (0xA6, 0x4E, 0x22),
+    "b": (0xDE, 0x8B, 0x35),
+    "c": (0xF5, 0xBE, 0x62),
+    "d": (0xFF, 0xF0, 0xC2),
+    "cl": (0x9C, 0x54, 0x22),  # curl light
+    "cd": (0x6E, 0x38, 0x16),  # curl dark
+}
+GUT_ALPHA = 128
+
+base = np.array(Image.open(os.path.join(HERE, "tardigrade_base32.png")).convert("RGBA"))
+
+
+# ---------------------------------------------------------------- helpers
+def empty():
+    return np.zeros((F, F, 4), np.uint8)
+
+
+def shift(arr, dx, dy):
+    o = empty()
+    ys, xs = np.nonzero(arr[..., 3])
+    for y, x in zip(ys, xs):
+        nx, ny = x + dx, y + dy
+        if 0 <= nx < F and 0 <= ny < F:
+            o[ny, nx] = arr[y, x]
+    return o
+
+
+def compose(*layers):
+    o = empty()
+    for layer in layers:
+        m = layer[..., 3] > 0
+        o[m] = layer[m]
+    return o
+
+
+def cols(arr, xs):
+    o = arr.copy()
+    keep = np.zeros(F, bool)
+    keep[list(xs)] = True
+    o[:, ~keep] = 0
+    return o
+
+
+def bbox(arr):
+    ys, xs = np.nonzero(arr[..., 3])
+    return xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
+
+
+def tone(px):
+    for k, v in P.items():
+        if tuple(px[:3]) == v:
+            return k
+    return None
+
+
+def recolor(arr, mapping):
+    o = arr.copy()
+    for y in range(F):
+        for x in range(F):
+            if o[y, x, 3]:
+                k = tone(o[y, x])
+                if k in mapping:
+                    o[y, x, :3] = P[mapping[k]]
+    return o
+
+
+def outline(arr):
+    """1px #421E12 rim on every opaque pixel touching transparency (4-neigh)."""
+    o = arr.copy()
+    a = arr[..., 3] > 0
+    for y in range(F):
+        for x in range(F):
+            if not a[y, x]:
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = x + dx, y + dy
+                if not (0 <= nx < F and 0 <= ny < F) or not a[ny, nx]:
+                    o[y, x, :3] = P["dk"]
+                    break
+    return o
+
+
+def stretch_front(arr, x0, dx, y_max=LEG_Y):
+    """Telescope everything right of x0 (rows < y_max) by dx, filling the neck."""
+    o = arr.copy()
+    if dx == 0:
+        return o
+    for y in range(y_max):
+        row = arr[y].copy()
+        new = row.copy()
+        for x in range(F - 1, x0 - 1, -1):
+            nx = x + dx
+            if nx < F:
+                new[nx] = row[x]
+        for x in range(x0, min(F, x0 + dx)):
+            new[x] = row[x0]
+        o[y] = new
+    return o
+
+
+# Pharyngeal bulb + buccal tube (anatomy: snout -> buccal tube -> muscular
+# bulb). Painted into the body, pale and translucent-looking; low and oval so
+# it never reads as an eye.
+for (x, y, t) in [(22, 14, "c"), (23, 14, "c"), (24, 14, "c"), (22, 15, "b"),
+                  (23, 15, "c"), (24, 15, "b"), (25, 14, "c"), (26, 14, "c")]:
+    base[y, x, :3] = P[t]
+    base[y, x, 3] = 255
+body = base.copy()
+body[LEG_Y:] = 0
+legs = base.copy()
+legs[:LEG_Y] = 0
+# Leg columns (facing right): rear 0-6, 2nd 7-10, 3rd 11-16, 4th 17-22, front 23-28.
+LEG_A = cols(legs, list(range(0, 7)) + list(range(11, 17)) + list(range(23, 29)))
+LEG_B = cols(legs, list(range(7, 11)) + list(range(17, 23)))
+
+
+# ---------------------------------------------------------------- idle / crawl / swim
+def idle(i):
+    sink = [0, 0, 1, 1][i]
+    nod = [0, 1, 1, 0][i]
+    head = cols(body, range(23, F))
+    trunk = cols(body, range(0, 23))
+    return compose(legs, shift(trunk, 0, sink), shift(head, 0, sink + nod))
+
+
+CRAWL_A_DX = [1, 0, -1, -1, 0, 1]
+CRAWL_A_UP = [0, 0, 0, 1, 1, 0]
+CRAWL_BOB = [0, 1, 0, 0, 1, 0]
+
+
+def crawl(i):
+    j = (i + 3) % 6
+    la = shift(LEG_A, CRAWL_A_DX[i], -CRAWL_A_UP[i])
+    lb = shift(LEG_B, CRAWL_A_DX[j], -CRAWL_A_UP[j])
+    return compose(la, lb, shift(body, 0, CRAWL_BOB[i]))
+
+
+def swim(i):
+    dx = [-1, 0, 1, 0][i]
+    up = [0, 1, 0, 1][i]
+    la = shift(LEG_A, dx, -up)
+    lb = shift(LEG_B, -dx, -(1 - up))
+    return compose(la, lb, shift(body, 0, [0, 0, 1, 0][i]))
+
+
+# ---------------------------------------------------------------- pierce
+def pierce(i):
+    if i == 0:
+        return compose(legs, shift(body, -1, 0))
+    reach = [0, 2, 3, 1][i]
+    b = stretch_front(body, 23, reach)
+    o = compose(legs, b)
+    if i == 2:  # stylets out
+        bx0, by0, bx1, by1 = bbox(b)
+        sy = 15
+        for x in (bx1, bx1 + 1):
+            if x < F:
+                o[sy, x, :3] = P["d"]
+                o[sy, x, 3] = 255
+    return o
+
+
+# ---------------------------------------------------------------- curl (squeeze + round)
+# Per frame: body bbox squeezed toward a barrel, silhouette clipped by a
+# superellipse whose exponent drops toward 2 (ellipse), legs retract into the
+# belly, palette steps toward the curl tones #9C5422 / #6E3816.
+CURL_KEYS = [
+    # t,   w,  h_body, exp, leg_retract, palette step
+    (0.0, 28, 12, 99.0, 0, 0),
+    (0.2, 25, 12, 5.0, 2, 1),
+    (0.4, 22, 12, 3.4, 4, 2),
+    (0.6, 19, 13, 2.6, 5, 3),
+    (0.8, 17, 13, 2.2, 6, 4),
+    (1.0, 16, 13, 2.0, 6, 5),
+]
+CURL_STEPS = [
+    {},
+    {"d": "c"},
+    {"d": "c", "c": "b"},
+    {"d": "b", "c": "b", "b": "cl", "a": "cd"},
+    {"d": "b", "c": "b", "b": "cl", "a": "cd"},
+    {"d": "b", "c": "b", "b": "cl", "a": "cd"},
+]
+
+
+def resize_nearest(arr, w, h):
+    x0, y0, x1, y1 = bbox(arr)
+    c = Image.fromarray(arr).crop((x0, y0, x1, y1)).resize((w, h), Image.NEAREST)
+    return np.array(c)
+
+
+def curl_frame(t, bw=None, bh=None, step=None):
+    key = min(CURL_KEYS, key=lambda k: abs(k[0] - t))
+    _, w, hb, n, retract, k = key
+    if bw is not None:
+        w, hb = bw, bh
+    if t <= 0.0:
+        return base.copy()
+    cx = 15.0
+    leg_rows = max(0, 6 - retract)
+    bottom = FEET_ROW + 1 - leg_rows  # belly line
+    o = empty()
+    # legs: squeezed horizontally with the body, shortened from the top down
+    if leg_rows > 0:
+        lw = max(4, int(round(w * 0.9)))
+        lg = resize_nearest(legs, lw, 6)[6 - leg_rows:]
+        lx = int(round(cx - lw / 2.0))
+        for y in range(lg.shape[0]):
+            for x in range(lg.shape[1]):
+                if lg[y, x, 3] and 0 <= lx + x < F:
+                    o[bottom + y, lx + x] = lg[y, x]
+    bd = resize_nearest(body, w, hb)
+    bx = int(round(cx - w / 2.0))
+    by = bottom - hb
+    rx, ry = w / 2.0, hb / 2.0
+    for y in range(hb):
+        for x in range(w):
+            u = abs((x + 0.5 - rx) / rx)
+            v = abs((y + 0.5 - ry) / ry)
+            inside = (u ** n + v ** n) <= 1.0 if n < 50 else True
+            px = bd[y, x]
+            if t >= 0.6 and inside:
+                if px[3] == 0 or tone(px) == "dk":
+                    px = np.array([*P["b"], 255], np.uint8)
+            if inside and px[3]:
+                o[by + y, bx + x] = px
+    o = recolor(o, CURL_STEPS[step if step is not None else k])
+    if t >= 0.8:  # barrel segments: 1px vertical folds + dorsal glint
+        x0, y0, x1, y1 = bbox(o)
+        for fx in np.linspace(x0, x1, 5)[1:-1]:
+            fx = int(round(fx))
+            for y in range(y0 + 2, y1 - 1):
+                if o[y, fx, 3]:
+                    o[y, fx, :3] = P["cd"]
+        for x in range(x0 + 3, x0 + (x1 - x0) // 2):
+            if o[y0 + 1, x, 3]:
+                o[y0 + 1, x, :3] = P["b"]
+    return outline(o)
+
+
+# ---------------------------------------------------------------- dehydrated
+def dehydrated(i):
+    sx, sy = [(0.96, 0.92), (0.92, 0.84), (0.88, 0.76)][i]
+    im = Image.fromarray(base)
+    bb = im.getbbox()
+    c = im.crop(bb)
+    w, h = c.size
+    nw, nh = round(w * sx), round(h * sy)
+    c = c.resize((nw, nh), Image.NEAREST)
+    o = Image.new("RGBA", (F, F), (0, 0, 0, 0))
+    o.paste(c, (bb[0] + (w - nw) // 2, FEET_ROW + 1 - nh))
+    o = np.array(o)
+    maps = [
+        {"d": "c", "c": "b"},
+        {"d": "b", "c": "b", "b": "a"},
+        {"d": "b", "c": "a", "b": "cl", "a": "cd"},
+    ]
+    o = recolor(o, maps[i])
+    if i >= 1:  # wrinkles
+        x0, y0, x1, y1 = bbox(o)
+        for fx in range(x0 + 3, x1 - 3, 3 if i == 2 else 4):
+            for y in range(y0 + 2, min(y1, LEG_Y + 1)):
+                if o[y, fx, 3] and tone(o[y, fx]) != "dk":
+                    o[y, fx, :3] = P["cd"]
+    return outline(o)
+
+
+# ---------------------------------------------------------------- gut mask
+# Anatomical digestive tract in body-normalised coords (u: 0 rear -> 1 snout,
+# v: 0 dorsal -> 1 ventral), tinted in-engine by GutTintSprite.modulate:
+#   esophagus  - 1px duct from the pharynx back to the midgut
+#   midgut     - large lobed sac (one pouch per segment), folded lumen with
+#                darker food granules, softer rim
+#   hindgut    - tapers down/back to the cloaca between the 4th leg pair
+# Fold / shade pixels (a, cd, dk) are skipped so the cuticle folds lie on top.
+GUT_RIM, GUT_CORE, GUT_FOOD, GUT_DUCT = 118, 168, 222, 132
+FOOD_RGB = (150, 150, 150)  # grey * tint = darker food granules in the lumen
+
+
+def _hash(x, y, salt=0):
+    return ((x * 73856093) ^ (y * 19349663) ^ (salt * 83492791)) & 0xFF
+
+
+def gut_mask(frame, curl_t=0.0, flip_u=False):
+    o = empty()
+    b = frame.copy()
+    if curl_t < 0.5:
+        b[LEG_Y + 1:] = 0
+    if not b[..., 3].any():
+        return o
+    x0, y0, x1, y1 = bbox(b)
+    w, h = max(1, x1 - x0), max(1, y1 - y0)
+    closed = curl_t >= 0.6
+
+    def paint(x, y, a, rgb=(255, 255, 255)):
+        if 0 <= x < F and 0 <= y < F and frame[y, x, 3] and tone(frame[y, x]) not in ("dk", "a", "cd"):
+            if o[y, x, 3] < a:
+                o[y, x] = (*rgb, a)
+
+    for y in range(F):
+        for x in range(F):
+            u = (x + 0.5 - x0) / w
+            v = (y + 0.5 - y0) / h
+            if closed:  # compacted gut inside the barrel: a lobed oval
+                du, dv = (u - 0.5) / 0.30, (v - 0.60) / 0.22
+                lobe = 1.0 + 0.12 * math.cos(math.atan2(dv, du) * 4.0)
+                r = math.hypot(du, dv) / lobe
+            else:
+                if not (0.20 <= u <= 0.74):
+                    continue
+                # four pouches along the body (between leg pairs)
+                lobes = 0.5 + 0.5 * math.cos((u - 0.20) / 0.54 * 4.0 * math.tau)
+                half = 0.13 + 0.07 * lobes
+                taper = min(1.0, (u - 0.20) / 0.06, (0.74 - u) / 0.06)
+                half *= max(0.35, taper)
+                cv = 0.60 + 0.03 * math.sin(u * 9.0)
+                r = abs(v - cv) / half
+            if r <= 1.0:
+                if r < 0.55:
+                    food = _hash(x, y) % 4 == 0
+                    paint(x, y, GUT_FOOD, FOOD_RGB) if food else paint(x, y, GUT_CORE)
+                else:
+                    paint(x, y, GUT_RIM)
+    if not closed:
+        # esophagus: pharynx (u~0.80) -> front of midgut (u~0.74)
+        for x in range(F):
+            u = (x + 0.5 - x0) / w
+            if 0.72 <= u <= 0.80:
+                paint(x, int(y0 + 0.56 * h), GUT_DUCT)
+        # hindgut: rear of midgut (u~0.21) down to the cloaca (u~0.12, ventral)
+        for x in range(F):
+            u = (x + 0.5 - x0) / w
+            if 0.11 <= u <= 0.21:
+                k = (0.21 - u) / 0.10
+                paint(x, int(round(y0 + (0.62 + 0.30 * k) * h)), GUT_DUCT)
+    return o
+
+
+# ---------------------------------------------------------------- sheet
+def build():
+    curl_ts = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
+    rows = [
+        ("idle", [idle(i) for i in range(4)], [0.0] * 4),
+        ("crawl", [crawl(i) for i in range(6)], [0.0] * 6),
+        ("swim", [swim(i) for i in range(4)], [0.0] * 4),
+        ("pierce", [pierce(i) for i in range(4)], [0.0] * 4),
+        ("curl_in", [curl_frame(t) for t in curl_ts], curl_ts),
+        ("tun_idle", [curl_frame(1.0), curl_frame(1.0, bw=17, bh=12)], [1.0, 1.0]),
+        ("dehydrated", [dehydrated(i) for i in range(3)], [0.0] * 3),
+    ]
+    cols_n = max(len(f) for _, f, _ in rows)
+    sheet = np.zeros((F * len(rows), F * cols_n, 4), np.uint8)
+    gut = np.zeros_like(sheet)
+    for r, (_, frames, ts) in enumerate(rows):
+        for c, (fr, t) in enumerate(zip(frames, ts)):
+            sheet[r * F:(r + 1) * F, c * F:(c + 1) * F] = fr
+            gut[r * F:(r + 1) * F, c * F:(c + 1) * F] = gut_mask(fr, t)
+    os.makedirs(OUT_DIR, exist_ok=True)
+    Image.fromarray(sheet).save(os.path.join(OUT_DIR, "tardigrade_32.png"))
+    Image.fromarray(gut).save(os.path.join(OUT_DIR, "tardigrade_gut_32.png"))
+    print([(n, len(f)) for n, f, _ in rows])
+    if "--preview" in sys.argv:
+        out = sys.argv[sys.argv.index("--preview") + 1]
+        prev = Image.new("RGBA", (sheet.shape[1], sheet.shape[0]), (24, 40, 36, 255))
+        prev.alpha_composite(Image.fromarray(sheet))
+        g = np.array(Image.fromarray(gut))
+        g[..., :3] = (0x7E, 0xA8, 0x4E)
+        prev.alpha_composite(Image.fromarray(g))
+        prev.resize((prev.width * 5, prev.height * 5), Image.NEAREST).save(out)
+
+
+if __name__ == "__main__":
+    build()

@@ -99,6 +99,7 @@ pierce={
 
 [physics]
 
+common/physics_interpolation=true
 2d/default_gravity=280.0
 
 [rendering]

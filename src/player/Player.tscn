@@ -1,4 +1,4 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=21 format=3]
 
 [ext_resource type="Script" path="res://src/player/Player.gd" id="1_player"]
 [ext_resource type="Script" path="res://src/player/StateMachine.gd" id="2_fsm"]
@@ -14,8 +14,11 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/vfx/radial_light_grad.tres" id="12_light"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_body"]
-radius = 6.0
-height = 24.0
+radius = 5.5
+height = 16.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_tun"]
+radius = 5.5
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_water"]
 radius = 5.5
@@ -36,7 +39,7 @@ motion_mode = 0
 floor_stop_on_slope = true
 floor_constant_speed = true
 floor_max_angle = 1.0821
-floor_snap_length = 8.0
+floor_snap_length = 6.0
 script = ExtResource("1_player")
 
 [node name="VisualRoot" type="Node2D" parent="."]
@@ -47,9 +50,14 @@ texture = ExtResource("10_shadow")
 [node name="TardigradeSprite" parent="VisualRoot" instance=ExtResource("11_rig")]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
-position = Vector2(0, -7)
+position = Vector2(0, -5.5)
 rotation = 1.5708
 shape = SubResource("CapsuleShape2D_body")
+
+[node name="TunShape" type="CollisionShape2D" parent="."]
+position = Vector2(0, -5.5)
+shape = SubResource("CircleShape2D_tun")
+disabled = true
 
 [node name="WaterDetector" type="Area2D" parent="."]
 position = Vector2(0, -6)

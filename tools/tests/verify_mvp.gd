@@ -68,8 +68,10 @@ func _run_tests() -> void:
 	var gut_spr := rig_node.get_node_or_null("VisualPivot/GutTintSprite") as AnimatedSprite2D if rig_node != null else null
 	_assert(
 		body_spr != null and gut_spr != null and body_spr.sprite_frames != null
-		and body_spr.sprite_frames.has_animation(&"crawl") and body_spr.sprite_frames.has_animation(&"tun"),
-		"Player uses TardigradeSprite (AnimatedSprite2D + GutTintSprite, crawl/tun animations)"
+		and body_spr.sprite_frames.has_animation(&"crawl") and body_spr.sprite_frames.has_animation(&"tun_idle")
+		and body_spr.sprite_frames.get_frame_count(&"curl_in") == 6 and body_spr.sprite_frames.get_frame_count(&"crawl") == 6
+		and body_spr.sprite_frames.get_frame_count(&"idle") == 4 and body_spr.sprite_frames.get_frame_count(&"dehydrated") == 3,
+		"Player uses TardigradeSprite atlas v2 (idle 4, crawl 6, curl_in 6, tun_idle 2, dehydrated 3)"
 	)
 
 	# 2c. 5-Layer Cross-Section, OrganicMass, WaterZone polygons, Restrained Bloom & Zero Human Structures
@@ -202,6 +204,7 @@ func _run_tests() -> void:
 	for _i in range(25):
 		await get_tree().physics_frame
 	_assert(player.rig != null and player.rig._curl_target >= 0.90, "TardigradeSprite curls into Tun barrel (curl target >= 0.90)")
+	_assert(player.tun_shape != null and not player.tun_shape.disabled and player.collision_shape.disabled, "TUN swaps the crawl capsule for the rolling circle shape")
 
 	var hyd_before_tun := player.hydration
 	WeatherManager.set_phase(WeatherManager.WeatherPhase.DRYING_WARNING)
@@ -211,7 +214,10 @@ func _run_tests() -> void:
 
 	# 6. Late curling & 0 hydration -> DehydratedState
 	player.state_machine.transition_to(&"Crawl")
+	await get_tree().process_frame
 	await get_tree().physics_frame
+	_assert(player.rig.is_unwinding() and player.get_speed_multiplier() < 1.0, "Leaving TUN unwinds the barrel softly (curl frames reversed, grip ramps up)")
+	_assert(player.tun_shape.disabled and not player.collision_shape.disabled, "Leaving TUN restores the crawl capsule")
 	WeatherManager.set_phase(WeatherManager.WeatherPhase.DROUGHT)
 	player.hydration = 0.5
 	Input.parse_input_event(curl_press)

@@ -6,10 +6,7 @@ var _elapsed: float = 0.0
 
 func enter(_msg: Dictionary = {}) -> void:
 	_elapsed = 0.0
-	player.velocity = Vector2.ZERO
 	player.play_anim(&"curl_in")
-	if player.rig != null:
-		player.rig.set_curl_target(0.0)
 	if player.curl_sfx.stream != null:
 		player.curl_sfx.play()
 	EventBus.curl_progress_changed.emit(0.0)
@@ -30,14 +27,18 @@ func physics_update(delta: float) -> void:
 	_elapsed += delta
 	var progress := clampf(_elapsed / maxf(0.05, player.curl_duration), 0.0, 1.0)
 	if player.rig != null:
-		player.rig.set_curl_target(progress)
+		# ease-in-out: hesitant start, decisive fold, gentle close
+		player.rig.set_curl_target(progress * progress * (3.0 - 2.0 * progress))
 	EventBus.curl_progress_changed.emit(progress)
 
-	player.velocity.x = move_toward(player.velocity.x, 0.0, player.crawl_friction * delta)
-	if not player.is_in_water():
+	# slide to a stop instead of freezing in place
+	player.approach_speed_x(0.0, player.crawl_brake * 0.6, delta)
+	if player.is_in_water():
+		player.velocity = player.velocity.lerp(Vector2.ZERO, 1.0 - exp(-4.0 * delta))
+	else:
 		player.apply_gravity(delta)
-	player.move_and_slide()
-	player.update_slope_tilt(delta, 0.0, 10.0)
+	player.soft_move_and_slide()
+	player.update_floor_tilt(delta)
 
 	player.update_hydration(delta, false)
 	if player.hydration <= 0.0:

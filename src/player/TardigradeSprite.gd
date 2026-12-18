@@ -1,22 +1,42 @@
 class_name TardigradeSprite
 extends Node2D
-## Sprite-based tardigrade visual. Player.gd rotates VisualRoot (slope tilt),
-## so this node does not rotate to the floor itself.
+## Sprite-based tardigrade visual with a soft-body layer on top of the atlas.
+## Player.gd rotates VisualRoot (slope tilt); this node only deforms VisualPivot:
+##  - damped springs for squash (volume-preserving, scale 0.95..1.05) and shear
+##    (the body lags behind the feet when accelerating),
+##  - idle / tun breathing,
+##  - curl_in frames driven by a smoothed curl amount (curls in AND unwinds),
+##  - barrel rolling about its own centre while in TUN.
 
 const ATLAS_BODY := "res://assets/sprites/player/tardigrade_32.png"
 const ATLAS_GUT := "res://assets/sprites/player/tardigrade_gut_32.png"
 const FRAME_SIZE := 32
 const FEET_Y := 25.0
+const BARREL_CENTER := Vector2(0.0, -6.5)
+const CURL_FRAMES := 6
 # name, row, frame count, fps, loop
 const ANIMS := [
-	[&"idle", 0, 2, 3.0, true],
-	[&"crawl", 1, 4, 8.0, true],
-	[&"swim", 2, 4, 8.0, true],
-	[&"pierce", 3, 2, 12.0, false],
-	[&"curl", 4, 3, 10.0, false],
-	[&"tun", 5, 1, 1.0, true],
-	[&"dehydrated", 6, 1, 1.0, true],
+	[&"idle", 0, 4, 4.0, true],
+	[&"crawl", 1, 6, 7.0, true],
+	[&"swim", 2, 4, 6.0, true],
+	[&"pierce", 3, 4, 12.0, false],
+	[&"curl_in", 4, 6, 0.0, false],
+	[&"tun_idle", 5, 2, 2.0, true],
+	[&"dehydrated", 6, 3, 3.0, false],
 ]
+
+@export_group("Softness")
+@export var squash_stiffness: float = 210.0
+@export var squash_damping: float = 11.0
+@export var squash_limit: float = 0.05
+@export var shear_stiffness: float = 140.0
+@export var shear_damping: float = 9.0
+@export var shear_limit: float = 0.10
+@export var shear_from_accel: float = 0.0008
+@export var breath_amount: float = 0.018
+@export_group("Curl")
+@export var uncurl_time: float = 0.42
+@export var curl_follow: float = 14.0
 
 @onready var pivot: Node2D = $VisualPivot
 @onready var body: AnimatedSprite2D = $VisualPivot/AnimatedSprite2D
@@ -25,11 +45,22 @@ const ANIMS := [
 var _player: CharacterBody2D
 var _mode: StringName = &"idle"
 var _curl_target: float = 0.0
+var _curl: float = 0.0
 var _dehydrated: bool = false
 var _pierce_timer: float = 0.0
-var _squash: float = 0.0
 var _grip_tilt: float = 0.0
+var _tilt: float = 0.0
 var _last_frame: int = -1
+var _flip: bool = false
+var _roll: float = 0.0
+var _breath_t: float = 0.0
+var _prev_vel: Vector2 = Vector2.ZERO
+var _accel: Vector2 = Vector2.ZERO
+# springs: value + velocity
+var _sq: float = 0.0
+var _sq_v: float = 0.0
+var _sh: float = 0.0
+var _sh_v: float = 0.0
 
 
 func _ready() -> void:
@@ -51,7 +82,7 @@ func _build_frames(atlas: Texture2D) -> SpriteFrames:
 	for a in ANIMS:
 		var anim_name: StringName = a[0]
 		sf.add_animation(anim_name)
-		sf.set_animation_speed(anim_name, a[3])
+		sf.set_animation_speed(anim_name, maxf(0.01, a[3]))
 		sf.set_animation_loop(anim_name, a[4])
 		for i in int(a[2]):
 			var at := AtlasTexture.new()
@@ -67,17 +98,33 @@ func setup(owner_player: CharacterBody2D) -> void:
 
 
 func snap_to_player() -> void:
-	pivot.scale = Vector2.ONE
-	pivot.rotation = 0.0
-	_squash = 0.0
+	_sq = 0.0
+	_sq_v = 0.0
+	_sh = 0.0
+	_sh_v = 0.0
+	_roll = 0.0
+	_tilt = 0.0
 	_pierce_timer = 0.0
+	_curl = _curl_target
+	_accel = Vector2.ZERO
+	if _player != null:
+		_prev_vel = _player.velocity
+	pivot.transform = Transform2D.IDENTITY
 
+
+# ---------------------------------------------------------------- public API
 
 func set_facing(dir: Vector2) -> void:
-	if absf(dir.x) > 0.05:
-		var flip := dir.x < 0.0
+	if absf(dir.x) <= 0.05:
+		return
+	var flip := dir.x < 0.0
+	if flip != _flip:
+		_flip = flip
 		body.flip_h = flip
 		gut.flip_h = flip
+		# turning on the spot: the body bunches up for a moment
+		add_squash_impulse(-0.9)
+		_sh_v += (1.0 if flip else -1.0) * 1.4
 
 
 func set_anim_state(anim_name: StringName) -> void:
@@ -90,14 +137,17 @@ func set_anim_state(anim_name: StringName) -> void:
 	elif s.begins_with("pierce"):
 		m = &"pierce"
 	elif s.begins_with("curl"):
-		m = &"curl"
+		m = &"curl_in"
 	elif s.begins_with("tun"):
-		m = &"tun"
+		m = &"tun_idle"
 	elif s.begins_with("dehydrated"):
 		m = &"dehydrated"
 	if m != _mode:
+		if m == &"crawl" and _mode == &"idle":
+			add_squash_impulse(0.6)  # first push off: a soft stretch
+		elif m == &"idle" and _mode == &"crawl":
+			add_squash_impulse(-0.5)  # settling down
 		_mode = m
-		_squash = 0.06 if m == &"crawl" or m == &"swim" else 0.0
 	_refresh_anim()
 
 
@@ -110,8 +160,19 @@ func set_curl_target(target: float) -> void:
 	_refresh_anim()
 
 
+## 0 = fully open body, 1 = closed barrel. Lags behind the target (unwinding too).
+func get_curl_amount() -> float:
+	return _curl
+
+
+func is_unwinding() -> bool:
+	return _curl > 0.02 and _curl_target < _curl
+
+
 func set_dehydrated(active: bool) -> void:
 	_dehydrated = active
+	if active:
+		add_squash_impulse(-1.0)
 	_refresh_anim()
 
 
@@ -123,23 +184,42 @@ func trigger_pierce(duration: float = 0.32) -> void:
 func set_water_grip(gripping: bool, _surface_pos: Vector2 = Vector2.ZERO, surface_normal: Vector2 = Vector2.UP) -> void:
 	_grip_tilt = 0.0
 	if gripping:
-		# Tilt toward the surface normal (0 rad when normal is straight up).
 		_grip_tilt = clampf(surface_normal.angle() + PI * 0.5, -0.6, 0.6)
 
+
+## Velocity in px/s of a fall that just ended; squashes proportionally.
+func notify_landed(impact_speed: float) -> void:
+	if impact_speed < 25.0:
+		return
+	add_squash_impulse(-clampf(impact_speed / 70.0, 0.4, 2.2))
+
+
+## Positive = stretch (taller, narrower), negative = squash. Units: spring velocity.
+func add_squash_impulse(amount: float) -> void:
+	_sq_v += amount
+
+
+## Rolling distance in px along the ground while in TUN (sign = direction).
+func add_roll(distance: float) -> void:
+	_roll += distance / 6.5
+
+
+# ---------------------------------------------------------------- animation
 
 func _refresh_anim() -> void:
 	var target: StringName = _mode
 	if _dehydrated:
 		target = &"dehydrated"
-	elif _curl_target > 0.0:
-		target = &"tun" if (_curl_target >= 0.999 or _mode == &"tun") else &"curl"
+	elif _curl > 0.02 or _curl_target > 0.0:
+		target = &"tun_idle" if (_curl >= 0.995 and _curl_target >= 0.995) else &"curl_in"
 	elif _pierce_timer > 0.0:
 		target = &"pierce"
 	_apply_anim(target)
-	if target == &"curl":
-		var f := clampi(int(_curl_target * 3.0), 0, 2)
-		body.pause()
-		gut.pause()
+	if target == &"curl_in":
+		var f := clampi(int(round(_curl * float(CURL_FRAMES - 1))), 0, CURL_FRAMES - 1)
+		if f != body.frame:
+			# each fold of the body is a small soft contraction (or release)
+			add_squash_impulse(-0.35 if _curl_target >= _curl else 0.3)
 		body.frame = f
 		gut.frame = f
 
@@ -147,13 +227,16 @@ func _refresh_anim() -> void:
 func _apply_anim(anim_name: StringName) -> void:
 	if body.sprite_frames == null:
 		return
-	if body.animation != anim_name or not body.is_playing():
-		if anim_name == &"curl":
-			body.animation = anim_name
-			gut.animation = anim_name
-		else:
-			body.play(anim_name)
-			gut.play(anim_name)
+	if body.animation == anim_name and (body.is_playing() or anim_name == &"curl_in"):
+		return
+	if anim_name == &"curl_in":
+		body.animation = anim_name
+		gut.animation = anim_name
+		body.pause()
+		gut.pause()
+	else:
+		body.play(anim_name)
+		gut.play(anim_name)
 
 
 func _process(delta: float) -> void:
@@ -161,13 +244,107 @@ func _process(delta: float) -> void:
 		_pierce_timer -= delta
 		if _pierce_timer <= 0.0:
 			_refresh_anim()
-	# Squash & stretch pulse on each walk step (frame change), +-6%.
+
+	_update_curl(delta)
+	_update_playback_speed()
+	_update_step_pulse()
+	_update_springs(delta)
+	_apply_transform(delta)
+
+
+func _update_curl(delta: float) -> void:
+	var prev := _curl
+	if _curl_target >= _curl:
+		# curling follows the hold progress closely, with a soft ease
+		_curl = lerpf(_curl, _curl_target, clampf(curl_follow * delta, 0.0, 1.0))
+		if _curl_target - _curl < 0.004:
+			_curl = _curl_target
+	else:
+		# unwinding plays the fold frames backwards at a fixed pace
+		_curl = maxf(_curl_target, _curl - delta / maxf(0.05, uncurl_time))
+	if prev < 0.995 and _curl >= 0.995 and _curl_target >= 0.995:
+		add_squash_impulse(-1.2)  # barrel closes with a little bounce
+	if not is_equal_approx(prev, _curl) or (prev > 0.0 and _curl <= 0.0):
+		_refresh_anim()
+
+
+func _update_playback_speed() -> void:
+	var scale_v := 1.0
+	if _player != null:
+		var p := _player as Node
+		if body.animation == &"crawl":
+			var ref: float = maxf(1.0, float(p.get("crawl_speed")))
+			scale_v = clampf(absf(_player.velocity.x) / ref, 0.35, 1.35)
+		elif body.animation == &"swim":
+			var ref_s: float = maxf(1.0, float(p.get("swim_open_speed")))
+			scale_v = clampf(_player.velocity.length() / ref_s, 0.4, 1.6)
+	body.speed_scale = scale_v
+	gut.speed_scale = scale_v
+
+
+func _update_step_pulse() -> void:
 	if body.animation == &"crawl" or body.animation == &"swim":
 		if body.frame != _last_frame:
 			_last_frame = body.frame
-			_squash = 0.06 if body.frame % 2 == 0 else -0.06
+			# footfalls on frames 0 and 3 of the 6-frame gait
+			if body.animation == &"crawl" and body.frame % 3 == 0:
+				add_squash_impulse(-0.45)
+				if _player != null and _player.has_method("on_footstep"):
+					_player.call("on_footstep")
+			elif body.animation == &"swim" and body.frame % 2 == 0:
+				add_squash_impulse(0.35)
 	else:
 		_last_frame = -1
-	_squash = lerpf(_squash, 0.0, clampf(10.0 * delta, 0.0, 1.0))
-	pivot.scale = Vector2(1.0 + _squash, 1.0 - _squash)
-	pivot.rotation = lerp_angle(pivot.rotation, _grip_tilt, clampf(10.0 * delta, 0.0, 1.0))
+
+
+func _update_springs(delta: float) -> void:
+	if _player != null and delta > 0.0:
+		# velocity changes only on physics ticks: low-pass so render frames
+		# without a tick do not make the lean flicker
+		var raw := (_player.velocity - _prev_vel) / delta
+		_prev_vel = _player.velocity
+		_accel = _accel.lerp(raw, clampf(1.0 - exp(-10.0 * delta), 0.0, 1.0))
+	var accel := _accel
+	# body lags behind the feet: shear against horizontal acceleration
+	var shear_target := clampf(-accel.x * shear_from_accel, -shear_limit, shear_limit)
+	if _curl > 0.5:
+		shear_target = 0.0
+	_sh_v += (shear_stiffness * (shear_target - _sh) - shear_damping * _sh_v) * delta
+	_sh += _sh_v * delta
+	_sh = clampf(_sh, -shear_limit, shear_limit)
+	# squash spring towards 0 (underdamped: a jelly wobble)
+	_sq_v += (-squash_stiffness * _sq - squash_damping * _sq_v) * delta
+	_sq += _sq_v * delta
+	_sq = clampf(_sq, -squash_limit * 2.0, squash_limit * 2.0)
+
+
+func _apply_transform(delta: float) -> void:
+	_breath_t += delta
+	var breath := 0.0
+	match body.animation:
+		&"idle":
+			breath = sin(_breath_t * TAU * 0.55) * breath_amount
+		&"tun_idle":
+			breath = sin(_breath_t * TAU * 0.25) * breath_amount * 0.6
+		_:
+			breath = 0.0
+	var s := clampf(_sq + breath, -squash_limit, squash_limit)
+	# volume-preserving: wider when flatter
+	var sc := Vector2(1.0 / (1.0 + s), 1.0 + s)
+	sc = sc.clamp(Vector2(1.0 - squash_limit, 1.0 - squash_limit), Vector2(1.0 + squash_limit, 1.0 + squash_limit))
+	_tilt = lerp_angle(_tilt, _grip_tilt, clampf(10.0 * delta, 0.0, 1.0))
+	var shear := _sh  # >0 leans the top right; feet stay planted (origin at feet)
+	var rolling := body.animation == &"tun_idle" or (body.animation == &"curl_in" and _curl > 0.8)
+	var rot := _tilt
+	var origin := Vector2.ZERO
+	if rolling:
+		# roll about the barrel's centre, snapped to 8 steps to stay pixel-crisp
+		rot += snappedf(_roll, TAU / 8.0)
+		origin = BARREL_CENTER
+		shear = 0.0
+	else:
+		_roll = 0.0
+	var xf := Transform2D(rot, sc, shear, Vector2.ZERO)
+	# keep `origin` fixed under the transform (feet for squash, centre for roll)
+	xf.origin = origin - xf.basis_xform(origin)
+	pivot.transform = xf
