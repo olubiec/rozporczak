@@ -86,3 +86,7 @@ W `320x180` każdy piksel interfejsu jest na wagę złota — HUD zachowuje klim
 - **Lewy górny róg (Fiolka wilgoci):** smukła szklana fiolka w mosiężnej oprawie (~`18 x 38 px`) z płynem i małym napisem procentowym pod spodem.
 - **Prawy górny róg (Medalion pogody):** wąski pasek dopasowany do treści (~`58 x 16 px`) z ikoną `8x8 px` (kropla / słońce / susza) i krótkim napisem.
 - **Lewy dolny róg (Ekwipunek):** cieniutki, dopasowany pasek (~`46 x 15 px`) na ikony pyłku i glonów + liczby.
+
+---
+
+Referencje ruchu, wyglądu i zachowań niesporczaka (dane chodu, pozy, przełożenie na animacje): [`docs/reference/NIESPORCZAK_REFERENCJE.md`](reference/NIESPORCZAK_REFERENCJE.md).
