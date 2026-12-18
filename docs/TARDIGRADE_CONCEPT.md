@@ -1,6 +1,6 @@
 # Koncept postaci — Niesporczak (bohater)
 
-Status: **do akceptacji**. Najpierw akceptujemy ten opis, dopiero potem rysujemy i wdrażamy.
+Status: **decyzje podjęte (§7)**, statyczna klatka 48×32 do oceny. Najpierw akceptujemy ten opis, dopiero potem rysujemy i wdrażamy.
 Odrzucone szkice v1–v3 (`assets/sprites/player/concept/`) zostają tylko jako „czego nie robić”.
 
 ---
@@ -143,10 +143,12 @@ Narzędzia: generator w Pythonie (`tools/`) do bazowych brył i cieniowania, a d
 
 ---
 
-## 7. Decyzje do podjęcia
-1. **Rozmiar klatki:** 48×32 (rekomendowane, z aparatem gębowym) czy 32×24 (prościej)?
-2. **Oczy:** kropka 1 px (rekomendowane) czy całkiem bez oczu?
-3. **Kierunek „okaz w ciemnym polu”** z rim-lightem zamiast poświaty: OK?
+## 7. Decyzje (podjęte)
+1. **Rozmiar klatki: 48×32.** Tylko w tym rozmiarze czytelnie mieści się aparat gębowy, podwójne pazurki i fałdy kutykuli.
+2. **Oczy: przygaszona kropka 1 px wewnątrz głowy** (`#A64E22`), zgodnie z biologią (§8.1).
+3. **Kierunek: okaz w ciemnym polu.** Rim-light na grzbiecie i ryjku, a najjaśniejsze są wapienne sztylety, gardziel i pazurki.
+
+Pierwsza klatka: `assets/sprites/player/concept/tardigrade_side_48.png`, podgląd `tardigrade_side_48_preview.png`, generator `tools/gen_tardigrade_side_48.py`.
 
 ---
 
