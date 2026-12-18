@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b14i7fe0yoq3l"
-path="res://.godot/imported/glow_mushroom_teal.png-740d4dd3716de393a38fdecb2c2b8461.ctex"
+uid="uid://dhf5elnfoqkdm"
+path="res://.godot/imported/glow_mycelium_amber.png-65e9c80d128cafdc96af2ae7edd9707f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/props/glow_mushroom_teal.png"
-dest_files=["res://.godot/imported/glow_mushroom_teal.png-740d4dd3716de393a38fdecb2c2b8461.ctex"]
+source_file="res://assets/sprites/props/glow_mycelium_amber.png"
+dest_files=["res://.godot/imported/glow_mycelium_amber.png-65e9c80d128cafdc96af2ae7edd9707f.ctex"]
 
 [params]
 

@@ -28,6 +28,8 @@
 [ext_resource type="Script" path="res://src/ui/TimelapseOverlay.gd" id="26_ocoy2"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/sense_arrow.png" id="27_3ffr3"]
 [ext_resource type="Script" path="res://src/world/MossBackdropGenerator.gd" id="28_backdrop"]
+[ext_resource type="Shader" path="res://assets/shaders/light_shafts.gdshader" id="29_shafts"]
+[ext_resource type="Shader" path="res://assets/shaders/atmosphere_grade.gdshader" id="30_grade"]
 
 [sub_resource type="Environment" id="Environment_mutmh"]
 background_mode = 3
@@ -37,9 +39,6 @@ glow_strength = 0.7
 glow_bloom = 0.12
 glow_blend_mode = 2
 glow_hdr_threshold = 1.05
-
-[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_njjui"]
-blend_mode = 1
 
 [sub_resource type="Gradient" id="Gradient_m48j5"]
 offsets = PackedFloat32Array(0, 0.5, 1)
@@ -72,11 +71,10 @@ gravity = Vector3(4, 7, 0)
 color_ramp = SubResource("GradientTexture1D_1c1ft")
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_fex5h"]
-shader = ExtResource("22_tbjjw")
-shader_parameter/vignette_color = Color(0.03, 0.055, 0.045, 1)
-shader_parameter/intensity = 0.3
-shader_parameter/inner_radius = 0.48
-shader_parameter/outer_radius = 0.96
+shader = ExtResource("30_grade")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_shafts"]
+shader = ExtResource("29_shafts")
 
 [node name="MossCrossSection" type="Node2D" unique_id=2052617695]
 script = ExtResource("1_e86sw")
@@ -85,7 +83,7 @@ script = ExtResource("1_e86sw")
 environment = SubResource("Environment_mutmh")
 
 [node name="CanvasModulate" type="CanvasModulate" parent="." unique_id=1221440615]
-color = Color(0.42, 0.6, 0.57, 1)
+color = Color(0.66, 0.8, 0.78, 1)
 
 [node name="BackParallax" type="Parallax2D" parent="." unique_id=1403078204]
 z_index = -30
@@ -98,58 +96,6 @@ polygon = PackedVector2Array(-500, -350, 2100, -350, 2100, 1050, -500, 1050)
 [node name="CanopySkyGlow" type="Polygon2D" parent="BackParallax" unique_id=1189740873]
 polygon = PackedVector2Array(-500, -350, 2100, -350, 2100, 175, -500, 175)
 vertex_colors = PackedColorArray(0.24, 0.39, 0.25, 1, 0.24, 0.39, 0.25, 1, 0.055, 0.105, 0.08, 1, 0.055, 0.105, 0.08, 1)
-
-[node name="DistantStalk0" type="Polygon2D" parent="BackParallax" unique_id=1437968043]
-color = Color(0.051, 0.11, 0.082, 0.9)
-polygon = PackedVector2Array(18.4, 800, 34.6, 503, 58, 260, 72.4, 276, 65.2, 503, 61.6, 800)
-
-[node name="DistantStalk1" type="Polygon2D" parent="BackParallax" unique_id=1655358129]
-color = Color(0.075, 0.155, 0.112, 0.85)
-polygon = PackedVector2Array(192.4, 800, 190.6, 459, 198, 180, 211.9, 196, 229.7, 459, 247.6, 800)
-
-[node name="DistantStalk2" type="Polygon2D" parent="BackParallax" unique_id=350575911]
-color = Color(0.058, 0.125, 0.092, 0.9)
-polygon = PackedVector2Array(390.8, 800, 404.2, 492, 424, 240, 436.6, 256, 431.4, 492, 429.2, 800)
-
-[node name="DistantStalk3" type="Polygon2D" parent="BackParallax" unique_id=1826450791]
-color = Color(0.082, 0.172, 0.122, 0.85)
-polygon = PackedVector2Array(588.8, 800, 591.2, 437, 604, 140, 620.6, 156, 635.4, 437, 651.2, 800)
-
-[node name="DistantStalk4" type="Polygon2D" parent="BackParallax" unique_id=1617136285]
-color = Color(0.062, 0.13, 0.096, 0.9)
-polygon = PackedVector2Array(786, 800, 804, 481, 830, 220, 846, 236, 838, 481, 834, 800)
-
-[node name="DistantStalk5" type="Polygon2D" parent="BackParallax" unique_id=408762710]
-color = Color(0.048, 0.102, 0.076, 0.92)
-polygon = PackedVector2Array(946.4, 800, 951.6, 420.5, 968, 110, 986.4, 126, 999.2, 420.5, 1013.6, 800)
-
-[node name="DistantStalk6" type="Polygon2D" parent="BackParallax" unique_id=813931724]
-color = Color(0.078, 0.165, 0.118, 0.85)
-polygon = PackedVector2Array(1133.6, 800, 1155.4, 464.5, 1186, 190, 1204, 206, 1192.8, 464.5, 1186.4, 800)
-
-[node name="DistantStalk7" type="Polygon2D" parent="BackParallax" unique_id=1797333682]
-color = Color(0.056, 0.118, 0.088, 0.9)
-polygon = PackedVector2Array(1327.2, 800, 1325.8, 475.5, 1332, 210, 1343.5, 226, 1358.1, 475.5, 1372.8, 800)
-
-[node name="Sunbeam0" type="Polygon2D" parent="BackParallax" unique_id=1241082811]
-material = SubResource("CanvasItemMaterial_njjui")
-polygon = PackedVector2Array(80, -140, 180, -140, 310, 320, 150, 320)
-vertex_colors = PackedColorArray(1, 0.953, 0.69, 0.15, 1, 0.953, 0.69, 0.14, 1, 0.953, 0.69, 0, 1, 0.953, 0.69, 0)
-
-[node name="Sunbeam1" type="Polygon2D" parent="BackParallax" unique_id=2060999145]
-material = SubResource("CanvasItemMaterial_njjui")
-polygon = PackedVector2Array(370, -140, 465, -140, 610, 340, 455, 340)
-vertex_colors = PackedColorArray(1, 0.953, 0.69, 0.15, 1, 0.953, 0.69, 0.14, 1, 0.953, 0.69, 0, 1, 0.953, 0.69, 0)
-
-[node name="Sunbeam2" type="Polygon2D" parent="BackParallax" unique_id=331139692]
-material = SubResource("CanvasItemMaterial_njjui")
-polygon = PackedVector2Array(690, -140, 790, -140, 930, 360, 760, 360)
-vertex_colors = PackedColorArray(1, 0.953, 0.69, 0.15, 1, 0.953, 0.69, 0.14, 1, 0.953, 0.69, 0, 1, 0.953, 0.69, 0)
-
-[node name="Sunbeam3" type="Polygon2D" parent="BackParallax" unique_id=383934173]
-material = SubResource("CanvasItemMaterial_njjui")
-polygon = PackedVector2Array(1010, -140, 1130, -140, 1300, 390, 1110, 390)
-vertex_colors = PackedColorArray(1, 0.953, 0.69, 0.15, 1, 0.953, 0.69, 0.14, 1, 0.953, 0.69, 0, 1, 0.953, 0.69, 0)
 
 [node name="InaccessibleDepth" type="Node2D" parent="." unique_id=2017207432]
 z_index = -10
@@ -479,6 +425,11 @@ script = ExtResource("21_dd0bs")
 control_points = PackedVector2Array(1368, 436, 1388, 431, 1408, 436, 1410, 520, 1408, 612, 1388, 618, 1368, 612, 1366, 520)
 seed_offset = 206
 
+[node name="LightShafts" type="Polygon2D" parent="."]
+z_index = 7
+material = SubResource("ShaderMaterial_shafts")
+polygon = PackedVector2Array(-120, -80, 1820, -80, 1820, 560, -120, 560)
+
 [node name="ThicketDustParticles" type="GPUParticles2D" parent="." unique_id=1121209277]
 position = Vector2(840, 440)
 amount = 65
@@ -496,26 +447,6 @@ process_material = SubResource("ParticleProcessMaterial_qrswu")
 [node name="ForeParallax" type="Parallax2D" parent="." unique_id=1024111466]
 z_index = 20
 scroll_scale = Vector2(1.2, 1.15)
-
-[node name="ForeCornerLeftBottom" type="Polygon2D" parent="ForeParallax" unique_id=1391486228]
-color = Color(0.039, 0.075, 0.055, 0.88)
-polygon = PackedVector2Array(-40, 560, 35, 590, 85, 675, 140, 820, -60, 820)
-
-[node name="ForeLeafArchWest" type="Polygon2D" parent="ForeParallax" unique_id=695249544]
-color = Color(0.067, 0.125, 0.086, 0.82)
-polygon = PackedVector2Array(180, -35, 245, -35, 228, 36, 195, 64, 170, 22)
-
-[node name="ForeLeafArchMid" type="Polygon2D" parent="ForeParallax" unique_id=985011751]
-color = Color(0.067, 0.125, 0.086, 0.82)
-polygon = PackedVector2Array(775, -35, 850, -35, 835, 42, 790, 58, 760, 18)
-
-[node name="ForeCornerRightBottom" type="Polygon2D" parent="ForeParallax" unique_id=1897412335]
-color = Color(0.039, 0.075, 0.055, 0.88)
-polygon = PackedVector2Array(1580, 620, 1690, 540, 1760, 820, 1510, 820)
-
-[node name="ForeHangingStemEast" type="Polygon2D" parent="ForeParallax" unique_id=1684544758]
-color = Color(0.039, 0.075, 0.055, 0.88)
-polygon = PackedVector2Array(1380, -35, 1435, -35, 1420, 48, 1385, 72, 1368, 25)
 
 [node name="AtmosphereLayer" type="CanvasLayer" parent="." unique_id=1176643496]
 layer = 40

@@ -1,7 +1,7 @@
 [gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://src/world/GlowSpore.gd" id="1_spore"]
-[ext_resource type="Texture2D" path="res://assets/sprites/props/glow_mushroom_teal.png" id="2_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/props/glow_mycelium_teal.png" id="2_tex"]
 [ext_resource type="Texture2D" path="res://assets/sprites/vfx/radial_light_grad.tres" id="3_light"]
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_add"]

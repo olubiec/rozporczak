@@ -5,13 +5,13 @@ const WORLD_RECT := Rect2i(0, 0, 1680, 760)
 const CANOPY_Y_THRESHOLD := 235.0
 const SUBSTRATE_Y_THRESHOLD := 515.0
 
-const THICKET_HUMID_MOD := Color(0.42, 0.60, 0.57, 1.0) # chlodny zmierzch lesny (baza #283B38 x2.6)
-const THICKET_DRYING_MOD := Color(0.50, 0.58, 0.50, 1.0)
-const THICKET_DROUGHT_MOD := Color(0.58, 0.54, 0.44, 1.0)
+const THICKET_HUMID_MOD := Color(0.66, 0.80, 0.78, 1.0) # chlodny polmrok Gestwiny (reszte klimatu robi atmosphere_grade)
+const THICKET_DRYING_MOD := Color(0.74, 0.78, 0.68, 1.0)
+const THICKET_DROUGHT_MOD := Color(0.82, 0.74, 0.60, 1.0)
 
-const SUBSTRATE_HUMID_MOD := Color(0.34, 0.50, 0.50, 1.0)
-const SUBSTRATE_DRYING_MOD := Color(0.42, 0.48, 0.43, 1.0)
-const SUBSTRATE_DROUGHT_MOD := Color(0.50, 0.46, 0.37, 1.0)
+const SUBSTRATE_HUMID_MOD := Color(0.56, 0.66, 0.68, 1.0)
+const SUBSTRATE_DRYING_MOD := Color(0.64, 0.66, 0.60, 1.0)
+const SUBSTRATE_DROUGHT_MOD := Color(0.72, 0.64, 0.52, 1.0)
 
 const CANOPY_HUMID_MOD := Color(0.96, 0.93, 0.80, 1.0)
 const CANOPY_DRYING_MOD := Color(0.97, 0.86, 0.65, 1.0)
@@ -26,6 +26,15 @@ var _light_tween: Tween = null
 @onready var sense_arrow: Sprite2D = $SenseArrow
 @onready var ambience_player: AudioStreamPlayer = $AmbiencePlayer
 @onready var wind_player: AudioStreamPlayer = $WindPlayer
+@onready var light_shafts: CanvasItem = get_node_or_null("LightShafts")
+@onready var grade_rect: CanvasItem = get_node_or_null("AtmosphereLayer/AmbientVignette")
+
+# Swiatlo i grading wg pogody: [kolor smug, sila smug, susza w gradingu]
+const SHAFTS_BY_PHASE := {
+	0: [Color("ffe6a0"), 0.16, 0.0],   # wilgotno: miekkie, zlotawe smugi
+	1: [Color("ffd27a"), 0.22, 0.35],  # przesychanie: cieplej, ostrzej
+	2: [Color("ffb84a"), 0.30, 0.8],   # susza: twarde, bursztynowe slonce
+}
 
 
 func _ready() -> void:
@@ -143,13 +152,27 @@ func _apply_lighting(instant: bool) -> void:
 				WeatherManager.WeatherPhase.DROUGHT:
 					target = THICKET_DROUGHT_MOD
 
+	var sh: Array = SHAFTS_BY_PHASE.get(int(WeatherManager.current_phase), SHAFTS_BY_PHASE[0])
+	var shaft_mat := light_shafts.material as ShaderMaterial if light_shafts != null else null
+	var grade_mat := grade_rect.material as ShaderMaterial if grade_rect != null else null
+
 	if _light_tween != null and _light_tween.is_valid():
 		_light_tween.kill()
 	if instant:
 		canvas_modulate.color = target
+		if shaft_mat != null:
+			shaft_mat.set_shader_parameter(&"ray_color", sh[0])
+			shaft_mat.set_shader_parameter(&"strength", sh[1])
+		if grade_mat != null:
+			grade_mat.set_shader_parameter(&"dryness", sh[2])
 	else:
-		_light_tween = create_tween()
+		_light_tween = create_tween().set_parallel(true)
 		_light_tween.tween_property(canvas_modulate, "color", target, 0.8)
+		if shaft_mat != null:
+			_light_tween.tween_property(shaft_mat, "shader_parameter/ray_color", sh[0], 1.6)
+			_light_tween.tween_property(shaft_mat, "shader_parameter/strength", sh[1], 1.6)
+		if grade_mat != null:
+			_light_tween.tween_property(grade_mat, "shader_parameter/dryness", sh[2], 2.4)
 
 
 func _setup_audio() -> void:

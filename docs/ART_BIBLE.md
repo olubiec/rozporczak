@@ -36,6 +36,38 @@ Przy próbie rysowania niesporczaka w wysokiej rozdzielczości (`48x32` lub proc
 
 ---
 
+## 2b. Paleta „Aura” i shadery świata
+
+Paleta z researchu (`HABITAT_RESEARCH.md` §7) dopracowana pod grę. Klimat budują **chłodne, turkusowe cienie** i **ciepłe, złote światło**. Każda strefa ma własną dominantę, a bursztynowy niesporczak zawsze jest najcieplejszym obiektem w kadrze.
+
+| Rola | Kolory | Uwagi |
+|---|---|---|
+| Głębia / pustka | `#0A1416` `#0F1E1E` `#16292A` | turkusowa czerń zamiast czystej czerni |
+| Sylwetki tła | `#1B3330` `#24433C` `#2E5249`, krawędź max `#3E6A58` | tło nigdy jaśniejsze niż `#3E6A58` |
+| Korona (żywy liść) | `#0E2418` `#1E4A2E` `#2F6B3A` `#4F9A45` `#8CCB52`, refleks `#C8EC7A` | siatka komórek tylko na oświetlonej połowie liścia |
+| Gęstwina (żółknący liść) | `#3E4A22` `#6B6A2A` `#A8862E`, blask `#E0B85A` | łodyżki `#34341A` `#4A4A22` `#616028` |
+| Ryzoidy | `#5A2A14` `#8A3F1A` `#C26A2E` | jedyne rude linie 1 px |
+| Torf / martwy liść | `#18120E` `#2E241C` `#4A3424` `#6B4A2E` | płaskie plamy, zero „kaszy” |
+| Kwarc / skaleń | `#4E5A55` `#7E8C86` `#B9C4B4`, krawędź `#EAF2DE` | jasna krawędź tylko od strony światła; co trzecie ziarno cieplejsze (skaleń) |
+| Woda | `#123E4C` `#2B8CA0` `#7FE3EE`, menisk `#D6FBFF` | woda w kątach liściowych też tym kolorem |
+| Grzybnia / zarodniki | strzępki `#AABAA4`, blask `#FFB648` / `#6FF0D8` | jedyne ciepłe punkty Podłoża |
+| Słońce | `#FFE6A0` → susza `#FFB84A` | smugi światła, drobiny w świetle |
+
+**Krawędź chodzenia:** każda górna powierzchnia `OrganicMass` dostaje linię 1 px w kolorze `rim` swojego materiału (`#8CCB52`, `#E0B85A`, `#C26A2E`, `#B9C4B4`). To najjaśniejszy element terenu w kadrze.
+
+**Shadery (`assets/shaders/`):**
+- `organic_moss_earth.gdshader`: teren w 4 materiałach. FreshMoss to zachodzące na siebie listki 65–100 px z żeberkiem i siatką komórek. TangledThicket to łodyżki 9–18 px z liśćmi odchodzącymi spiralnie i wodą kapilarną w części kątów liściowych. RhizoidMat to filc rudych ryzoidów wokół starych łodyżek. WetPeat to torf, martwe liście i fasetowane ziarna kwarcu (6–42 px). Głębia od krawędzi gasi kontrast w 3 ditherowanych stopniach.
+- `moss_sway.gdshader`: pędy w tle bujają się od korzenia (przesunięcie zaokrąglone do pełnych pikseli). Kolor mgły zależy od strefy; liście Korony dostają prześwit.
+- `light_shafts.gdshader`: ukośne smugi słońca przez Koronę (addytywnie). Mają 3 progi jasności, dither tylko przy progach i drobiny pyłku widoczne wyłącznie w świetle. Pogoda zmienia kolor i siłę.
+- `atmosphere_grade.gdshader`: pełnoekranowy grading (`AtmosphereLayer/AmbientVignette`), czyli split-toning cienie→turkus i światła→złoto, lekka krzywa S oraz winieta okularu mikroskopu kwantyzowana do 4 stopni. Parametr `dryness` (susza) odbarwia i ociepla obraz.
+- `water.gdshader`: bez zmian (refrakcja 1 px, kaustyki, menisk tylko na styku z powietrzem).
+
+**Tło (`src/world/MossBackdropGenerator.gd`):** pędy mchu przechodzą przez wszystkie strefy, od zielonych listków u góry, przez żółknące, do brązowych z filcem ryzoidów na dole. Warstwy:
+- daleka sylwetka w `BackParallax`;
+- `DeepShoots` i `NearShoots`;
+- głazy kwarcu, martwe liście, ryzoidy i strzępki na Podłożu;
+- ogromne, nieostre liście 120–240 px w `ForeParallax`.
+
 ## 3. Wytyczne sprajtu niesporczaka (Aseprite, `32x32 px`)
 
 Sprajt rysowany ręcznie w Aseprite (czysty, zwarty pixel art — **bez** proceduralnego, wiotkiego riga Verlet).
@@ -78,23 +110,23 @@ Wszystkie animacje eksportowane jako czyste PNG (`32x32 px` na klatkę, postać 
 
 - **Paleta środowiska (chłodny półmrok vs ciepłe ogniska światła):**
   - Puste tło za światem (`default_clear_color`): `#080E0B`.
-  - Chłodny półmrok w Gęstwinie (`CanvasModulate` w fazie `HUMID`): `#344A4C` — daje silny, przytulny kontrast z ciepłym bursztynem niesporczaka i lampionowych grzybków.
+  - Chłodny półmrok w Gęstwinie (`CanvasModulate` w fazie `HUMID`): `#344A4C` — daje silny, przytulny kontrast z ciepłym bursztynem niesporczaka i świecącej grzybni.
   - Wnętrze poduszki mchu (`OrganicMass`) to **gęsta, mokra gąbka z łodyg, nakładających się fyloidów, ryzoidów i gnijących włókien** (skala 0.5 mm) — nie „ziemia z cienkim paskiem trawy”. Twarda paleta 5–6 kolorów na materiał: głęboka zieleń `#0E1A12`, torf `#1C1812`, oliwka `#2E4728`, `#4A6B34`, mech `#6D9142`, mineralny pył `#524B3E`.
   - Cztery materiały (`material_type`): `FreshMoss` (jasne, mokre poduszki korony), `TangledThicket` (splątana gęstwina lodyg), `RhizoidMat` (maty ryzoidów i gnijących włókien), `WetPeat` (mokry, chłodny torf podłoża).
   - Mech/fyloidy na górnych krawędziach: `#2E4728`, `#4A6B34`, `#6D9142`, jasne czubki `#8AAE55` (spiczaste kępki 3–6 px, nie linie).
   - Korona mchu (słońce / UV): `#A6CF60`, `#F2EBB1`, ciepłe snopy światła w trybie `Additive` (alpha `0.10–0.16`).
   - Woda w skali 0,4 mm nie tworzy płaskich stawów. Rysujemy ją jako film na powierzchniach, wklęsłe meniski w kątach liściowych, mostki-klepsydry między listkami i kule rosy (`HABITAT_RESEARCH.md` §4).
   - Woda (`WaterZone`): półprzezroczysty turkus `#1F5B6B` / `#449AA8` (alpha `~0.68`) z subtelnym falowaniem UV i ostrym `1 px` jasnym meniskiem `#BCEEF2` wyłącznie na wolnej powierzchni woda–powietrze (przy ścianach: ciemna, wchłonięta krawędź, bez białej ramki) oraz `1 px` refrakcją tła.
-  - Naturalna norka (baza): **kąt liściowy**, czyli wklęsła kieszeń między łodyżką a nasadą żółknącego listka, z meniskiem wody, który wysycha ostatni (research: `HABITAT_RESEARCH.md` §3.2). Ciepłe światło daje słońce przesączone przez bursztynowy liść plus skupisko świecącej grzybni i zarodników (`#FFB85C`, miękki `PointLight2D`). Obecne grzybki z kapeluszami do podmiany: w tej skali kapelusz byłby większy niż ekran.
+  - Naturalna norka (baza): **kąt liściowy**, czyli wklęsła kieszeń między łodyżką a nasadą żółknącego listka, z meniskiem wody, który wysycha ostatni (research: `HABITAT_RESEARCH.md` §3.2). Ciepłe światło daje słońce przesączone przez bursztynowy liść plus skupisko świecącej grzybni i zarodników (`#FFB85C`, miękki `PointLight2D`). Grzybki z kapeluszami zostały zastąpione grzybnią (`assets/sprites/props/glow_mycelium_*.png`, generator `tools/generators/build_glow_mycelium.py`), bo w tej skali kapelusz byłby większy niż ekran.
 - **Reguła proceduralnej faktury (shader `organic_moss_earth`):** trzy warstwy w przestrzeni świata skwantowanej do `1 px`: (1) komórki Voronoi, (2) włókna rozciągnięte w kierunku z ziarna (domain warp), (3) ziarno + dithering Bayer `4x4` dobierający kolor z twardej palety. Zero gładkich gradientów; głębia od krawędzi tunelu (`COLOR.r`) przyciemnia wnętrze, ale zawsze zostawia szum. Przy krawędziach rzadkie, chłodne `1 px` błyski wilgoci.
 - **Skala przejść (gracz ≈ `17 px`):** korytarze mają `24–38 px` prześwitu, przewężenia `20–24 px`, komory maks. `50–70 px`. Żadnych wielkich, pustych jaskiń ani cienkich, wiszących mostków — masa mchu jest zawsze gruba i włóknista.
 - **Kontrola `WorldEnvironment` Glow (zakaz przepalania bohatera):**
-  - Glow ustawiony bardzo powściągliwie (`glow_intensity = 0.30`, `glow_hdr_threshold = 1.10`, `glow_bloom = 0.10`), aby łapał wyłącznie kapelusze świecących grzybków, pyłki HDR i refleksy wody — **nigdy** nie może zamieniać 6-kolorowego niesporczaka w białą świecącą plamę.
+  - Glow ustawiony bardzo powściągliwie (`glow_intensity = 0.30`, `glow_hdr_threshold = 1.10`, `glow_bloom = 0.10`), aby łapał wyłącznie świecące zarodniki grzybni, pyłki HDR i refleksy wody — **nigdy** nie może zamieniać 6-kolorowego niesporczaka w białą świecącą plamę.
   - `PointLight2D` na samym graczu bardzo subtelny (`energy = 0.20`, ciepły `#FFD699`) — ma jedynie miękko wydobywać sylwetkę z najciemniejszego torfu.
 - **5 warstw głębi (`Z-index`):**
   1. `-30` (`Parallax2D` `0.35`): ciemny las odległych łodyg + snopy słońca od góry.
   2. `-15` / `-8` (`MossBackdropGenerator`): ciemna tylna ściana mchu ze ślepymi szczelinami `5–12 px` oraz dziesiątki przecinających się, zakrzywionych łodyg `2–5 px` z drobnymi liśćmi po obu stronach; `-10` pozostaje na niekolizyjne detale.
-  3. `0` (Warstwa gry): bryły `OrganicMass`, naturalna norka, grzybki, zasoby, bariery, `Player` (na `Z+5`).
+  3. `0` (Warstwa gry): bryły `OrganicMass`, naturalna norka, świecąca grzybnia, zasoby, bariery, `Player` (na `Z+5`).
   4. `+8` rzadkie zwisające fragmenty liści i nici (alpha `0.85`) oraz `+15` (Woda): organiczne kieszenie `WaterZone` nakładające się półprzezroczyście na gracza i korzenie.
   5. `+30` (`Parallax2D` `1.18` z generatora + `ForeParallax`): ciemniejsze, duże fragmenty liści mchu w narożnikach kadru i delikatnie zachodzące na krawędzie ekranu (efekt zaglądania do kępki) + `GPUParticles2D` unoszących się pyłków.
 

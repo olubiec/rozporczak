@@ -32,8 +32,8 @@ func _process(delta: float) -> void:
 func _apply_style() -> void:
 	if not is_node_ready():
 		return
-	var tex_path := "res://assets/sprites/props/glow_mushroom_amber.png" if is_amber else "res://assets/sprites/props/glow_mushroom_teal.png"
-	var light_col := Color(1.0, 0.808, 0.431, 1.0) if is_amber else Color(0.471, 0.878, 0.659, 1.0) # #FFCE6E / #78E0A8
+	var tex_path := "res://assets/sprites/props/glow_mycelium_amber.png" if is_amber else "res://assets/sprites/props/glow_mycelium_teal.png"
+	var light_col := Color("ffb648") if is_amber else Color("6ff0d8") # zarodniki grzybni: bursztyn / turkus (paleta Aura)
 	if sprite != null:
 		sprite.texture = load(tex_path)
 	if light != null:

@@ -236,25 +236,7 @@ def generate_props_and_ui() -> None:
     d.ellipse((5, 2, 8, 5), fill=C_BARK_2, outline=C_BARK_0)
     peb.save(os.path.join(SPR_PROPS, "pebble_cluster.png"))
 
-    # 4) Decorative Glowing Mushrooms / Spores (16x16 teal #78E0A8 & amber #FFCE6E)
-    for gname, cap_hi, cap_mid, cap_lo in (
-        ("glow_mushroom_teal.png", hex_rgba("#D8FFF0"), hex_rgba("#78E0A8"), C_MOSS_2),
-        ("glow_mushroom_amber.png", hex_rgba("#FFF2C2"), hex_rgba("#FFCE6E"), C_AMBER),
-    ):
-        gm = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-        d = ImageDraw.Draw(gm)
-        # Mossy base
-        d.ellipse((3, 12, 12, 15), fill=C_MOSS_1, outline=C_MOSS_DEEP)
-        # Main stem + small stem
-        d.line((7, 9, 7, 13), fill=C_BARK_3)
-        d.line((11, 10, 11, 13), fill=C_BARK_2)
-        # Glowing mushroom caps
-        d.pieslice((3, 4, 11, 10), 180, 360, fill=cap_mid, outline=cap_lo)
-        d.line((5, 5, 9, 5), fill=cap_hi)
-        d.point((6, 6), fill=cap_hi)
-        d.pieslice((8, 7, 14, 11), 180, 360, fill=cap_mid, outline=cap_lo)
-        d.point((11, 8), fill=cap_hi)
-        gm.save(os.path.join(SPR_PROPS, gname))
+    # 4) Swiecaca grzybnia (zamiast grzybkow) -> tools/generators/build_glow_mycelium.py
 
     # SoftBarrier (2 frames of 32x24 -> 64x24)
     bar = Image.new("RGBA", (64, 24), (0, 0, 0, 0))

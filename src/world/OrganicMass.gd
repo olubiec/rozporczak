@@ -321,24 +321,22 @@ func _smooth_loop(pts: PackedVector2Array, passes: int) -> PackedVector2Array:
 # Detale krawedzi
 # --------------------------------------------------------------------------------------
 
-func _hc(h: String) -> Color:
-	return Color.html(h)
+# Paleta "Aura" detali krawedzi (ART_BIBLE §2b). Najjasniejsze tony tylko na powierzchniach do chodzenia.
+const EDGE_PAL := {
+	0: {"body": "2f6b3a", "lit": "4f9a45", "rim": "8ccb52", "refl": "c8ec7a", "shade": "1e4a2e"},
+	1: {"body": "6b6a2a", "lit": "a8862e", "rim": "e0b85a", "refl": "f2d58a", "shade": "3e4a22"},
+	2: {"body": "5a2a14", "lit": "8a3f1a", "rim": "c26a2e", "refl": "e08a48", "shade": "2e1a10"},
+	3: {"body": "4a3022", "lit": "6b4a2e", "rim": "b9c4b4", "refl": "eaf2de", "shade": "2e2019"},
+}
+const C_RHIZOID := ["8a3f1a", "c26a2e", "5a2a14"]
+const C_HYPHA := "dfe9d2"
+const C_DEW := "2b8ca0"
+const C_DEW_HI := "d6fbff"
+const C_QUARTZ := ["7e8c86", "b9c4b4", "eaf2de", "4e5a55"]
 
 
-func _leaf_palette() -> Array:
-	match material_type:
-		0:
-			return [_hc("6D9142"), _hc("4A6B34"), _hc("8AAE55"), _hc("4A6B34"), _hc("2E4728")]
-		2:
-			return [_hc("2E4728"), _hc("3F3024"), _hc("4A6B34"), _hc("2E4728"), _hc("524B3E")]
-		3:
-			return [_hc("1F3326"), _hc("2E4728"), _hc("2B3A2F"), _hc("3A5A4A"), _hc("2E4728")]
-		_:
-			return [_hc("4A6B34"), _hc("2E4728"), _hc("3A5A2C"), _hc("6D9142"), _hc("2E4728")]
-
-
-func _pick(rng: RandomNumberGenerator, arr: Array) -> Color:
-	return arr[rng.randi() % arr.size()]
+func _pal(key: String) -> Color:
+	return Color(EDGE_PAL.get(material_type, EDGE_PAL[1])[key])
 
 
 func _rebuild_edge_details(pts: PackedVector2Array, rseed: int) -> void:
@@ -351,44 +349,58 @@ func _rebuild_edge_details(pts: PackedVector2Array, rseed: int) -> void:
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = rseed * 977 + 4242
-
 	var n := pts.size()
 	var nrms := _compute_normals(pts, 5)
 	var batches := {}
-	var leaf_pal := _leaf_palette()
-	var stem_pal: Array = [_hc("6B6A3E"), _hc("4A6B34"), _hc("524B3E"), _hc("3F3024")]
-	var grain_pal: Array = [_hc("524B3E"), _hc("3F3024"), _hc("1C1812"), _hc("2E4728")]
-	var rhiz_pal: Array = [_hc("5A4630"), _hc("3F3024"), _hc("2E2418"), _hc("524B3E")]
-	var algae_pal: Array = [_hc("3C6B4A"), _hc("2E4728"), _hc("4A6B34")]
-	var dew := _hc("BCEEF2")
 	var dens := maxf(0.1, foliage_density)
 
+	# 1) jasna krawedz po ktorej sie chodzi (zasada czytelnosci: tylko gorne powierzchnie)
+	var rim_runs: Array = []
+	var run := PackedVector2Array()
+	for i in range(n + 1):
+		var k := i % n
+		if nrms[k].y < -0.45:
+			run.append(pts[k] + nrms[k] * 0.5)
+		elif run.size() > 0:
+			rim_runs.append(run)
+			run = PackedVector2Array()
+	if run.size() > 0:
+		rim_runs.append(run)
+	for r in rim_runs:
+		if r.size() < 3:
+			continue
+		var line := Line2D.new()
+		line.points = r
+		line.width = 1.0
+		line.default_color = _pal("rim")
+		line.antialiased = false
+		edge_details.add_child(line)
+
+	# 2) detale co kilka px wzdluz obrysu
 	var accum := 0.0
 	var next_top := 0.0
 	var next_wall := 0.0
 	var next_ceil := 0.0
-
 	for i in range(n):
 		var p := pts[i]
 		var nrm := nrms[i]
 		accum += p.distance_to(pts[(i + 1) % n])
-
 		if nrm.y < -0.3:
 			if accum >= next_top:
-				next_top = accum + rng.randf_range(2.4, 4.6) / dens
-				var count := rng.randi_range(1, 3)
-				for _k in range(count):
-					_spawn_phylloid(batches, p + Vector2(rng.randf_range(-1.5, 1.5), 0.0), nrm, rng, leaf_pal)
+				next_top = accum + rng.randf_range(5.0, 19.0) / dens
+				_spawn_top_detail(batches, p, nrm, rng)
 		elif nrm.y > 0.4:
 			if accum >= next_ceil:
-				next_ceil = accum + rng.randf_range(5.0, 11.0) / dens
-				_spawn_rhizoid(batches, p, nrm, rng, rhiz_pal, algae_pal, dew)
+				next_ceil = accum + rng.randf_range(6.0, 13.0) / dens
+				_spawn_ceiling_detail(batches, p, nrm, rng)
 		else:
 			if accum >= next_wall:
-				next_wall = accum + rng.randf_range(4.0, 8.0) / dens
-				_spawn_wall_detail(batches, p, nrm, rng, stem_pal, grain_pal)
+				next_wall = accum + rng.randf_range(9.0, 16.0) / dens
+				_spawn_wall_detail(batches, p, nrm, rng)
 
-	for key in batches:
+	var keys := batches.keys()
+	keys.sort_custom(func(a, b): return batches[a]["order"] < batches[b]["order"])
+	for key in keys:
 		var b: Dictionary = batches[key]
 		var poly := Polygon2D.new()
 		poly.polygon = b["pts"]
@@ -401,7 +413,7 @@ func _rebuild_edge_details(pts: PackedVector2Array, rseed: int) -> void:
 func _add_shape(batches: Dictionary, color: Color, shape: PackedVector2Array) -> void:
 	var key := color.to_html(true)
 	if not batches.has(key):
-		batches[key] = {"color": color, "pts": PackedVector2Array(), "polys": []}
+		batches[key] = {"color": color, "pts": PackedVector2Array(), "polys": [], "order": batches.size()}
 	var b: Dictionary = batches[key]
 	var pts: PackedVector2Array = b["pts"]
 	var base := pts.size()
@@ -413,78 +425,146 @@ func _add_shape(batches: Dictionary, color: Color, shape: PackedVector2Array) ->
 	(b["polys"] as Array).append(idx)
 
 
-func _spawn_phylloid(batches: Dictionary, pos: Vector2, nrm: Vector2, rng: RandomNumberGenerator, pal: Array) -> void:
-	var dir := (nrm + Vector2(0.0, -0.35)).normalized().rotated(rng.randf_range(-0.95, 0.95))
+## Lancetowaty listek: blaszka + jasniejsza polowa od strony swiatla + zeberko.
+func _leaf_blade(batches: Dictionary, root: Vector2, dir: Vector2, length: float, half_w: float, body: Color, lit: Color, rib: Color) -> void:
 	var perp := Vector2(-dir.y, dir.x)
-	var length := rng.randf_range(3.0, 6.0)
-	var w := rng.randf_range(0.8, 1.6)
-	var base := pos - nrm * 0.8
-	var bend := perp * rng.randf_range(-1.0, 1.0)
-	var tip := base + dir * length + bend
-	var shape := PackedVector2Array([
-		base - perp * w,
-		base + dir * length * 0.45 - perp * w * 1.15 + bend * 0.4,
-		tip,
-		base + dir * length * 0.55 + perp * w * 1.15 + bend * 0.4,
-		base + perp * w,
-	])
-	_add_shape(batches, _pick(rng, pal), shape)
+	var up_side := -perp if perp.y > 0.0 else perp
+	var a := PackedVector2Array()
+	var b := PackedVector2Array()
+	var l := PackedVector2Array()
+	for k in range(7):
+		var t := float(k) / 6.0
+		var w := half_w * sin(PI * pow(t, 0.7)) * (1.0 - t * 0.2)
+		var c := root + dir * length * t
+		a.append(c + up_side * w)
+		b.append(c - up_side * w)
+		l.append(c + up_side * w * 0.15)
+	var full := a.duplicate()
+	var rb := b.duplicate()
+	rb.reverse()
+	full.append_array(rb)
+	_add_shape(batches, body, full)
+	var half := a.duplicate()
+	var rl := l.duplicate()
+	rl.reverse()
+	half.append_array(rl)
+	_add_shape(batches, lit, half)
+	if length > 12.0:
+		var rib_poly := PackedVector2Array([root, root + dir * length * 0.75 + up_side * 0.4, root + dir * length * 0.75 - up_side * 0.6])
+		_add_shape(batches, rib, rib_poly)
 
 
-func _spawn_wall_detail(batches: Dictionary, p: Vector2, nrm: Vector2, rng: RandomNumberGenerator, stem_pal: Array, grain_pal: Array) -> void:
-	var tangent := Vector2(-nrm.y, nrm.x)
+func _quartz(batches: Dictionary, c: Vector2, r: float, rng: RandomNumberGenerator) -> void:
+	var sides := rng.randi_range(5, 7)
+	var rot := rng.randf() * TAU
+	var body := PackedVector2Array()
+	for k in range(sides):
+		var a := rot + TAU * float(k) / float(sides)
+		body.append(c + Vector2(cos(a), sin(a) * 0.8) * r * rng.randf_range(0.85, 1.1))
+	_add_shape(batches, Color(C_QUARTZ[3]), body)
+	var top := PackedVector2Array()
+	for p in body:
+		if p.y < c.y:
+			top.append(p)
+	if top.size() >= 2:
+		top.append(c + Vector2(r * 0.2, r * 0.1))
+		_add_shape(batches, Color(C_QUARTZ[0]), top)
+		var hi := PackedVector2Array([top[0], top[1], c + Vector2(0, -r * 0.2)])
+		_add_shape(batches, Color(C_QUARTZ[1]), hi)
+
+
+func _spawn_top_detail(batches: Dictionary, p: Vector2, nrm: Vector2, rng: RandomNumberGenerator) -> void:
+	match material_type:
+		0:
+			# zywe listki Korony: dachowkowo zachodza na siebie, pochylone w jedna strone (jak dywan mchu)
+			var lean := 1.0 if sin(p.x * 0.013 + float(seed_offset)) > 0.0 else -1.0
+			var count := 1 if rng.randf() < 0.7 else 2
+			var d := Vector2.UP
+			var length := 0.0
+			for _c in range(count):
+				if rng.randf() < 0.15:
+					lean = -lean
+				d = (nrm + Vector2(lean * rng.randf_range(0.3, 1.6), -0.2)).normalized()
+				length = rng.randf_range(7.0, 21.0)
+				var root := p - nrm * 2.0 + Vector2(rng.randf_range(-3.0, 3.0), 0.0)
+				_leaf_blade(batches, root, d, length, length * rng.randf_range(0.22, 0.32), _pal("body"), _pal("lit"), _pal("rim"))
+			if rng.randf() < 0.035:
+				var tip := p - nrm * 2.0 + d * length
+				_add_shape(batches, Color(C_DEW), _circle(tip + Vector2(0, 1.5), 2.4))
+				_add_shape(batches, Color(C_DEW_HI), _circle(tip + Vector2(-0.8, 0.6), 0.8))
+		1:
+			# zolknace liscie Gestwiny: luzno opadaja na boki, wiekszosc lezy na powierzchni
+			var side := 1.0 if rng.randf() < 0.5 else -1.0
+			var d := Vector2(side, rng.randf_range(-0.45, -0.1)).normalized()
+			var length := rng.randf_range(10.0, 17.0)
+			_leaf_blade(batches, p - nrm * 1.5, d, length, length * 0.26, _pal("body"), _pal("lit"), _pal("shade"))
+		2:
+			# petelki ryzoidow wystajace z filcu
+			_add_rhizoid(p, Vector2(0, -1).rotated(rng.randf_range(-1.2, 1.2)), rng.randf_range(4.0, 10.0), rng)
+		_:
+			# Podloze: ziarna kwarcu do polowy w torfie, czasem plaski martwy listek
+			if rng.randf() < 0.55:
+				_quartz(batches, p - nrm * rng.randf_range(0.5, 2.0), rng.randf_range(3.0, 7.0), rng)
+			else:
+				var d := Vector2(1, 0).rotated(rng.randf_range(-0.3, 0.3)) * (1.0 if rng.randf() < 0.5 else -1.0)
+				_leaf_blade(batches, p - nrm * 1.0, d, rng.randf_range(10.0, 18.0), 2.2, _pal("body"), _pal("lit"), _pal("shade"))
+
+
+func _spawn_wall_detail(batches: Dictionary, p: Vector2, nrm: Vector2, rng: RandomNumberGenerator) -> void:
+	if material_type == 3:
+		if rng.randf() < 0.5:
+			_quartz(batches, p - nrm * 1.5, rng.randf_range(2.5, 5.0), rng)
+		return
+	if material_type == 2:
+		_add_rhizoid(p, (nrm + Vector2(0, 0.6)).normalized(), rng.randf_range(5.0, 14.0), rng)
+		return
+	var d := (nrm + Vector2(0, -0.35)).normalized().rotated(rng.randf_range(-0.5, 0.5))
+	var length := rng.randf_range(7.0, 14.0)
+	_leaf_blade(batches, p - nrm * 1.5, d, length, length * 0.2, _pal("shade"), _pal("body"), _pal("shade"))
+
+
+func _spawn_ceiling_detail(batches: Dictionary, p: Vector2, nrm: Vector2, rng: RandomNumberGenerator) -> void:
 	var roll := rng.randf()
-	if roll < 0.42:
-		# postrzepiony czubek lodygi
-		var dir := (nrm + Vector2(0.0, 0.3)).normalized().rotated(rng.randf_range(-0.5, 0.5))
-		var perp := Vector2(-dir.y, dir.x)
-		var length := rng.randf_range(2.0, 5.0)
-		var w := rng.randf_range(0.6, 1.2)
-		var base := p - nrm * 0.8
-		_add_shape(batches, _pick(rng, stem_pal), PackedVector2Array([
-			base - perp * w, base + dir * length, base + perp * w,
-		]))
-	elif roll < 0.72:
-		# ziarno detrytusu tuz pod powierzchnia
-		var g := p - nrm * rng.randf_range(0.5, 2.5) + tangent * rng.randf_range(-2.0, 2.0)
-		var gx := floorf(g.x)
-		var gy := floorf(g.y)
-		var gw := 1.0 + float(rng.randi_range(0, 1))
-		_add_shape(batches, _pick(rng, grain_pal), PackedVector2Array([
-			Vector2(gx, gy), Vector2(gx + gw, gy), Vector2(gx + gw, gy + 1.0), Vector2(gx, gy + 1.0),
-		]))
+	if material_type == 0 and roll < 0.55:
+		# spody listkow zwisaja w tunel; na czubku czasem kropla
+		var d := Vector2(0, 1).rotated(rng.randf_range(-0.7, 0.7))
+		var length := rng.randf_range(6.0, 13.0)
+		_leaf_blade(batches, p - nrm * 1.5, d, length, length * 0.2, _pal("shade"), _pal("body"), _pal("shade"))
+		if rng.randf() < 0.18:
+			var tip := p + d * length
+			_add_shape(batches, Color(C_DEW), _circle(tip + Vector2(0, 1.5), 1.8))
+			_add_shape(batches, Color(C_DEW_HI), _circle(tip + Vector2(-0.5, 1.0), 0.6))
+		return
+	if roll < 0.12:
+		# biala strzepka grzybni: dluga, prosta nitka
+		_add_thread(p, Vector2(0, 1).rotated(rng.randf_range(-0.5, 0.5)), rng.randf_range(10.0, 26.0), Color(C_HYPHA, 0.75), rng)
 	else:
-		# nawis 2-4 px
-		var len_o := rng.randf_range(2.0, 4.0)
-		var base := p - nrm * 1.0
-		_add_shape(batches, _pick(rng, grain_pal), PackedVector2Array([
-			base - tangent * 1.8, base + nrm * len_o + Vector2(0.0, 1.0), base + tangent * 1.8,
-		]))
+		_add_rhizoid(p, Vector2(nrm.x * 0.4, 1.0).normalized(), rng.randf_range(4.0, 16.0), rng)
 
 
-func _spawn_rhizoid(batches: Dictionary, p: Vector2, nrm: Vector2, rng: RandomNumberGenerator, rhiz_pal: Array, algae_pal: Array, dew: Color) -> void:
-	var is_algae := rng.randf() < 0.28
-	var length := rng.randf_range(4.0, 18.0)
-	if is_algae:
-		length = rng.randf_range(3.0, 9.0)
-	var phase := rng.randf() * TAU
-	var sway := rng.randf_range(0.8, 2.6)
-	var down := Vector2(nrm.x * 0.5, 1.0).normalized()
+func _add_rhizoid(p: Vector2, dir: Vector2, length: float, rng: RandomNumberGenerator) -> void:
+	_add_thread(p, dir, length, Color(C_RHIZOID[rng.randi() % C_RHIZOID.size()]), rng)
+
+
+func _add_thread(p: Vector2, dir: Vector2, length: float, col: Color, rng: RandomNumberGenerator) -> void:
 	var line := Line2D.new()
 	var lp := PackedVector2Array()
-	var steps := 4
-	for k in range(steps + 1):
-		var t := float(k) / float(steps)
-		lp.append(p - nrm * 0.5 + down * (length * t) + Vector2(sin(phase + t * 4.2) * sway * t, 0.0))
+	var ph := rng.randf() * TAU
+	var sway := rng.randf_range(0.6, 2.2)
+	var perp := Vector2(-dir.y, dir.x)
+	for k in range(5):
+		var t := float(k) / 4.0
+		lp.append(p + dir * length * t + perp * sin(ph + t * 4.2) * sway * t)
 	line.points = lp
 	line.width = 1.0
 	line.antialiased = false
-	line.default_color = _pick(rng, algae_pal if is_algae else rhiz_pal)
+	line.default_color = col
 	edge_details.add_child(line)
-	if rng.randf() < 0.14:
-		var tip := lp[lp.size() - 1]
-		var tx := floorf(tip.x)
-		var ty := floorf(tip.y) + 1.0
-		_add_shape(batches, dew, PackedVector2Array([
-			Vector2(tx, ty), Vector2(tx + 1.0, ty), Vector2(tx + 1.0, ty + 1.0), Vector2(tx, ty + 1.0),
-		]))
+
+
+func _circle(c: Vector2, r: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for k in range(8):
+		var a := TAU * float(k) / 8.0
+		out.append(c + Vector2(cos(a), sin(a)) * r)
+	return out

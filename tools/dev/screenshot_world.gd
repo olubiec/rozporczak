@@ -30,4 +30,12 @@ func _run() -> void:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png("%s/%s.png" % [out_dir, key])
 		print("saved ", key)
+	# to samo miejsce w Koronie podczas suszy (swiatlo + grading reaguja na pogode)
+	if player != null:
+		player.global_position = SPOTS["canopy"]
+	WeatherManager.set_phase(WeatherManager.WeatherPhase.DROUGHT)
+	for _i in range(200):
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png("%s/zz_drought_canopy.png" % out_dir)
+	print("saved drought")
 	get_tree().quit()
