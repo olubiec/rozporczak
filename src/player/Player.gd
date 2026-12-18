@@ -2,7 +2,8 @@ class_name Player
 extends CharacterBody2D
 
 @export_group("Movement")
-@export var crawl_speed: float = 30.0
+## ~2.4x a real tardigrade (0.235 body lengths/s): see NIESPORCZAK_REFERENCJE.md
+@export var crawl_speed: float = 16.0
 @export var crawl_accel: float = 180.0
 @export var crawl_friction: float = 210.0
 ## Exponential response (1/s): soft, gooey start and stop instead of linear ramps.

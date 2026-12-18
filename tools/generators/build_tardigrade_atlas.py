@@ -3,12 +3,17 @@
 
 Rows (one animation per row, frames left to right):
   0 idle       4 f   breathing + snout nod
-  1 crawl      6 f   wave gait, two leg groups in counter-phase, body bob
+  1 crawl      9 f   metachronal wave gait (L3->L2->L1, phase 1/3, duty ~0.75),
+                     far-side leg in antiphase, 3 body pulses per cycle
   2 swim       4 f   paddling legs
   3 pierce     4 f   wind-up, telescoping snout + stylet, recover
   4 curl_in    6 f   SDF morph body -> barrel, legs retract, palette darkens
   5 tun_idle   2 f   barrel breathing
   6 dehydrated 3 f   progressive shrivel
+  7 rear_up    6 f   front half lifts, front legs paw the air, head sways
+  8 turn       3 f   body re-extends after turning around (bend)
+  9 reach      3 f   front dips over an edge, front legs feel downward
+See docs/reference/NIESPORCZAK_REFERENCJE.md for the reference data.
 
 Outputs tardigrade_32.png and tardigrade_gut_32.png (white oval, alpha ~50%,
 tinted in-engine through modulate). Run from anywhere:
@@ -40,6 +45,20 @@ P = {
 GUT_ALPHA = 128
 
 base = np.array(Image.open(os.path.join(HERE, "tardigrade_base32.png")).convert("RGBA"))
+
+
+def _px(x, y, t):
+    base[y, x, :3] = P[t]
+    base[y, x, 3] = 255
+
+
+# Anatomy details from the reference (sec. 5): eyespot on the head, mouth
+# opening at the snout tip, claws on every foot (front claws point forward,
+# the 4th pair points backward and grips with rear-facing claws).
+_px(25, 11, "dk")                      # eyespot
+_px(28, 15, "dk")                      # mouth opening in the snout cone
+for (x, y) in [(0, 23), (13, 24), (21, 24), (26, 23)]:
+    _px(x, y, "dk")                    # 1px claws
 
 
 # ---------------------------------------------------------------- helpers
@@ -141,9 +160,15 @@ body = base.copy()
 body[LEG_Y:] = 0
 legs = base.copy()
 legs[:LEG_Y] = 0
-# Leg columns (facing right): rear 0-6, 2nd 7-10, 3rd 11-16, 4th 17-22, front 23-28.
-LEG_A = cols(legs, list(range(0, 7)) + list(range(11, 17)) + list(range(23, 29)))
-LEG_B = cols(legs, list(range(7, 11)) + list(range(17, 23)))
+# Leg columns (facing right): 4th pair (backward) 0-6, far-side leg 7-10,
+# L3 11-16, L2 17-22, L1 23-28.
+LEG_4 = cols(legs, range(0, 7))
+LEG_FAR = cols(legs, range(7, 11))
+LEG_3 = cols(legs, range(11, 17))
+LEG_2 = cols(legs, range(17, 23))
+LEG_1 = cols(legs, range(23, 29))
+LEG_A = compose(LEG_4, LEG_3, LEG_1)  # swim: alternating groups
+LEG_B = compose(LEG_FAR, LEG_2)
 
 
 # ---------------------------------------------------------------- idle / crawl / swim
@@ -155,16 +180,24 @@ def idle(i):
     return compose(legs, shift(trunk, 0, sink), shift(head, 0, sink + nod))
 
 
-CRAWL_A_DX = [1, 0, -1, -1, 0, 1]
-CRAWL_A_UP = [0, 0, 0, 1, 1, 0]
-CRAWL_BOB = [0, 1, 0, 0, 1, 0]
+# Metachronal wave (Anderson et al. 2024): each leg swings for 2 of 9 frames
+# (duty ~0.78), then sweeps back while planted. Lateral legs swing rear to
+# front L3 -> L2 -> L1 a third of a cycle apart; the far-side leg runs in
+# antiphase; the 4th pair steps between them. Footfalls land on frames 0/3/6,
+# which is where the engine fires the three body pulses of a cycle.
+CRAWL_N = 9
+CRAWL_OFFSETS = [(LEG_3, 0), (LEG_2, 3), (LEG_1, 6), (LEG_4, 4), (LEG_FAR, 8)]
+# phase -> (dx, lift): swing 0..1, stance 2..8 sweeps +1 -> -1 under the body
+CRAWL_PHASE = [(0, 1), (1, 1), (1, 0), (1, 0), (0, 0), (0, 0), (0, 0), (-1, 0), (-1, 0)]
+CRAWL_BOB = [0, 1, 0, 0, 1, 0, 0, 1, 0]  # body sinks a pixel after each footfall
 
 
 def crawl(i):
-    j = (i + 3) % 6
-    la = shift(LEG_A, CRAWL_A_DX[i], -CRAWL_A_UP[i])
-    lb = shift(LEG_B, CRAWL_A_DX[j], -CRAWL_A_UP[j])
-    return compose(la, lb, shift(body, 0, CRAWL_BOB[i]))
+    layers = []
+    for leg, off in CRAWL_OFFSETS:
+        dx, up = CRAWL_PHASE[(i - off) % CRAWL_N]
+        layers.append(shift(leg, dx, -up))
+    return compose(*layers, shift(body, 0, CRAWL_BOB[i]))
 
 
 def swim(i):
@@ -173,6 +206,57 @@ def swim(i):
     la = shift(LEG_A, dx, -up)
     lb = shift(LEG_B, -dx, -(1 - up))
     return compose(la, lb, shift(body, 0, [0, 0, 1, 0][i]))
+
+
+# ---------------------------------------------------------------- rear_up / reach
+def bend_front(arr, x0, amount):
+    """Rotate-ish: columns right of x0 rise by amount * (x - x0) / (F - x0)."""
+    o = empty()
+    for x in range(F):
+        dy = -int(round(amount * max(0, x - x0) / float(F - 1 - x0))) if x > x0 else 0
+        col = arr[:, x]
+        for y in range(F):
+            if col[y, 3] and 0 <= y + dy < F:
+                o[y + dy, x] = col[y]
+    return o
+
+
+REAR_UP = [  # lift px at the snout, front-leg paw (dx, up), head sway px
+    (2, (0, 0), 0),
+    (4, (1, 1), 0),
+    (6, (1, 2), 0),
+    (6, (2, 1), 1),
+    (5, (1, 2), 0),
+    (3, (0, 1), 0),
+]
+
+
+def rear_up(i):
+    lift, (pdx, pup), sway = REAR_UP[i]
+    front = compose(shift(LEG_1, pdx, -pup), shift(LEG_2, pdx // 2, -(pup + 1) // 2))
+    upper = compose(front, body)
+    bent = bend_front(upper, 12, lift)
+    if sway:  # head sways while the animal sniffs the air
+        head = cols(bent, range(24, F))
+        bent = compose(cols(bent, range(0, 24)), shift(head, 0, sway))
+    return outline(compose(LEG_4, LEG_FAR, LEG_3, bent))
+
+
+def reach(i):
+    dip = [1, 3, 4][i]
+    front = compose(shift(LEG_1, 1 if i else 0, 0), LEG_2)
+    bent = bend_front(compose(front, body), 14, -dip)
+    return outline(compose(LEG_4, LEG_FAR, LEG_3, bent))
+
+
+def turn(i):
+    w = [18, 22, 26][i]
+    x0, y0, x1, y1 = bbox(base)
+    c = resize_nearest(base, w, y1 - y0)
+    o = empty()
+    lx = int(round(15.5 - w / 2.0))
+    o[y0:y1, lx:lx + w] = c
+    return outline(o)
 
 
 # ---------------------------------------------------------------- pierce
@@ -373,12 +457,15 @@ def build():
     curl_ts = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
     rows = [
         ("idle", [idle(i) for i in range(4)], [0.0] * 4),
-        ("crawl", [crawl(i) for i in range(6)], [0.0] * 6),
+        ("crawl", [crawl(i) for i in range(CRAWL_N)], [0.0] * CRAWL_N),
         ("swim", [swim(i) for i in range(4)], [0.0] * 4),
         ("pierce", [pierce(i) for i in range(4)], [0.0] * 4),
         ("curl_in", [curl_frame(t) for t in curl_ts], curl_ts),
         ("tun_idle", [curl_frame(1.0), curl_frame(1.0, bw=17, bh=12)], [1.0, 1.0]),
         ("dehydrated", [dehydrated(i) for i in range(3)], [0.0] * 3),
+        ("rear_up", [rear_up(i) for i in range(6)], [0.0] * 6),
+        ("turn", [turn(i) for i in range(3)], [0.0] * 3),
+        ("reach", [reach(i) for i in range(3)], [0.0] * 3),
     ]
     cols_n = max(len(f) for _, f, _ in rows)
     sheet = np.zeros((F * len(rows), F * cols_n, 4), np.uint8)

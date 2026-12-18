@@ -6,7 +6,10 @@ extends Node2D
 ##    (the body lags behind the feet when accelerating),
 ##  - idle / tun breathing,
 ##  - curl_in frames driven by a smoothed curl amount (curls in AND unwinds),
-##  - barrel rolling about its own centre while in TUN.
+##  - barrel rolling about its own centre while in TUN,
+##  - one-shot behaviours: rear_up (idle fidget), turn (after turning around),
+##    reach (front dips over an edge, via set_edge_reach).
+## Gait / timing data: docs/reference/NIESPORCZAK_REFERENCJE.md.
 
 const ATLAS_BODY := "res://assets/sprites/player/tardigrade_32.png"
 const ATLAS_GUT := "res://assets/sprites/player/tardigrade_gut_32.png"
@@ -17,13 +20,17 @@ const CURL_FRAMES := 6
 # name, row, frame count, fps, loop
 const ANIMS := [
 	[&"idle", 0, 4, 4.0, true],
-	[&"crawl", 1, 6, 7.0, true],
+	[&"crawl", 1, 9, 12.0, true],  # one 0.75 s wave cycle at crawl_speed
 	[&"swim", 2, 4, 6.0, true],
 	[&"pierce", 3, 4, 12.0, false],
 	[&"curl_in", 4, 6, 0.0, false],
 	[&"tun_idle", 5, 2, 2.0, true],
 	[&"dehydrated", 6, 3, 3.0, false],
+	[&"rear_up", 7, 6, 5.0, false],
+	[&"turn", 8, 3, 14.0, false],
+	[&"reach", 9, 3, 8.0, false],
 ]
+const ONESHOT_FROM := {&"rear_up": [&"idle"], &"turn": [&"idle", &"crawl"]}
 
 @export_group("Softness")
 @export var squash_stiffness: float = 210.0
@@ -37,6 +44,10 @@ const ANIMS := [
 @export_group("Curl")
 @export var uncurl_time: float = 0.42
 @export var curl_follow: float = 14.0
+@export_group("Behaviour")
+## Seconds of idling before the tardigrade rears up to sniff the air.
+@export var rear_up_delay: Vector2 = Vector2(5.0, 11.0)
+@export var footfall_impulse: float = -0.32
 
 @onready var pivot: Node2D = $VisualPivot
 @onready var body: AnimatedSprite2D = $VisualPivot/AnimatedSprite2D
@@ -61,6 +72,10 @@ var _sq: float = 0.0
 var _sq_v: float = 0.0
 var _sh: float = 0.0
 var _sh_v: float = 0.0
+var _oneshot: StringName = &""
+var _idle_t: float = 0.0
+var _next_rear: float = 8.0
+var _edge_reach: bool = false
 
 
 func _ready() -> void:
@@ -72,6 +87,8 @@ func _ready() -> void:
 		s.offset = Vector2(-FRAME_SIZE * 0.5, -FEET_Y)
 		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	gut.modulate = Color(1, 1, 1, 1)
+	body.animation_finished.connect(_on_anim_finished)
+	_next_rear = randf_range(rear_up_delay.x, rear_up_delay.y)
 	_apply_anim(&"idle")
 
 
@@ -125,6 +142,9 @@ func set_facing(dir: Vector2) -> void:
 		# turning on the spot: the body bunches up for a moment
 		add_squash_impulse(-0.9)
 		_sh_v += (1.0 if flip else -1.0) * 1.4
+		# bend turn: the body re-extends in the new direction
+		if _mode == &"idle" or _mode == &"crawl":
+			_play_oneshot(&"turn")
 
 
 func set_anim_state(anim_name: StringName) -> void:
@@ -148,7 +168,18 @@ func set_anim_state(anim_name: StringName) -> void:
 		elif m == &"idle" and _mode == &"crawl":
 			add_squash_impulse(-0.5)  # settling down
 		_mode = m
+		_idle_t = 0.0
+		if _oneshot != &"" and not (ONESHOT_FROM.get(_oneshot, []) as Array).has(m):
+			_oneshot = &""
 	_refresh_anim()
+
+
+## While true and idle, the front of the body dips over an edge to feel for
+## footing (Player calls this when the floor ahead ends).
+func set_edge_reach(active: bool) -> void:
+	if active != _edge_reach:
+		_edge_reach = active
+		_refresh_anim()
 
 
 func set_gut_color(tint: Color) -> void:
@@ -214,6 +245,10 @@ func _refresh_anim() -> void:
 		target = &"tun_idle" if (_curl >= 0.995 and _curl_target >= 0.995) else &"curl_in"
 	elif _pierce_timer > 0.0:
 		target = &"pierce"
+	elif _oneshot != &"":
+		target = _oneshot
+	elif _edge_reach and _mode == &"idle":
+		target = &"reach"
 	_apply_anim(target)
 	if target == &"curl_in":
 		var f := clampi(int(round(_curl * float(CURL_FRAMES - 1))), 0, CURL_FRAMES - 1)
@@ -227,7 +262,7 @@ func _refresh_anim() -> void:
 func _apply_anim(anim_name: StringName) -> void:
 	if body.sprite_frames == null:
 		return
-	if body.animation == anim_name and (body.is_playing() or anim_name == &"curl_in"):
+	if body.animation == anim_name and (body.is_playing() or anim_name == &"curl_in" or anim_name == &"reach"):
 		return
 	if anim_name == &"curl_in":
 		body.animation = anim_name
@@ -239,7 +274,33 @@ func _apply_anim(anim_name: StringName) -> void:
 		gut.play(anim_name)
 
 
+func _play_oneshot(anim_name: StringName) -> void:
+	_oneshot = anim_name
+	if body.animation == anim_name:
+		body.stop()  # restart from frame 0 in _apply_anim
+		gut.stop()
+	_refresh_anim()
+
+
+func _on_anim_finished() -> void:
+	if _oneshot != &"" and body.animation == _oneshot:
+		_oneshot = &""
+		_refresh_anim()
+
+
+func _update_idle_fidget(delta: float) -> void:
+	if _mode != &"idle" or body.animation != &"idle":
+		_idle_t = 0.0
+		return
+	_idle_t += delta
+	if _idle_t >= _next_rear:
+		_idle_t = 0.0
+		_next_rear = randf_range(rear_up_delay.x, rear_up_delay.y)
+		_play_oneshot(&"rear_up")
+
+
 func _process(delta: float) -> void:
+	_update_idle_fidget(delta)
 	if _pierce_timer > 0.0:
 		_pierce_timer -= delta
 		if _pierce_timer <= 0.0:
@@ -286,9 +347,9 @@ func _update_step_pulse() -> void:
 	if body.animation == &"crawl" or body.animation == &"swim":
 		if body.frame != _last_frame:
 			_last_frame = body.frame
-			# footfalls on frames 0 and 3 of the 6-frame gait
+			# L3, L2, L1 land on frames 0, 3, 6: three body pulses per cycle
 			if body.animation == &"crawl" and body.frame % 3 == 0:
-				add_squash_impulse(-0.45)
+				add_squash_impulse(footfall_impulse)
 				if _player != null and _player.has_method("on_footstep"):
 					_player.call("on_footstep")
 			elif body.animation == &"swim" and body.frame % 2 == 0:

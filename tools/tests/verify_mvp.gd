@@ -69,9 +69,9 @@ func _run_tests() -> void:
 	_assert(
 		body_spr != null and gut_spr != null and body_spr.sprite_frames != null
 		and body_spr.sprite_frames.has_animation(&"crawl") and body_spr.sprite_frames.has_animation(&"tun_idle")
-		and body_spr.sprite_frames.get_frame_count(&"curl_in") == 6 and body_spr.sprite_frames.get_frame_count(&"crawl") == 6
+		and body_spr.sprite_frames.get_frame_count(&"curl_in") == 6 and body_spr.sprite_frames.get_frame_count(&"crawl") == 9
 		and body_spr.sprite_frames.get_frame_count(&"idle") == 4 and body_spr.sprite_frames.get_frame_count(&"dehydrated") == 3,
-		"Player uses TardigradeSprite atlas v2 (idle 4, crawl 6, curl_in 6, tun_idle 2, dehydrated 3)"
+		"Player uses TardigradeSprite atlas v2 (idle 4, crawl 9, curl_in 6, tun_idle 2, dehydrated 3)"
 	)
 
 	# 2c. 5-Layer Cross-Section, OrganicMass, WaterZone polygons, Restrained Bloom & Zero Human Structures
@@ -131,7 +131,7 @@ func _run_tests() -> void:
 	_assert(player.is_on_floor(), "Player rests grounded on moss floor under gravity")
 	var start_pos := player.global_position
 	Input.action_press(&"move_right")
-	for _i in range(28):
+	for _i in range(60):
 		await get_tree().physics_frame
 	Input.action_release(&"move_right")
 	_assert(player.global_position.x > start_pos.x + 8.0 and player.is_on_floor(), "Player crawls smoothly right along grounded moss floor")
@@ -144,7 +144,7 @@ func _run_tests() -> void:
 	for _i in range(8):
 		await get_tree().physics_frame
 	Input.action_press(&"move_right")
-	for _i in range(140):
+	for _i in range(300):
 		await get_tree().physics_frame
 	Input.action_release(&"move_right")
 	_assert(player.global_position.x > 1280.0 and player.global_position.y > 222.0 and player.is_on_floor(), "Player crawls down curved Canopy-to-East slope staying grounded")
