@@ -1,7 +1,26 @@
 # Art Bible — Organiczny Side-View 2D (Kępka Mchu)
 
 ## 1. Kierunek wizualny
-Dziki, nieuporządkowany mikro-ekosystem oglądany z boku jak przekrój prawdziwej poduszki mchu pod szkłem powiększającym — ZERO kafelkowych kwadratów, kątów 90° oraz jakichkolwiek ludzkich konstrukcji (zero cegieł, desek, półek czy skrzynek). Cały teren budują organiczne krzywe (`OrganicMass`), porowaty torf, splątane korzonki, miękkie dywany mchu oraz żywa, półprzezroczysta woda.
+Dziki mikro-ekosystem oglądany z boku w **prawdziwej skali niesporczaka (~0,35 mm)**: przekrój poduszki mchu pod mikroskopem. Bez kafelków, kątów 90° i ludzkich konstrukcji. **Świat budują rośliny, nie ziemia**: grube łodyżki mchu jako słupy, wielkie, wygięte, jednowarstwowe listki jako kładki i dachy (35–200 px), rude filce ryzoidów (mech nie ma korzeni) i ziarna piasku wielkie jak głazy. Torf i ziemia pojawiają się dopiero na dnie. Woda nie tworzy płaskich stawów, tylko filmy, meniski w kątach liściowych, mostki-klepsydry i kule rosy. Szczegóły biologiczne i tabela skali: `docs/HABITAT_RESEARCH.md`.
+
+### 1.1 Kotwica skali (1 px ≈ 15 µm)
+| Element | px | Element | px |
+|---|---|---|---|
+| Ciało bohatera | 22 | Łodyżka (średnica) | 8–20 |
+| Listek (długość) | 35–200 | Listek (grubość, rysowana) | 2–3 |
+| Ziarno piasku | 8–65 | Ryzoid / strzępka | 1–2 |
+| Pyłek, okrzemka | 2–7 | Kropla rosy | 8–65 |
+
+### 1.2 Język kształtów: 4 bryły zamiast szumu
+1. **Liść** (`MossLeaf`): długa, wygięta płyta. Półprzezroczysta pod światło, z siatką komórek (stylizowane 3×6–4×10 px) i ciemniejszym żeberkiem. Kolizja jednostronna od góry.
+2. **Łodyga** (`MossStem`): gruby, lekko wygięty słup. Pełna kolizja, szkielet korytarzy.
+3. **Filc ryzoidów** (`RhizoidTangle`): rude linie 1–2 px. Jedyny „drobny” detal na mapie.
+4. **Ziarno piasku** (`SandGrain`): kanciasty kwarc z fasetami i jasną krawędzią.
+
+**Zakazy:** 1-pikselowy szum na dużych powierzchniach („kasza”), płaskie poziome lustra wody, grzyby z kapeluszem (w tej skali owocnik jest większy niż cały ekran, więc zamiast nich świecą grzybnia i zarodniki), jednolite brązowe tło od góry do dołu.
+
+### 1.3 Reguła kontrastu
+Najjaśniejsze krawędzie i najwyższy kontrast mają **tylko** powierzchnie, po których można chodzić. Tło nie ma krawędzi jaśniejszej niż `#344A4C`, ani kropek czy szumu (2–3 tony: `#0E1714`, `#14211E`, `#1D302B`, dalej `#284038`). Pionowy gradient jasności: Korona jasna i zielona, Gęstwina w bursztynowo-zielonym półmroku, Podłoże ciemne i chłodne z ciepłymi punktami grzybni.
 
 ---
 
@@ -15,15 +34,14 @@ Dziki, nieuporządkowany mikro-ekosystem oglądany z boku jak przekrój prawdziw
 ---
 
 ## 3. 5 Warstw głębi w przekroju mchu
-1. **Warstwa -3 (`Parallax2D`, scale `0.35`):** Miękkie sylwetki dalekich łodyg i liści mchu na ciemno-szmaragdowym tle + ukośne, subtelne snopy słońca z góry (`BLEND_MODE_ADD`).
-2. **Warstwa -2 (`Z-index -10` — Niedostępna natura):** Niekolizyjna plątanina ciemnych korzeni, ślepych szczelin, dalekich kieszeni jam i wiszących kropel w tle za trasą gracza.
-3. **Warstwa 0 (Grywalny przekrój `OrganicMass`):**
-   - Wnętrze ziemi i torfu w głębokich barwach `#131A14`, `#1F241B`, `#2E241C`, `#3F3024`.
-   - Górne pochyłości obrośnięte nierówną warstwą mchu, listkami i pędami (`#2D5935`, `#4E8A48`, `#84BD58`).
-   - Dolne krawędzie i stropy jam wykończone ciemnym cieniem i zwisającymi chwytnikami/korzonkami.
-   - Naturalna norka startowa pod grubym łukiem korzenia oświetlona wyłącznie świecącymi grzybkami (`GlowSpore`).
-4. **Warstwa +1 (`WaterZone`, `Z-index +6`):** Półprzezroczyste kieszenie i krople wody o krzywym obrysie (`#1F5B6B`, `#3F97A6`) z kaustyką `#8EE0E8`, wyraźnym pikselowym meniskiem `#C7F7FA` oraz drobnymi bąbelkami.
-5. **Warstwa +2 (`Parallax2D`, scale `1.2`):** Ciemne liście mchu i grubsze łodygi na pierwszym planie w rogach kadru.
+1. **Warstwa -3 (`Parallax2D`, scale `0.35`):** Rozmyte sylwetki dalekich łodyg i listków (2 tony, niski kontrast) + ukośne snopy słońca przesączone przez liście (zielonkawe, `BLEND_MODE_ADD`).
+2. **Warstwa -2 (`Z-index -10`, niedostępna natura):** Niekolizyjne łodygi i liście w drugim planie, ciemniejsze o 2 stopnie palety. Bez jasnych krawędzi.
+3. **Warstwa 0 (grywalna):**
+   - **Korona:** żywe liście `#2F5A2E`, `#4E8A48`, `#84BD58`, refleks `#C3E07A`. Siatka komórek widoczna pod światło, kule rosy na czubkach.
+   - **Gęstwina:** łodygi + starzejące się liście `#6B6A2A`, `#A0852F`, `#D2B25A`. **Norka startowa = kąt liściowy**: wklęsła kieszeń między łodygą a nasadą żółknącego liścia, z meniskiem wody. Ciepłe światło daje słońce przez bursztynowy liść (witraż).
+   - **Podłoże:** martwe liście i torf `#2E241C`, `#4A3424`, `#6B4A2E` (płaskie plamy), filc ryzoidów `#7A3B18`, `#A65A2A`, kwarc `#8C8A78`, `#C9C3A6`, `#EDE6C8`, strzępki `#E8F0D8` i świecące zarodniki (`GlowSpore`).
+4. **Warstwa +1 (`WaterZone`, `Z-index +6`):** Film (1–2 px połysku na mokrych krawędziach), wklęsłe meniski w kątach liściowych, mostki-klepsydry między listkami, kule rosy z soczewkowym zniekształceniem. Toń `#1F5B6B`, `#3F97A6`. Jasna linia `#C7F7FA` **tylko** na styku woda–powietrze. Kształt zależy od `fill` (pogoda).
+5. **Warstwa +2 (`Parallax2D`, scale `1.2`):** Rozmyte, ciemne krawędzie wielkich liści na pierwszym planie w rogach kadru.
 
 ---
 
