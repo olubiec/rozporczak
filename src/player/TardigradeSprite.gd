@@ -68,6 +68,7 @@ var _mode: StringName = &"idle"
 var _curl_target: float = 0.0
 var _curl: float = 0.0
 var _dehydrated: bool = false
+var _debug_anim: StringName = &""
 var _pierce_timer: float = 0.0
 var _grip_tilt: float = 0.0
 var _tilt: float = 0.0
@@ -196,6 +197,34 @@ func set_edge_reach(active: bool) -> void:
 		_refresh_anim()
 
 
+## Podglad animacji z panelu testowego: wymusza klip w petli, "" wraca do normalnej logiki.
+func debug_play(anim_name: StringName) -> void:
+	_debug_anim = anim_name
+	if not EventBus.player_state_changed.is_connected(_on_state_changed_clear_debug):
+		EventBus.player_state_changed.connect(_on_state_changed_clear_debug)
+	if anim_name == &"":
+		body.animation = &""
+		_refresh_anim()
+		return
+	for s in [body, gut]:
+		var sf: SpriteFrames = s.sprite_frames
+		if not sf.has_animation(anim_name):
+			return
+		sf.set_animation_loop(anim_name, true)
+		if sf.get_animation_speed(anim_name) <= 0.0:
+			sf.set_animation_speed(anim_name, 5.0)
+		s.play(anim_name)
+
+
+func _on_state_changed_clear_debug(_s: StringName) -> void:
+	if _debug_anim != &"":
+		debug_play(&"")
+
+
+func is_debug_anim() -> bool:
+	return _debug_anim != &""
+
+
 func set_gut_color(tint: Color) -> void:
 	gut.modulate = tint
 
@@ -258,6 +287,8 @@ func add_roll(distance: float) -> void:
 # ---------------------------------------------------------------- animation
 
 func _refresh_anim() -> void:
+	if _debug_anim != &"":
+		return
 	var target: StringName = _mode
 	if _dehydrated:
 		target = &"dehydrated"
