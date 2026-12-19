@@ -197,8 +197,10 @@ def idle(i):
 # which is where the engine fires the three body pulses of a cycle.
 CRAWL_N = 9
 CRAWL_OFFSETS = [(LEG_3, 0), (LEG_2, 3), (LEG_1, 6), (LEG_4, 4), (LEG_FAR, 8)]
-# phase -> (dx, lift): swing 0..1, stance 2..8 sweeps +1 -> -1 under the body
-CRAWL_PHASE = [(0, 1), (1, 1), (1, 0), (1, 0), (0, 0), (0, 0), (0, 0), (-1, 0), (-1, 0)]
+# phase -> (dx, lift): swing 0..1, stance 2..8 sweeps +3 -> -3 under the body.
+# Stride 6 px at crawl_speed 16 px/s -> cycle 0.48 s (18.75 fps): a planted foot
+# moves back exactly as fast as the ground (v * stance = 16 * 0.37 = 6 px).
+CRAWL_PHASE = [(-1, 1), (2, 1), (3, 0), (2, 0), (1, 0), (0, 0), (-1, 0), (-2, 0), (-3, 0)]
 CRAWL_BOB = [0, 1, 0, 0, 1, 0, 0, 1, 0]  # body sinks a pixel after each footfall
 
 
