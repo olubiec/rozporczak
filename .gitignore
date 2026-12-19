@@ -4,15 +4,17 @@
 export_presets.cfg
 exports/
 builds/
+build/
 
 # Aseprite / grafika robocza
 *.aseprite-backup
 *.tmp
 *~
 
+# Python
+__pycache__/
+*.py[cod]
+
 # System
 .DS_Store
 Thumbs.db
-__pycache__/
-
-build/
