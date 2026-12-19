@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="claude:search" content="Niesporczak – grywalna wersja z panelem testowym: losowe światy z seeda, wszystkie animacje, kolor zawartości jelit">
+<title>Niesporczak – testuj grę</title>
+<style>
+:root{--bg:#10170f;--card:#182217;--line:#2c3d2a;--tx:#e6ecd6;--mut:#92a487;--ac:#9ccf5a;--ac2:#e8c85a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,sans-serif}
+header{padding:10px 16px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+h1{margin:0;font-size:18px}header a{color:var(--ac);font-size:13px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;padding:12px;max-width:1500px;margin:auto}
+@media(max-width:980px){.wrap{grid-template-columns:1fr}}
+#stage:fullscreen{aspect-ratio:auto;border-radius:0}#stage{position:relative;background:#000;border:1px solid var(--line);border-radius:8px;overflow:hidden;aspect-ratio:16/9}
+canvas{width:100%;height:100%;display:block;image-rendering:pixelated;outline:none}
+#load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#0b110a;z-index:3}
+#load b{font-size:16px}#bar{width:60%;height:8px;background:#233020;border-radius:4px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--ac)}
+#err{color:#f08a7a;max-width:80%;text-align:center}
+#hud{margin-top:8px;display:flex;gap:14px;flex-wrap:wrap;color:var(--mut);font-size:12.5px}
+#hud b{color:var(--tx);font-weight:600}
+.pad{display:none;position:absolute;inset:0;z-index:2;pointer-events:none;user-select:none;-webkit-user-select:none;touch-action:none}
+.pad .g{position:absolute;bottom:8px;display:grid;gap:8px;pointer-events:none}
+.pad .gl{left:10px;grid-template-columns:repeat(3,clamp(44px,11vw,64px));grid-template-rows:repeat(2,clamp(44px,11vw,64px))}
+.pad .gr{right:10px;grid-template-columns:repeat(2,clamp(48px,12vw,68px));grid-template-rows:repeat(2,clamp(48px,12vw,68px))}
+.pad button{pointer-events:auto;opacity:.55;border-radius:50%;font-size:clamp(13px,3.4vw,18px);padding:0;background:#1d2d1b;touch-action:none}
+.pad button.p{opacity:.95;background:var(--ac);color:#10200a}
+body.touch .pad{display:block}
+#fs{position:absolute;top:6px;right:6px;z-index:4;opacity:.7;padding:4px 9px}
+@media(orientation:landscape) and (max-height:520px){header{display:none}.wrap{grid-template-columns:1fr;padding:0}#stage{aspect-ratio:auto;height:100dvh;border-radius:0;border:0}}
+@media(orientation:portrait){body.touch #stage{aspect-ratio:auto;display:flex;flex-direction:column}body.touch #stage canvas{width:100%;height:auto;aspect-ratio:16/9;flex:none}body.touch .pad{position:relative;inset:auto;height:150px;flex:none;background:#0e170d}.pad .gl{left:12px}.pad .gr{right:12px}}
+@media(max-width:700px){header{padding:8px 10px}header small{display:none}.wrap{padding:6px;gap:8px}#hud{font-size:11.5px;gap:8px}}
+aside{display:flex;flex-direction:column;gap:10px}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+h2{margin:0 0 8px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--ac)}
+button{background:#223320;color:var(--tx);border:1px solid #3a5236;border-radius:6px;padding:6px 9px;font:inherit;cursor:pointer}
+button:hover{background:#2e4a2a}button.on{background:var(--ac);color:#10200a;border-color:var(--ac)}
+button.big{background:var(--ac);color:#10200a;font-weight:700;border-color:var(--ac)}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
+input[type=text],input[type=number]{background:#0e150d;color:var(--tx);border:1px solid #3a5236;border-radius:6px;padding:6px 8px;width:120px;font:inherit}
+input[type=color]{width:46px;height:34px;border:1px solid #3a5236;background:none;padding:0;border-radius:6px}
+input[type=range]{flex:1;min-width:90px}
+.sw{width:26px;height:26px;border-radius:50%;border:2px solid #3a5236;padding:0}
+small{color:var(--mut)}
+table{border-collapse:collapse;width:100%;font-size:12.5px}td{padding:2px 4px;border-bottom:1px solid var(--line)}td:first-child{color:var(--ac2);white-space:nowrap}
+</style>
+</head>
+<body>
+<header><h1>Niesporczak – testuj prawdziwą grę</h1><small>Silnik Godot 4.7 w przeglądarce · ten sam kod co w repo · <a href="gallery.html">galeria 6 seedów i atlas →</a></small></header>
+<div class="wrap">
+<main>
+  <div id="stage">
+    <div id="load"><b>Ładowanie gry…</b><div id="bar"><i></i></div><small id="lt">start…</small><pre id="log" style="font:11px monospace;color:#92a487;max-width:90%;white-space:pre-wrap;margin:0"></pre><div id="err"></div></div>
+    <canvas id="canvas" tabindex="0"></canvas>
+    <div class="pad" id="pad"></div><button id="fs">⛶</button>
+  </div>
+  <div id="hud"></div>
+  <small style="display:block;margin-top:6px">Klawiatura: kliknij w grę. Telefon: przyciski pod grą (⛶ = pełny ekran, opcjonalnie poziomo). Wszystko poniżej działa na żywo na tej samej grze.</small>
+</main>
+<aside>
+<section><h2>Świat (seed)</h2>
+  <div class="row"><button class="big" id="rnd">🎲 Losuj nowy świat</button><button id="same">↻ Ten sam seed</button></div>
+  <div class="row"><input type="text" id="seedin" placeholder="seed (liczba)" inputmode="numeric"><button id="goseed">Wczytaj seed</button></div>
+  <small>Losowanie generuje świat od zera z nowego seeda – nic gotowego.</small>
+  <div class="row" id="tps"></div>
+</section>
+<section><h2>Kolor zawartości jelit</h2>
+  <div class="row"><input type="color" id="gc" value="#7ea84e"><input type="range" id="ga" min="0" max="100" value="65"><small id="gav">65%</small></div>
+  <div class="row" id="gps"></div>
+  <div class="row"><button id="eatA">Zjedz algi</button><button id="eatP">Zjedz pyłek</button><small>(w grze: E na glonie/pyłku)</small></div>
+</section>
+<section><h2>Wszystkie animacje (atlas 32×32)</h2>
+  <div class="row" id="anims"></div>
+  <div class="row"><button id="animoff">Wróć do sterowania</button></div><small id="animd"></small>
+</section>
+<section><h2>Stany gracza</h2><div class="row" id="states"></div></section>
+<section><h2>Pogoda i nawodnienie</h2>
+  <div class="row" id="wx"></div>
+  <div class="row"><button id="fill">💧 Nawodnij</button><button id="drain">🏜 Wysusz do 8%</button></div>
+</section>
+<section><h2>Sterowanie</h2>
+<table>
+<tr><td>A / D</td><td>ruch w lewo / prawo</td></tr>
+<tr><td>W / S</td><td>góra / dół (woda, łodygi)</td></tr>
+<tr><td>E lub LPM</td><td>przebij (sztylety) / zbierz</td></tr>
+<tr><td>Spacja / Shift</td><td>zwiń w TUN (1,5 s)</td></tr>
+<tr><td>Q</td><td>zmysł: kierunek do schronu</td></tr>
+<tr><td>F5 / F6</td><td>nowy świat / ten sam</td></tr>
+</table></section>
+</aside>
+</div>
+<script src="index.js"></script>
+<script src="pck.js"></script>
+<script src="engine.js"></script>
+<script>
+const ANIMS=[["idle",8,4,"stoi, oddycha"],["crawl",9,12,"chód"],["swim",6,8,"pływanie"],["pierce",6,18,"przebicie sztyletami"],["curl_in",6,0,"zwijanie w beczułkę"],["tun_idle",2,2,"TUN – kryptobioza"],["dehydrated",3,3,"wyschnięty"],["rear_up",5,5,"wspina się, węszy"],["turn",3,14,"obrót"],["reach",3,8,"sięga nad krawędź"],["rehydrate",6,9,"nawadnianie"],["fall",4,10,"spadanie"]];
+const STATES=[["Crawl","Chód"],["Swim","Pływanie"],["Curling","Zwijanie"],["Tun","TUN"],["Pierce","Przebij"],["Climb","Wspinaczka"],["Dehydrated","Wyschnięcie"]];
+const PRESETS=[["Glony","#7ea84e",65],["Pyłek","#ffe36e",72],["Czerwień","#d0463c",70],["Fiolet","#8c5ad0",70],["Błękit","#4aa8d8",65],["Róż","#f08ac0",65],["Brak","#7ea84e",0]];
+const $=id=>document.getElementById(id);
+function cmd(o){ if(window.godotCmd) window.godotCmd(JSON.stringify(o)); }
+let gutHex="#7ea84e", gutA=65;
+function mk(parent,txt,fn,cls){const b=document.createElement('button');b.textContent=txt;if(cls)b.className=cls;b.onclick=fn;$(parent).appendChild(b);return b;}
+$('rnd').onclick=()=>cmd({cmd:"seed",value:0});
+$('same').onclick=()=>cmd({cmd:"same"});
+$('goseed').onclick=()=>{const v=parseInt($('seedin').value);if(v>0)cmd({cmd:"seed",value:v});};
+[["Schron","shelter"],["+700 px →","ahead"],["← −700 px","back"],["Jaskinia","cave"],["Woda","water"]].forEach(([t,w])=>mk('tps',t,()=>cmd(w=="shelter"?{cmd:"shelter"}:{cmd:"tp",where:w})));
+function pushGut(){cmd({cmd:"gut",color:gutHex,alpha:gutA/100});$('gav').textContent=gutA+"%";}
+$('gc').oninput=e=>{gutHex=e.target.value;pushGut();};
+$('ga').oninput=e=>{gutA=+e.target.value;pushGut();};
+PRESETS.forEach(([n,c,a])=>{const b=mk('gps','',()=>{gutHex=c;gutA=a;$('gc').value=c;$('ga').value=a;pushGut();});b.className='sw';b.style.background=c;b.title=n;});
+$('eatA').onclick=()=>cmd({cmd:"item",id:"algae"});$('eatP').onclick=()=>cmd({cmd:"item",id:"pollen"});
+let animBtns={};
+ANIMS.forEach(([n,f,fps,d])=>{animBtns[n]=mk('anims',n,()=>{cmd({cmd:"anim",name:n});$('animd').textContent=n+": "+f+" klatek, "+(fps||"ręcznie")+" fps – "+d;});});
+$('animoff').onclick=()=>{cmd({cmd:"anim",name:""});$('animd').textContent="";};
+STATES.forEach(([s,t])=>mk('states',t,()=>cmd({cmd:"state",name:s})));
+[["Wilgotno",0],["Zasycha",1],["Susza",2]].forEach(([t,v])=>mk('wx',t,()=>cmd({cmd:"weather",value:v})));
+$('fill').onclick=()=>cmd({cmd:"water"});$('drain').onclick=()=>cmd({cmd:"drain"});
+// przyciski dotykowe
+const KC={KeyA:65,KeyD:68,KeyW:87,KeyS:83,KeyE:69,Space:32,KeyQ:81,ShiftLeft:16};
+function fire(type,code,key){const e=new KeyboardEvent(type,{code,key,bubbles:true,cancelable:true});Object.defineProperty(e,'keyCode',{get:()=>KC[code]});Object.defineProperty(e,'which',{get:()=>KC[code]});$('canvas').dispatchEvent(e);}
+function grp(cls,items){const g=document.createElement('div');g.className='g '+cls;items.forEach(([t,code,key,pos,pri])=>{const b=document.createElement('button');b.textContent=t;if(pri)b.className='p';if(pos)b.style.gridArea=pos;
+ b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);fire('keydown',code,key);b.style.opacity=1;});
+ ['pointerup','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>{fire('keyup',code,key);b.style.opacity='';}));
+ b.addEventListener('contextmenu',e=>e.preventDefault());g.appendChild(b);});$('pad').appendChild(g);}
+grp('gl',[["▲","KeyW","w","1/2"],["◀","KeyA","a","2/1"],["▼","KeyS","s","2/2"],["▶","KeyD","d","2/3"]]);
+grp('gr',[["TUN","Space"," ","1/1",1],["E","KeyE","e","1/2",1],["Q","KeyQ","q","2/1"],["↯","ShiftLeft","Shift","2/2"]]);
+if(matchMedia('(pointer:coarse)').matches||innerWidth<700)document.body.classList.add('touch');
+$('fs').onclick=()=>{const s=$('stage');if(document.fullscreenElement){document.exitFullscreen();}else{(s.requestFullscreen||s.webkitRequestFullscreen||(()=>{})).call(s);try{screen.orientation.lock('landscape').catch(()=>{});}catch(e){}}};
+document.addEventListener('contextmenu',e=>{if(e.target.closest('#stage'))e.preventDefault();});
+// status z gry
+window.onGodotStatus=s=>{
+ $('hud').innerHTML=`<span>seed <b>${s.seed}</b></span><span>stan <b>${s.state}</b></span><span>anim <b>${s.anim}</b></span><span>nawodnienie <b>${Math.round(s.hyd*100)}%</b></span><span>warstwa <b>${s.strata}</b></span><span>pogoda <b>${s.weather}</b></span><span>x <b>${s.x}</b> y <b>${s.y}</b></span><span>chunki <b>${s.chunks}</b></span><span>fps <b>${s.fps}</b></span><span>jelita <b style="color:${s.gut.slice(0,7)}">■ ${s.gut}</b></span>`;
+ for(const k in animBtns)animBtns[k].classList.toggle('on',s.dbg&&s.anim===k);
+};
+window.onGodotReady=()=>{pushGut();setTimeout(()=>$('canvas').focus(),100);};
+// pliki silnika sa wbudowane jako base64 (serwer artefaktow nie wydaje .pck/.gz): rozpakowanie w locie
+const _f=window.fetch;
+const LOG=t=>{$('log').textContent+=t+"\n";};
+window.addEventListener('error',e=>LOG('BŁĄD: '+e.message));window.addEventListener('unhandledrejection',e=>LOG('BŁĄD: '+(e.reason&&e.reason.message||e.reason)));
+const b64u8=s=>{let pad=s.endsWith('==')?2:s.endsWith('=')?1:0;const out=new Uint8Array(s.length*3/4-pad);let o=0;const C=1<<20;for(let i=0;i<s.length;i+=C){const b=atob(s.slice(i,i+C));for(let j=0;j<b.length;j++)out[o++]=b.charCodeAt(j);}return out;};
+const fromB64=async s=>b64u8(s);
+window.fetch=function(u,o){const s=(u&&u.url)||String(u);
+ if(/index\.wasm$/.test(s)){$('lt').textContent='rozpakowywanie silnika';
+   LOG('silnik: rozpakowywanie…');
+   return Promise.resolve().then(()=>{const u=b64u8(window.__WASMGZ);window.__WASMGZ=null;if(typeof DecompressionStream==='undefined')throw new Error('przeglądarka bez DecompressionStream (zaktualizuj iOS/Chrome)');const gz=new Response(u).body.pipeThrough(new DecompressionStream('gzip'));LOG('silnik: kompilacja (na telefonie to potrafi trwać minutę)');return new Response(gz,{headers:{'Content-Type':'application/wasm'}});});}
+ if(/index\.pck$/.test(s)){return fromB64(window.__PCK).then(u8=>new Response(u8,{headers:{'Content-Type':'application/octet-stream','Content-Length':String(u8.length)}}));}
+ return _f.apply(this,arguments);};
+const seedParam=new URLSearchParams(location.search).get('seed');
+{const cv=$('canvas');const fit=()=>{const r=cv.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2);const w=Math.max(2,Math.round(r.width*d)),h=Math.max(2,Math.round(r.height*d));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}};fit();new ResizeObserver(fit).observe(cv);window.addEventListener('resize',fit);document.addEventListener('fullscreenchange',()=>setTimeout(fit,100));}
+const engine=new Engine({"args":seedParam?["--","seed="+parseInt(seedParam)]:[],"canvasResizePolicy":0,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":425412,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"canvas":$('canvas')});
+const miss=Engine.getMissingFeatures({threads:false});
+if(miss.length){$('err').textContent='Przeglądarka nie obsługuje: '+miss.join(', ');}
+else engine.startGame({onProgress:(c,t)=>{if(t>0)$('bar').firstChild.style.width=(90+10*c/t)+'%';}}).then(()=>{LOG('start gry');$('load').style.display='none';}).catch(e=>{$('err').textContent='Błąd: '+e;});
+</script>
+</body>
+</html>

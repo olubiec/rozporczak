@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Niesporczak: nieskończony świat – prawdziwe ujęcia z gry</title>
+<meta name="claude:search" content="Galeria prawdziwych nagrań i map z gry o niesporczaku w kępce mchu, wyrenderowanych silnikiem Godot dla kilku seedów nieskończonego świata. Można losować seed, przeciągać szeroką mapę świata od koron mchu po podłoże i oglądać krótkie filmy ze spaceru niesporczaka po powierzchni i w jaskini. Ciemny, malarski pixel-art, jak światy generowane w Minecrafcie.">
+<style>
+:root{--bg:#0b1310;--panel:#14221d;--line:#294237;--ink:#e6f2e4;--dim:#8fb0a0;--acc:#9be37f;--acc2:#f2c879}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+body{padding:14px;max-width:1100px;margin:0 auto}
+h1{font-size:19px;margin:2px 0}
+.sub{color:var(--dim);font-size:13px;margin:0 0 12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:10px}
+button{background:#1e332c;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:7px 12px;font:inherit;cursor:pointer}
+button:hover{background:#27443a}
+button.pri{background:var(--acc);color:#0d2512;border-color:var(--acc);font-weight:600}
+button.act{background:var(--acc2);color:#2a1d05;border-color:var(--acc2);font-weight:600}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{border-radius:999px;padding:5px 12px;font-size:13px}
+.sp{flex:1}
+.lbl{color:var(--dim);font-size:13px}
+.stage{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#000;position:relative}
+video,img.still{display:block;width:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+.mapscroll{overflow-x:auto;cursor:grab;scrollbar-color:#3a5a4c #0b1310}
+.mapscroll:active{cursor:grabbing}
+.mapscroll img{display:block;height:340px;width:auto;max-width:none;user-select:none;-webkit-user-drag:none}
+.tags{position:absolute;left:8px;top:8px;display:flex;gap:6px;z-index:2}
+.tag{background:rgba(0,0,0,.6);color:#f4fff0;border-radius:6px;padding:2px 8px;font-size:12px}
+h2{font-size:14px;margin:18px 2px 8px;color:var(--dim);font-weight:600}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:700px){.row{grid-template-columns:1fr}.mapscroll img{height:230px}}
+.note{color:var(--dim);font-size:12.5px;margin:10px 2px}
+.strata{display:flex;gap:12px;flex-wrap:wrap;color:var(--dim);font-size:13px;margin:8px 2px}
+
+.sheet{display:grid;grid-template-columns:260px 1fr;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+@media(max-width:700px){.sheet{grid-template-columns:1fr}}
+#cv{width:100%;aspect-ratio:1;image-rendering:pixelated;background:radial-gradient(circle at 50% 60%,#2a3d1f,#0b1310);border-radius:10px}
+.anims{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
+.anims button{font-size:13px;padding:5px 10px}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px}
+.card b{display:block;margin-bottom:5px}.card small{color:var(--dim)}
+.chipc{display:flex;height:26px;border-radius:6px;overflow:hidden;margin-bottom:6px}.chipc i{flex:1}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left}th{color:var(--dim);font-weight:600}
+kbd{background:#1e332c;border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:12px}
+</style>
+</head>
+<body>
+<h1>Niesporczak – aktualna wersja gry w całości</h1>
+<p class="sub">Mapy i filmy to nagrania z silnika gry (Godot), animacje to prawdziwy atlas sprite’ów. Każdy seed to inny, nieskończony świat z tego samego generatora.</p>
+
+<div class="bar">
+  <span class="lbl">Seed:</span>
+  <div class="chips" id="chips"></div>
+  <span class="sp"></span>
+  <button class="pri" id="rand">🎲 Losuj świat</button>
+</div>
+
+<h2>Mapa świata <span id="mapRange"></span></h2>
+<div class="stage"><div class="mapscroll" id="scroll"><img id="map" alt="Przekrój świata z gry"></div></div>
+<div class="strata"><span>Od góry: Korona (jasny mech) → Gęstwina (łodygi, liście) → Ryzoidy (korzenie) → Podłoże (torf, kamienie, jaskinie)</span><span>Przeciągnij mapę w bok. Świat ciągnie się dalej w obie strony bez końca.</span></div>
+
+<h2>Spacer niesporczaka (widok z gry)</h2>
+<div class="bar" style="margin-bottom:8px">
+  <button id="bSurf" class="act">Po powierzchni</button>
+  <button id="bCave">W jaskini</button>
+  <span class="sp"></span>
+  <span class="lbl" id="wlabel"></span>
+</div>
+<div class="stage"><video id="vid" muted loop playsinline autoplay></video></div>
+
+
+<h2>Niesporczak – prawdziwy atlas z gry (32×32, 12 animacji)</h2>
+<div class="sheet">
+  <canvas id="cv" width="32" height="32"></canvas>
+  <div><div class="anims" id="anims"></div><p class="note" id="adesc" style="margin-top:12px"></p></div>
+</div>
+
+<h2>Jak powstaje świat</h2>
+<div class="sw">
+ <div class="card"><b>1. Seed</b>Jedna liczba całkowita. F5 losuje, F6 powtarza, <kbd>-- seed=N</kbd> ustawia. Ten sam seed daje zawsze ten sam świat.</div>
+ <div class="card"><b>2. Funkcja gęstości</b>Szum z domain warpem rozstrzyga, gdzie jest materiał, a gdzie pustka (jaskinie, szczeliny). Bez siatek i kafli.</div>
+ <div class="card"><b>3. Chunki 256 px</b>Wokół gracza ładuje się ±3 chunki (ok. ±768 px), dalsze znikają. Świat jest nieskończony w poziomie, wysoki na 760 px.</div>
+ <div class="card"><b>4. Marching squares</b>Z gęstości powstają gładkie, okrągłe kontury terenu i kolizje, a shader dodaje materiał i krawędź.</div>
+ <div class="card"><b>5. Detale i byty</b>Baseny w jaskiniach, norki, zarodniki, wiatr na koronie. Rozmieszczane losowo z seeda chunku.</div>
+</div>
+
+<h2>Warstwy świata</h2>
+<div class="sw">
+ <div class="card"><div class="chipc"><i style="background:#0E2418"></i><i style="background:#1E4A2E"></i><i style="background:#2F6B3A"></i><i style="background:#4F9A45"></i><i style="background:#8CCB52"></i><i style="background:#C8EC7A"></i></div><b>Korona</b><small>żywy liść, słońce, wiatr może zdmuchnąć</small></div>
+ <div class="card"><div class="chipc"><i style="background:#3E4A22"></i><i style="background:#6B6A2A"></i><i style="background:#A8862E"></i><i style="background:#E0B85A"></i></div><b>Gęstwina</b><small>żółknące liście, chłodny półmrok, norki</small></div>
+ <div class="card"><div class="chipc"><i style="background:#5A2A14"></i><i style="background:#8A3F1A"></i><i style="background:#C26A2E"></i></div><b>Ryzoidy</b><small>rude korzonki 1 px</small></div>
+ <div class="card"><div class="chipc"><i style="background:#18120E"></i><i style="background:#2E241C"></i><i style="background:#4E5A55"></i><i style="background:#7E8C86"></i><i style="background:#B9C4B4"></i></div><b>Podłoże</b><small>torf, kwarc, jaskinie, woda i świecąca grzybnia</small></div>
+ <div class="card"><div class="chipc"><i style="background:#123E4C"></i><i style="background:#2B8CA0"></i><i style="background:#7FE3EE"></i><i style="background:#D6FBFF"></i></div><b>Woda</b><small>baseny w jaskiniach, menisk na powierzchni</small></div>
+ <div class="card"><div class="chipc"><i style="background:#AABAA4"></i><i style="background:#FFB648"></i><i style="background:#6FF0D8"></i></div><b>Grzybnia i zarodniki</b><small>jedyne ciepłe punkty w Podłożu</small></div>
+ <div class="card"><div class="chipc"><i style="background:#421E12"></i><i style="background:#A64E22"></i><i style="background:#DE8B35"></i><i style="background:#F5BE62"></i><i style="background:#FFF0C2"></i></div><b>Niesporczak</b><small>6 kolorów bursztynu, najcieplejszy akcent kadru</small></div>
+</div>
+
+<h2>Skala i sterowanie</h2>
+<div class="row">
+ <div class="card"><table>
+  <tr><th>Rozdzielczość</th><td>320×180, gruby pixel art</td></tr>
+  <tr><th>Skala</th><td>1 px ≈ 14 µm</td></tr>
+  <tr><th>Chunk</th><td>256 px (ok. 3,6 mm)</td></tr>
+  <tr><th>Wysokość świata</th><td>760 px</td></tr>
+  <tr><th>Silnik</th><td>Godot 4.7, GL Compatibility</td></tr>
+  <tr><th>Shadery</th><td>domain warp materiałów, smugi światła, grading atmosfery, kołysanie mchu, woda, wyschnięcie</td></tr></table></div>
+ <div class="card"><table>
+  <tr><th><kbd>A</kbd> <kbd>D</kbd></th><td>pełzanie (w wodzie też <kbd>W</kbd> <kbd>S</kbd>)</td></tr>
+  <tr><th><kbd>E</kbd> / LPM</th><td>sztylety gębowe</td></tr>
+  <tr><th><kbd>Space</kbd> / <kbd>Shift</kbd></th><td>zwinięcie w beczułkę (TUN), 1,5 s</td></tr>
+  <tr><th><kbd>Q</kbd></th><td>puls wskazujący norkę</td></tr>
+  <tr><th><kbd>F5</kbd> / <kbd>F6</kbd></th><td>nowy świat / ten sam seed</td></tr></table></div>
+</div>
+
+<p class="note">Do każdego seeda pokazuję nagrania zrobione wcześniej w prawdziwej grze, więc „losuj” wybiera jeden z gotowych światów. Dowolny inny seed zobaczysz w samej grze: <b>F5</b> losuje nowy świat, <b>F6</b> odtwarza ten sam, a z linii poleceń <code>-- seed=123</code> ustawia konkretny. Nagrania są przyspieszone ok. 2,5×.</p>
+
+<script>
+const SEEDS=[12,7,31,5,101,2024];
+let cur=null,mode='surf';
+const $=id=>document.getElementById(id);
+function pick(s){
+  cur=s;
+  $('map').src='s'+s+'/map.jpg';
+  $('scroll').scrollLeft=0;
+  $('mapRange').textContent='(seed '+s+', ok. 4600 px szerokości, 1 px ≈ 14 µm)';
+  for(const b of $('chips').children)b.classList.toggle('act',+b.dataset.s===s);
+  video();
+}
+function video(){
+  const v=$('vid');v.src='s'+cur+'/'+mode+'.webm';v.play().catch(()=>{});
+  $('bSurf').classList.toggle('act',mode==='surf');$('bCave').classList.toggle('act',mode==='cave');
+  $('wlabel').textContent='seed '+cur+' · '+(mode==='surf'?'powierzchnia':'jaskinia');
+}
+for(const s of SEEDS){const b=document.createElement('button');b.textContent=s;b.dataset.s=s;b.onclick=()=>pick(s);$('chips').appendChild(b)}
+$('rand').onclick=()=>{const o=SEEDS.filter(s=>s!==cur);pick(o[Math.floor(Math.random()*o.length)])};
+$('bSurf').onclick=()=>{mode='surf';video()};$('bCave').onclick=()=>{mode='cave';video()};
+// przeciaganie mapy
+const sc=$('scroll');let down=false,sx=0,sl=0;
+sc.addEventListener('pointerdown',e=>{down=true;sx=e.clientX;sl=sc.scrollLeft});
+addEventListener('pointerup',()=>down=false);
+addEventListener('pointermove',e=>{if(down)sc.scrollLeft=sl-(e.clientX-sx)});
+
+const AN=[["idle",0,8,4,1,"Oddech i drobne ruchy w spoczynku."],["crawl",1,9,12,1,"Fala chodu na czterech parach łapek."],["swim",2,6,8,1,"Chód w wodzie w 360°."],["pierce",3,6,18,0,"Wysunięcie sztyletów gębowych."],["curl_in",4,6,6,0,"Zwijanie w beczułkę przed suszą."],["tun_idle",5,2,2,1,"Beczułka (TUN), kryptobioza."],["dehydrated",6,3,3,0,"Wysuszenie."],["rear_up",7,6,5,0,"Wspięcie, węszenie powietrza."],["turn",8,3,14,0,"Zawrócenie."],["reach",9,3,8,0,"Sięganie przodem poza krawędź."],["rehydrate",10,6,9,0,"Powrót do życia po nawodnieniu."],["fall",11,4,10,1,"Spadanie, łapki w powietrzu."]];
+const body=new Image(),gut=new Image();body.src='body.png';gut.src='gut.png';
+let a=AN[1],t0=0;const cv=$('cv'),cx=cv.getContext('2d');
+function setA(x){a=x;t0=performance.now();for(const b of $('anims').children)b.classList.toggle('act',b.dataset.n===x[0]);$('adesc').textContent=x[0]+' · '+x[2]+' klatek · '+x[3]+' FPS · '+(x[4]?'pętla':'jednorazowo')+'. '+x[5]}
+for(const x of AN){const b=document.createElement('button');b.textContent=x[0];b.dataset.n=x[0];b.onclick=()=>setA(x);$('anims').appendChild(b)}
+function draw(now){let f=Math.floor((now-t0)/1000*a[3]);f=a[4]?f%a[2]:Math.min(f,a[2]-1);if(!a[4]&&(now-t0)/1000>a[2]/a[3]+0.8)t0=now;
+cx.clearRect(0,0,32,32);cx.imageSmoothingEnabled=false;cx.drawImage(body,f*32,a[1]*32,32,32,0,0,32,32);requestAnimationFrame(draw)}
+setA(AN[1]);requestAnimationFrame(draw);
+pick(SEEDS[0]);
+</script>
+</body>
+</html>
