@@ -44,22 +44,22 @@ const GEN_META := &"backdrop_gen"
 var _rng := RandomNumberGenerator.new()
 
 # --- Paleta "Aura" (HABITAT_RESEARCH §7, dopracowana pod gre; ART_BIBLE §2b) ---
-# tlo zawsze chlodne i ciemne; najjasniejsza krawedz tla <= #3E6A58
-const C_VOID := Color("0a1416")
-const C_DEEP_0 := Color("0f1e1e")
-const C_DEEP_1 := Color("16292a")
-const C_BACK_0 := Color("1b3330")
-const C_BACK_1 := Color("24433c")
-const C_BACK_2 := Color("2e5249")
-const C_BACK_RIM := Color("3e6a58")
-const C_CANOPY_LEAF := Color("24503a")
-const C_CANOPY_LEAF_LIT := Color("35704a")
-const C_THICKET_LEAF := Color("33402a")
-const C_THICKET_LEAF_LIT := Color("4a5530")
-const C_DEAD_LEAF := Color("2a1d16")
-const C_DEAD_LEAF_LIT := Color("3a291d")
-const C_STEM := Color("1c2b24")
-const C_STEM_SUB := Color("2a1e17")
+# tlo zawsze chlodne i ciemne; najjasniejsza krawedz tla <= #24433C
+const C_VOID := Color("070e10")
+const C_DEEP_0 := Color("0b1616")
+const C_DEEP_1 := Color("101e1f")
+const C_BACK_0 := Color("122220")
+const C_BACK_1 := Color("182d28")
+const C_BACK_2 := Color("1e3832")
+const C_BACK_RIM := Color("24433c")
+const C_CANOPY_LEAF := Color("153024")
+const C_CANOPY_LEAF_LIT := Color("1f4232")
+const C_THICKET_LEAF := Color("1b2519")
+const C_THICKET_LEAF_LIT := Color("243422")
+const C_DEAD_LEAF := Color("1a120e")
+const C_DEAD_LEAF_LIT := Color("241a13")
+const C_STEM := Color("121d18")
+const C_STEM_SUB := Color("1b1410")
 const C_RHIZOID := Color("5a2a14")
 const C_RHIZOID_LIT := Color("7a3b1c")
 const C_QUARTZ_0 := Color("1f2624")
@@ -92,7 +92,7 @@ func rebuild() -> void:
 		return
 	_build_atmosphere()
 	_build_shoot_layer("DeepShoots", -14, deep_shoot_spacing, 0.55, 0.5, 1.0, 0.0)
-	_build_shoot_layer("NearShoots", -12, near_shoot_spacing, 1.0, 0.0, 1.6, 0.18)
+	_build_shoot_layer("NearShoots", -12, near_shoot_spacing, 0.9, 0.25, 1.4, 0.06)
 	_build_substrate_props()
 	_build_front_threads()
 	_build_fore_leaves()
@@ -195,7 +195,7 @@ func _build_shoot_layer(layer_name: String, z: int, spacing: float, scale: float
 func _draw_shoot(layer: Node2D, batches: Dictionary, base: Vector2, tip_y: float, scale: float, dim: float) -> void:
 	var lean := _rng.randf_range(-0.22, 0.22)
 	var wobble := _rng.randf() * TAU
-	var stem_w := _rng.randf_range(7.0, 14.0) * scale
+	var stem_w := _rng.randf_range(5.0, 9.0) * scale
 	var pts := PackedVector2Array()
 	var y := base.y
 	var step := 12.0
@@ -244,11 +244,11 @@ func _draw_shoot(layer: Node2D, batches: Dictionary, base: Vector2, tip_y: float
 		var in_sub := p.y > substrate_y
 		var ang := _rng.randf_range(0.45, 0.8) if in_canopy else (_rng.randf_range(0.7, 1.15) if not in_sub else _rng.randf_range(1.2, 1.9))
 		var ldir := tangent.rotated(side * ang)
-		var length := _rng.randf_range(38.0, 70.0) if in_canopy else _rng.randf_range(48.0, 96.0)
+		var length := _rng.randf_range(24.0, 46.0) if in_canopy else _rng.randf_range(30.0, 62.0)
 		if in_sub:
-			length = _rng.randf_range(30.0, 64.0)
+			length = _rng.randf_range(24.0, 48.0)
 		length *= scale
-		var half_w := length * _rng.randf_range(0.13, 0.19)
+		var half_w := length * _rng.randf_range(0.09, 0.14)
 		var droop := 0.25 if in_canopy else (0.55 if not in_sub else 1.1) # starsze liscie opadaja
 		var cols := _leaf_colors_for(p.y, dim)
 		var root := p + Vector2(side * stem_w * 0.4, 0.0)
@@ -286,8 +286,9 @@ func _add_leaf(batches: Dictionary, root: Vector2, dir: Vector2, length: float, 
 	_add_shape(batches, body, _leaf_polygon(root, dir, length, half_w, droop, 0.0))
 	var perp := Vector2(-dir.y, dir.x)
 	var lit_side := -perp if perp.y > 0.0 else perp
-	var half := _leaf_polygon(root + lit_side * half_w * 0.35, dir, length * 0.9, half_w * 0.55, droop, 0.0)
-	_add_shape(batches, lit, half)
+	var soft_lit := body.lerp(lit, 0.45)
+	var half := _leaf_polygon(root + lit_side * half_w * 0.25, dir, length * 0.9, half_w * 0.35, droop, 0.0)
+	_add_shape(batches, soft_lit, half)
 
 
 func _add_dew(batches: Dictionary, c: Vector2, r: float) -> void:

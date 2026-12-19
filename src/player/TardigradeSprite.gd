@@ -14,6 +14,22 @@ extends Node2D
 
 const ATLAS_BODY := "res://assets/sprites/player/tardigrade_32.png"
 const ATLAS_GUT := "res://assets/sprites/player/tardigrade_gut_32.png"
+const ATLAS_OCELLUS := "res://assets/sprites/player/tardigrade_ocellus_32.png"
+const WATER_TINT_SHADER := "res://assets/shaders/tardigrade_water_tint.gdshader"
+const OCELLUS_BASE_COLOR := Color("#1A0704")
+const TURN_SQUEEZE_DURATION := 0.07
+const LANDING_SQUASH_DURATION := 0.14
+const CONFORM_ENTER_THRESHOLD := 1.15
+const CONFORM_EXIT_THRESHOLD := 0.55
+const CONFORM_HOLD_COOLDOWN := 0.30
+const SLOPE_GENTLE_ENTER_DEG := 6.5
+const SLOPE_GENTLE_EXIT_DEG := 3.5
+const SLOPE_ENTER_DEG := 17.5
+const SLOPE_EXIT_DEG := 13.5
+const SLOPE_STEEP_ENTER_DEG := 33.0
+const SLOPE_STEEP_EXIT_DEG := 27.0
+const SLOPE_HOLD_COOLDOWN := 0.12
+const TUN_ROLL_FRAMES := 8
 const FRAME_SIZE := 32
 const FEET_Y := 25.0
 const BARREL_CENTER := Vector2(0.0, -6.5)
@@ -32,6 +48,23 @@ const ANIMS := [
 	[&"reach", 9, 3, 8.0, false],
 	[&"rehydrate", 10, 6, 9.0, false],
 	[&"fall", 11, 4, 10.0, true],
+	[&"crawl_arch", 12, 9, 18.75, true],
+	[&"idle_arch", 13, 4, 4.0, true],
+	[&"crawl_dip", 14, 9, 18.75, true],
+	[&"idle_dip", 15, 4, 4.0, true],
+	[&"crawl_up_gentle", 16, 9, 18.75, true],
+	[&"idle_up_gentle", 17, 4, 4.0, true],
+	[&"crawl_up", 18, 9, 18.75, true],
+	[&"idle_up", 19, 4, 4.0, true],
+	[&"crawl_up_steep", 20, 9, 18.75, true],
+	[&"idle_up_steep", 21, 4, 4.0, true],
+	[&"crawl_down_gentle", 22, 9, 18.75, true],
+	[&"idle_down_gentle", 23, 4, 4.0, true],
+	[&"crawl_down", 24, 9, 18.75, true],
+	[&"idle_down", 25, 4, 4.0, true],
+	[&"crawl_down_steep", 26, 9, 18.75, true],
+	[&"idle_down_steep", 27, 4, 4.0, true],
+	[&"tun_roll", 28, 8, 0.0, true],
 ]
 const ONESHOT_FROM := {
 	&"rear_up": [&"idle"],
@@ -40,14 +73,16 @@ const ONESHOT_FROM := {
 }
 
 @export_group("Softness")
-@export var squash_stiffness: float = 210.0
-@export var squash_damping: float = 11.0
-@export var squash_limit: float = 0.05
-@export var shear_stiffness: float = 140.0
-@export var shear_damping: float = 9.0
-@export var shear_limit: float = 0.10
+@export var squash_stiffness: float = 140.0
+@export var squash_damping: float = 14.0
+@export var squash_limit: float = 0.04
+@export var shear_stiffness: float = 100.0
+@export var shear_damping: float = 12.0
+@export var shear_limit: float = 0.05
 @export var shear_from_accel: float = 0.0008
-@export var breath_amount: float = 0.018
+@export var breath_amount: float = 0.045
+@export var gut_lag_stiffness: float = 65.0
+@export var gut_lag_damping: float = 10.0
 @export_group("Curl")
 @export var uncurl_time: float = 0.42
 @export var curl_follow: float = 14.0
@@ -65,6 +100,7 @@ const ONESHOT_FROM := {
 @onready var pivot: Node2D = $VisualPivot
 @onready var body: AnimatedSprite2D = $VisualPivot/AnimatedSprite2D
 @onready var gut: AnimatedSprite2D = $VisualPivot/GutTintSprite
+@onready var ocellus: AnimatedSprite2D = $VisualPivot/OcellusSprite
 
 var _player: CharacterBody2D
 var _mode: StringName = &"idle"
@@ -86,6 +122,20 @@ var _sq: float = 0.0
 var _sq_v: float = 0.0
 var _sh: float = 0.0
 var _sh_v: float = 0.0
+var _gut_lag: Vector2 = Vector2.ZERO
+var _gut_lag_vel: Vector2 = Vector2.ZERO
+var _gut_base_pos: Vector2 = Vector2.ZERO
+var _ocellus_base_pos: Vector2 = Vector2.ZERO
+var _turn_squeeze_t: float = 0.0
+var _landing_squash_t: float = 0.0
+var _spine_bend: float = 0.0
+var _front_droop: float = 0.0
+var _rear_droop: float = 0.0
+var _belly_settle: float = 0.0
+var _fluid_wave: float = 0.0
+var _wave_phase: float = 0.0
+var _wave_amp: float = 0.0
+var _breath_px: float = 0.0
 var _oneshot: StringName = &""
 var _idle_t: float = 0.0
 var _next_rear: float = 8.0
@@ -93,17 +143,34 @@ var _edge_reach: bool = false
 var _climbing: bool = false
 var _air_t: float = 0.0
 var _falling: bool = false
+var _conform_pose: StringName = &""
+var _conform_cooldown: float = 0.0
+var _slope_pose: StringName = &""
+var _slope_cooldown: float = 0.0
+var _water_tint_mat: ShaderMaterial = null
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	body.sprite_frames = _build_frames(load(ATLAS_BODY) as Texture2D)
 	gut.sprite_frames = _build_frames(load(ATLAS_GUT) as Texture2D)
-	for s in [body, gut]:
+	ocellus.sprite_frames = _build_frames(load(ATLAS_OCELLUS) as Texture2D)
+	var water_shader := load(WATER_TINT_SHADER) as Shader
+	if water_shader != null:
+		_water_tint_mat = ShaderMaterial.new()
+		_water_tint_mat.shader = water_shader
+		_water_tint_mat.set_shader_parameter(&"water_surface_y", 100000.0)
+		_water_tint_mat.set_shader_parameter(&"in_water", false)
+		_water_tint_mat.set_shader_parameter(&"wet_sheen", 0.0)
+	for s in [body, gut, ocellus]:
 		s.centered = false
 		s.offset = Vector2(-FRAME_SIZE * 0.5, -FEET_Y)
 		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		s.material = _water_tint_mat if (s == body or s == gut) else null
+	_gut_base_pos = gut.position
+	_ocellus_base_pos = ocellus.position
 	gut.modulate = Color(1, 1, 1, 1)
+	_update_ocellus_modulate()
 	body.animation_finished.connect(_on_anim_finished)
 	_next_rear = randf_range(rear_up_delay.x, rear_up_delay.y)
 	_apply_anim(&"idle")
@@ -136,13 +203,34 @@ func snap_to_player() -> void:
 	_sq_v = 0.0
 	_sh = 0.0
 	_sh_v = 0.0
+	_gut_lag = Vector2.ZERO
+	_gut_lag_vel = Vector2.ZERO
+	_turn_squeeze_t = 0.0
+	_landing_squash_t = 0.0
+	_spine_bend = 0.0
+	_front_droop = 0.0
+	_rear_droop = 0.0
+	_belly_settle = 0.0
+	_fluid_wave = 0.0
+	_wave_phase = 0.0
+	_wave_amp = 0.0
+	_breath_px = 0.0
 	_roll = 0.0
 	_tilt = 0.0
+	_conform_pose = &""
+	_conform_cooldown = 0.0
+	_slope_pose = &""
+	_slope_cooldown = 0.0
 	_pierce_timer = 0.0
 	_curl = _curl_target
 	_accel = Vector2.ZERO
 	if _player != null:
 		_prev_vel = _player.velocity
+	if gut != null:
+		gut.position = _gut_base_pos
+	if ocellus != null:
+		ocellus.position = _ocellus_base_pos
+	_update_ocellus_modulate()
 	pivot.transform = Transform2D.IDENTITY
 
 
@@ -156,9 +244,9 @@ func set_facing(dir: Vector2) -> void:
 		_flip = flip
 		body.flip_h = flip
 		gut.flip_h = flip
-		# turning on the spot: the body bunches up for a moment
-		add_squash_impulse(-0.9)
-		_sh_v += (1.0 if flip else -1.0) * 1.4
+		ocellus.flip_h = flip
+		# turning on the spot: brief horizontal squeeze
+		_turn_squeeze_t = TURN_SQUEEZE_DURATION
 		# bend turn: the body re-extends in the new direction
 		if _mode == &"idle" or _mode == &"crawl":
 			_play_oneshot(&"turn")
@@ -181,10 +269,6 @@ func set_anim_state(anim_name: StringName) -> void:
 		m = &"dehydrated"
 	_climbing = s.begins_with("climb")
 	if m != _mode:
-		if m == &"crawl" and _mode == &"idle":
-			add_squash_impulse(0.6)  # first push off: a soft stretch
-		elif m == &"idle" and _mode == &"crawl":
-			add_squash_impulse(-0.5)  # settling down
 		_mode = m
 		_idle_t = 0.0
 		if _oneshot != &"" and not (ONESHOT_FROM.get(_oneshot, []) as Array).has(m):
@@ -209,7 +293,7 @@ func debug_play(anim_name: StringName) -> void:
 		body.animation = &""
 		_refresh_anim()
 		return
-	for s in [body, gut]:
+	for s in [body, gut, ocellus]:
 		var sf: SpriteFrames = s.sprite_frames
 		if not sf.has_animation(anim_name):
 			return
@@ -232,6 +316,14 @@ func set_gut_color(tint: Color) -> void:
 	gut.modulate = tint
 
 
+func set_water_tint(in_water: bool, surface_y: float, wet_sheen: float) -> void:
+	if _water_tint_mat == null:
+		return
+	_water_tint_mat.set_shader_parameter(&"in_water", in_water)
+	_water_tint_mat.set_shader_parameter(&"water_surface_y", surface_y)
+	_water_tint_mat.set_shader_parameter(&"wet_sheen", clampf(wet_sheen, 0.0, 1.0))
+
+
 func set_curl_target(target: float) -> void:
 	_curl_target = clampf(target, 0.0, 1.0)
 	_refresh_anim()
@@ -250,10 +342,8 @@ func set_dehydrated(active: bool) -> void:
 	var was := _dehydrated
 	_dehydrated = active
 	if active:
-		add_squash_impulse(-1.0)
 		_refresh_anim()
 	elif was:
-		add_squash_impulse(1.1)  # swells back with water
 		_play_oneshot(&"rehydrate")
 	else:
 		_refresh_anim()
@@ -272,9 +362,22 @@ func set_water_grip(gripping: bool, _surface_pos: Vector2 = Vector2.ZERO, surfac
 
 ## Velocity in px/s of a fall that just ended; squashes proportionally.
 func notify_landed(impact_speed: float) -> void:
-	if impact_speed < 25.0:
+	if impact_speed < 40.0:
 		return
-	add_squash_impulse(-clampf(impact_speed / 70.0, 0.4, 2.2))
+	_landing_squash_t = LANDING_SQUASH_DURATION
+	add_squash_impulse(-clampf(impact_speed / 80.0, 0.35, 1.8))
+
+
+func set_terrain_conform(bend: float, front_droop: float, rear_droop: float, belly_settle: float) -> void:
+	_spine_bend = clampf(bend, -1.8, 1.8)
+	_front_droop = clampf(front_droop, 0.0, 2.2)
+	_rear_droop = clampf(rear_droop, 0.0, 2.2)
+	_belly_settle = clampf(belly_settle, 0.0, 1.0)
+	_update_conform_pose()
+
+
+func set_fluid_wave(amount: float) -> void:
+	_fluid_wave = clampf(amount, 0.0, 0.7)
 
 
 ## Positive = stretch (taller, narrower), negative = squash. Units: spring velocity.
@@ -288,6 +391,125 @@ func add_roll(distance: float) -> void:
 
 
 # ---------------------------------------------------------------- animation
+
+func _is_crawl_anim(anim_name: StringName) -> bool:
+	return String(anim_name).begins_with("crawl")
+
+
+func _is_idle_anim(anim_name: StringName) -> bool:
+	return String(anim_name).begins_with("idle")
+
+
+func _slope_pose_to_tier(pose: StringName) -> int:
+	match pose:
+		&"up_steep":
+			return -3
+		&"up":
+			return -2
+		&"up_gentle":
+			return -1
+		&"down_gentle":
+			return 1
+		&"down":
+			return 2
+		&"down_steep":
+			return 3
+		_:
+			return 0
+
+
+func _tier_to_slope_pose(tier: int) -> StringName:
+	match tier:
+		-3:
+			return &"up_steep"
+		-2:
+			return &"up"
+		-1:
+			return &"up_gentle"
+		1:
+			return &"down_gentle"
+		2:
+			return &"down"
+		3:
+			return &"down_steep"
+		_:
+			return &""
+
+
+func _eval_slope_tier_from_flat(rel_deg: float) -> int:
+	var mag := absf(rel_deg)
+	var sgn := 1 if rel_deg > 0.0 else -1
+	if mag >= SLOPE_STEEP_ENTER_DEG:
+		return 3 * sgn
+	if mag >= SLOPE_ENTER_DEG:
+		return 2 * sgn
+	if mag >= SLOPE_GENTLE_ENTER_DEG:
+		return 1 * sgn
+	return 0
+
+
+func _update_slope_pose() -> void:
+	if _slope_cooldown > 0.0:
+		return
+	var parent_rot := 0.0
+	var p_node := get_parent() as Node2D
+	if p_node != null:
+		parent_rot = p_node.rotation
+	# Positive rel_deg = descending downhill in facing direction; negative = climbing uphill.
+	var rel_deg := rad_to_deg(parent_rot * (-1.0 if _flip else 1.0))
+	var cur := _slope_pose_to_tier(_slope_pose)
+	var next_tier := cur
+	if cur == 0:
+		next_tier = _eval_slope_tier_from_flat(rel_deg)
+	else:
+		var sgn := 1 if cur > 0 else -1
+		var same_sign_deg := rel_deg * float(sgn)
+		var cur_mag := absi(cur)
+		if same_sign_deg < SLOPE_GENTLE_EXIT_DEG:
+			next_tier = _eval_slope_tier_from_flat(rel_deg)
+		elif cur_mag == 1:
+			if same_sign_deg >= SLOPE_STEEP_ENTER_DEG:
+				next_tier = 3 * sgn
+			elif same_sign_deg >= SLOPE_ENTER_DEG:
+				next_tier = 2 * sgn
+		elif cur_mag == 2:
+			if same_sign_deg >= SLOPE_STEEP_ENTER_DEG:
+				next_tier = 3 * sgn
+			elif same_sign_deg < SLOPE_EXIT_DEG:
+				next_tier = 1 * sgn
+		elif cur_mag == 3:
+			if same_sign_deg < SLOPE_EXIT_DEG:
+				next_tier = 1 * sgn
+			elif same_sign_deg < SLOPE_STEEP_EXIT_DEG:
+				next_tier = 2 * sgn
+	var next_pose := _tier_to_slope_pose(next_tier)
+	if next_pose != _slope_pose:
+		_slope_pose = next_pose
+		_slope_cooldown = SLOPE_HOLD_COOLDOWN
+		_refresh_anim()
+
+
+func _update_conform_pose() -> void:
+	if _conform_cooldown > 0.0:
+		return
+	var next_pose: StringName = _conform_pose
+	match _conform_pose:
+		&"arch":
+			if _spine_bend < CONFORM_EXIT_THRESHOLD:
+				next_pose = &"dip" if _spine_bend < -CONFORM_ENTER_THRESHOLD else &""
+		&"dip":
+			if _spine_bend > -CONFORM_EXIT_THRESHOLD:
+				next_pose = &"arch" if _spine_bend > CONFORM_ENTER_THRESHOLD else &""
+		_:
+			if _spine_bend > CONFORM_ENTER_THRESHOLD:
+				next_pose = &"arch"
+			elif _spine_bend < -CONFORM_ENTER_THRESHOLD:
+				next_pose = &"dip"
+	if next_pose != _conform_pose:
+		_conform_pose = next_pose
+		_conform_cooldown = CONFORM_HOLD_COOLDOWN
+		_refresh_anim()
+
 
 func _refresh_anim() -> void:
 	if _debug_anim != &"":
@@ -305,29 +527,57 @@ func _refresh_anim() -> void:
 		target = &"fall"
 	elif _edge_reach and _mode == &"idle":
 		target = &"reach"
+	elif _mode == &"crawl":
+		if _slope_pose != &"":
+			target = StringName("crawl_" + String(_slope_pose))
+		elif _conform_pose == &"arch":
+			target = &"crawl_arch"
+		elif _conform_pose == &"dip":
+			target = &"crawl_dip"
+	elif _mode == &"idle":
+		if _slope_pose != &"":
+			target = StringName("idle_" + String(_slope_pose))
+		elif _conform_pose == &"arch":
+			target = &"idle_arch"
+		elif _conform_pose == &"dip":
+			target = &"idle_dip"
 	_apply_anim(target)
 	if target == &"curl_in":
 		var f := clampi(int(round(_curl * float(CURL_FRAMES - 1))), 0, CURL_FRAMES - 1)
-		if f != body.frame:
-			# each fold of the body is a small soft contraction (or release)
-			add_squash_impulse(-0.35 if _curl_target >= _curl else 0.3)
 		body.frame = f
 		gut.frame = f
+		ocellus.frame = f
 
 
 func _apply_anim(anim_name: StringName) -> void:
 	if body.sprite_frames == null:
 		return
-	if body.animation == anim_name and (body.is_playing() or anim_name == &"curl_in" or anim_name == &"reach"):
+	if body.animation == anim_name and (body.is_playing() or anim_name == &"curl_in" or anim_name == &"tun_roll" or anim_name == &"reach"):
 		return
-	if anim_name == &"curl_in":
+	var same_family := (
+		(_is_crawl_anim(body.animation) and _is_crawl_anim(anim_name))
+		or (_is_idle_anim(body.animation) and _is_idle_anim(anim_name))
+	)
+	var saved_frame := body.frame
+	var saved_progress := body.frame_progress
+	if anim_name == &"curl_in" or anim_name == &"tun_roll":
 		body.animation = anim_name
 		gut.animation = anim_name
+		ocellus.animation = anim_name
 		body.pause()
 		gut.pause()
+		ocellus.pause()
 	else:
 		body.play(anim_name)
 		gut.play(anim_name)
+		ocellus.play(anim_name)
+		if same_family:
+			var count := body.sprite_frames.get_frame_count(anim_name)
+			if count > 0:
+				var f := saved_frame % count
+				body.set_frame_and_progress(f, saved_progress)
+				gut.set_frame_and_progress(f, saved_progress)
+				ocellus.set_frame_and_progress(f, saved_progress)
 
 
 func _play_oneshot(anim_name: StringName) -> void:
@@ -335,6 +585,7 @@ func _play_oneshot(anim_name: StringName) -> void:
 	if body.animation == anim_name:
 		body.stop()  # restart from frame 0 in _apply_anim
 		gut.stop()
+		ocellus.stop()
 	_refresh_anim()
 
 
@@ -345,7 +596,7 @@ func _on_anim_finished() -> void:
 
 
 func _update_idle_fidget(delta: float) -> void:
-	if _mode != &"idle" or body.animation != &"idle":
+	if _mode != &"idle" or not _is_idle_anim(body.animation):
 		_idle_t = 0.0
 		return
 	_idle_t += delta
@@ -367,6 +618,12 @@ func _update_fall(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if _conform_cooldown > 0.0:
+		_conform_cooldown = maxf(0.0, _conform_cooldown - delta)
+	if _slope_cooldown > 0.0:
+		_slope_cooldown = maxf(0.0, _slope_cooldown - delta)
+	_update_slope_pose()
+	_update_conform_pose()
 	_update_fall(delta)
 	_update_idle_fidget(delta)
 	if _pierce_timer > 0.0:
@@ -378,6 +635,7 @@ func _process(delta: float) -> void:
 	_update_playback_speed()
 	_update_step_pulse()
 	_update_springs(delta)
+	_update_ocellus_modulate()
 	_apply_transform(delta)
 
 
@@ -391,15 +649,13 @@ func _update_curl(delta: float) -> void:
 	else:
 		# unwinding plays the fold frames backwards at a fixed pace
 		_curl = maxf(_curl_target, _curl - delta / maxf(0.05, uncurl_time))
-	if prev < 0.995 and _curl >= 0.995 and _curl_target >= 0.995:
-		add_squash_impulse(-1.2)  # barrel closes with a little bounce
 	if not is_equal_approx(prev, _curl) or (prev > 0.0 and _curl <= 0.0):
 		_refresh_anim()
 
 
 ## Multiplier (mean 1.0) for the walking speed: peaks just after each footfall.
 func get_gait_speed_factor() -> float:
-	if body == null or body.animation != &"crawl" or not body.is_playing():
+	if body == null or not _is_crawl_anim(body.animation) or not body.is_playing():
 		return 1.0
 	var phase := (float(body.frame) + body.frame_progress) / 9.0
 	return 1.0 + gait_ripple * cos(TAU * 3.0 * (phase - 0.05))
@@ -409,7 +665,7 @@ func _update_playback_speed() -> void:
 	var scale_v := 1.0
 	if _player != null:
 		var p := _player as Node
-		if body.animation == &"crawl":
+		if _is_crawl_anim(body.animation):
 			var ref: float = maxf(1.0, float(p.get("crawl_speed")))
 			scale_v = clampf(absf(_player.velocity.x) / ref, 0.35, 1.35)
 		elif body.animation == &"swim":
@@ -417,28 +673,28 @@ func _update_playback_speed() -> void:
 			scale_v = clampf(_player.velocity.length() / ref_s, 0.4, 1.6)
 	body.speed_scale = scale_v
 	gut.speed_scale = scale_v
+	ocellus.speed_scale = scale_v
 
 
 func _update_step_pulse() -> void:
-	if body.animation == &"crawl" or body.animation == &"swim":
+	if _is_crawl_anim(body.animation) or body.animation == &"swim":
 		if body.frame != _last_frame:
 			_last_frame = body.frame
-			# L3, L2, L1 land on frames 0, 3, 6: three body pulses per cycle
-			if body.animation == &"crawl" and body.frame % 3 == 0:
-				add_squash_impulse(footfall_impulse)
+			# L3, L2, L1 land on frames 0, 3, 6: play soft footstep sound
+			if _is_crawl_anim(body.animation) and body.frame % 3 == 0:
 				if _player != null and _player.has_method("on_footstep"):
 					_player.call("on_footstep")
-			elif body.animation == &"swim" and body.frame % 2 == 0:
-				add_squash_impulse(0.35)
 	else:
 		_last_frame = -1
 
 
 func _update_springs(delta: float) -> void:
+	var dv := Vector2.ZERO
 	if _player != null and delta > 0.0:
 		# velocity changes only on physics ticks: low-pass so render frames
 		# without a tick do not make the lean flicker
-		var raw := (_player.velocity - _prev_vel) / delta
+		dv = _player.velocity - _prev_vel
+		var raw := dv / delta
 		_prev_vel = _player.velocity
 		_accel = _accel.lerp(raw, clampf(1.0 - exp(-10.0 * delta), 0.0, 1.0))
 	var accel := _accel
@@ -453,35 +709,69 @@ func _update_springs(delta: float) -> void:
 	_sq_v += (-squash_stiffness * _sq - squash_damping * _sq_v) * delta
 	_sq += _sq_v * delta
 	_sq = clampf(_sq, -squash_limit * 2.0, squash_limit * 2.0)
+	# internal inertia spring for gut & ocellus
+	if _curl <= 0.5:
+		if dv.length() > 8.0:
+			var local_dv := dv.rotated(-global_rotation)
+			_gut_lag_vel += (-local_dv * 0.45).limit_length(20.0)
+		var local_accel := accel.rotated(-global_rotation)
+		_gut_lag_vel += (-local_accel * 0.04) * delta
+	_gut_lag_vel += (-gut_lag_stiffness * _gut_lag - gut_lag_damping * _gut_lag_vel) * delta
+	_gut_lag_vel.y = 0.0
+	_gut_lag += _gut_lag_vel * delta
+	_gut_lag.x = clampf(_gut_lag.x, -1.0, 1.0)
+	_gut_lag.y = 0.0
+	gut.position = _gut_base_pos
+	ocellus.position = _ocellus_base_pos
+
+
+func _update_ocellus_modulate() -> void:
+	if ocellus == null:
+		return
+	var base_alpha := 0.72
+	if GameState != null:
+		match GameState.current_strata:
+			&"canopy":
+				base_alpha = 0.90
+			&"thicket":
+				base_alpha = 0.72
+			&"substrate":
+				base_alpha = 0.50
+			_:
+				base_alpha = 0.72
+	var alpha := base_alpha * clampf(1.0 - _curl, 0.0, 1.0)
+	ocellus.modulate = Color(OCELLUS_BASE_COLOR, alpha)
 
 
 func _apply_transform(delta: float) -> void:
-	_breath_t += delta
-	var breath := 0.0
-	match body.animation:
-		&"idle":
-			breath = sin(_breath_t * TAU * 0.55) * breath_amount
-		&"tun_idle":
-			breath = sin(_breath_t * TAU * 0.25) * breath_amount * 0.6
-		_:
-			breath = 0.0
-	var s := clampf(_sq + breath, -squash_limit, squash_limit)
-	# volume-preserving: wider when flatter
-	var sc := Vector2(1.0 / (1.0 + s), 1.0 + s)
-	sc = sc.clamp(Vector2(1.0 - squash_limit, 1.0 - squash_limit), Vector2(1.0 + squash_limit, 1.0 + squash_limit))
-	_tilt = lerp_angle(_tilt, _grip_tilt, clampf(10.0 * delta, 0.0, 1.0))
-	var shear := _sh  # >0 leans the top right; feet stay planted (origin at feet)
+	# Keep sprite strictly pixel-perfect (scale = 1, global_rotation = 0) on the 320x180
+	# viewport grid. Slopes and rolling Tun use pre-drawn RotSprite atlas rows instead of GPU rotation.
+	var sc := Vector2.ONE
+	if _landing_squash_t > 0.0:
+		_landing_squash_t = maxf(0.0, _landing_squash_t - delta)
+		var s := clampf(_sq, -squash_limit, squash_limit)
+		sc = Vector2(1.0 / (1.0 + s), 1.0 + s)
+		sc = sc.clamp(Vector2(1.0 - squash_limit, 1.0 - squash_limit), Vector2(1.0 + squash_limit, 1.0 + squash_limit))
+	if _turn_squeeze_t > 0.0:
+		_turn_squeeze_t = maxf(0.0, _turn_squeeze_t - delta)
+		var turn_t := 1.0 - (_turn_squeeze_t / TURN_SQUEEZE_DURATION)
+		sc.x *= lerpf(0.90, 1.0, turn_t)
+	var shear := 0.0
 	var rolling := body.animation == &"tun_idle" or (body.animation == &"curl_in" and _curl > 0.8)
-	var rot := _tilt
+	var parent_rot := 0.0
+	var p_node := get_parent() as Node2D
+	if p_node != null:
+		parent_rot = p_node.rotation
+	# Counter-rotate VisualPivot so non-rolling pixel-art sprites always render axis-aligned (0 deg).
+	# While rolling in TUN, restore the original 8-step barrel rotation about BARREL_CENTER.
+	var rot := -parent_rot
 	var origin := Vector2.ZERO
 	if rolling:
-		# roll about the barrel's centre, snapped to 8 steps to stay pixel-crisp
 		rot += snappedf(_roll, TAU / 8.0)
 		origin = BARREL_CENTER
 		shear = 0.0
 	else:
 		_roll = 0.0
 	var xf := Transform2D(rot, sc, shear, Vector2.ZERO)
-	# keep `origin` fixed under the transform (feet for squash, centre for roll)
 	xf.origin = origin - xf.basis_xform(origin)
 	pivot.transform = xf

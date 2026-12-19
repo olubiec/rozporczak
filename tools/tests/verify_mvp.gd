@@ -58,7 +58,7 @@ func _run_tests() -> void:
 
 	var cam := player.get_node_or_null("Camera2D") as Camera2D
 	_assert(
-		cam != null and cam.position_smoothing_enabled and cam.limit_left == 0 and cam.limit_top == 0 and cam.limit_right == 1680 and cam.limit_bottom == 760,
+		cam != null and (cam.position_smoothing_enabled or cam is SmoothCamera) and cam.limit_left == 0 and cam.limit_top == 0 and cam.limit_right == 1680 and cam.limit_bottom == 760,
 		"Player Camera2D has smoothing & strict map limits (0, 0, 1680, 760)"
 	)
 
@@ -165,7 +165,7 @@ func _run_tests() -> void:
 
 	player.hydration = 50.0
 	Input.action_press(&"move_up")
-	for _i in range(110):
+	for _i in range(260):
 		await get_tree().physics_frame
 	Input.action_release(&"move_up")
 	_assert(player.global_position.y < 365.0 and player.hydration > 54.0, "Player paddles upward in vertical water chimney and regenerates hydration")

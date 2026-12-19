@@ -29,11 +29,11 @@ func interact(player: Player) -> void:
 				_sync_visual()
 				if sfx.stream != null:
 					sfx.play()
-				EventBus.interaction_prompt_changed.emit("Zasadzono glony (poczekaj na deszcz/timelapse)")
+				EventBus.interaction_prompt_changed.emit("Algae planted - wait for moisture cycle")
 			else:
-				EventBus.interaction_prompt_changed.emit("Potrzeba glonow do zasadzenia")
+				EventBus.interaction_prompt_changed.emit("Need algae to plant")
 		Stage.PLANTED:
-			EventBus.interaction_prompt_changed.emit("Glony rosna — poczekaj na kolejny cykl wilgoci")
+			EventBus.interaction_prompt_changed.emit("Algae growing (wait for rain)")
 		Stage.GROWN:
 			player.hydration = player.max_hydration
 			EventBus.hydration_changed.emit(player.hydration, player.max_hydration)
@@ -41,17 +41,17 @@ func interact(player: Player) -> void:
 			_sync_visual()
 			if sfx.stream != null:
 				sfx.play()
-			EventBus.interaction_prompt_changed.emit("Nawilzenie uzupelnione do pelna!")
+			EventBus.interaction_prompt_changed.emit("Hydration restored!")
 
 
 func get_prompt_text() -> String:
 	match stage:
 		Stage.EMPTY:
-			return "[E] Zasadz glony" if GameState.get_item_count(&"algae") > 0 else "Grzadka (brak glonow)"
+			return "{interact} Plant algae" if GameState.get_item_count(&"algae") > 0 else "Algae bed (need algae)"
 		Stage.PLANTED:
-			return "Zasiane glony (czekaja na cykl)"
+			return "Algae growing (wait for rain)"
 		Stage.GROWN:
-			return "[E] Wypij rose z kepki glonow (+100%)"
+			return "{interact} Drink dew (+100%)"
 	return ""
 
 

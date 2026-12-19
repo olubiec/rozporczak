@@ -18,9 +18,12 @@ const CANOPY_Y := 235.0
 const THICKET_END_Y := 455.0
 const SUBSTRATE_Y := 515.0
 const STALK_CELL := 150.0
+const PASSAGE_CELL := 320.0
 const CACHE_LIMIT := 400
 
 var world_seed: int = 1
+var spawn_overhang_pos: Vector2 = Vector2.INF
+var forced_spawn_passage: Dictionary = {}
 
 var _n_s1: FastNoiseLite
 var _n_s2: FastNoiseLite
@@ -33,6 +36,7 @@ var _n_ent: FastNoiseLite
 var _n_bould: FastNoiseLite
 var _n_floor: FastNoiseLite
 var _stalk_cache := {}
+var _passage_cache := {}
 
 
 func _init(p_seed: int = 1) -> void:
@@ -114,8 +118,22 @@ func density(x: float, y: float, s: float) -> float:
 			var b := _n_bould.get_noise_2d(x, y)
 			if b > 0.5:
 				d = maxf(d, (b - 0.5) * 70.0)
+		var corr := _corridor_air(x, y, s)
+		if corr > 0.0:
+			d = minf(d, -corr)
+		var pass_air := _passage_air(x, y)
+		if pass_air > 0.0:
+			d = minf(d, -pass_air)
 		d = maxf(d, y - floor_y(x))
 		d = maxf(d, _stalks(x, y))
+	if spawn_overhang_pos != Vector2.INF:
+		var dx := x - spawn_overhang_pos.x
+		if absf(dx) < 46.0:
+			var t := clampf(absf(dx) / 42.0, 0.0, 1.0)
+			var arch_cy := spawn_overhang_pos.y - 36.0 + t * t * 7.0
+			var arch_r := 5.5 * (1.0 - 0.35 * t * t)
+			var arch_d := arch_r - absf(y - arch_cy) - maxf(0.0, absf(dx) - 40.0)
+			d = maxf(d, arch_d)
 	return d
 
 
@@ -135,6 +153,149 @@ func _cave_air(x: float, y: float, depth: float) -> float:
 		if c > 0.5:
 			air = maxf(air, (c - 0.5) * 170.0 - (1.0 - clampf((y - 430.0) / 70.0, 0.0, 1.0)) * 70.0)
 	return air
+
+
+# --------------------------------------------------------------------------------------
+# Guaranteed underground corridors, walkable ramps & vertical water shafts
+# --------------------------------------------------------------------------------------
+
+func upper_corridor_y(x: float) -> float:
+	var s := surface(x)
+	return clampf(maxf(s + 90.0, 430.0 + _n_cave.get_noise_1d(x * 0.35) * 55.0), 390.0, 505.0)
+
+
+func lower_corridor_y(x: float) -> float:
+	return clampf(595.0 + _n_cav.get_noise_1d(x * 0.3) * 55.0, 535.0, 665.0)
+
+
+func _corridor_air(x: float, y: float, s: float) -> float:
+	var air := -1.0
+	if y > s + 55.0:
+		var yu := upper_corridor_y(x)
+		var r_u := 15.0 + 4.0 * sin(x * 0.017)
+		air = maxf(air, (r_u - absf(y - yu)) * 2.2)
+	var yl := lower_corridor_y(x)
+	var r_l := 17.0 + 5.0 * cos(x * 0.013)
+	air = maxf(air, (r_l - absf(y - yl)) * 2.2)
+	return air
+
+
+func _make_passage(x_top: float, is_shaft: bool, seed_key: int) -> Dictionary:
+	var y_start := surface(x_top) - (14.0 if is_shaft else 18.0)
+	var pts := PackedVector2Array()
+	var radius := 15.0
+	var chamber_r := 0.0
+	var steps := 9
+	if is_shaft:
+		var y_end := lower_corridor_y(x_top)
+		var phase := hf(seed_key, 7, 707) * TAU
+		for i in range(steps + 1):
+			var t := float(i) / float(steps)
+			var px := x_top + sin(t * TAU + phase) * 9.0
+			var py := lerpf(y_start, y_end, t)
+			pts.append(Vector2(px, py))
+		radius = lerpf(13.0, 16.0, hf(seed_key, 8, 708))
+		chamber_r = 28.0
+	else:
+		var dir := 1.0 if hf(seed_key, 4, 704) < 0.5 else -1.0
+		var y_end_est := upper_corridor_y(x_top + dir * 200.0)
+		var dy := maxf(90.0, y_end_est - y_start)
+		var dx_total := dy * lerpf(1.25, 1.55, hf(seed_key, 5, 705)) * dir
+		var x_end := x_top + dx_total
+		var y_end := upper_corridor_y(x_end)
+		for i in range(steps + 1):
+			var t := float(i) / float(steps)
+			var px := lerpf(x_top, x_end, t) + sin(t * TAU) * 10.0
+			var py := lerpf(y_start, y_end, t)
+			pts.append(Vector2(px, py))
+		radius = lerpf(16.0, 19.0, hf(seed_key, 6, 706))
+
+	var pad := maxf(radius, chamber_r) + 4.0
+	var minx := pts[0].x
+	var maxx := pts[0].x
+	var miny := pts[0].y
+	var maxy := pts[0].y
+	for p in pts:
+		minx = minf(minx, p.x)
+		maxx = maxf(maxx, p.x)
+		miny = minf(miny, p.y)
+		maxy = maxf(maxy, p.y)
+	return {
+		"type": "shaft" if is_shaft else "ramp",
+		"x_top": x_top,
+		"pts": pts,
+		"radius": radius,
+		"chamber_r": chamber_r,
+		"minx": minx - pad,
+		"maxx": maxx + pad,
+		"miny": miny - pad,
+		"maxy": maxy + pad,
+	}
+
+
+func passages_in_cell(ci: int) -> Array:
+	if _passage_cache.has(ci):
+		return _passage_cache[ci]
+	if _passage_cache.size() > CACHE_LIMIT:
+		_passage_cache.clear()
+	var out: Array = []
+	var x_top := (float(ci) + 0.18 + 0.64 * hf(ci, 1, 701)) * PASSAGE_CELL
+	if spawn_overhang_pos == Vector2.INF or absf(x_top - spawn_overhang_pos.x) >= 110.0:
+		var is_shaft := ((ci + (world_seed & 1)) & 1) == 1
+		out.append(_make_passage(x_top, is_shaft, ci))
+	_passage_cache[ci] = out
+	return out
+
+
+func passages_in_chunk(cx: int) -> Array:
+	var x0 := float(cx) * 256.0
+	var x1 := x0 + 256.0
+	var c_min := int(floorf((x0 - 40.0) / PASSAGE_CELL)) - 1
+	var c_max := int(floorf((x1 + 40.0) / PASSAGE_CELL)) + 1
+	var out: Array = []
+	for ci in range(c_min, c_max + 1):
+		for p in passages_in_cell(ci):
+			var xt: float = float(p["x_top"])
+			if xt >= x0 and xt < x1:
+				out.append(p)
+	if not forced_spawn_passage.is_empty():
+		var fxt: float = float(forced_spawn_passage["x_top"])
+		if fxt >= x0 and fxt < x1:
+			out.append(forced_spawn_passage)
+	return out
+
+
+func _eval_single_passage_air(p: Dictionary, x: float, y: float) -> float:
+	if x < float(p["minx"]) or x > float(p["maxx"]) or y < float(p["miny"]) or y > float(p["maxy"]):
+		return -1.0
+	var pts: PackedVector2Array = p["pts"]
+	var pt := Vector2(x, y)
+	var min_d := 1e9
+	for si in range(pts.size() - 1):
+		var a := pts[si]
+		var ab := pts[si + 1] - a
+		var len_sq := ab.length_squared()
+		var t := clampf((pt - a).dot(ab) / len_sq, 0.0, 1.0) if len_sq > 0.0001 else 0.0
+		var d := pt.distance_to(a + ab * t)
+		if d < min_d:
+			min_d = d
+	var best := (float(p["radius"]) - min_d) * 2.5
+	var cr := float(p["chamber_r"])
+	if cr > 0.0:
+		var end_pt := pts[pts.size() - 1]
+		best = maxf(best, (cr - pt.distance_to(end_pt)) * 2.5)
+	return best
+
+
+func _passage_air(x: float, y: float) -> float:
+	var best := -1.0
+	var ci0 := int(floorf(x / PASSAGE_CELL))
+	for ci in range(ci0 - 1, ci0 + 2):
+		for p in passages_in_cell(ci):
+			best = maxf(best, _eval_single_passage_air(p, x, y))
+	if not forced_spawn_passage.is_empty():
+		best = maxf(best, _eval_single_passage_air(forced_spawn_passage, x, y))
+	return best
 
 
 # --------------------------------------------------------------------------------------
@@ -300,4 +461,20 @@ func find_spawn() -> Vector2:
 	var fy := floor_below(best.x, best.y)
 	if fy > 0.0:
 		best.y = fy - 14.0
+	spawn_overhang_pos = Vector2(best.x, fy if fy > 0.0 else best.y + 14.0)
+	_passage_cache.clear()
+	forced_spawn_passage = {}
+	var has_near_passage := false
+	var ci0 := int(floorf(best.x / PASSAGE_CELL))
+	for ci in range(ci0 - 2, ci0 + 3):
+		for p in passages_in_cell(ci):
+			var dist := absf(float(p["x_top"]) - best.x)
+			if dist >= 180.0 and dist <= 320.0:
+				has_near_passage = true
+				break
+		if has_near_passage:
+			break
+	if not has_near_passage:
+		var is_shaft := (world_seed & 1) == 0
+		forced_spawn_passage = _make_passage(best.x + 230.0, is_shaft, 99991)
 	return best

@@ -38,7 +38,6 @@ func physics_update(delta: float) -> void:
 	else:
 		player.apply_gravity(delta)
 	player.soft_move_and_slide()
-	player.update_floor_tilt(delta)
 
 	player.update_hydration(delta, false)
 	if player.hydration <= 0.0:

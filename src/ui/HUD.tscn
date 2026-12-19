@@ -44,46 +44,49 @@ mouse_filter = 2
 [node name="VialPanel" type="NinePatchRect" parent="."]
 offset_left = 4.0
 offset_top = 4.0
-offset_right = 34.0
-offset_bottom = 60.0
+offset_right = 24.0
+offset_bottom = 42.0
 texture = ExtResource("3_panel")
-patch_margin_left = 6
-patch_margin_top = 6
-patch_margin_right = 8
-patch_margin_bottom = 8
+patch_margin_left = 4
+patch_margin_top = 4
+patch_margin_right = 6
+patch_margin_bottom = 6
 
 [node name="VialFill" type="TextureRect" parent="VialPanel"]
 layout_mode = 0
-offset_left = 9.0
-offset_top = 10.0
-offset_right = 19.0
-offset_bottom = 38.0
+offset_left = 6.0
+offset_top = 8.0
+offset_right = 12.0
+offset_bottom = 26.0
 texture = ExtResource("4_vfill")
 expand_mode = 1
 stretch_mode = 0
 
 [node name="VialMeniscus" type="TextureRect" parent="VialPanel"]
 layout_mode = 0
-offset_left = 9.0
-offset_top = 10.0
-offset_right = 19.0
-offset_bottom = 13.0
+offset_left = 6.0
+offset_top = 8.0
+offset_right = 12.0
+offset_bottom = 11.0
 texture = ExtResource("5_vmen")
+expand_mode = 1
 
 [node name="VialFrame" type="TextureRect" parent="VialPanel"]
 layout_mode = 0
-offset_left = 5.0
-offset_top = 5.0
-offset_right = 23.0
-offset_bottom = 43.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = 14.0
+offset_bottom = 28.0
 texture = ExtResource("6_vframe")
+expand_mode = 1
+stretch_mode = 5
 
 [node name="VialLabel" type="Label" parent="VialPanel"]
 layout_mode = 0
-offset_left = 1.0
-offset_top = 42.0
-offset_right = 28.0
-offset_bottom = 52.0
+offset_left = -3.0
+offset_top = 28.0
+offset_right = 23.0
+offset_bottom = 38.0
 theme_override_colors/font_color = Color(0.922, 0.863, 0.725, 1)
 theme_override_colors/font_shadow_color = Color(0.141, 0.086, 0.055, 1)
 theme_override_constants/shadow_offset_x = 1
@@ -94,73 +97,81 @@ text = "100%"
 horizontal_alignment = 1
 
 [node name="WeatherPanel" type="NinePatchRect" parent="."]
-offset_left = 388.0
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -74.0
 offset_top = 4.0
-offset_right = 476.0
-offset_bottom = 30.0
+offset_right = -4.0
+offset_bottom = 26.0
+grow_horizontal = 0
 texture = ExtResource("3_panel")
-patch_margin_left = 6
-patch_margin_top = 6
-patch_margin_right = 8
-patch_margin_bottom = 8
+patch_margin_left = 4
+patch_margin_top = 4
+patch_margin_right = 6
+patch_margin_bottom = 6
 
 [node name="Medallion" type="TextureRect" parent="WeatherPanel"]
 layout_mode = 0
 offset_left = 4.0
 offset_top = 3.0
-offset_right = 24.0
-offset_bottom = 23.0
+offset_right = 18.0
+offset_bottom = 17.0
 texture = ExtResource("7_med")
 expand_mode = 1
 
 [node name="WeatherIcon" type="TextureRect" parent="WeatherPanel"]
 layout_mode = 0
-offset_left = 7.0
-offset_top = 6.0
-offset_right = 21.0
-offset_bottom = 20.0
+offset_left = 6.0
+offset_top = 5.0
+offset_right = 16.0
+offset_bottom = 15.0
 texture = ExtResource("8_whumid")
 expand_mode = 1
 
 [node name="WeatherLabel" type="Label" parent="WeatherPanel"]
 layout_mode = 0
-offset_left = 25.0
-offset_top = 8.0
-offset_right = 80.0
-offset_bottom = 18.0
+offset_left = 20.0
+offset_top = 6.0
+offset_right = 74.0
+offset_bottom = 16.0
 theme_override_colors/font_color = Color(0.922, 0.863, 0.725, 1)
 theme_override_colors/font_shadow_color = Color(0.141, 0.086, 0.055, 1)
 theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 1
 theme_override_fonts/font = ExtResource("11_font")
 theme_override_font_sizes/font_size = 8
-text = "WILGOTNO"
+text = "HUMID"
 
 [node name="InventoryPanel" type="NinePatchRect" parent="."]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
 offset_left = 4.0
-offset_top = 244.0
-offset_right = 64.0
-offset_bottom = 266.0
+offset_top = -24.0
+offset_right = 60.0
+offset_bottom = -4.0
+grow_vertical = 0
 texture = ExtResource("3_panel")
-patch_margin_left = 6
-patch_margin_top = 6
-patch_margin_right = 8
-patch_margin_bottom = 8
+patch_margin_left = 4
+patch_margin_top = 4
+patch_margin_right = 6
+patch_margin_bottom = 6
 
 [node name="AlgaeIcon" type="TextureRect" parent="InventoryPanel"]
 layout_mode = 0
-offset_left = 5.0
-offset_top = 6.0
-offset_right = 15.0
-offset_bottom = 16.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = 14.0
+offset_bottom = 14.0
 texture = ExtResource("9_algae")
 
 [node name="AlgaeCount" type="Label" parent="InventoryPanel"]
 layout_mode = 0
-offset_left = 16.0
-offset_top = 7.0
-offset_right = 30.0
-offset_bottom = 17.0
+offset_left = 15.0
+offset_top = 6.0
+offset_right = 28.0
+offset_bottom = 16.0
 theme_override_colors/font_color = Color(0.922, 0.863, 0.725, 1)
 theme_override_colors/font_shadow_color = Color(0.141, 0.086, 0.055, 1)
 theme_override_constants/shadow_offset_x = 1
@@ -171,18 +182,18 @@ text = "0"
 
 [node name="PollenIcon" type="TextureRect" parent="InventoryPanel"]
 layout_mode = 0
-offset_left = 31.0
-offset_top = 6.0
-offset_right = 41.0
-offset_bottom = 16.0
+offset_left = 29.0
+offset_top = 4.0
+offset_right = 39.0
+offset_bottom = 14.0
 texture = ExtResource("10_pollen")
 
 [node name="PollenCount" type="Label" parent="InventoryPanel"]
 layout_mode = 0
-offset_left = 42.0
-offset_top = 7.0
-offset_right = 56.0
-offset_bottom = 17.0
+offset_left = 40.0
+offset_top = 6.0
+offset_right = 54.0
+offset_bottom = 16.0
 theme_override_colors/font_color = Color(0.922, 0.863, 0.725, 1)
 theme_override_colors/font_shadow_color = Color(0.141, 0.086, 0.055, 1)
 theme_override_constants/shadow_offset_x = 1
@@ -193,23 +204,32 @@ text = "0"
 
 [node name="CurlBar" type="ProgressBar" parent="."]
 visible = false
-offset_left = 190.0
-offset_top = 240.0
-offset_right = 290.0
-offset_bottom = 248.0
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -44.0
+offset_top = -26.0
+offset_right = 44.0
+offset_bottom = -20.0
 theme_override_styles/background = SubResource("StyleBoxFlat_curl_bg")
 theme_override_styles/fill = SubResource("StyleBoxFlat_curl_fill")
 show_percentage = false
 
-[node name="PromptLabel" type="Label" parent="."]
-offset_left = 86.0
-offset_top = 250.0
-offset_right = 474.0
-offset_bottom = 262.0
-theme_override_colors/font_color = Color(0.96, 0.92, 0.8, 1)
+[node name="PromptLabel" type="RichTextLabel" parent="."]
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 64.0
+offset_top = -17.0
+offset_right = -4.0
+offset_bottom = -3.0
+theme_override_colors/default_color = Color(0.96, 0.92, 0.8, 1)
 theme_override_colors/font_shadow_color = Color(0.141, 0.086, 0.055, 1)
 theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 1
-theme_override_fonts/font = ExtResource("11_font")
-theme_override_font_sizes/font_size = 8
-horizontal_alignment = 2
+theme_override_fonts/normal_font = ExtResource("11_font")
+theme_override_font_sizes/normal_font_size = 8
+bbcode_enabled = true
+scroll_active = false
+autowrap_mode = 0

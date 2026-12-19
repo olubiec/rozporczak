@@ -1,0 +1,79 @@
+class_name SmoothCamera
+extends Camera2D
+## Pixel-snapped smooth camera with slower vertical tracking and a small Y deadzone
+## to eliminate 1-px jitter on uneven moss slopes.
+
+@export var follow_speed_x: float = 7.5
+@export var follow_speed_y: float = 4.5
+@export var deadzone_y: float = 4.0
+@export var target_offset: Vector2 = Vector2(0.0, -8.0)
+
+var _target: Node2D = null
+var _prev_target_pos: Vector2 = Vector2.ZERO
+var _curr_target_pos: Vector2 = Vector2.ZERO
+var _smooth_pos: Vector2 = Vector2.ZERO
+
+
+func _ready() -> void:
+	position_smoothing_enabled = false
+	top_level = true
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_target = get_parent() as Node2D
+	sync_to_target()
+
+
+func _physics_process(_delta: float) -> void:
+	if _target == null or not is_instance_valid(_target):
+		return
+	_prev_target_pos = _curr_target_pos
+	_curr_target_pos = _target.global_position
+	if _prev_target_pos.distance_squared_to(_curr_target_pos) > 1024.0:
+		_prev_target_pos = _curr_target_pos
+
+
+func _process(delta: float) -> void:
+	if _target == null or not is_instance_valid(_target):
+		return
+	var target_now: Vector2 = _target.global_position
+	if _curr_target_pos.distance_squared_to(target_now) > 1024.0:
+		_prev_target_pos = target_now
+		_curr_target_pos = target_now
+	var frac: float = clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
+	var interp_pos: Vector2 = _prev_target_pos.lerp(_curr_target_pos, frac)
+	var desired: Vector2 = interp_pos + target_offset
+	var wx: float = 1.0 - exp(-follow_speed_x * delta)
+	_smooth_pos.x = lerpf(_smooth_pos.x, desired.x, wx)
+
+	var dy: float = desired.y - _smooth_pos.y
+	if absf(dy) > deadzone_y:
+		var target_y: float = desired.y - signf(dy) * deadzone_y
+		var wy: float = 1.0 - exp(-follow_speed_y * delta)
+		_smooth_pos.y = lerpf(_smooth_pos.y, target_y, wy)
+
+	_smooth_pos = _clamp_to_limits(_smooth_pos)
+	global_position = _smooth_pos.round()
+
+
+func sync_to_target() -> void:
+	if _target == null or not is_instance_valid(_target):
+		_target = get_parent() as Node2D
+	if _target == null:
+		return
+	_prev_target_pos = _target.global_position
+	_curr_target_pos = _target.global_position
+	_smooth_pos = _clamp_to_limits(_curr_target_pos + target_offset)
+	global_position = _smooth_pos.round()
+	reset_smoothing()
+
+
+func _clamp_to_limits(pos: Vector2) -> Vector2:
+	var vp_size := get_viewport_rect().size
+	if vp_size.x <= 0.0 or vp_size.y <= 0.0:
+		vp_size = Vector2(320.0, 180.0)
+	var half_vp := (vp_size * 0.5) / Vector2(maxf(0.001, zoom.x), maxf(0.001, zoom.y))
+	var out := pos
+	if float(limit_right - limit_left) >= half_vp.x * 2.0:
+		out.x = clampf(out.x, float(limit_left) + half_vp.x, float(limit_right) - half_vp.x)
+	if float(limit_bottom - limit_top) >= half_vp.y * 2.0:
+		out.y = clampf(out.y, float(limit_top) + half_vp.y, float(limit_bottom) - half_vp.y)
+	return out

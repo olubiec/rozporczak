@@ -20,7 +20,7 @@ texture = ExtResource("2_tex")
 [node name="GlowSpore" parent="." instance=ExtResource("3_spore")]
 position = Vector2(-10, -2)
 is_amber = true
-base_energy = 0.72
+base_energy = 0.42
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 position = Vector2(0, -6)

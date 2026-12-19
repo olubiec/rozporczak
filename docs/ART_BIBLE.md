@@ -2,7 +2,7 @@
 
 ## 1. Filozofia stylu: dlaczego niższa rozdzielczość (`320x180`)
 Przy próbie rysowania niesporczaka w wysokiej rozdzielczości (`48x32` lub proceduralny rig wielosegmentowy) na pierwszy plan wychodzą mięsiste, robakowe detale. Obniżenie siatki gry do **`320x180 px`** i zamknięcie bohatera w zwartej, grubopikselowej ramce **`32x32 px`** (ciało ok. `28x17 px`) rozwiązuje ten problem u źródła:
-- Niesporczak pozostaje **w 100% wierny biologii** (brak oczu, charakterystyczny okrągły ryjek, 4 pary grubych łapek z tylną skierowaną do tyłu), ale dzięki grubym pikselom jest **pulchny, misiowaty, ciepły i natychmiast sympatyczny**.
+- Niesporczak pozostaje **w 100% wierny biologii** (wewnętrzna plamka oczna 1 px pod oskórkiem, warstwa `OcellusSprite`, prześwit zależny od światła; charakterystyczny okrągły ryjek; 4 pary grubych łapek z tylną skierowaną do tyłu), ale dzięki grubym pikselom jest **pulchny, misiowaty, ciepły i natychmiast sympatyczny**.
 - Organiczne, nieregularne ściany z gęstej tkanki mchu skwantowane do pikseli `320x180` nabierają spójnego, rzemieślniczego uroku.
 
 ---
@@ -73,7 +73,7 @@ Paleta z researchu (`HABITAT_RESEARCH.md` §7) dopracowana pod grę. Klimat budu
 Sprajt rysowany ręcznie w Aseprite (czysty, zwarty pixel art — **bez** proceduralnego, wiotkiego riga Verlet).
 
 ### Zasady anatomii i czytelności
-1. **ZERO OCZU:** Brak jakichkolwiek kropek udających oczy.
+1. **Wewnętrzna plamka oczna (ocellus):** brak oczu malowanych na stałe na głównym sprajcie — zamiast tego **wewnętrzna plamka oczna (1 px pod oskórkiem, warstwa `OcellusSprite`, prześwit zależny od światła)**. Prześwit wynosi `0.58` w Koronie, `0.36` w Gęstwinie i `0.20` na Podłożu; plamka zanika podczas `curl_in` i jest ukryta w `tun_idle` oraz `dehydrated`.
 2. **Wyraźny aparat gębowy („ryjek”):** Przód głowy łagodnie zwężony i zakończony okrągłym, rurkowatym otworem gębowym z ciemniejszym wnętrzem (`#421E12` / `#A64E22`) i jasną miodową krawędzią u góry (`#F5BE62`).
 3. **Pękata, misiowata sylwetka (proporcje ok. `1.7:1`):** Gładko zaokrąglony, ciągły łuk grzbietu bez ostrych garbów gąsienicy. 4 miękkie segmenty zaznaczone **wyłącznie wewnątrz bryły** czystymi, 1-pikselowymi pionowymi liniami cienia (`#A64E22`).
 4. **4 pary grubych, stożkowatych łapek + równe pazurki:**
@@ -96,7 +96,7 @@ Sprajt rysowany ręcznie w Aseprite (czysty, zwarty pixel art — **bez** proced
 
 ### Zestaw animacji w Aseprite (`assets/sprites/player/`)
 Wszystkie animacje eksportowane jako czyste PNG (`32x32 px` na klatkę, postać zwrócona w prawo, w lewo odbijana przez `flip_h`):
-1. `idle.png` (4 klatki, 4 FPS) — spokojne „oddychanie” grzbietu o `1 px` + minimalne drgnięcie przedniego ryjka i przedniej łapki (efekt ślepego macania).
+1. `idle.png` (4 klatki, 4 FPS) — spokojne „oddychanie” grzbietu o `1 px` + minimalne drgnięcie przedniego ryjka i przedniej łapki (efekt ostrożnego macania).
 2. `crawl.png` (6 klatek, 7 FPS) — powolne, miśkowate drepczenie: naprzemienne unoszenie łapek o `1–2 px` + opadanie i lekkie kołysanie całego grzbietu o `1 px`.
 3. `swim.png` (4 klatki, 6 FPS) — powolne, niezdarne wiosłowanie wszystkimi łapkami w zawieszeniu.
 4. `pierce.png` (4 klatki, 12 FPS) — minimalne cofnięcie ciała i błysk dwóch jasnych (`#FFF0C2`) sztyletów gębowych wysuwających się z ryjka.

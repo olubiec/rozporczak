@@ -13,8 +13,8 @@ script = ExtResource("1_spore")
 [node name="HaloSprite" type="Sprite2D" parent="."]
 material = SubResource("CanvasItemMaterial_add")
 position = Vector2(0, -6)
-scale = Vector2(0.24, 0.24)
-modulate = Color(0.58, 1.1, 0.82, 0.24)
+scale = Vector2(0.16, 0.16)
+modulate = Color(0.47, 0.88, 0.66, 0.16)
 texture = ExtResource("3_light")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
@@ -24,6 +24,6 @@ texture = ExtResource("2_tex")
 [node name="PointLight2D" type="PointLight2D" parent="."]
 position = Vector2(0, -6)
 color = Color(0.471, 0.878, 0.659, 1)
-energy = 0.55
+energy = 0.40
 texture = ExtResource("3_light")
-texture_scale = 1.05
+texture_scale = 0.85

@@ -2,17 +2,23 @@ class_name SwimState
 extends PlayerState
 
 var _exit_timer: float = -1.0
+var _exit_anchor: Vector2 = Vector2.ZERO
+var _last_surface_y: float = 100000.0
 var _drift_time: float = 0.0
 
 
 func enter(_msg: Dictionary = {}) -> void:
 	_exit_timer = -1.0
+	_exit_anchor = player.global_position
+	_last_surface_y = player.get_water_surface_y()
 	_drift_time = 0.0
 	player.motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	if player.rig != null:
 		player.rig.set_curl_target(0.0)
+		player.rig.modulate = Color.WHITE
 	if player.shadow_sprite != null:
 		player.shadow_sprite.visible = false
+	player.set_surface_tension_film(false, Vector2.ZERO, 0.0)
 	player.play_directional_anim(&"swim")
 	var splash := load("res://assets/audio/sfx/water_splash.wav")
 	if splash != null:
@@ -23,8 +29,10 @@ func enter(_msg: Dictionary = {}) -> void:
 func exit() -> void:
 	player.motion_mode = CharacterBody2D.MOTION_MODE_GROUNDED
 	player.is_water_gripping = false
+	player.set_surface_tension_film(false, Vector2.ZERO, 0.0)
 	if player.rig != null:
 		player.rig.set_water_grip(false)
+		player.rig.modulate = Color.WHITE
 
 
 func handle_input(event: InputEvent) -> void:
@@ -39,19 +47,34 @@ func handle_input(event: InputEvent) -> void:
 
 func physics_update(delta: float) -> void:
 	var input_vec := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
+	var tension := 0.0
 	if not player.is_in_water():
 		if _exit_timer < 0.0:
 			_exit_timer = player.surface_tension_delay
-			player.trigger_surface_tension_exit()
-			# Gentle shore-crest lift when exiting top/edges of water pocket onto moss
-			if input_vec.y < -0.1 or absf(input_vec.x) > 0.1:
-				player.velocity.y = minf(player.velocity.y, -26.0)
+			player.surface_tension_timer = player.surface_tension_delay
+			var anchor_y := _last_surface_y if _last_surface_y < 90000.0 else player.global_position.y
+			_exit_anchor = Vector2(player.global_position.x, anchor_y)
 		_exit_timer -= delta
+		tension = clampf(1.0 - (_exit_timer / maxf(0.01, player.surface_tension_delay)), 0.0, 1.0)
+		player.set_surface_tension_film(true, _exit_anchor, tension, true)
 		if _exit_timer <= 0.0:
+			var exit_dir := input_vec.normalized() if input_vec.length_squared() > 0.01 else (player.global_position - _exit_anchor).normalized()
+			if exit_dir.length_squared() < 0.01:
+				exit_dir = Vector2.UP
+			player.set_surface_tension_film(false, Vector2.ZERO, 0.0, false)
+			player.trigger_surface_tension_snap(exit_dir)
 			state_machine.transition_to(&"Crawl")
 			return
 	else:
 		_exit_timer = -1.0
+		_last_surface_y = player.get_water_surface_y()
+		var body_top_y := player.global_position.y - 12.0
+		var protrude := _last_surface_y - body_top_y
+		if _last_surface_y < 90000.0 and protrude > 0.5 and player.global_position.y >= _last_surface_y - 8.0:
+			var partial_t := clampf(protrude / 13.0, 0.18, 0.85)
+			player.set_surface_tension_film(true, Vector2(player.global_position.x, _last_surface_y), partial_t, false)
+		else:
+			player.set_surface_tension_film(false, Vector2.ZERO, 0.0, false)
 
 	_drift_time += delta
 	var grip := player.detect_submerged_surface()
@@ -68,17 +91,30 @@ func physics_update(delta: float) -> void:
 	var drag := player.swim_grip_drag if gripping else player.swim_open_drag
 	var max_spd := base_spd * player.get_speed_multiplier()
 
+	# Resultant water current from active zones (resisted when gripping claws onto moss)
+	var flow := player.get_water_flow_velocity()
+	var flow_contrib := flow * (0.20 if gripping else 0.85)
+
 	if input_vec.length_squared() > 0.01:
 		player.set_facing_vector(input_vec)
-		player.velocity = player.velocity.move_toward(input_vec * max_spd, accel * delta)
+		player.velocity = player.velocity.move_toward(input_vec * max_spd + flow_contrib, accel * delta)
 	else:
-		player.velocity = player.velocity.move_toward(Vector2.ZERO, drag * delta)
+		player.velocity = player.velocity.move_toward(flow_contrib, drag * delta)
 		if not gripping:
 			# Subtle weightless micro-buoyancy drift when unanchored in open water
 			player.velocity.y += sin(_drift_time * 2.1) * 4.5 * delta
 
+	# Elastic surface-tension pull back toward water surface while stretching the film
+	if tension > 0.0:
+		var to_anchor := _exit_anchor - player.global_position
+		if to_anchor.length_squared() > 1.0:
+			var pull_strength := lerpf(12.0, 34.0, tension)
+			player.velocity += to_anchor.normalized() * pull_strength * delta
+
 	var pitch := clampf(player.velocity.y * 0.004 * (-1.0 if player.facing_left else 1.0), -0.42, 0.42)
 	player.update_slope_tilt(delta, pitch, 8.0)
+	player.relax_terrain_conform(delta)
+	player.update_fluid_wave(0.7, delta)
 
 	player.play_directional_anim(&"swim")
 	player.move_and_slide()

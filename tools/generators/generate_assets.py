@@ -13,11 +13,12 @@ SPR_PLAYER = os.path.join(ROOT, "assets", "sprites", "player")
 SPR_TILES = os.path.join(ROOT, "assets", "sprites", "tiles")
 SPR_PROPS = os.path.join(ROOT, "assets", "sprites", "props")
 SPR_UI = os.path.join(ROOT, "assets", "sprites", "ui")
+SPR_PROMPTS = os.path.join(SPR_UI, "prompts")
 SPR_VFX = os.path.join(ROOT, "assets", "sprites", "vfx")
 AUD_SFX = os.path.join(ROOT, "assets", "audio", "sfx")
 AUD_AMB = os.path.join(ROOT, "assets", "audio", "ambience")
 
-for d in (SPR_PLAYER, SPR_TILES, SPR_PROPS, SPR_UI, SPR_VFX, AUD_SFX, AUD_AMB):
+for d in (SPR_PLAYER, SPR_TILES, SPR_PROPS, SPR_UI, SPR_PROMPTS, SPR_VFX, AUD_SFX, AUD_AMB):
     os.makedirs(d, exist_ok=True)
 
 
@@ -238,16 +239,82 @@ def generate_props_and_ui() -> None:
 
     # 4) Swiecaca grzybnia (zamiast grzybkow) -> tools/generators/build_glow_mycelium.py
 
-    # SoftBarrier (2 frames of 32x24 -> 64x24)
-    bar = Image.new("RGBA", (64, 24), (0, 0, 0, 0))
+    # SoftBarrier (2 frames of 24x32 -> 48x32): organic tangled rhizoid & peat plug
+    # Frame 0 = dense jagged root tangle, Frame 1 = cracked/loosened with clear center gaps.
+    bar = Image.new("RGBA", (48, 32), (0, 0, 0, 0))
+    rng_bar = random.Random(42)
     for frame in range(2):
-        ox = frame * 32
+        ox = frame * 24
         d = ImageDraw.Draw(bar)
-        d.rounded_rectangle((ox + 2, 4, ox + 29, 21), radius=4, fill=C_EARTH_2, outline=C_BARK_0)
-        for y in range(6, 20, 3):
-            d.line((ox + 4, y, ox + 27, y + (1 if frame == 0 else -2)), fill=C_BARK_3, width=1)
+        # Irregular peat clumps (no rectangular frame or horizontal planks)
+        clumps_f0 = [
+            (7, 10, 4, 3, C_EARTH_1),
+            (13, 14, 5, 4, C_EARTH_2),
+            (9, 21, 5, 3, C_PEAT_1),
+            (14, 24, 4, 3, C_EARTH_0),
+            (11, 7, 3, 2, C_EARTH_1),
+            (6, 17, 3, 3, C_PEAT_1),
+            (17, 19, 3, 3, C_EARTH_2),
+            (10, 15, 4, 3, C_OUT_BOT),
+        ]
+        clumps_f1 = [
+            (5, 9, 3, 3, C_EARTH_1),
+            (6, 21, 3, 3, C_PEAT_1),
+            (17, 12, 3, 3, C_EARTH_2),
+            (16, 23, 3, 3, C_EARTH_0),
+            (5, 15, 2, 2, C_EARTH_2),
+            (18, 17, 2, 2, C_PEAT_1),
+        ]
+        for cx, cy, rx, ry, col in (clumps_f0 if frame == 0 else clumps_f1):
+            d.ellipse((ox + cx - rx, cy - ry, ox + cx + rx, cy + ry), fill=col)
+
+        # Jagged vertical/diagonal reddish-brown rhizoid strands
+        strands = [
+            # (start_x, start_y, end_x, end_y, amp, freq, phase, color, thick)
+            (5, 1, 7, 31, 1.8, 0.28, 0.4, C_BARK_0, True),
+            (8, 0, 11, 30, 2.2, 0.24, 1.7, C_RUST, True),
+            (12, 2, 9, 31, 2.0, 0.31, 2.8, C_OUT_TOP, True),
+            (15, 0, 14, 31, 1.9, 0.26, 0.9, C_BARK_2, True),
+            (18, 2, 16, 30, 1.6, 0.29, 3.5, C_OUT_BOT, False),
+            (4, 5, 18, 25, 1.2, 0.22, 1.1, C_BARK_3, False),
+            (19, 4, 6, 27, 1.4, 0.25, 2.2, C_RUST, False),
+            (9, 2, 17, 19, 1.1, 0.35, 0.2, C_BARK_1, False),
+            (16, 11, 5, 28, 1.2, 0.33, 4.1, C_OUT_TOP, False),
+        ]
+        for sx, sy, ex, ey, amp, freq, phase, col, thick in strands:
+            steps = max(abs(ey - sy), abs(ex - sx)) + 1
+            for s in range(steps):
+                t = s / max(1, steps - 1)
+                px = int(round(sx + (ex - sx) * t + math.sin(s * freq + phase) * amp))
+                py = int(round(sy + (ey - sy) * t))
+                if frame == 1:
+                    # Leave cracked open gap down the middle
+                    if 9 <= px <= 14 and 5 <= py <= 26:
+                        continue
+                    # Fray a few outer pixels for broken look
+                    if abs(px - 11.5) < 3.5 and rng_bar.random() < 0.35:
+                        continue
+                if 1 <= px <= 22 and 0 <= py <= 31:
+                    put_px(bar, ox + px, py, col)
+                    if thick and px + 1 <= 22:
+                        hl = C_BARK_3 if col in (C_BARK_2, C_RUST, C_OUT_TOP) else C_BARK_1
+                        put_px(bar, ox + px + 1, py, hl)
+
+        # Small ragged moss flecks near top and bottom roots
+        flecks = [(6, 3), (11, 2), (16, 4), (7, 28), (13, 29), (17, 27)]
+        for fx, fy in flecks:
+            if frame == 1 and 9 <= fx <= 14:
+                continue
+            put_px(bar, ox + fx, fy, C_MOSS_2)
+            put_px(bar, ox + fx + 1, fy + (1 if fy < 16 else -1), C_MOSS_3)
+
+        # Extra jagged broken tendrils protruding into center gap on Frame 1
         if frame == 1:
-            d.line((ox + 15, 4, ox + 17, 21), fill=C_VOID_0, width=2)
+            for y_t in (7, 13, 19, 24):
+                put_px(bar, ox + 8, y_t, C_RUST)
+                put_px(bar, ox + 9, y_t + (1 if y_t % 2 == 0 else -1), C_BARK_3)
+                put_px(bar, ox + 15, y_t + 1, C_OUT_TOP)
+                put_px(bar, ox + 14, y_t, C_BARK_2)
     bar.save(os.path.join(SPR_PROPS, "soft_barrier.png"))
 
     # PollenGrain (16x16)
@@ -259,42 +326,86 @@ def generate_props_and_ui() -> None:
         put_px(pollen, sx, sy, C_CLAW)
     pollen.save(os.path.join(SPR_PROPS, "pollen_grain.png"))
 
-    # AlgaeCluster (16x16)
+    # AlgaeCluster (16x16) -> side-view tuft of wet emerald algae fronds rooted at y=14..15
+    c_alg_mid = hex_rgba("#68B84E")
+    c_alg_hi = hex_rgba("#A8E070")
     algae = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     d = ImageDraw.Draw(algae)
-    d.ellipse((3, 6, 9, 12), fill=C_MOSS_3, outline=C_MOSS_DEEP)
-    d.ellipse((6, 4, 12, 11), fill=C_CANOPY_0, outline=C_MOSS_DEEP)
-    d.ellipse((7, 6, 10, 9), fill=C_CANOPY_1)
+    d.line((4, 15, 11, 15), fill=C_MOSS_DEEP)
+    d.line((5, 14, 4, 9), fill=C_MOSS_DEEP)
+    d.line((6, 14, 5, 8), fill=c_alg_mid)
+    d.point((4, 8), fill=c_alg_hi)
+    d.line((8, 14, 8, 5), fill=C_MOSS_DEEP)
+    d.line((9, 14, 9, 6), fill=c_alg_mid)
+    d.rectangle((7, 5, 9, 7), fill=c_alg_mid, outline=C_MOSS_DEEP)
+    d.line((11, 14, 12, 9), fill=C_MOSS_DEEP)
+    d.line((10, 14, 11, 8), fill=c_alg_mid)
+    d.point((12, 8), fill=c_alg_hi)
+    d.rectangle((5, 12, 10, 14), fill=C_MOSS_1, outline=C_MOSS_DEEP)
+    d.line((6, 12, 9, 12), fill=c_alg_mid)
+    # Wet emerald glossy tips to stand out against dark cave peat
+    put_px(algae, 8, 4, c_alg_hi)
+    put_px(algae, 8, 5, c_alg_hi)
+    put_px(algae, 9, 5, c_alg_mid)
+    put_px(algae, 5, 8, c_alg_hi)
+    put_px(algae, 5, 9, c_alg_mid)
+    put_px(algae, 11, 8, c_alg_hi)
+    put_px(algae, 11, 9, c_alg_mid)
+    put_px(algae, 7, 10, c_alg_mid)
+    put_px(algae, 9, 10, c_alg_hi)
+    put_px(algae, 6, 11, c_alg_mid)
     algae.save(os.path.join(SPR_PROPS, "algae_cluster.png"))
 
-    # GrowSpot (3 frames x 24x16 = 72x16) -> organic damp earth basin rimmed with green moss
+    # GrowSpot (3 frames x 24x16 = 72x16) -> side-view damp peat mound grounded at y=15
     gs = Image.new("RGBA", (72, 16), (0, 0, 0, 0))
     d = ImageDraw.Draw(gs)
     for f in range(3):
         ox = f * 24
-        d.ellipse((ox + 1, 5, ox + 22, 14), fill=C_MOSS_1, outline=C_MOSS_DEEP)
-        d.ellipse((ox + 3, 7, ox + 20, 13), fill=C_EARTH_1)
-        d.ellipse((ox + 6, 8, ox + 17, 12), fill=C_PEAT_0)
-        for mx, my in ((4, 7), (19, 8), (6, 12), (16, 12)):
-            put_px(gs, ox + mx, my, C_MOSS_2)
-        if f == 1:
-            d.line((ox + 11, 10, ox + 11, 5), fill=C_MOSS_3)
-            d.line((ox + 13, 10, ox + 13, 6), fill=C_MOSS_3)
-            d.point((ox + 10, 5), fill=C_CANOPY_1)
-            d.point((ox + 14, 6), fill=C_CANOPY_1)
+        # Grounded side-view peat mound (y=12..15)
+        d.polygon([(ox + 3, 15), (ox + 6, 12), (ox + 17, 12), (ox + 20, 15)], fill=C_EARTH_1, outline=C_PEAT_0)
+        d.line((ox + 7, 12, ox + 16, 12), fill=C_MOSS_1)
+        d.line((ox + 4, 15, ox + 19, 15), fill=C_PEAT_0)
+        put_px(gs, ox + 8, 13, C_MOSS_DEEP)
+        put_px(gs, ox + 15, 13, C_MOSS_DEEP)
+        if f == 0:
+            # Tiny side-view moss blades
+            d.line((ox + 8, 12, ox + 7, 10), fill=C_MOSS_2)
+            d.line((ox + 15, 12, ox + 16, 10), fill=C_MOSS_2)
+            put_px(gs, ox + 11, 11, C_MOSS_3)
+        elif f == 1:
+            # 3 slender vertical green algae shoots (y=6..13)
+            d.line((ox + 8, 12, ox + 7, 8), fill=C_MOSS_3)
+            d.point((ox + 6, 7), fill=C_CANOPY_1)
+            d.line((ox + 12, 12, ox + 12, 6), fill=C_CANOPY_0)
+            d.point((ox + 12, 5), fill=C_CANOPY_1)
+            d.line((ox + 15, 12, ox + 16, 8), fill=C_MOSS_3)
+            d.point((ox + 17, 7), fill=C_CANOPY_0)
         elif f == 2:
-            d.ellipse((ox + 5, 3, ox + 18, 11), fill=C_MOSS_3, outline=C_MOSS_DEEP)
-            d.ellipse((ox + 7, 4, ox + 15, 9), fill=C_CANOPY_1)
-            d.ellipse((ox + 9, 5, ox + 13, 7), fill=C_WATER_HI)
+            # Lush side-view algae tuft (y=4..14) with bright turquoise dewdrop at crown
+            d.polygon([(ox + 5, 13), (ox + 6, 7), (ox + 11, 5), (ox + 17, 7), (ox + 18, 13)], fill=C_MOSS_3, outline=C_MOSS_DEEP)
+            d.polygon([(ox + 7, 12), (ox + 8, 7), (ox + 12, 6), (ox + 15, 8), (ox + 16, 12)], fill=C_CANOPY_0)
+            d.line((ox + 6, 12, ox + 4, 8), fill=C_MOSS_2)
+            d.line((ox + 17, 12, ox + 19, 8), fill=C_MOSS_2)
+            # Crown dewdrop
+            d.ellipse((ox + 9, 2, ox + 14, 7), fill=C_WATER_2, outline=C_WATER_0)
+            put_px(gs, ox + 10, 3, C_WATER_HI)
+            put_px(gs, ox + 11, 3, C_WATER_HI)
     gs.save(os.path.join(SPR_PROPS, "grow_spot.png"))
 
-    # ShelterMarker (24x24) -> mossy bark nest bed
-    nest = Image.new("RGBA", (24, 24), (0, 0, 0, 0))
+    # ShelterMarker (24x16) -> side-view mossy root/leaf cushion & amber-flecked lichen nest hugging y=9..15
+    nest = Image.new("RGBA", (24, 16), (0, 0, 0, 0))
     d = ImageDraw.Draw(nest)
-    d.ellipse((2, 8, 21, 20), fill=C_BARK_2, outline=C_BARK_0)
-    d.ellipse((4, 9, 19, 19), fill=C_MOSS_1)
-    d.ellipse((6, 11, 17, 17), fill=C_MOSS_2)
-    d.ellipse((9, 12, 14, 16), fill=C_CANOPY_0)
+    d.polygon([(2, 15), (4, 11), (8, 9), (15, 9), (19, 11), (21, 15)], fill=C_BARK_2, outline=C_BARK_0)
+    d.line((3, 15, 20, 15), fill=C_BARK_0)
+    # Soft moss cushion layer along top
+    d.polygon([(4, 13), (6, 10), (10, 8), (14, 8), (17, 10), (19, 13)], fill=C_MOSS_1, outline=C_MOSS_DEEP)
+    d.line((7, 10, 16, 10), fill=C_MOSS_2)
+    d.line((9, 9, 14, 9), fill=C_CANOPY_0)
+    # Warm amber-flecked lichen tufts on side profile
+    for lx, ly in ((6, 12), (10, 11), (13, 12), (16, 11)):
+        put_px(nest, lx, ly, C_AMBER)
+    for lx, ly in ((5, 11), (12, 9), (18, 12)):
+        put_px(nest, lx, ly, C_MOSS_3)
     nest.save(os.path.join(SPR_PROPS, "shelter_marker.png"))
 
     # StrataPassage (24x24) -> sunlit opening up through moss & roots
@@ -429,6 +540,109 @@ def generate_props_and_ui() -> None:
     d = ImageDraw.Draw(arrow)
     d.polygon([(14, 8), (6, 3), (8, 8), (6, 13)], fill=C_LAMP_1, outline=C_OUT_TOP)
     arrow.save(os.path.join(SPR_UI, "sense_arrow.png"))
+
+    generate_prompt_icons()
+
+
+def generate_prompt_icons() -> None:
+    """Generate 12 crisp 9x9 pixel-art button prompt icons (PS, Xbox, Keyboard)."""
+    c_bg_dark = hex_rgba("#241E22")
+    c_rim_dark = hex_rgba("#4E454A")
+    c_border = hex_rgba("#291A12")
+    c_white = hex_rgba("#F5EFE0")
+
+    def make_ps_badge() -> Image.Image:
+        img = Image.new("RGBA", (9, 9), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        d.ellipse((0, 0, 8, 8), fill=c_bg_dark, outline=c_border)
+        d.arc((1, 1, 7, 7), 180, 320, fill=c_rim_dark)
+        return img
+
+    # PlayStation icons
+    ps_cross = make_ps_badge()
+    c_ps_blue = hex_rgba("#5DA8FF")
+    for p in ((2, 2), (3, 3), (4, 4), (5, 5), (6, 6), (6, 2), (5, 3), (3, 5), (2, 6)):
+        put_px(ps_cross, p[0], p[1], c_ps_blue)
+    ps_cross.save(os.path.join(SPR_PROMPTS, "ps_cross.png"))
+
+    ps_circle = make_ps_badge()
+    c_ps_red = hex_rgba("#F25C66")
+    for p in ((3, 2), (4, 2), (5, 2), (6, 3), (6, 4), (6, 5), (5, 6), (4, 6), (3, 6), (2, 5), (2, 4), (2, 3)):
+        put_px(ps_circle, p[0], p[1], c_ps_red)
+    ps_circle.save(os.path.join(SPR_PROMPTS, "ps_circle.png"))
+
+    ps_square = make_ps_badge()
+    c_ps_pink = hex_rgba("#F086C0")
+    for x in range(2, 7):
+        put_px(ps_square, x, 2, c_ps_pink)
+        put_px(ps_square, x, 6, c_ps_pink)
+    for y in range(2, 7):
+        put_px(ps_square, 2, y, c_ps_pink)
+        put_px(ps_square, 6, y, c_ps_pink)
+    ps_square.save(os.path.join(SPR_PROMPTS, "ps_square.png"))
+
+    ps_tri = make_ps_badge()
+    c_ps_green = hex_rgba("#5AD198")
+    for p in ((4, 2), (3, 3), (5, 3), (3, 4), (5, 4), (2, 5), (6, 5), (2, 6), (3, 6), (4, 6), (5, 6), (6, 6)):
+        put_px(ps_tri, p[0], p[1], c_ps_green)
+    ps_tri.save(os.path.join(SPR_PROMPTS, "ps_triangle.png"))
+
+    def make_xb_button(fill_col: tuple[int, int, int, int], letter_pts: list[tuple[int, int]]) -> Image.Image:
+        img = Image.new("RGBA", (9, 9), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        d.ellipse((0, 0, 8, 8), fill=fill_col, outline=c_border)
+        for p in letter_pts:
+            put_px(img, p[0], p[1], c_white)
+        return img
+
+    # Xbox icons
+    make_xb_button(
+        hex_rgba("#469E4B"),
+        [(4, 2), (3, 3), (5, 3), (3, 4), (4, 4), (5, 4), (3, 5), (5, 5), (3, 6), (5, 6)],
+    ).save(os.path.join(SPR_PROMPTS, "xb_a.png"))
+
+    make_xb_button(
+        hex_rgba("#CC4444"),
+        [(3, 2), (4, 2), (3, 3), (5, 3), (3, 4), (4, 4), (3, 5), (5, 5), (3, 6), (4, 6)],
+    ).save(os.path.join(SPR_PROMPTS, "xb_b.png"))
+
+    make_xb_button(
+        hex_rgba("#3D7FD6"),
+        [(2, 2), (6, 2), (3, 3), (5, 3), (4, 4), (3, 5), (5, 5), (2, 6), (6, 6)],
+    ).save(os.path.join(SPR_PROMPTS, "xb_x.png"))
+
+    make_xb_button(
+        hex_rgba("#D9AA30"),
+        [(2, 2), (6, 2), (3, 3), (5, 3), (4, 4), (4, 5), (4, 6)],
+    ).save(os.path.join(SPR_PROMPTS, "xb_y.png"))
+
+    def make_kb_cap(glyph_pts: list[tuple[int, int]]) -> Image.Image:
+        img = Image.new("RGBA", (9, 9), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        d.rectangle((0, 0, 8, 8), fill=C_PARCH_1, outline=c_border)
+        d.line((1, 7, 7, 7), fill=C_PARCH_0)
+        d.line((1, 1, 7, 1), fill=C_PARCH_2)
+        for p in glyph_pts:
+            put_px(img, p[0], p[1], C_INK)
+        return img
+
+    # Keyboard icons
+    make_kb_cap(
+        [(3, 2), (4, 2), (5, 2), (3, 3), (3, 4), (4, 4), (3, 5), (3, 6), (4, 6), (5, 6)],
+    ).save(os.path.join(SPR_PROMPTS, "kb_e.png"))
+
+    make_kb_cap(
+        [(3, 2), (4, 2), (5, 2), (3, 3), (3, 4), (4, 4), (3, 5), (3, 6)],
+    ).save(os.path.join(SPR_PROMPTS, "kb_f.png"))
+
+    make_kb_cap(
+        [(3, 2), (4, 2), (2, 3), (5, 3), (2, 4), (5, 4), (2, 5), (4, 5), (5, 5), (3, 6), (4, 6), (6, 6)],
+    ).save(os.path.join(SPR_PROMPTS, "kb_q.png"))
+
+    # Spacebar bracket icon
+    make_kb_cap(
+        [(1, 4), (1, 5), (2, 5), (3, 5), (4, 5), (5, 5), (6, 5), (7, 5), (7, 4)],
+    ).save(os.path.join(SPR_PROMPTS, "kb_space.png"))
 
 
 def write_wav(path: str, samples: list[float], sample_rate: int = 22050) -> None:

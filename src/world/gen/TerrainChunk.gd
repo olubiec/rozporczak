@@ -22,14 +22,15 @@ const RESOURCE_SCENE := "res://src/interactables/ResourceNode.tscn"
 const EXPOSURE_SCENE := "res://src/world/ExposureZone.tscn"
 const WIND_SCENE := "res://src/world/WindDropPoint.tscn"
 const GROW_SCENE := "res://src/interactables/GrowSpot.tscn"
+const BARRIER_SCENE := "res://src/interactables/SoftBarrier.tscn"
 
 var gen: WorldGen
 var cx: int = 0
 var terrain_material: Material
 var stage: int = 0
 
-var _dens := PackedFloat32Array()      # kolizja (bez pni)
-var _dens_vis := PackedFloat32Array()  # wizual (z pniami)
+var _dens := PackedFloat32Array()        # kolizja (bez pni)
+var _dens_trunks := PackedFloat32Array() # tylko pnie (wizualnie z tylu, bez kolizji i bez Rim)
 var _vis_segs: Array = [] # [p: Vector2, q: Vector2, n: Vector2] w ukladzie lokalnym, po przesunieciu
 var _disp: FastNoiseLite
 var _entities: Node2D
@@ -79,7 +80,7 @@ func _idx(i: int, j: int) -> int:
 
 func _sample() -> void:
 	_dens.resize((NX + 1) * (NY + 1))
-	_dens_vis.resize((NX + 1) * (NY + 1))
+	_dens_trunks.resize((NX + 1) * (NY + 1))
 	for i in range(NX + 1):
 		var x := float(cx * NX + i) * CELL
 		var s := gen.surface(x)
@@ -87,7 +88,7 @@ func _sample() -> void:
 			var y := float(j) * CELL
 			var d := gen.density(x, y, s)
 			_dens[_idx(i, j)] = d
-			_dens_vis[_idx(i, j)] = maxf(d, gen.trunk_density(x, y)) if y < s + 30.0 else d
+			_dens_trunks[_idx(i, j)] = gen.trunk_density(x, y) if y < s + 30.0 else -99.0
 
 
 # --------------------------------------------------------------------------------------
@@ -122,17 +123,18 @@ func _depth(v: float) -> float:
 
 
 func _build_mesh() -> void:
-	_march(_dens_vis, true)
+	_march(_dens, true, "Mass", true, 0, Color.WHITE)
 	_march(_dens, false)
+	_march(_dens_trunks, true, "Trunks", false, -5, Color(0.62, 0.68, 0.64, 1.0))
 
 
-## visual = true: siatka + segmenty dla detali; false: tylko segmenty kolizji.
-func _march(field: PackedFloat32Array, visual: bool) -> void:
+## visual = true: siatka (opcjonalnie + segmenty dla detali); false: tylko segmenty kolizji.
+func _march(field: PackedFloat32Array, visual: bool, mesh_name: String = "Mass", record_segs: bool = true, z_off: int = 0, mod: Color = Color.WHITE) -> void:
 	var verts := PackedVector2Array()
 	var cols := PackedColorArray()
 	var idxs := PackedInt32Array()
 	var col_segs := PackedVector2Array()
-	if visual:
+	if visual and record_segs:
 		_vis_segs.clear()
 
 	for i in range(NX):
@@ -175,11 +177,12 @@ func _march(field: PackedFloat32Array, visual: bool) -> void:
 								col_segs.append(raw_p)
 								col_segs.append(raw_q)
 								continue
-							var vp: Vector2 = crossings[m][1]
-							var vq: Vector2 = nx[1]
-							var dir := vq - vp
-							if dir.length_squared() > 0.01:
-								_vis_segs.append([vp, vq, Vector2(dir.y, -dir.x).normalized()])
+							if record_segs:
+								var vp: Vector2 = crossings[m][1]
+								var vq: Vector2 = nx[1]
+								var dir := vq - vp
+								if dir.length_squared() > 0.01:
+									_vis_segs.append([vp, vq, Vector2(dir.y, -dir.x).normalized()])
 			if pp.size() < 3 or not visual:
 				continue
 			var base := verts.size()
@@ -209,9 +212,11 @@ func _march(field: PackedFloat32Array, visual: bool) -> void:
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		var mi := MeshInstance2D.new()
-		mi.name = "Mass"
+		mi.name = mesh_name
 		mi.mesh = mesh
 		mi.material = terrain_material
+		mi.z_index = z_off
+		mi.modulate = mod
 		add_child(mi)
 
 	if visual:
@@ -327,27 +332,119 @@ func _build_entities() -> void:
 		z.exposure = int(b[2])
 		z.zone_size = Vector2(CHUNK_W + 12.0, float(b[1]) - float(b[0]))
 
-	# marker, do ktorego wiatr moze zdmuchnac niesporczaka
-	var wx := x0 + CHUNK_W * 0.5
-	_add_entity(WIND_SCENE, Vector2(CHUNK_W * 0.5, gen.surface(wx) - 22.0))
-
-	# baseny wody: w jaskiniach i krople rosy w zaglebieniach
+	# baseny wody w jaskiniach
 	var pools := 0
 	for _a in range(9):
 		if pools >= 2:
 			break
 		var x := x0 + _rng.randf_range(10.0, CHUNK_W - 10.0)
-		var in_cave := true # powierzchnia bez basenow: dolki na sciezce zatrzymywaly niesporczaka
-		var y0 := _rng.randf_range(420.0, 715.0) if in_cave else gen.surface(x) - 30.0
-		var poly := _find_pool(x, y0, 110.0 if in_cave else 34.0, 26.0 if in_cave else 14.0)
+		var y0 := _rng.randf_range(420.0, 715.0)
+		var poly := _find_pool(x, y0, 110.0, 26.0)
 		if poly.size() >= 4:
 			var wz := _add_entity(WATER_SCENE, poly[0] - position) as WaterZone
+			wz.z_as_relative = false
+			wz.z_index = -1
 			wz.seed_offset = _rng.randi_range(1, 900)
 			var rel := PackedVector2Array()
 			for k in range(1, poly.size()):
 				rel.append(poly[k] - poly[0])
 			wz.control_points = rel
 			pools += 1
+
+	# kieszenie wodne / krople rosy na powierzchni (1-2 na chunk)
+	var first_water_local := Vector2.INF
+	var surface_pools_target := _rng.randi_range(1, 2)
+	var surface_pools := 0
+	for _a in range(8):
+		if surface_pools >= surface_pools_target:
+			break
+		var sx := x0 + _rng.randf_range(24.0, CHUNK_W - 24.0)
+		var near_passage := false
+		for p in gen.passages_in_chunk(cx):
+			if absf(sx - float(p["x_top"])) < 28.0:
+				near_passage = true
+				break
+		if near_passage:
+			continue
+		var sy0 := gen.surface(sx) - 30.0
+		var fy := gen.floor_below(sx, sy0)
+		if fy <= 0.0:
+			continue
+		var poly := _find_pool(sx, sy0, 34.0, 14.0)
+		if poly.size() >= 4:
+			var wz := _add_entity(WATER_SCENE, poly[0] - position) as WaterZone
+			wz.z_as_relative = false
+			wz.z_index = -1
+			wz.seed_offset = _rng.randi_range(1, 900)
+			var rel := PackedVector2Array()
+			for k in range(1, poly.size()):
+				rel.append(poly[k] - poly[0])
+			wz.control_points = rel
+			if first_water_local == Vector2.INF:
+				first_water_local = Vector2(sx - x0, fy - 6.0)
+		else:
+			var wz := _add_entity(WATER_SCENE, Vector2(sx - x0, fy - 3.0)) as WaterZone
+			wz.z_as_relative = false
+			wz.z_index = -1
+			wz.seed_offset = _rng.randi_range(1, 900)
+			wz.zone_size = Vector2(_rng.randf_range(26.0, 42.0), _rng.randf_range(14.0, 20.0))
+			if first_water_local == Vector2.INF:
+				first_water_local = Vector2(sx - x0, fy - 3.0)
+		surface_pools += 1
+
+	# guaranteed vertical capillary water shafts carved by WorldGen
+	for p in gen.passages_in_chunk(cx):
+		var p_x_top: float = float(p["x_top"])
+		if str(p["type"]) == "shaft":
+			var pts: PackedVector2Array = p["pts"]
+			if pts.size() >= 2:
+				var half_w := float(p["radius"]) + 5.5
+				var y_top := gen.surface(p_x_top) - 4.0
+				var y_bot := pts[pts.size() - 1].y + 8.0
+				var anchor := Vector2(p_x_top, y_top)
+				var rel := PackedVector2Array()
+				# Left wall top -> bottom
+				for k in range(pts.size()):
+					var pt := pts[k]
+					var py := y_top if k == 0 else (y_bot if k == pts.size() - 1 else pt.y)
+					rel.append(Vector2(pt.x - half_w, py) - anchor)
+				# Bottom cap center
+				var last_pt := pts[pts.size() - 1]
+				rel.append(Vector2(last_pt.x, y_bot + 3.0) - anchor)
+				# Right wall bottom -> top
+				for k in range(pts.size() - 1, -1, -1):
+					var pt := pts[k]
+					var py := y_top if k == 0 else (y_bot if k == pts.size() - 1 else pt.y)
+					rel.append(Vector2(pt.x + half_w, py) - anchor)
+				# Arched meniscus top center
+				rel.append(Vector2(pts[0].x, y_top - 3.0) - anchor)
+				var wz := _add_entity(WATER_SCENE, anchor - position) as WaterZone
+				wz.z_as_relative = false
+				wz.z_index = -1
+				wz.seed_offset = int(WorldGen.hash2(cx, int(roundf(p_x_top)), 713) % 900) + 1
+				wz.flow_velocity = Vector2(0.0, 9.0)
+				wz.control_points = rel
+				if first_water_local == Vector2.INF:
+					first_water_local = Vector2(p_x_top - x0, y_top + 12.0)
+
+	# marker, do ktorego wiatr moze zdmuchnac niesporczaka (w kieszeni wodnej jesli istnieje)
+	var wx := x0 + CHUNK_W * 0.5
+	var wind_pos := first_water_local if first_water_local != Vector2.INF else Vector2(CHUNK_W * 0.5, gen.surface(wx) - 22.0)
+	_add_entity(WIND_SCENE, wind_pos)
+
+	# miekka bariera w waskim gardle jaskini
+	if _rng.randf() < 0.4:
+		for _a in range(12):
+			var kx := x0 + _rng.randf_range(16.0, CHUNK_W - 16.0)
+			var ks := gen.surface(kx)
+			var ky0 := _rng.randf_range(ks + 30.0, 680.0)
+			var kfy := gen.floor_below(kx, ky0)
+			if kfy <= ks + 30.0:
+				continue
+			var kcy := gen.ceiling_above(kx, kfy - 4.0, 46.0)
+			if kcy > 0.0 and kfy - kcy >= 24.0 and kfy - kcy <= 44.0:
+				_add_entity(BARRIER_SCENE, Vector2(kx - x0, kfy))
+				break
 
 	# norka: miejsce pod nawisem / w jaskini, gdzie jest dach nad glowa
 	if _rng.randf() < 0.7:
@@ -364,7 +461,7 @@ func _build_entities() -> void:
 			if gen.is_solid(x - 14.0, fy - 8.0) or gen.is_solid(x + 14.0, fy - 8.0):
 				continue
 			var sp := _add_entity(SHELTER_SCENE, Vector2(x - x0, fy - 2.0)) as ShelterSpot
-			sp.shelter_label = "Norka"
+			sp.shelter_label = "Burrow"
 			var ez := _add_entity(EXPOSURE_SCENE, Vector2(x - x0, fy - 22.0)) as ExposureZone
 			ez.exposure = 0
 			ez.zone_size = Vector2(96.0, 52.0)
@@ -388,21 +485,74 @@ func _build_entities() -> void:
 		sp.is_amber = _rng.randf() < 0.5
 		spores += 1
 
-	# zasoby: pylek na powierzchni, glony w wilgotnych jaskiniach
-	var res := 0
-	for _a in range(16):
-		if res >= 3:
+	# resources: 1-2 surface POLLEN
+	var pollen_target := _rng.randi_range(1, 2)
+	var pollen_xs: Array[float] = []
+	for _a in range(10):
+		if pollen_xs.size() >= pollen_target:
 			break
-		var x := x0 + _rng.randf_range(8.0, CHUNK_W - 8.0)
-		var s := gen.surface(x)
-		var surface_pick := _rng.randf() < 0.5
-		var y0 := s - 30.0 if surface_pick else _rng.randf_range(s + 30.0, 700.0)
-		var fy := gen.floor_below(x, y0)
-		if fy < 0.0:
+		var x := x0 + _rng.randf_range(12.0, CHUNK_W - 12.0)
+		var too_close := false
+		for px_prev in pollen_xs:
+			if absf(x - px_prev) < 24.0:
+				too_close = true
+				break
+		if too_close:
 			continue
-		var node := _add_entity(RESOURCE_SCENE, Vector2(x - x0, fy - 8.0)) as ResourceNode
-		node.resource_type = ResourceNode.ResourceType.POLLEN if surface_pick else ResourceNode.ResourceType.ALGAE
-		res += 1
+		var fy := gen.floor_below(x, gen.surface(x) - 30.0)
+		if fy > 0.0:
+			var p_node := _add_entity(RESOURCE_SCENE, Vector2(x - x0, fy - 8.0)) as ResourceNode
+			p_node.resource_type = ResourceNode.ResourceType.POLLEN
+			pollen_xs.append(x)
+
+	# resources: 2-3 guaranteed underground / water-side ALGAE
+	var algae_target := _rng.randi_range(2, 3)
+	var algae_xs: Array[float] = []
+	var algae_candidates: Array[Vector2] = []
+	for p in gen.passages_in_chunk(cx):
+		var pts: PackedVector2Array = p["pts"]
+		if pts.size() >= 2:
+			var last_pt := pts[pts.size() - 1]
+			algae_candidates.append(Vector2(clampf(last_pt.x - 14.0, x0 + 8.0, x0 + CHUNK_W - 8.0), last_pt.y - 6.0))
+			algae_candidates.append(Vector2(clampf(last_pt.x + 14.0, x0 + 8.0, x0 + CHUNK_W - 8.0), last_pt.y - 6.0))
+			var mid_pt := pts[pts.size() / 2]
+			algae_candidates.append(Vector2(clampf(mid_pt.x, x0 + 8.0, x0 + CHUNK_W - 8.0), mid_pt.y - 4.0))
+	for k in range(4):
+		var u := (float(k) + _rng.randf_range(0.15, 0.85)) / 4.0
+		var ax := x0 + lerpf(16.0, CHUNK_W - 16.0, u)
+		algae_candidates.append(Vector2(ax, gen.upper_corridor_y(ax)))
+		algae_candidates.append(Vector2(ax, gen.lower_corridor_y(ax)))
+	for _a in range(24):
+		var ax := x0 + _rng.randf_range(12.0, CHUNK_W - 12.0)
+		var ay := gen.upper_corridor_y(ax) if _rng.randf() < 0.5 else gen.lower_corridor_y(ax)
+		algae_candidates.append(Vector2(ax, ay))
+
+	for cand in algae_candidates:
+		if algae_xs.size() >= algae_target:
+			break
+		var ax := cand.x
+		if ax < x0 + 8.0 or ax > x0 + CHUNK_W - 8.0:
+			continue
+		var too_close := false
+		for ax_prev in algae_xs:
+			if absf(ax - ax_prev) < 28.0:
+				too_close = true
+				break
+		if too_close:
+			continue
+		var y0 := cand.y
+		if gen.is_solid(ax, y0):
+			if not gen.is_solid(ax, y0 - 6.0):
+				y0 -= 6.0
+			elif not gen.is_solid(ax, y0 + 6.0):
+				y0 += 6.0
+			else:
+				continue
+		var fy := gen.floor_below(ax, y0)
+		if fy > 0.0 and fy < WorldGen.WORLD_H - 12.0:
+			var a_node := _add_entity(RESOURCE_SCENE, Vector2(ax - x0, fy - 8.0)) as ResourceNode
+			a_node.resource_type = ResourceNode.ResourceType.ALGAE
+			algae_xs.append(ax)
 
 	# miejsce do hodowli (cykl wzrostu), rzadko
 	if _rng.randf() < 0.2:
@@ -412,7 +562,7 @@ func _build_entities() -> void:
 			_add_entity(GROW_SCENE, Vector2(x - x0, fy - 6.0))
 
 
-## Basen: plaska powierzchnia na poziomie y_s, dno idzie za rzeczywista podloga.
+## Basen: powierzchnia dopasowana do nizszego brzegu zaglebienia, gladki mikro-menisk.
 ## Zwraca [pozycja kotwicy, punkty...] w koordynatach swiata albo pusta tablice.
 func _find_pool(x: float, y0: float, max_half: float, max_depth: float) -> PackedVector2Array:
 	var none := PackedVector2Array()
@@ -421,23 +571,66 @@ func _find_pool(x: float, y0: float, max_half: float, max_depth: float) -> Packe
 	var fy := gen.floor_below(x, y0)
 	if fy < 0.0:
 		return none
-	var ys := fy - _rng.randf_range(8.0, max_depth)
-	if gen.is_solid(x, ys):
+
+	# Znajdz najwyzszy poziom wody, na ktorym oba brzegi sa zamkniete lita sciana (nizszy brzeg = prog przelewu)
+	var desired_ys := fy - _rng.randf_range(8.0, max_depth)
+	var min_possible_ys := fy - max_depth
+	var best_ys := -1.0
+	var best_xl := x
+	var best_xr := x
+	var y_scan := fy - 4.0
+	while y_scan >= min_possible_ys:
+		if gen.is_solid(x, y_scan):
+			break
+		var xl_t := x
+		var xr_t := x
+		while xl_t > x - max_half and not gen.is_solid(xl_t - 3.0, y_scan):
+			xl_t -= 3.0
+		while xr_t < x + max_half and not gen.is_solid(xr_t + 3.0, y_scan):
+			xr_t += 3.0
+		if xl_t <= x - max_half or xr_t >= x + max_half:
+			break
+		best_ys = y_scan
+		best_xl = xl_t
+		best_xr = xr_t
+		y_scan -= 3.0
+
+	if best_ys < 0.0:
 		return none
-	var xl := x
-	var xr := x
-	while xl > x - max_half and not gen.is_solid(xl - 3.0, ys):
-		xl -= 3.0
-	while xr < x + max_half and not gen.is_solid(xr + 3.0, ys):
-		xr += 3.0
-	if xl <= x - max_half or xr >= x + max_half:
+
+	# Dopasuj poziom lustra do nizszego z dwoch brzegow (ys >= max(left_rim_y, right_rim_y) + 1.0)
+	var left_rim_y := best_ys
+	while left_rim_y > best_ys - 18.0 and gen.is_solid(best_xl - 3.0, left_rim_y - 2.0):
+		left_rim_y -= 2.0
+	var right_rim_y := best_ys
+	while right_rim_y > best_ys - 18.0 and gen.is_solid(best_xr + 3.0, right_rim_y - 2.0):
+		right_rim_y -= 2.0
+	var lower_rim_y := maxf(left_rim_y, right_rim_y)
+	var ys := maxf(desired_ys, maxf(best_ys, lower_rim_y + 1.0))
+	if ys >= fy - 4.0 or gen.is_solid(x, ys):
 		return none
-	xl -= 1.0
-	xr += 1.0
-	if xr - xl < (28.0 if max_half > 50.0 else 14.0):
+
+	var xl_air := x
+	var xr_air := x
+	while xl_air > x - max_half and not gen.is_solid(xl_air - 3.0, ys):
+		xl_air -= 3.0
+	while xr_air < x + max_half and not gen.is_solid(xr_air + 3.0, ys):
+		xr_air += 3.0
+	if xl_air <= x - max_half or xr_air >= x + max_half:
 		return none
+	var air_span := xr_air - xl_air
+	if air_span < (28.0 if max_half > 50.0 else 14.0):
+		return none
+
+	# Bleed 5.5 px into solid moss walls & floor (WaterZone renders at z_index=-1 behind terrain z_index=0)
+	# so marching-squares + noise displacement never leaves an air gap at the shore.
+	const WALL_BLEED := 5.5
+	var xl := xl_air - WALL_BLEED
+	var xr := xr_air + WALL_BLEED
+	var span := xr - xl
+
 	var bottoms := PackedVector2Array()
-	var steps := maxi(3, int((xr - xl) / 8.0))
+	var steps := maxi(3, int(span / 8.0))
 	for k in range(steps + 1):
 		var px := lerpf(xl, xr, float(k) / float(steps))
 		var by := ys
@@ -449,16 +642,26 @@ func _find_pool(x: float, y0: float, max_half: float, max_depth: float) -> Packe
 				break
 		if not found:
 			return none
-		bottoms.append(Vector2(px, by - 1.0))
+		bottoms.append(Vector2(px, by + WALL_BLEED))
+
 	var out := PackedVector2Array()
-	# tafla: lekko wypukla (menisk) i zaokraglone rogi zamiast plaskiego prostokata
-	var wph := _rng.randf() * TAU
-	var tops := 6
+	# Gladki, symetryczny mikro-menisk (0.5 mm):
+	# - male kieszenie/krople: lekko wypukly domek napiecia powierzchniowego (+2..+3.5 px w srodku)
+	# - szersze baseny w jaskiniach: lekko wklesly przy hydrofilowych scianach mchu (+2.5 px na brzegach), spokojny srodek
+	var tops := 8
+	var is_small_pocket := max_half <= 50.0 or air_span < 50.0
+	var dome_h := clampf(air_span * 0.08, 2.0, 3.5)
 	for k in range(tops + 1):
 		var u := float(k) / float(tops)
-		var edge := 1.0 - absf(u * 2.0 - 1.0) # 0 przy brzegach, 1 w srodku
-		var py := ys + 2.0 * (1.0 - minf(1.0, edge * 3.0)) - 1.2 * sin(u * PI) + sin(u * 7.0 + wph) * 0.5
-		out.append(Vector2(lerpf(xl, xr, u), py))
+		var px := lerpf(xl, xr, u)
+		var u_air := clampf((px - xl_air) / maxf(1.0, air_span), 0.0, 1.0)
+		var py := ys
+		if is_small_pocket:
+			py = ys - dome_h * sin(u_air * PI)
+		else:
+			var edge_t := absf(u_air * 2.0 - 1.0)
+			py = ys - 2.5 * edge_t * edge_t * edge_t
+		out.append(Vector2(px, py))
 	for k in range(bottoms.size() - 1, -1, -1):
 		out.append(bottoms[k])
 	if Geometry2D.triangulate_polygon(out).is_empty():

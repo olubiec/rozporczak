@@ -74,7 +74,11 @@ func _configure_camera_limits() -> void:
 		cam.limit_right = WORLD_RECT.end.x
 		cam.limit_bottom = WORLD_RECT.end.y
 		cam.limit_smoothed = true
-		cam.position_smoothing_enabled = true
+		if cam is SmoothCamera:
+			cam.position_smoothing_enabled = false
+			(cam as SmoothCamera).sync_to_target()
+		else:
+			cam.position_smoothing_enabled = true
 
 
 func _update_strata_from_player(force_emit: bool) -> void:

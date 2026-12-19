@@ -10,6 +10,8 @@ uniform vec4 caustic_color : source_color = vec4(0.557, 0.878, 0.910, 0.85);  //
 uniform vec4 meniscus_color : source_color = vec4(0.737, 0.933, 0.949, 0.95); // #BCEEF2
 uniform float wave_speed : hint_range(0.1, 6.0) = 1.4;
 uniform float wave_amp : hint_range(0.0, 0.08) = 0.022;
+uniform float water_level_y = -100000.0;
+uniform vec2 flow_dir = vec2(0.0, 0.0);
 
 varying vec2 v_world_pos;
 
@@ -24,11 +26,16 @@ void vertex() {
 }
 
 void fragment() {
+	if (v_world_pos.y < water_level_y) {
+		discard;
+	}
 	vec2 px = floor(v_world_pos) + vec2(0.5);
+	vec2 flow_off = flow_dir * TIME;
+	vec2 fpx = px - flow_off * 0.85;
 
-	vec2 wuv = px + vec2(
-		sin(px.y * 0.19 + TIME * wave_speed) * (1.1 + wave_amp * 26.0),
-		cos(px.x * 0.16 - TIME * wave_speed * 0.82) * (0.9 + wave_amp * 22.0)
+	vec2 wuv = fpx + vec2(
+		sin(fpx.y * 0.19 + TIME * wave_speed) * (1.1 + wave_amp * 26.0),
+		cos(fpx.x * 0.16 - TIME * wave_speed * 0.82) * (0.9 + wave_amp * 22.0)
 	);
 
 	// Dwie twarde warstwy koloru zamiast gladkiego gradientu
@@ -42,12 +49,12 @@ void fragment() {
 	base_col.rgb = mix(base_col.rgb, caustic_color.rgb, caustic * 0.25);
 
 	// Refrakcja: przesuniecie tla o 1 piksel (kolumnami), wnetrze lekko sciemnione
-	float shift = floor(sin(px.y * 0.35 + TIME * wave_speed) * 1.5 + 0.5);
+	float shift = floor(sin(fpx.y * 0.35 + TIME * wave_speed) * 1.5 + 0.5);
 	vec3 behind = texture(screen_tex, SCREEN_UV + vec2(shift, 0.0) * SCREEN_PIXEL_SIZE).rgb;
 	vec3 col = mix(behind * 0.92, base_col.rgb, base_col.a);
 
-	// Dryfujace pylki / ziarenka w kroplach: siatka 9 px, kazde ziarno to 1 piksel
-	vec2 sp = px + vec2(TIME * 2.5, sin(TIME * 0.4 + px.x * 0.05) * 1.5 + TIME * 0.8);
+	// Dryfujace pylki / ziarenka w kroplach: siatka 9 px, kazde ziarno to 1 piksel, plynace z nurtem flow_dir
+	vec2 sp = px - flow_off * 1.15 + vec2(TIME * 1.2, sin(TIME * 0.4 + px.x * 0.05) * 1.5 + TIME * 0.4);
 	vec2 cell = floor(sp / 9.0);
 	float h = hash21(cell);
 	vec2 lpos = floor(mod(sp, 9.0));

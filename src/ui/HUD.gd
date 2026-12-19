@@ -1,11 +1,12 @@
 extends CanvasLayer
 
-const VIAL_TOP_Y := 10.0
-const VIAL_MAX_H := 28.0
+const VIAL_TOP_Y := 8.0
+const VIAL_MAX_H := 18.0
 
 var _hydration_ratio: float = 1.0
 var _vial_base_pos: Vector2 = Vector2.ZERO
 var _prompt_timer: float = 0.0
+var _raw_prompt: String = ""
 
 @onready var dry_vignette: ColorRect = $DryVignette
 @onready var vial_panel: NinePatchRect = $VialPanel
@@ -19,7 +20,7 @@ var _prompt_timer: float = 0.0
 @onready var algae_count: Label = $InventoryPanel/AlgaeCount
 @onready var pollen_count: Label = $InventoryPanel/PollenCount
 @onready var curl_bar: ProgressBar = $CurlBar
-@onready var prompt_label: Label = $PromptLabel
+@onready var prompt_label: RichTextLabel = $PromptLabel
 
 
 func _ready() -> void:
@@ -32,6 +33,7 @@ func _ready() -> void:
 	EventBus.inventory_updated.connect(_on_inventory_updated)
 	EventBus.curl_progress_changed.connect(_on_curl_progress_changed)
 	EventBus.interaction_prompt_changed.connect(_on_prompt_changed)
+	EventBus.input_device_changed.connect(_on_input_device_changed)
 
 	_on_weather_phase_changed(int(WeatherManager.current_phase))
 	_on_inventory_updated(GameState.inventory)
@@ -54,6 +56,7 @@ func _process(delta: float) -> void:
 	if _prompt_timer > 0.0:
 		_prompt_timer -= delta
 		if _prompt_timer <= 0.0:
+			_raw_prompt = ""
 			prompt_label.text = ""
 
 
@@ -86,11 +89,11 @@ func _on_weather_phase_changed(phase: int) -> void:
 	var label_txt := WeatherManager.get_phase_label()
 	weather_label.text = label_txt
 	# Keep WeatherPanel snugly fitted to text width (no wasted blank box)
-	var text_w := float(label_txt.length()) * 6.0
-	var panel_w := clampf(33.0 + text_w, 66.0, 102.0)
-	weather_panel.size.x = panel_w
-	weather_panel.position.x = 476.0 - panel_w
-	weather_label.size.x = text_w + 6.0
+	var text_w := float(label_txt.length()) * 6.5
+	var panel_w := clampf(28.0 + text_w, 60.0, 96.0)
+	weather_panel.offset_right = -4.0
+	weather_panel.offset_left = -panel_w - 4.0
+	weather_label.offset_right = panel_w - 4.0
 
 
 func _on_inventory_updated(items: Dictionary) -> void:
@@ -104,5 +107,18 @@ func _on_curl_progress_changed(progress: float) -> void:
 
 
 func _on_prompt_changed(text: String) -> void:
-	prompt_label.text = text
+	_raw_prompt = text
+	_render_prompt()
 	_prompt_timer = 3.0 if text != "" else 0.0
+
+
+func _on_input_device_changed(_device_type: int) -> void:
+	if _raw_prompt != "":
+		_render_prompt()
+
+
+func _render_prompt() -> void:
+	if _raw_prompt == "":
+		prompt_label.text = ""
+	else:
+		prompt_label.text = "[right]%s[/right]" % InputPrompts.format_prompt(_raw_prompt)

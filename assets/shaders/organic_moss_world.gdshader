@@ -66,7 +66,7 @@ vec3 hx(float r, float g, float b) {
 // 0 FreshMoss: zachodzace listki (dachowki), siatka komorek, zeberko
 // --------------------------------------------------------------------------------------
 vec3 mat_fresh_moss(vec2 wp, float seed, float k) {
-	vec3 c_gap = hx(14.0, 36.0, 24.0);    // #0E2418
+	vec3 c_gap = hx(27.0, 61.0, 40.0);    // #1B3D28
 	vec3 c_shade = hx(30.0, 74.0, 46.0);  // #1E4A2E
 	vec3 c_mid = hx(47.0, 107.0, 58.0);   // #2F6B3A
 	vec3 c_lit = hx(79.0, 154.0, 69.0);   // #4F9A45
@@ -78,7 +78,7 @@ vec3 mat_fresh_moss(vec2 wp, float seed, float k) {
 	vec2 dir = vec2(cos(ang), sin(ang));
 	vec2 nrm = vec2(-dir.y, dir.x);
 	vec2 q = vec2(dot(wp, dir), dot(wp, nrm));
-	vec2 cs = vec2(76.0, 27.0);
+	vec2 cs = vec2(66.0, 23.0);
 	vec2 base_cell = floor(q / cs);
 
 	float best_row = -1e9;
@@ -92,7 +92,7 @@ vec3 mat_fresh_moss(vec2 wp, float seed, float k) {
 			float h = hash21(c + seed);
 			float stagger = mod(c.y, 2.0) * 0.5;
 			vec2 center = (c + vec2(0.5 + (h - 0.5) * 0.45 + stagger, 0.5)) * cs;
-			float len_scale = 0.55 + h * 0.3; // listki ~65-100 px dlugosci, zawsze w obrebie sasiednich komorek
+			float len_scale = 0.68 + h * 0.34; // listki ~65-100 px dlugosci, zawsze w obrebie sasiednich komorek
 			vec2 rel = (q - center) / (cs * vec2(len_scale, 1.25));
 			// lancetowaty ksztalt: szeroki u nasady, ostry czubek (rel.x > 0 to czubek)
 			float half_w = 0.5 * (1.0 - rel.x * rel.x * 1.6) * (1.0 - rel.x * 0.35);
@@ -136,7 +136,8 @@ vec3 mat_fresh_moss(vec2 wp, float seed, float k) {
 // 1 TangledThicket: lodyzki + liscie odchodzace pod katem, woda w katach lisci
 // --------------------------------------------------------------------------------------
 vec3 mat_tangled_thicket(vec2 wp, float seed, float k) {
-	vec3 c_void = hx(18.0, 24.0, 16.0);     // #121810
+	vec3 c_void = hx(38.0, 50.0, 26.0);     // #26321A
+	vec3 c_void_l = hx(52.0, 66.0, 32.0);   // #344220
 	vec3 c_stem_d = hx(52.0, 52.0, 26.0);   // #34341A
 	vec3 c_stem = hx(74.0, 74.0, 34.0);     // #4A4A22
 	vec3 c_stem_l = hx(97.0, 96.0, 40.0);   // #616028
@@ -209,9 +210,10 @@ vec3 mat_tangled_thicket(vec2 wp, float seed, float k) {
 			}
 		}
 	}
-	// gleboka szczelina miedzy pedami: dwa tony, plamami
-	float v = vnoise(wp * 0.03 + seed);
-	return dither_up(v, 0.62, 0.08, wp) ? mix(c_void, c_stem_d, 0.35) : c_void;
+	// gleboka szczelina miedzy pedami: gesta masa listkow oliwkowych, dwa tony + c_leaf_d
+	float v = vnoise(wp * 0.035 + seed) * 0.65 + vnoise(wp * 0.09 + seed * 1.7) * 0.35;
+	if (dither_up(v, 0.66, 0.08, wp)) return c_leaf_d;
+	return dither_up(v, 0.42, 0.08, wp) ? c_void_l : c_void;
 }
 
 // --------------------------------------------------------------------------------------
@@ -384,27 +386,27 @@ void fragment() {
 	int bm = by_depth ? world_biome(wp, seed) : biome_mode;
 	if (bm == 0) {
 		col = mat_fresh_moss(ww, seed, k);
-		deep = hx(14.0, 30.0, 20.0);
+		deep = hx(24.0, 52.0, 32.0);
 	} else if (bm == 1) {
 		col = mat_tangled_thicket(ww, seed, k);
-		deep = hx(16.0, 20.0, 13.0);
+		deep = hx(34.0, 44.0, 24.0);
 	} else if (bm == 2) {
 		col = mat_rhizoid_mat(ww, seed, k);
-		deep = hx(22.0, 15.0, 11.0);
+		deep = hx(36.0, 24.0, 17.0);
 	} else {
 		col = mat_wet_peat(ww, seed, k);
-		deep = hx(18.0, 14.0, 11.0);
+		deep = hx(30.0, 23.0, 18.0);
 	}
 
 	// glebokosc: 3 stopnie zgaszenia kontrastu, przejscia ditherowane (nie szum)
 	float d = clamp(v_edge_depth + (vnoise(wp * 0.07 + seed) - 0.5) * 0.18, 0.0, 1.0);
 	float keep = 1.0;
 	if (dither_up(d, 0.86, 0.1, wp)) {
-		keep = 0.30;
+		keep = 0.56;
 	} else if (dither_up(d, 0.5, 0.1, wp)) {
-		keep = 0.58;
+		keep = 0.74;
 	} else if (dither_up(d, 0.24, 0.08, wp)) {
-		keep = 0.82;
+		keep = 0.88;
 	}
 	col = mix(deep, col, keep);
 

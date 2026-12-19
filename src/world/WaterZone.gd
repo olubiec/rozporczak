@@ -36,6 +36,11 @@ extends Area2D
 		if is_node_ready():
 			_rebuild_meniscus(_active_polygon)
 
+@export var flow_velocity: Vector2 = Vector2.ZERO:
+	set(value):
+		flow_velocity = value
+		_sync_shader_params()
+
 var _active_polygon := PackedVector2Array()
 
 @onready var _collision_polygon: CollisionPolygon2D = $CollisionPolygon2D
@@ -92,6 +97,32 @@ func _sync_shader_params() -> void:
 		return
 	mat.set_shader_parameter(&"shallow_color", fill_color)
 	mat.set_shader_parameter(&"deep_color", deep_color)
+	mat.set_shader_parameter(&"flow_dir", flow_velocity)
+
+
+func get_surface_y_at(world_x: float) -> float:
+	if _active_polygon.size() < 3:
+		return global_position.y - zone_size.y * 0.5
+	var n := _active_polygon.size()
+	var best_y := INF
+	var min_poly_y := INF
+	for i in range(n):
+		var a := to_global(_active_polygon[i])
+		var b := to_global(_active_polygon[(i + 1) % n])
+		min_poly_y = minf(min_poly_y, a.y)
+		var seg := b - a
+		if seg.length_squared() < 0.0001:
+			continue
+		var nrm := Vector2(seg.y, -seg.x).normalized()
+		if nrm.y >= -0.45:
+			continue
+		var min_x := minf(a.x, b.x)
+		var max_x := maxf(a.x, b.x)
+		if world_x >= min_x - 0.5 and world_x <= max_x + 0.5:
+			var t := clampf((world_x - a.x) / (b.x - a.x), 0.0, 1.0) if absf(b.x - a.x) > 0.001 else 0.5
+			var y_at := lerpf(a.y, b.y, t)
+			best_y = minf(best_y, y_at)
+	return best_y if best_y < INF else min_poly_y
 
 
 func _generate_organic_oval(sz: Vector2) -> PackedVector2Array:
@@ -160,6 +191,10 @@ func _apply_subtle_wobble(pts: PackedVector2Array) -> PackedVector2Array:
 		var nxt := pts[(i + 1) % n]
 		var t := nxt - prev
 		var nrm := Vector2(t.y, -t.x).normalized() if t.length_squared() > 0.0001 else Vector2.UP
+		# Leave upper free water-air surface completely smooth (no random bumps)
+		if nrm.y < -0.45:
+			out[i] = curr
+			continue
 		var w := sin(float(i) * 0.85 + float(seed_offset) * 1.7) * 1.2
 		out[i] = curr + nrm * w
 	return out
@@ -175,55 +210,54 @@ func _rebuild_meniscus(pts: PackedVector2Array) -> void:
 		return
 
 	var n := pts.size()
-	# Klasyfikacja: gora (wolna powierzchnia woda-powietrze), sciana (zmoczona krawedz), dol
-	var kind := PackedInt32Array()
-	kind.resize(n)
-	var normals := PackedVector2Array()
-	normals.resize(n)
+	# Klasyfikacja per krawedz: gora (wolna powierzchnia woda-powietrze, tylko krawedzie skierowane w gore),
+	# sciana (zmoczona krawedz), dol. Brak zawijania na pionowe sciany.
+	var edge_kind := PackedInt32Array()
+	edge_kind.resize(n)
+	var edge_normals := PackedVector2Array()
+	edge_normals.resize(n)
 	for i in range(n):
-		var t := pts[(i + 1) % n] - pts[(i - 1 + n) % n]
-		var nrm := Vector2(t.y, -t.x).normalized() if t.length_squared() > 0.0001 else Vector2.UP
-		normals[i] = nrm
-		kind[i] = 0 if nrm.y < -0.55 else (2 if nrm.y > 0.55 else 1)
+		var a := pts[i]
+		var b := pts[(i + 1) % n]
+		var seg := b - a
+		var nrm := Vector2(seg.y, -seg.x).normalized() if seg.length_squared() > 0.0001 else Vector2.UP
+		edge_normals[i] = nrm
+		if nrm.y < -0.55 and absf(seg.x) >= absf(seg.y) * 0.65:
+			edge_kind[i] = 0
+		elif nrm.y > 0.55:
+			edge_kind[i] = 2
+		else:
+			edge_kind[i] = 1
 
-	# Znajdz poczatek, ktory nie lezy w srodku biegu (zeby biegi nie byly rozciete na szwie)
 	var start := 0
 	for i in range(n):
-		if kind[i] != kind[(i - 1 + n) % n]:
+		if edge_kind[i] != edge_kind[(i - 1 + n) % n]:
 			start = i
 			break
 
 	var run := PackedVector2Array()
-	var run_kind := kind[start]
-	for step in range(n + 1):
+	var run_kind := edge_kind[start]
+	for step in range(n):
 		var idx := (start + step) % n
-		if step < n and kind[idx] == run_kind:
-			run.append(pts[idx] - normals[idx] * 0.4)
-			continue
-		_emit_meniscus_run(run, run_kind)
-		run = PackedVector2Array()
-		if step < n:
-			run_kind = kind[idx]
-			run.append(pts[idx] - normals[idx] * 0.4)
+		var k := edge_kind[idx]
+		var nrm := edge_normals[idx]
+		var p_a := pts[idx] - nrm * 0.35
+		var p_b := pts[(idx + 1) % n] - nrm * 0.35
+		if k != run_kind:
+			_emit_meniscus_run(run, run_kind)
+			run = PackedVector2Array()
+			run_kind = k
+		if run.is_empty():
+			run.append(p_a)
+		run.append(p_b)
+	_emit_meniscus_run(run, run_kind)
 
 
 func _emit_meniscus_run(run: PackedVector2Array, run_kind: int) -> void:
 	if run.size() < 2:
 		return
 	if run_kind == 0:
-		# Kapilarny menisk: brzegi linii wznosza sie przy scianach (wklesly luk)
-		var arc := PackedVector2Array()
-		var total := 0.0
-		for i in range(run.size() - 1):
-			total += run[i].distance_to(run[i + 1])
-		var acc := 0.0
-		for i in range(run.size()):
-			if i > 0:
-				acc += run[i].distance_to(run[i - 1])
-			var edge_d := minf(acc, total - acc)
-			var lift := 2.0 * clampf(1.0 - edge_d / 7.0, 0.0, 1.0)
-			arc.append(run[i] + Vector2(0.0, -roundf(lift)))
-		_add_meniscus_line(arc, meniscus_color, 1.0, 2)
+		_add_meniscus_line(run, meniscus_color, 1.0, 2)
 	elif run_kind == 1:
 		# Zmoczona sciana: ciemna, wchlonieta krawedz zamiast bialej ramki
 		_add_meniscus_line(run, Color(0.043, 0.137, 0.173, 0.85), 2.0, 1)
@@ -231,7 +265,7 @@ func _emit_meniscus_run(run: PackedVector2Array, run_kind: int) -> void:
 		_add_meniscus_line(run, Color(0.043, 0.137, 0.173, 0.9), 2.0, 1)
 
 
-func _add_meniscus_line(pts: PackedVector2Array, col: Color, w: float, z_off: int) -> void:
+func _add_meniscus_line(pts: PackedVector2Array, col: Color, w: float, _z_off: int) -> void:
 	var line := Line2D.new()
 	line.points = pts
 	line.default_color = col
@@ -240,5 +274,5 @@ func _add_meniscus_line(pts: PackedVector2Array, col: Color, w: float, z_off: in
 	line.begin_cap_mode = Line2D.LINE_CAP_ROUND
 	line.end_cap_mode = Line2D.LINE_CAP_ROUND
 	line.joint_mode = Line2D.LINE_JOINT_ROUND
-	line.z_index = z_off
+	line.z_index = 0
 	_meniscus_container.add_child(line)

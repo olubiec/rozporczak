@@ -34,11 +34,11 @@
 [sub_resource type="Environment" id="Environment_mutmh"]
 background_mode = 3
 glow_enabled = true
-glow_intensity = 0.35
-glow_strength = 0.7
-glow_bloom = 0.12
+glow_intensity = 0.28
+glow_strength = 0.65
+glow_bloom = 0.06
 glow_blend_mode = 2
-glow_hdr_threshold = 1.05
+glow_hdr_threshold = 1.30
 
 [sub_resource type="Gradient" id="Gradient_m48j5"]
 offsets = PackedFloat32Array(0, 0.5, 1)
@@ -97,7 +97,7 @@ polygon = PackedVector2Array(-500, -350, 2100, -350, 2100, 1050, -500, 1050)
 
 [node name="CanopySkyGlow" type="Polygon2D" parent="BackParallax" unique_id=1189740873]
 polygon = PackedVector2Array(-500, -350, 2100, -350, 2100, 175, -500, 175)
-vertex_colors = PackedColorArray(0.24, 0.39, 0.25, 1, 0.24, 0.39, 0.25, 1, 0.055, 0.105, 0.08, 1, 0.055, 0.105, 0.08, 1)
+vertex_colors = PackedColorArray(0.14, 0.24, 0.18, 1, 0.14, 0.24, 0.18, 1, 0.04, 0.08, 0.06, 1, 0.04, 0.08, 0.06, 1)
 
 [node name="Terrain" type="Node2D" parent="." unique_id=551039983]
 

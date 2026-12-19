@@ -13,3 +13,6 @@ texture_filter = 1
 
 [node name="GutTintSprite" type="AnimatedSprite2D" parent="VisualPivot"]
 texture_filter = 1
+
+[node name="OcellusSprite" type="AnimatedSprite2D" parent="VisualPivot"]
+texture_filter = 1

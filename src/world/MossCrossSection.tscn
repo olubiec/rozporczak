@@ -286,7 +286,7 @@ collision_mask = 0
 monitoring = false
 script = ExtResource("9_dv302")
 is_starting_shelter = true
-shelter_label = "Norka w Korzeniach"
+shelter_label = "Root Burrow"
 
 [node name="AltShelter" type="Area2D" parent="Gameplay" unique_id=337616827 instance=ExtResource("8_bn3dc")]
 position = Vector2(1240, 440)
@@ -294,7 +294,7 @@ collision_layer = 8
 collision_mask = 0
 monitoring = false
 script = ExtResource("9_dv302")
-shelter_label = "Wschodnia Wneka"
+shelter_label = "Eastern Nook"
 
 [node name="GrowSpot" type="Area2D" parent="Gameplay" unique_id=81373287 instance=ExtResource("10_7aise")]
 position = Vector2(258, 420)

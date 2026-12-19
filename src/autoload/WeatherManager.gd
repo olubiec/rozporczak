@@ -66,12 +66,12 @@ func get_drying_multiplier() -> float:
 func get_phase_label() -> String:
 	match current_phase:
 		WeatherPhase.HUMID:
-			return "WILGOTNO"
+			return "HUMID"
 		WeatherPhase.DRYING_WARNING:
-			return "WYSYCHANIE"
+			return "DRYING"
 		WeatherPhase.DROUGHT:
-			return "SUSZA"
-	return "WILGOTNO"
+			return "DROUGHT"
+	return "HUMID"
 
 
 func start_timelapse(exposure_level: int, duration_sec: float = 3.5, force_blow_away: int = -1) -> void:

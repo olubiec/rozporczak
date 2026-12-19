@@ -3,19 +3,32 @@ extends PlayerState
 
 var _drought_wait: float = 0.0
 var _triggered: bool = false
+var _prompt_shown: bool = false
 
 
 func enter(_msg: Dictionary = {}) -> void:
 	_drought_wait = 0.0
 	_triggered = false
+	_prompt_shown = false
 	if player.rig != null:
 		player.rig.set_curl_target(1.0)
 	player.play_anim(&"tun_idle")
 	player.set_tun_shape(true)
+	_try_show_tun_prompt()
 
 
 func exit() -> void:
 	player.set_tun_shape(false)
+	EventBus.interaction_prompt_changed.emit("")
+
+
+func _try_show_tun_prompt() -> void:
+	if _prompt_shown:
+		return
+	if player.rig == null or player.rig.get_curl_amount() >= 0.95:
+		_prompt_shown = true
+		var msg := "{interact} Wait for rain" if player.get_current_exposure() == 0 else "{interact} Wait out weather"
+		EventBus.interaction_prompt_changed.emit(msg)
 
 
 func handle_input(event: InputEvent) -> void:
@@ -31,6 +44,7 @@ func physics_update(delta: float) -> void:
 	_roll(delta)
 	player.play_anim(&"tun_idle")
 	player.update_hydration(delta, true)
+	_try_show_tun_prompt()
 
 	if WeatherManager.current_phase == WeatherManager.WeatherPhase.DROUGHT and not _triggered:
 		_drought_wait += delta
@@ -40,7 +54,7 @@ func physics_update(delta: float) -> void:
 			return
 
 	var move_vec := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
-	if move_vec.length_squared() > 0.1 and WeatherManager.current_phase != WeatherManager.WeatherPhase.DROUGHT:
+	if move_vec.length_squared() > 0.25 and WeatherManager.current_phase != WeatherManager.WeatherPhase.DROUGHT:
 		_uncurl()
 
 

@@ -158,7 +158,7 @@ Arkusz z tymi kadrami zawiera miniatury YouTube, więc nie trafia do repo. Leży
 - **Pazury:** po 4 na nogę, ułożone w 2 podwójne haki, jak palce misia ([R] zdjęcie 1). W 32 px to **1 jasny piksel** zakrzywiony na końcu każdej nogi.
 - **Grzbiet:** 4–5 poprzecznych fałd (segmentów) [R]. Nasze fałdy `cd` działają dobrze, trzeba tylko pilnować, żeby było ich 4–5.
 - **Głowa:** zaokrąglona, a z przodu i lekko od spodu **stożek gębowy** z okrągłym otworem w pierścieniu płatków ([R] zdjęcie 3). Na profilu to krótki ryjek. Rysujemy go już przy przebijaniu (`pierce`).
-- **Oczy:** wiele gatunków ma **2 plamki oczne, każda to jedna komórka** [YT 4:45–5:30]. Na sprite to **1 ciemny piksel** wysoko i z przodu głowy. Nie myli się z gardzielą, bo gardziel jest niżej i jaśniejsza. W poprzedniej iteracji unikaliśmy wszystkiego, co wygląda jak oko, a prawdziwe zwierzę **ma** oczko.
+- **Oczy:** wiele gatunków ma **2 plamki oczne, każda to jedna komórka** [YT 4:45–5:30]. W grze to **wewnętrzna plamka oczna (1 px pod oskórkiem, warstwa `OcellusSprite`, prześwit zależny od światła)**, umieszczona wysoko i z przodu głowy (nie myli się z gardzielą, bo gardziel jest niżej i jaśniejsza). Nie jest malowana na stałe na głównym sprajcie: prześwit wynosi `0.58` w Koronie, `0.36` w Gęstwinie i `0.20` na Podłożu, zanika podczas `curl_in` i jest ukryta w `tun_idle` oraz `dehydrated`.
 - Długi włosek na głowie (cirrus A, [R] zdjęcie 1) jest typowy dla *Echiniscus* (heterotardigrady). U *Hypsibius* go nie ma. Trzeba wybrać jeden „gatunek koncepcyjny”, zob. 4.3.
 
 ### 4.2 Kolor i przezroczystość [YT][M]
@@ -171,7 +171,7 @@ Arkusz z tymi kadrami zawiera miniatury YouTube, więc nie trafia do repo. Leży
 ### 4.3 Gatunek koncepcyjny [Z]
 
 Rekomendacja: **rudy niesporczak mchowy w typie *Ramazzottius*/*Macrobiotus***.
-- Wygląd: pomarańczowo-brązowy, pręgowany, krępy, z pazurami-hakami i oczkiem.
+- Wygląd: pomarańczowo-brązowy, pręgowany, krępy, z pazurami-hakami i wewnętrzną plamką oczną (1 px pod oskórkiem, warstwa `OcellusSprite`, prześwit zależny od światła).
 - Ruch: chód i zachowanie wg danych *Hypsibius*, bo to ten sam typ lokomocji.
 - *Ramazzottius* chodzi wolniej, rzadziej i częściej skręca [P], co pasuje do spokojnego, eksploracyjnego tempa gry.
 
