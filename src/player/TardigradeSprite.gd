@@ -55,6 +55,9 @@ const ONESHOT_FROM := {
 ## Seconds of idling before the tardigrade rears up to sniff the air.
 @export var rear_up_delay: Vector2 = Vector2(5.0, 11.0)
 @export var footfall_impulse: float = -0.32
+## Walking speed ripples +-this fraction in time with the 3 body pulses per
+## cycle (measured: 0.18..0.45 BL/s at 2.75 Hz, i.e. a series of small pushes).
+@export var gait_ripple: float = 0.25
 ## Falling faster than this (px/s) for fall_delay seconds plays "fall".
 @export var fall_speed: float = 45.0
 @export var fall_delay: float = 0.12
@@ -361,6 +364,14 @@ func _update_curl(delta: float) -> void:
 		add_squash_impulse(-1.2)  # barrel closes with a little bounce
 	if not is_equal_approx(prev, _curl) or (prev > 0.0 and _curl <= 0.0):
 		_refresh_anim()
+
+
+## Multiplier (mean 1.0) for the walking speed: peaks just after each footfall.
+func get_gait_speed_factor() -> float:
+	if body == null or body.animation != &"crawl" or not body.is_playing():
+		return 1.0
+	var phase := (float(body.frame) + body.frame_progress) / 9.0
+	return 1.0 + gait_ripple * cos(TAU * 3.0 * (phase - 0.05))
 
 
 func _update_playback_speed() -> void:
