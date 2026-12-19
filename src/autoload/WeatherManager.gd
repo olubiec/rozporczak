@@ -7,15 +7,18 @@ enum WeatherPhase {
 }
 
 const PHASE_DURATIONS := {
-	WeatherPhase.HUMID: 45.0,
-	WeatherPhase.DRYING_WARNING: 20.0,
-	WeatherPhase.DROUGHT: 25.0,
+	WeatherPhase.HUMID: 70.0,
+	WeatherPhase.DRYING_WARNING: 25.0,
+	WeatherPhase.DROUGHT: 22.0,
 }
+const GREAT_DROUGHT_DURATION := 40.0
 
 var current_phase: WeatherPhase = WeatherPhase.HUMID
 var phase_timer: float = 0.0
 var auto_cycle: bool = true
 var is_timelapse_active: bool = false
+## Ostatnia susza sezonu: dluzsza, ostrzejsza, a po niej kolonia je ze spizarni.
+var great_drought_active: bool = false
 
 var _timelapse_remaining: float = 0.0
 var _timelapse_exposure: int = 0
@@ -33,7 +36,7 @@ func _process(delta: float) -> void:
 		return
 
 	phase_timer += delta
-	var limit: float = float(PHASE_DURATIONS.get(current_phase, 45.0))
+	var limit := get_phase_duration()
 	if phase_timer >= limit:
 		phase_timer = 0.0
 		cycle_phase()
@@ -47,19 +50,47 @@ func set_phase(phase: WeatherPhase) -> void:
 	EventBus.weather_phase_changed.emit(int(current_phase))
 
 
+func get_phase_duration() -> float:
+	if current_phase == WeatherPhase.DROUGHT and great_drought_active:
+		return GREAT_DROUGHT_DURATION
+	return float(PHASE_DURATIONS.get(current_phase, 45.0))
+
+
+func get_phase_progress() -> float:
+	return clampf(phase_timer / maxf(0.01, get_phase_duration()), 0.0, 1.0)
+
+
 func cycle_phase() -> void:
 	var next_phase: int = (int(current_phase) + 1) % 3
+	if current_phase == WeatherPhase.DROUGHT:
+		set_phase(WeatherPhase.HUMID)
+		_complete_rain()
+		return
+	if next_phase == WeatherPhase.DROUGHT and GameState.is_great_drought_next():
+		great_drought_active = true
+		set_phase(WeatherPhase.DROUGHT)
+		EventBus.great_drought_started.emit()
+		return
 	set_phase(next_phase as WeatherPhase)
+
+
+## Deszcz po suszy: wzrost upraw, wykluwanie jaj, licznik sezonu.
+func _complete_rain() -> void:
+	if great_drought_active:
+		great_drought_active = false
+		GameState.resolve_great_drought()
+	EventBus.grow_cycle_completed.emit()
+	GameState.on_rain()
 
 
 func get_drying_multiplier() -> float:
 	match current_phase:
 		WeatherPhase.HUMID:
-			return 1.0
+			return 1.0 * GameState.season_drying_multiplier()
 		WeatherPhase.DRYING_WARNING:
-			return 2.0
+			return 2.0 * GameState.season_drying_multiplier()
 		WeatherPhase.DROUGHT:
-			return 5.0
+			return (7.0 if great_drought_active else 5.0) * GameState.season_drying_multiplier()
 	return 1.0
 
 
@@ -70,7 +101,7 @@ func get_phase_label() -> String:
 		WeatherPhase.DRYING_WARNING:
 			return "DRYING"
 		WeatherPhase.DROUGHT:
-			return "DROUGHT"
+			return "GREAT DROUGHT" if great_drought_active else "DROUGHT"
 	return "HUMID"
 
 
@@ -110,7 +141,7 @@ func _finish_timelapse() -> void:
 
 	phase_timer = 0.0
 	set_phase(WeatherPhase.HUMID)
-	EventBus.grow_cycle_completed.emit()
+	_complete_rain()
 	EventBus.timelapse_finished.emit(was_blown_away, drop_pos)
 
 

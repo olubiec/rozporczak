@@ -481,9 +481,55 @@ func _build_entities() -> void:
 		var cy := gen.ceiling_above(x, fy - 4.0, 90.0)
 		if cy < 0.0:
 			continue
-		var sp := _add_entity(SPORE_SCENE, Vector2(x - x0, cy + 6.0 if _rng.randf() < 0.5 else fy - 3.0)) as GlowSpore
+		var on_floor := _rng.randf() >= 0.5
+		var sp := _add_entity(SPORE_SCENE, Vector2(x - x0, fy - 3.0 if on_floor else cy + 6.0)) as GlowSpore
 		sp.is_amber = _rng.randf() < 0.5
 		spores += 1
+		# glebiej grzybnia owocuje: zarodnik do zebrania obok
+		if on_floor and fy > WorldGen.THICKET_END_Y - 40.0 and _rng.randf() < 0.75:
+			var sx := clampf(x + (10.0 if _rng.randf() < 0.5 else -10.0), x0 + 8.0, x0 + CHUNK_W - 8.0)
+			var sfy := gen.floor_below(sx, fy - 12.0)
+			if sfy > 0.0 and absf(sfy - fy) < 10.0:
+				var spore_node := _add_entity(RESOURCE_SCENE, Vector2(sx - x0, sfy - 8.0)) as ResourceNode
+				spore_node.resource_type = ResourceNode.ResourceType.SPORE
+
+	# Podloze: krzemionkowe okrzemki na dnie jaskin (budulec Krzemionkowych Sztyletow)
+	var diatoms := 0
+	var diatom_target := _rng.randi_range(1, 2)
+	for _a in range(18):
+		if diatoms >= diatom_target:
+			break
+		var x := x0 + _rng.randf_range(10.0, CHUNK_W - 10.0)
+		var y0 := _rng.randf_range(WorldGen.THICKET_END_Y, 715.0)
+		if gen.is_solid(x, y0):
+			continue
+		var fy := gen.floor_below(x, y0)
+		if fy < WorldGen.THICKET_END_Y or fy > WorldGen.WORLD_H - 14.0:
+			continue
+		var cy := gen.ceiling_above(x, fy - 4.0, 60.0)
+		if cy > 0.0 and fy - cy < 18.0:
+			continue
+		var d_node := _add_entity(RESOURCE_SCENE, Vector2(x - x0, fy - 8.0)) as ResourceNode
+		d_node.resource_type = ResourceNode.ResourceType.DIATOM
+		diatoms += 1
+
+	# rzadka cysta krzemionkowa: widoczny lup, ktory otworza dopiero twarde sztylety
+	if _rng.randf() < 0.3:
+		for _a in range(14):
+			var x := x0 + _rng.randf_range(16.0, CHUNK_W - 16.0)
+			var y0 := _rng.randf_range(WorldGen.CANOPY_Y + 60.0, 700.0)
+			if gen.is_solid(x, y0):
+				continue
+			var fy := gen.floor_below(x, y0)
+			if fy < WorldGen.CANOPY_Y + 60.0 or fy > WorldGen.WORLD_H - 14.0:
+				continue
+			var cy := gen.ceiling_above(x, fy - 4.0, 60.0)
+			if cy > 0.0 and fy - cy < 22.0:
+				continue
+			var cyst := SilicaCyst.new()
+			cyst.position = Vector2(x - x0, fy - 1.0)
+			_entities.add_child(cyst)
+			break
 
 	# resources: 1-2 surface POLLEN
 	var pollen_target := _rng.randi_range(1, 2)

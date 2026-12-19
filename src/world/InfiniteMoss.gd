@@ -74,6 +74,13 @@ func _ready() -> void:
 	start_ez.zone_size = Vector2(96.0, 56.0)
 	start_ez.position = spawn + Vector2(0, -10)
 	$Gameplay.add_child(start_ez)
+	# grzadka glonow w norce startowej: wlasne, bezpieczne zrodlo wilgoci i glonow
+	var grow_x := spawn.x + 22.0
+	var grow_fy := gen.floor_below(grow_x, spawn.y - 14.0)
+	if grow_fy > 0.0 and absf(grow_fy - spawn.y) < 16.0:
+		var grow := (load("res://src/interactables/GrowSpot.tscn") as PackedScene).instantiate() as Node2D
+		grow.position = Vector2(grow_x, grow_fy - 6.0)
+		$Gameplay.add_child(grow)
 
 	_build_far_backdrop()
 	super._ready()

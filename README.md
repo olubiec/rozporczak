@@ -38,6 +38,7 @@ Przytulna gra eksploracyjno-survivalowa 2D (side-view) w niskiej, grubopikselowe
 ```
 
 ## Dokumentacja
+- [`docs/CORE_LOOP.md`](docs/CORE_LOOP.md) — **pętla rdzenia** (brzuch → norka → linienie → kolonia → Wielka Susza), liczby ekonomii i plan wdrożenia.
 - [`docs/GDD.md`](docs/GDD.md) — pełny projekt mechanik, biologii, pogody, ruchu i pętli rozgrywki.
 - [`docs/ART_BIBLE.md`](docs/ART_BIBLE.md) — rozdzielczość `320x180`, paleta bursztynu, anatomia sprajtu `32x32 px`, środowisko i HUD.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — konfiguracja Godot, warstwy kolizji, autoloady i maszyna stanów gracza.
@@ -51,7 +52,7 @@ Przytulna gra eksploracyjno-survivalowa 2D (side-view) w niskiej, grubopikselowe
 | Akcja | Klawisz | Opis |
 | :--- | :--- | :--- |
 | Pełzanie / Chód w wodzie | `A` / `D` (+ `W` / `S` w wodzie) | Powolne pełzanie po korzeniach i stokach; w wodzie ruch w 360° |
-| Interakcja | `E` | Zbieranie zasobów, interakcja w bazie |
+| Interakcja | `E` | Zbieranie zasobów, menu norki (linienie), grządka |
 | Sztylety (pierce) | `F` lub `LPM` | Wysunięcie sztyletów gębowych |
 | Zwijanie w beczułkę | Przytrzymanie `Space` lub `Shift` | Przejście w kryptobiozę (`TUN`) przed suszą |
 | Zmysł powrotu (puls) | `Q` | Krótki impuls wskazujący kierunek do aktywnej norki |
@@ -62,6 +63,7 @@ Przytulna gra eksploracyjno-survivalowa 2D (side-view) w niskiej, grubopikselowe
 - **Weryfikacja MVP (headless):**
   ```bash
   godot --headless --path . res://tools/tests/VerifyMVP.tscn
+  godot --headless --path . res://tools/tests/VerifyCoreLoop.tscn
   ```
 - **Regeneracja atlasu niesporczaka:**
   ```bash

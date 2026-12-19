@@ -53,9 +53,12 @@ Celem MVP jest zbudowanie jednej, w pełni organicznej, przytulnej mapy przekroj
 
 ---
 
+## Kamień milowy M5: Pętla z hakiem (brzuch → norka → linienie → kolonia)
+Szczegóły, liczby i plan kolejnych faz: [`CORE_LOOP.md`](CORE_LOOP.md). Regresję pilnuje `tools/tests/verify_core_loop.gd`.
+
 ## Świadome cięcia (NIE implementować w MVP)
-- Brak drzewka rozwoju, linienia i rozbudowanego craftingu.
-- Brak pełnej warstwy Podłoża (okrzemki, mikroplastik) i fauny (nicienie, wrotki, skoczogonki).
+- ~~Brak linienia~~ — linienie z 4 cechami weszło w M5 (`CORE_LOOP.md`). Nadal brak rozbudowanego craftingu.
+- Okrzemki weszły w M5. Nadal brak mikroplastiku i fauny (nicienie, wrotki, skoczogonki — nicień w Fazie 2).
 - Brak systemu budowania/przestawiania mebli — wystrój norki jest ułożony na stałe.
 - Brak systemu zapisu/wczytywania (`SaveSystem`).
 

@@ -1,15 +1,27 @@
 class_name ShelterSpot
 extends Area2D
+## Norka w kacie lisciowym. Aktywna norka to "dom" petli:
+## - wejscie z pelnym brzuchem = trawienie do spizarni (ulga + nagroda),
+## - menisk wody powoli nawilza,
+## - [E] otwiera norke: linienie, spizarnia, kolonia.
 
 @export var is_starting_shelter: bool = false
 @export var shelter_label: String = "Burrow"
 
+const HOME_RADIUS := 26.0
+const HOME_REGEN := 9.0
+
 var is_claimed: bool = false
+var _colony: BurrowColony = null
+var _deposit_cd: float = 0.0
+var _ready_pulse: float = 0.0
 
 @onready var glow_spore: GlowSpore = get_node_or_null("GlowSpore")
+@onready var marker: Sprite2D = get_node_or_null("Sprite2D")
 
 
 func _ready() -> void:
+	add_to_group(&"shelters")
 	if is_starting_shelter:
 		is_claimed = true
 		GameState.set_active_shelter(global_position)
@@ -17,17 +29,84 @@ func _ready() -> void:
 	EventBus.active_shelter_changed.connect(_on_active_shelter_changed)
 
 
+func is_active() -> bool:
+	return GameState.active_shelter_pos.distance_to(global_position) < 10.0
+
+
 func interact(_player: Player) -> void:
+	if is_active():
+		EventBus.burrow_menu_requested.emit()
+		return
 	is_claimed = true
 	GameState.set_active_shelter(global_position)
 	_sync_spore()
+	Juice.burst(global_position + Vector2(0, -8), Color("ffb648"), 10, 40.0)
+	Juice.float_text(global_position + Vector2(0, -12), "NEW HOME", Color("FFE36E"))
 	EventBus.interaction_prompt_changed.emit("Claimed burrow: " + shelter_label)
 
 
 func get_prompt_text() -> String:
-	if GameState.active_shelter_pos.distance_to(global_position) < 10.0:
-		return "Active burrow (" + shelter_label + ")"
+	if is_active():
+		if GameState.can_molt_any():
+			return "{interact} Burrow - READY TO MOLT!"
+		return "{interact} Burrow (pantry %d)" % GameState.pantry_total()
 	return "{interact} Claim burrow (" + shelter_label + ")"
+
+
+func _physics_process(delta: float) -> void:
+	_deposit_cd = maxf(0.0, _deposit_cd - delta)
+	if not is_active():
+		return
+	var player := get_tree().get_first_node_in_group(&"player") as Player
+	if player == null:
+		return
+	if player.global_position.distance_to(global_position + Vector2(0, -6)) > HOME_RADIUS:
+		return
+	var st := player.state_machine.get_state_name()
+	if st == &"Dehydrated" or st == &"Timelapse":
+		return
+	# menisk w kacie lisciowym: dom powoli nawilza
+	if player.hydration < player.max_hydration:
+		player.hydration = minf(player.max_hydration, player.hydration + HOME_REGEN * delta)
+		EventBus.hydration_changed.emit(player.hydration, player.max_hydration)
+	if not GameState.belly.is_empty() and _deposit_cd <= 0.0:
+		_deposit_cd = 1.0
+		_deposit(player)
+
+
+## Kulki pokarmu wylatuja z brzucha do spizarni jedna po drugiej, z rosnacym tonem.
+func _deposit(player: Player) -> void:
+	var foods := GameState.belly.duplicate()
+	var from := player.global_position + Vector2(0, -10)
+	GameState.deposit_belly()
+	var value := 0
+	for i in range(foods.size()):
+		var f: StringName = foods[i]
+		value += int(GameState.FOODS[f]["value"])
+		var col := GameState.food_color(f)
+		var pitch := 1.0 + 0.12 * i
+		Juice.fly_orb(from, global_position + Vector2(0, -4), col, 0.09 * i, func():
+			Juice.tone(pitch, -7.0)
+			Juice.burst(global_position + Vector2(0, -4), col, 4, 18.0))
+	var msg := "+%d STORED" % value
+	if GameState.can_molt_any():
+		msg += " - MOLT READY!"
+	get_tree().create_timer(0.09 * foods.size() + 0.4).timeout.connect(func():
+		Juice.float_text(global_position + Vector2(0, -16), msg, Color("FFE36E"))
+		if GameState.can_molt_any():
+			Juice.tone(1.8, -4.0))
+
+
+func _process(delta: float) -> void:
+	# znacznik pulsuje, gdy w spizarni jest dosc na linienie (cel w zasiegu wzroku)
+	if marker == null:
+		return
+	if is_active() and GameState.can_molt_any():
+		_ready_pulse += delta * 5.0
+		var k := 1.0 + 0.35 * (0.5 + 0.5 * sin(_ready_pulse))
+		marker.modulate = Color(k, k, 0.9 * k, 1.0)
+	else:
+		marker.modulate = Color.WHITE
 
 
 func _on_active_shelter_changed(_pos: Vector2) -> void:
@@ -35,9 +114,17 @@ func _on_active_shelter_changed(_pos: Vector2) -> void:
 
 
 func _sync_spore() -> void:
+	var active := is_active()
+	if active and _colony == null:
+		_colony = BurrowColony.new()
+		_colony.name = "Colony"
+		_colony.position = Vector2(0, 2)
+		add_child(_colony)
+	elif not active and _colony != null:
+		_colony.queue_free()
+		_colony = null
 	if glow_spore == null:
 		return
-	var is_active := GameState.active_shelter_pos.distance_to(global_position) < 10.0
-	glow_spore.base_energy = 0.42 if (is_claimed or is_active) else 0.14
+	glow_spore.base_energy = 0.42 if (is_claimed or active) else 0.14
 	if glow_spore.halo != null:
-		glow_spore.halo.visible = is_claimed or is_active
+		glow_spore.halo.visible = is_claimed or active
