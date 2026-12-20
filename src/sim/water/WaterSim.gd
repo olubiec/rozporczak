@@ -41,6 +41,7 @@ var last_max_flow := 0.0
 
 var _v := PackedFloat32Array()
 var _solid := PackedInt32Array()     # AIR albo material
+var _dens := PackedFloat32Array()    # gestosc terenu w lewym gornym rogu komorki (renderer: woda przy zboczu)
 var _wet := PackedByteArray()        # dni wilgoci pozostale (M5-E2)
 var _sampled := PackedByteArray()    # per chunk
 var _cell_fn: Callable               # func(i, j) -> int (AIR / material)
@@ -51,6 +52,10 @@ var _acc := 0.0
 var _sources: Array[Dictionary] = []
 var _rain_left := 0.0
 var _rain_rate := 0.0
+var _seeded := {}                    # klucze wody startowej juz wlanej (seed_water)
+var _springs := {}                   # klucz -> {id, rate, head}: kamienie rosy (add_spring)
+var _fx := PackedFloat32Array()      # przeplyw ostatniego kroku w prawo (objetosc/krok) -> prad
+var _fy := PackedFloat32Array()      # przeplyw ostatniego kroku w dol
 
 
 # --------------------------------------------------------------------------------------
@@ -92,11 +97,20 @@ func _setup(c: int, r: int, org: Vector2, cell_fn: Callable) -> void:
 	_solid = PackedInt32Array()
 	_solid.resize(cols * rows)
 	_solid.fill(AIR)
+	_dens = PackedFloat32Array()
+	_dens.resize(cols * rows)
+	_dens.fill(-4.0)
 	_wet = PackedByteArray()
 	_wet.resize(cols * rows)
 	_sampled = PackedByteArray()
 	_sampled.resize(ceili(float(cols) / CHUNK_COLS))
 	_sources.clear()
+	_seeded.clear()
+	_springs.clear()
+	_fx = PackedFloat32Array()
+	_fx.resize(cols * rows)
+	_fy = PackedFloat32Array()
+	_fy.resize(cols * rows)
 	_rain_left = 0.0
 	seeped_total = 0.0
 	evaporated_total = 0.0
@@ -118,6 +132,8 @@ func _terrain_cell(i: int, j: int) -> int:
 	var mat := AIR
 	for o: Vector2 in [Vector2.ZERO, Vector2(cell, 0), Vector2(0, cell), Vector2(cell, cell)]:
 		var d: float = _terrain.density_at(p + o)
+		if o == Vector2.ZERO:
+			_dens[j * cols + i] = d
 		sum += d
 		if d > best:
 			best = d
@@ -136,6 +152,11 @@ func _resample(i0: int, i1: int, j0: int, j1: int) -> void:
 	for j in range(j0, j1):
 		for i in range(i0, i1):
 			_solid[j * cols + i] = _cell_fn.call(i, j)
+	if _terrain == null:
+		# siatka testowa bez terenu: gestosc rogu z sasiednich komorek
+		for j in range(j0, j1):
+			for i in range(i0, i1):
+				_dens[j * cols + i] = 4.0 if _solid[j * cols + i] != AIR else -4.0
 	_mark_render(i0, i1)
 
 
@@ -218,6 +239,8 @@ func step(from_col: int = -1, to_col: int = -1) -> void:
 	var moist_min := F.moist_min_volume
 	var wet_days := F.moist_decay_days
 	var nv := _v.duplicate()
+	_fx.fill(0.0)
+	_fy.fill(0.0)
 	var maxflow := 0.0
 	var c := cols
 	for j in rows:
@@ -237,6 +260,7 @@ func step(from_col: int = -1, to_col: int = -1) -> void:
 				if f > 0.0:
 					nv[id] -= f
 					nv[id + c] += f
+					_fy[id] += f
 					rem -= f
 					maxflow = maxf(maxflow, f)
 			# 2. na boki (do side_max roznicy; roznica < min_side nie plynie: M4-E4)
@@ -268,6 +292,7 @@ func step(from_col: int = -1, to_col: int = -1) -> void:
 				if fr > 0.0:
 					nv[id] -= fr
 					nv[id + 1] += fr
+				_fx[id] += fr - fl
 				rem -= fl + fr
 				maxflow = maxf(maxflow, maxf(fl, fr))
 			# 3. nadcisnienie w gore (naczynia polaczone)
@@ -279,6 +304,7 @@ func step(from_col: int = -1, to_col: int = -1) -> void:
 				if fu > 0.0:
 					nv[id] -= fu
 					nv[id - c] += fu
+					_fy[id] -= fu
 					rem -= fu
 					maxflow = maxf(maxflow, fu)
 			# 4. wsiakanie w miekki torf (filc i kwarc nie biora)
@@ -317,6 +343,23 @@ func step(from_col: int = -1, to_col: int = -1) -> void:
 			var add := minf(float(s.rate) * dt / 60.0, 1.0 - nv[sid])
 			nv[sid] += add
 			added_total += add
+	# kamienie rosy: woda wychodzi bez konca, ale tylko do wysokosci cisnienia (head) nad wylotem.
+	# Pelny slup nad wylotem rosnie w gore (winda w zalanym szybie), poza nim splywa jak kazda woda.
+	for key in _springs:
+		var sp: Dictionary = _springs[key]
+		var sid2: int = int(sp.id)
+		var sc2 := sid2 % c
+		if sc2 < a or sc2 >= b or _solid[sid2] != AIR:
+			continue
+		var top := sid2
+		var lim := maxi(sid2 - int(sp.head) * c, sc2)
+		while top - c >= lim and nv[top] >= 0.98 and _solid[top - c] == AIR:
+			top -= c
+		if nv[top] < 1.0:
+			var add2 := minf(float(sp.rate) * dt / 60.0, 1.0 - nv[top])
+			nv[top] += add2
+			added_total += add2
+			_fy[top] -= add2
 	# 6. lustro: polaczony odcinek gornej warstwy lezacy na dnie (skala albo pelna woda) ma jeden
 	# poziom. Bez tego rozjazd < min_side zostaje jako ukosna tafla. Objetosc sie nie zmienia.
 	for j in rows:
@@ -562,6 +605,100 @@ func _rain_columns(volume: float) -> void:
 
 
 ## Zrodlo: `rate` objetosci na minute w komorce `c`, tylko gdy nie jest pelna. Zwraca id zrodla.
+## Woda startowa z generatora (baseny, kieszenie, szyby): wypelnia komorki powietrza, ktorych
+## srodek lezy w wielokacie. Kazdy klucz tylko raz na gre (zapis pamieta klucze), wiec ponowne
+## zaladowanie chunka nie dolewa wody. Zwraca dolana objetosc.
+func seed_water(key: String, world_poly: PackedVector2Array) -> float:
+	if cols == 0 or _seeded.has(key) or world_poly.size() < 3:
+		return 0.0
+	_seeded[key] = true
+	var box := Rect2(world_poly[0], Vector2.ZERO)
+	for q in world_poly:
+		box = box.expand(q)
+	var i0 := clampi(floori((box.position.x - origin.x) / cell), 0, cols)
+	var i1 := clampi(ceili((box.end.x - origin.x) / cell), 0, cols)
+	var j0 := clampi(floori((box.position.y - origin.y) / cell), 0, rows)
+	var j1 := clampi(ceili((box.end.y - origin.y) / cell), 0, rows)
+	if i0 >= i1 or j0 >= j1:
+		return 0.0
+	_ensure_sampled(i0, i1)
+	_resample(i0, i1, j0, j1)
+	var added := 0.0
+	for j in range(j0, j1):
+		for i in range(i0, i1):
+			var id := j * cols + i
+			if _solid[id] != AIR or _v[id] >= 1.0:
+				continue
+			if Geometry2D.is_point_in_polygon(origin + (Vector2(i, j) + Vector2(0.5, 0.5)) * cell, world_poly):
+				added += 1.0 - _v[id]
+				_v[id] = 1.0
+	added_total += added
+	_mark_render(i0, i1)
+	return added
+
+
+## Kamien rosy (zrodlo z generatora, SPEC §4): wylot w komorce p, wydajnosc w komorkach/min,
+## cisnienie head w komorkach. Kazdy klucz raz (zapis pamieta zrodla).
+func add_spring(key: String, p: Vector2, rate: float, head: int) -> bool:
+	if cols == 0 or _springs.has(key):
+		return false
+	var id := _id(world_to_cell(p))
+	if id < 0:
+		return false
+	_springs[key] = {"id": id, "rate": rate, "head": head}
+	return true
+
+
+func has_spring(key: String) -> bool:
+	return _springs.has(key)
+
+
+## Prad wody w punkcie (px/s), z przeplywu ostatniego kroku w okolicy 3x3 komorek.
+## Ograniczony do current_max_ratio * swim_speed (M1-E7): pod prad zawsze da sie plynac z chwytem.
+func current_at(p: Vector2) -> Vector2:
+	if cols == 0:
+		return Vector2.ZERO
+	var c0 := world_to_cell(p)
+	var flux := Vector2.ZERO
+	var vol := 0.0
+	for dj in range(-1, 2):
+		for di in range(-1, 2):
+			var id := _id(c0 + Vector2i(di, dj))
+			if id < 0 or _solid[id] != AIR:
+				continue
+			flux += Vector2(_fx[id], _fy[id])
+			vol += _v[id]
+	if vol < 0.3:
+		return Vector2.ZERO
+	var vel := flux / maxf(vol, 1.0) * cell * float(Tuning.feel.water_hz)
+	var cap := Tuning.feel.current_max_ratio * Tuning.feel.swim_speed
+	return vel.limit_length(cap)
+
+
+## Winda: unoszenie w zalanym szybie nad kamieniem rosy (px/s, w gore), 0 poza szybem.
+func lift_at(p: Vector2) -> float:
+	if cols == 0 or _springs.is_empty():
+		return 0.0
+	var c0 := world_to_cell(p)
+	for key in _springs:
+		var sp: Dictionary = _springs[key]
+		var sid: int = int(sp.id)
+		var si := sid % cols
+		var sj := sid / cols
+		if absi(c0.x - si) > 1 or c0.y > sj or c0.y < sj - int(sp.head):
+			continue
+		# caly slup od punktu do wylotu musi byc woda
+		var ok := true
+		for j in range(c0.y, sj + 1):
+			var id := j * cols + si
+			if _solid[id] != AIR or _v[id] < 0.9:
+				ok = false
+				break
+		if ok:
+			return Tuning.world.spring_lift_speed
+	return 0.0
+
+
 func add_source(c: Vector2i, rate: float) -> int:
 	var id := _id(c)
 	if id < 0:
@@ -672,7 +809,7 @@ func serialize() -> Dictionary:
 	return {
 		"cols": cols, "rows": rows,
 		"v": _v.duplicate(), "wet": _wet.duplicate(),
-		"sources": _sources.duplicate(true),
+		"sources": _sources.duplicate(true), "seeded": _seeded.keys(), "springs": _springs.duplicate(true),
 		"seeped": seeped_total, "evaporated": evaporated_total, "added": added_total,
 	}
 
@@ -684,6 +821,14 @@ func deserialize(d: Dictionary) -> bool:
 	_v = (d.v as PackedFloat32Array).duplicate()
 	_wet = (d.wet as PackedByteArray).duplicate()
 	_sources.assign((d.sources as Array).duplicate(true))
+	_seeded.clear()
+	for k in d.get("seeded", []):
+		_seeded[str(k)] = true
+	_springs.clear()
+	var sps: Dictionary = d.get("springs", {})
+	for k in sps:
+		var sp: Dictionary = sps[k]
+		_springs[str(k)] = {"id": int(sp.id), "rate": float(sp.rate), "head": int(sp.head)}
 	seeped_total = float(d.seeped)
 	evaporated_total = float(d.evaporated)
 	added_total = float(d.added)
@@ -691,12 +836,21 @@ func deserialize(d: Dictionary) -> bool:
 	return true
 
 
-## Do renderera: R = objetosc, G = skala (255) — tylko kolumny [i0, i1).
+## Do renderera: R = objetosc, G = skala (255), B = gestosc terenu w rogu (128 = 0, 8 na jednostke).
+## Tylko kolumny [i0, i1). Bajty RGBA8.
 func write_render_bytes(bytes: PackedByteArray, i0: int, i1: int) -> void:
 	for j in rows:
 		var row := j * cols
 		for i in range(i0, i1):
 			var id := row + i
 			var v := _v[id]
-			bytes[id * 2] = 0 if v <= 0.0 else clampi(int(v * 255.0 + 0.5), 1, 255)
-			bytes[id * 2 + 1] = 0 if _solid[id] == AIR else 255
+			var b := id * 4
+			bytes[b] = 0 if v <= 0.0 else clampi(int(v * 255.0 + 0.5), 1, 255)
+			bytes[b + 1] = 0 if _solid[id] == AIR else 255
+			bytes[b + 2] = clampi(int(_dens[id] * 8.0 + 128.0), 0, 255)
+			bytes[b + 3] = 255
+
+
+## Ulamek kroku do nastepnego tyku (renderer plynnie przechodzi miedzy stanami).
+func tick_fraction() -> float:
+	return clampf(_acc * float(Tuning.feel.water_hz), 0.0, 1.0)

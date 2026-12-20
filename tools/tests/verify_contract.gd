@@ -2,7 +2,7 @@ extends Node
 ## C-00: tuning resources and SPEC §17 signal contract.
 
 const SIGNALS := {
-	&"brush_dug": 3, &"brush_piled": 2, &"brush_refused": 2, &"water_breach": 2,
+	&"brush_dug": 3, &"brush_piled": 3, &"brush_refused": 2, &"water_breach": 2,
 	&"patch_bitten": 4, &"patch_seedling_ready": 2, &"patch_planted": 2, &"patch_died": 2,
 	&"action_refused": 2, &"day_phase_changed": 2, &"weather_revealed": 2,
 	&"night_started": 1, &"night_resolved": 1, &"belly_changed": 2, &"pantry_changed_ug": 2,

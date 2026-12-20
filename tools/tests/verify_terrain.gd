@@ -67,6 +67,12 @@ func _run() -> void:
 
 	# 4. pedzel: wykop w miekkim terenie pod spawnem
 	var p := world.player.global_position + Vector2(0, 26)
+	# punkt w miekkim torfie (pod startem bywa filc)
+	for k in range(0, 200, 4):
+		var q2 := world.player.global_position + Vector2(float(k % 40) - 20.0, 18.0 + float(k / 40) * 8.0)
+		if world.material_at(q2) == WorldGen.MAT_SOFT and world.density_at(q2) > 4.0:
+			p = q2
+			break
 	var d0 := world.density_at(p)
 	var t0 := Time.get_ticks_usec()
 	var dug := 0

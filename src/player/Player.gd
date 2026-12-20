@@ -68,7 +68,7 @@ var _rear_droop: float = 0.0
 var _belly_settle: float = 0.0
 var _fluid_wave: float = 0.0
 var _wet_sheen: float = 0.0
-## Pedzel (C-02): kopanie i lepienie, grudki na grzbiecie.
+## Pedzel (C-02): kopanie i lepienie, ladunek (masa) na grzbiecie.
 var brush: Brush
 var _land_lock: float = 0.0
 var _last_safe_pos: Vector2 = Vector2.INF
@@ -168,6 +168,7 @@ func _apply_feel_tuning() -> void:
 	climb_speed = F.climb_speed
 	swim_speed = F.swim_speed
 	swim_open_speed = F.swim_open_speed
+	swim_grip_speed = F.swim_speed
 	gravity = F.gravity
 	max_fall_speed = F.max_fall_speed
 	surface_tension_delay = F.surface_tension_delay
@@ -546,8 +547,10 @@ func detect_submerged_surface() -> Dictionary:
 	return best_res
 
 
+## W wodzie = woda siega swim_min_depth nad stopy. Plytka, splywajaca woda to brodzenie (Crawl),
+## a nie plywanie, ktore szarpie przy kazdym ubytku warstwy.
 func is_in_water() -> bool:
-	return not current_water_zones.is_empty() or WaterSim.is_submerged(global_position)
+	return not current_water_zones.is_empty() or WaterSim.is_submerged(global_position - Vector2(0.0, Tuning.feel.swim_min_depth))
 
 
 func get_water_surface_y() -> float:
@@ -585,16 +588,18 @@ func get_water_surface_point_at(world_x: float) -> Vector2:
 	return best_pt
 
 
+## Prad: z symulacji wody (M1-E7) i ze starych stref WaterZone (stara scena).
 func get_water_flow_velocity() -> Vector2:
+	var sim := WaterSim.current_at(global_position + Vector2(0.0, -5.0))
 	if current_water_zones.is_empty():
-		return Vector2.ZERO
+		return sim
 	var total := Vector2.ZERO
 	var count := 0
 	for zone in current_water_zones:
 		if is_instance_valid(zone) and "flow_velocity" in zone:
 			total += zone.get("flow_velocity") as Vector2
 			count += 1
-	return total / float(count) if count > 0 else Vector2.ZERO
+	return sim + (total / float(count) if count > 0 else Vector2.ZERO)
 
 
 func set_surface_tension_film(

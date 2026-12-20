@@ -97,28 +97,35 @@ func _dig_rules() -> void:
 	var belly0: int = eco.belly_t
 	check(brush.dig_stroke(soft), "pociagniecie kopie")
 	check(world.density_smooth(soft) < d0, "gestosc spadla")
-	check(brush.lumps.size() == 1 and brush.lumps[0] == WorldGen.MAT_SOFT, "1 grudka torfu")
+	var got := brush.mass_of(WorldGen.MAT_SOFT)
+	check(got > 0.0 and got <= 3.0, "masa torfu w ladunku (%.2f, male kolo)" % got)
 	check(eco.belly_t == belly0 - Tuning.economy.dig_cost_t, "koszt 0,2 µg z brzucha")
 	check(dug_events == 1, "sygnal brush_dug")
 	check(brush.speed_multiplier() < 0.5, "w trakcie kopania 1/3 predkosci")
+	for _k in 4:
+		brush.dig_stroke(soft)
 	check(world.is_tamped(soft), "wykopana komorka jest ubita (M1-E9)")
 
 	print("[M2-E2] pusty brzuch")
 	eco.belly_t = 1
-	var n0 := brush.lumps.size()
+	var m0 := brush.carry_mass()
 	var soft2 := _find(WorldGen.MAT_SOFT, soft + Vector2(24, 24))
 	check(not brush.dig_stroke(soft2) and refusals.back() == &"belly_empty", "odmowa belly_empty")
-	check(brush.lumps.size() == n0, "bez grudki")
+	check(is_equal_approx(brush.carry_mass(), m0), "bez masy")
 	eco.belly_t = 100
 
-	print("[M2-E1] pelny udzwig: zsyp ponizej, masa zachowana")
-	while brush.lumps.size() < brush.carry_cap:
-		brush.lumps.append(WorldGen.MAT_SOFT)
+	print("[M2-E1] pelny udzwig: kopanie odrzucone, teren nietkniety")
+	brush.carry[WorldGen.MAT_SOFT] = brush.carry_cap
 	var dig_at := _find(WorldGen.MAT_SOFT, soft + Vector2(-40, 10))
-	check(brush.dig_stroke(dig_at), "kopanie dalej dziala")
-	check(brush.lumps.size() == brush.carry_cap, "udzwig bez zmian")
-	check(abs(brush.speed_multiplier() - (1.0 - 0.04 * 4) * Tuning.feel.dig_move_mult) < 0.01, "ciezar 4 grudek −16% (razem z kopaniem)")
-	brush.lumps.clear()
+	var dd := world.density_smooth(dig_at)
+	check(not brush.dig_stroke(dig_at) and refusals.back() == &"full", "odmowa full")
+	check(is_equal_approx(world.density_smooth(dig_at), dd), "teren bez zmian")
+	check(abs(brush.speed_multiplier() - (1.0 - Tuning.feel.carry_speed_penalty) * Tuning.feel.dig_move_mult) < 0.01, "pelny ladunek −16% (razem z kopaniem)")
+	print("[M2-E1] prawie pelny: kopie tylko do udzwigu")
+	brush.carry[WorldGen.MAT_SOFT] = brush.carry_cap - 0.1
+	check(brush.dig_stroke(dig_at), "kopie resztke")
+	check(brush.carry_mass() <= brush.carry_cap + 0.001, "nie ponad udzwig (%.3f)" % brush.carry_mass())
+	brush.carry.clear()
 
 	print("[§2] kwarc i filc")
 	var quartz := _find(WorldGen.MAT_QUARTZ, p.global_position)
@@ -132,13 +139,14 @@ func _dig_rules() -> void:
 	if felt != Vector2.INF:
 		check(not brush.dig_stroke(felt) and refusals.back() == &"felt_locked", "filc bez Sztyletow II: felt_locked")
 		brush.felt_unlocked = true
-		brush.dig_stroke(felt)
-		brush.dig_stroke(felt)
-		check(brush.lumps.is_empty(), "2 pociagniecia filcu: jeszcze bez grudki")
-		brush.dig_stroke(felt)
-		check(brush.lumps.size() == 1 and brush.lumps[0] == WorldGen.MAT_FELT, "3 pociagniecia = 1 grudka filcu")
+		var soft_m := brush.mass_of(WorldGen.MAT_SOFT)
+		var ok := false
+		for _k in 8:
+			ok = brush.dig_stroke(felt) or ok
+		check(ok, "filc z Sztyletami II (twardy: kilka pociagniec)")
+		check(brush.mass_of(WorldGen.MAT_FELT) > 0.0 and brush.mass_of(WorldGen.MAT_SOFT) >= soft_m, "masa filcu osobno (%.2f)" % brush.mass_of(WorldGen.MAT_FELT))
 		brush.felt_unlocked = false
-		brush.lumps.clear()
+		brush.carry.clear()
 	else:
 		print("  (brak filcu w zasiegu: pomijam)")
 
@@ -149,8 +157,8 @@ func _pile_rules() -> void:
 	var air := p.global_position + Vector2(0, -60)
 	while world.density_smooth(air) > 0.0 and air.y > 10.0:
 		air.y -= 8.0
-	check(not brush.pile_stroke(air) and refusals.back() == &"empty_hands", "bez grudek: empty_hands")
-	brush.lumps.append(WorldGen.MAT_SOFT)
+	check(not brush.pile_stroke(air) and refusals.back() == &"empty_hands", "bez ladunku: empty_hands")
+	brush.carry[WorldGen.MAT_SOFT] = 4.0
 	# M2-E9: w powietrzu bez kontaktu
 	var sky := Vector2(p.global_position.x, 12.0)
 	if world.density_smooth(sky) <= 0.0 and world.density_smooth(sky + Vector2(0, 16)) <= 0.0:
@@ -158,17 +166,58 @@ func _pile_rules() -> void:
 	# M2-E3: na sobie
 	check(not brush.pile_stroke(p.global_position + Vector2(0, -5)) and refusals.back() == &"self", "nie zamurujesz siebie: self")
 	check(not p.is_buried(), "gracz dalej wolny")
-	# normalne lepienie przy scianie wykopu
+	brush.carry.clear()
+	# kopanie i lepienie w tym samym miejscu: masa wraca do terenu bez strat
 	var soft := _find(WorldGen.MAT_SOFT, p.global_position + Vector2(60, 30))
 	brush.dig_stroke(soft)
 	brush.dig_stroke(soft)
-	var n := brush.lumps.size()
+	var m := brush.carry_mass()
 	var d := world.density_smooth(soft)
 	check(brush.pile_stroke(soft), "lepienie w wykopie")
-	check(world.density_smooth(soft) > d and brush.lumps.size() == n - 1, "gestosc rosnie, grudka zuzyta")
-	check(world.material_at(soft) == WorldGen.MAT_SOFT, "lepione = miekki torf")
+	var used := m - brush.carry_mass()
+	check(world.density_smooth(soft) > d and used > 0.0, "gestosc rosnie, masa zuzyta (%.2f)" % used)
+	check(world.material_at(soft) == WorldGen.MAT_SOFT, "lepione = wybrany material (torf)")
+	for _k in 6:
+		brush.pile_stroke(soft)
+	check(brush.carry_mass() < 0.05, "caly wykop zalepiony ladunkiem (zostalo %.3f)" % brush.carry_mass())
+	brush.carry[WorldGen.MAT_SOFT] = 4.0
+	for _k in 4:
+		brush.pile_stroke(soft)
 	check(not world.is_tamped(soft), "lepienie kasuje ubicie")
-	brush.lumps.clear()
+	print("[bez marnowania] lepienie w pelny teren nic nie zuzywa")
+	brush.carry[WorldGen.MAT_SOFT] = 3.0
+	var deep := Vector2.INF
+	for r in range(40, 400, 8):
+		for a in 16:
+			var q := p.global_position + Vector2.from_angle(TAU * a / 16.0) * float(r)
+			var all_deep := true
+			for o in brush._circle_points(Tuning.feel.brush_radius + 10.0):
+				if world.density_smooth(q + o) < TerrainChunk.MASS_UNIT + 12.0:
+					all_deep = false
+					break
+			if all_deep and world.lock_reason(q, Tuning.feel.brush_radius, false) == &"":
+				deep = q
+				break
+		if deep != Vector2.INF:
+			break
+	if deep != Vector2.INF:
+		brush.pile_stroke(deep)
+		check(is_equal_approx(brush.mass_of(WorldGen.MAT_SOFT), 3.0), "pelny teren: masa nietknieta")
+	else:
+		print("  (brak glebokiego terenu w zasiegu: pomijam)")
+	print("[wybor materialu] Tab/R3")
+	brush.carry[WorldGen.MAT_FELT] = 2.0
+	brush.pile_mat = WorldGen.MAT_SOFT
+	brush.cycle_pile_material()
+	check(brush.pile_mat == WorldGen.MAT_FELT, "przelaczenie na filc")
+	brush.carry.erase(WorldGen.MAT_FELT)
+	brush.cycle_pile_material()
+	check(brush.pile_mat == WorldGen.MAT_SOFT, "bez filcu wraca do torfu")
+	var sv: Dictionary = JSON.parse_string(JSON.stringify(brush.serialize()))
+	brush.carry.clear()
+	brush.deserialize(sv)
+	check(is_equal_approx(brush.mass_of(WorldGen.MAT_SOFT), 3.0), "zapis ladunku")
+	brush.carry.clear()
 
 
 func _locks() -> void:
@@ -177,14 +226,14 @@ func _locks() -> void:
 	var soft := _find(WorldGen.MAT_SOFT, p.global_position + Vector2(-80, 40))
 	var id := world.lock_region(Rect2(soft - Vector2(10, 10), Vector2(20, 20)), &"shell")
 	check(not brush.dig_stroke(soft) and refusals.back() == &"shell", "skorupa: shell przy kopaniu")
-	brush.lumps.append(WorldGen.MAT_SOFT)
+	brush.carry[WorldGen.MAT_SOFT] = 2.0
 	check(not brush.pile_stroke(soft) and refusals.back() == &"shell", "skorupa: shell przy lepieniu")
 	world.unlock_region(id)
 	var id2 := world.lock_region(Rect2(soft - Vector2(10, 10), Vector2(20, 20)), &"patch", true)
 	check(not brush.pile_stroke(soft) and refusals.back() == &"patch", "kepka: lepienie odrzucone")
 	check(brush.dig_stroke(soft), "kepka: kopanie dozwolone")
 	world.unlock_region(id2)
-	brush.lumps.clear()
+	brush.carry.clear()
 
 
 func _paths_and_save() -> void:
@@ -232,8 +281,14 @@ func _input_map() -> void:
 		if e is InputEventMouseButton:
 			lmb_pierce = true
 	check(not lmb_pierce, "LPM nie dzga (LPM kopie)")
-	print("[zasieg] kursor przyklejony do 40 px")
+	var cyc := false
+	for e in InputMap.action_get_events(&"brush_cycle"):
+		cyc = cyc or e is InputEventJoypadButton
+	check(cyc, "brush_cycle na padzie")
+	print("[zasieg] pad: 8 kierunkow tuz przy ciele")
 	brush.using_pad = true
-	brush._pad_offset = Vector2(400, 0)
 	brush._update_cursor()
-	check(brush.cursor.distance_to(brush.origin()) <= Tuning.feel.brush_reach + 0.01, "kursor w zasiegu")
+	check(absf(brush.cursor.distance_to(brush.origin()) - Tuning.feel.brush_reach_pad) < 0.01, "kursor pada w stalej odleglosci")
+	brush.using_pad = false
+	brush._update_cursor()
+	check(brush.cursor.distance_to(brush.origin()) <= Tuning.feel.brush_reach + 0.01, "kursor myszy w zasiegu")

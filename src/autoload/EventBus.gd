@@ -4,8 +4,8 @@ extends Node
 # µg values are int tenths. Reasons/kinds are StringName.
 
 # Brush (Claude). reason: &"quartz" &"felt_locked" &"belly_empty" &"self" &"no_support" &"shell"
-signal brush_dug(pos: Vector2, mat: int, lumps_now: int)
-signal brush_piled(pos: Vector2, lumps_now: int)
+signal brush_dug(pos: Vector2, mat: int, mass: float)
+signal brush_piled(pos: Vector2, mat: int, mass: float)
 signal brush_refused(pos: Vector2, reason: StringName)
 
 # Water (Claude)

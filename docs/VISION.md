@@ -21,7 +21,7 @@ Pętle, ryzyka nudy, exploity i obowiązujące wytyczne W1–W11 opisuje [`LOOPS
 
 ## Fizyka (czytelne reguły, część rzeczy niemożliwa)
 - Niesporczak nie skacze, wspina się do 62°.
-- **Pędzel przenosi masę.** Kopanie daje grudki (udźwig 4), lepienie je oddaje (tama, rampa, łatka). Nic nie znika (W2). Kopanie kosztuje brzuch (W3).
+- **Pędzel przenosi masę.** Kopanie daje masę (udźwig 24 jednostki, kilka rodzajów materiału), lepienie ją oddaje (tama, rampa, łatka). Nic nie znika (W2). Kopanie kosztuje brzuch (W3).
 - Woda płynie w dół i wyrównuje poziom. Otwarta paruje w suszy. Na torfie wsiąka, na filcu i kwarcu stoi.
 - Wilgoć sięga 2 komórki od wody (W5).
 
