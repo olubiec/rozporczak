@@ -1,6 +1,15 @@
 # ROADMAP — etapy MVP
 
 Wizja: [`VISION.md`](VISION.md). Pętle i wytyczne W1–W11: [`LOOPS.md`](LOOPS.md).
+Twarda specyfikacja i przypadki brzegowe: [`SPEC.md`](SPEC.md). Podział zadań (Claude / Anti-Gravity): [`TASKS.md`](TASKS.md).
+
+| Etap | Claude (feel) | Anti-Gravity |
+|---|---|---|
+| 1 | C-00…C-09 | AG-01, AG-02 |
+| 2 | C-10, C-11, C-13 | AG-03…AG-08 |
+| 3 | C-07 (przejście mapy), C-11 | AG-09, AG-10 |
+| 4 | C-11, C-12 | AG-11…AG-16 |
+| cały czas | | AG-17 grafika, AG-18 dźwięki |
 Etap jest skończony, gdy przechodzą jego testy headless i spełnia kryterium odbioru.
 
 ## Etap 0 — Teren ✅
@@ -40,6 +49,7 @@ Odbiór: gracz planuje dzień z mapy, a nie z pamięci.
 Odbiór: playtest 60 min z metrykami z [`LOOPS.md`](LOOPS.md#co-mierzyć-na-playteście).
 
 ## Porządki w kodzie (przy okazji etapów 1–2)
+Wykonuje Anti-Gravity: AG-01 (etap 1) i AG-08 (etap 2).
 Kod starej pętli (linienie, jajka, kolonia, porwanie przez wiatr, ręczna mapa przekroju) jeszcze działa i ma testy. Zastępujemy go, nie łatamy.
 
 | Co | Pliki | Kiedy |

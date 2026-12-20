@@ -41,6 +41,8 @@ Przytulna gra 2D (side-view, `320x180`) w mikroskali: niesporczak w skończonej,
 - [`docs/VISION.md`](docs/VISION.md) — **wizja MVP**: świat, fizyka, glony, ekonomia, dzień, mapa, progres.
 - [`docs/LOOPS.md`](docs/LOOPS.md) — **pętle 30 s / 5 min / 1 h**, ryzyka nudy, exploity i wytyczne W1–W11.
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — etapy 0–4 z kryteriami odbioru i porządki w kodzie.
+- [`docs/SPEC.md`](docs/SPEC.md) — **twarda specyfikacja** MVP i Vertical Slice: reguły, liczby, przypadki brzegowe, kontrakt zdarzeń.
+- [`docs/TASKS.md`](docs/TASKS.md) — podział zadań: Claude (feel, fizyka) i Anti-Gravity (systemy, UI, grafika, dźwięk); zasady agenta w [`AGENTS.md`](AGENTS.md).
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — ustawienia Godot, mapa kodu, gracz, teren (chunki, materiały, bloki, pędzel).
 - [`docs/ART_BIBLE.md`](docs/ART_BIBLE.md) — styl, paleta, sprajt `32x32`, czytelność materiałów.
 - [`docs/HABITAT_RESEARCH.md`](docs/HABITAT_RESEARCH.md), [`docs/REFERENCES.md`](docs/REFERENCES.md), [`docs/reference/`](docs/reference/) — research i referencje.
