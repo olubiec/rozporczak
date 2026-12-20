@@ -350,5 +350,43 @@ func _ready() -> void:
 	check(settle_ms <= F.settle_budget_ms + 50.0, "settle calego swiata %.0f ms, %d krokow (≤ %d)" % [settle_ms, n2, int(F.settle_budget_ms)])
 
 	WaterSim.detach()
+	print("[§4] kamien rosy: szyb zalewa sie do cisnienia (winda), dalej nie")
+	WaterSim.evaporation_mult = 0.0
+	var shaft: Array = ["#####"]
+	for k in 20:
+		shaft.append("##.##")
+	shaft.append("#####")
+	grid(shaft)
+	var W: WorldTuning = Tuning.world
+	WaterSim.add_spring("t", WaterSim.cell_to_world(Vector2i(2, 20)), 600.0, 8)
+	check(not WaterSim.add_spring("t", Vector2.ZERO, 1.0, 1), "klucz zrodla tylko raz")
+	for n in 600:
+		WaterSim.step()
+	var col := 0.0
+	for j in range(12, 21):
+		col += WaterSim.volume_at(WaterSim.cell_to_world(Vector2i(2, j)))
+	check(col > 8.5, "slup nad wylotem pelny do cisnienia (%.2f / 9)" % col)
+	check(WaterSim.volume_in_rect(Rect2(16, 0, 8, 8 * 11)) < 0.05, "ponad cisnienie woda nie rosnie")
+	check(WaterSim.lift_at(WaterSim.cell_to_world(Vector2i(2, 15))) > 0.0, "w zalanym szybie winda unosi")
+	check(WaterSim.lift_at(WaterSim.cell_to_world(Vector2i(2, 5))) == 0.0, "nad woda nie unosi")
+	var sv: Dictionary = WaterSim.serialize()
+	grid(shaft)
+	WaterSim.deserialize(sv)
+	check(WaterSim.has_spring("t"), "zrodlo w zapisie")
+
+	print("[M1-E7] prad: strumien plynie, sila ograniczona")
+	grid([
+		"################",
+		"#wwww..........#",
+		"#wwww..........#",
+		"################",
+	])
+	WaterSim.add_spring("s", WaterSim.cell_to_world(Vector2i(1, 1)), 600.0, 1)
+	for n in 10:
+		WaterSim.step()
+	var cur := WaterSim.current_at(WaterSim.cell_to_world(Vector2i(6, 2)))
+	check(cur.x > 1.0, "prad w strone splywu (%.1f px/s)" % cur.x)
+	check(cur.length() <= F.current_max_ratio * F.swim_speed + 0.01, "prad <= 0,7 predkosci plywania z chwytem")
+
 	print("verify_water: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(1 if failed > 0 else 0)

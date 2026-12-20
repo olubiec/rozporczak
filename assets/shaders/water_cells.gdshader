@@ -100,7 +100,11 @@ vec4 falling(vec2 c, vec2 f, float v, float t) {
 		float dx = abs(f.x - 0.5 - wob);
 		if (dx > w) return vec4(0.0);
 		vec4 col = mix(shallow_color, drop_color, 0.45);
-		col.a *= 1.0 - smoothstep(w - 1.0 / cell_px, w, dx) * 0.5;
+		// lustro strugi: jasna krawedz od strony swiatla i przesuwajace sie odblaski w dol
+		float sx = f.x - 0.5 - wob;
+		if (sx < 0.0 && dx > w - 1.0 / cell_px) col = meniscus_color;
+		else if (fract(wy * 0.35 - t * 2.2 + c.x * 0.13) < 0.12 && dx < w * 0.5) col = mix(col, meniscus_color, 0.7);
+		else col.a *= 1.0 - smoothstep(w - 1.0 / cell_px, w, dx) * 0.5;
 		return col;
 	}
 	float lanes = v > 0.15 ? 2.0 : 1.0;
@@ -130,10 +134,15 @@ vec4 film(vec2 ps, vec2 gp, float t) {
 	}
 	if (hv < film_min * 0.5) return vec4(0.0);
 	float dist = terrain_dist(ps, gp);
-	float thick = hv * 0.85 + 0.04 + sin(t * 2.7 + gp.x * 2.3) * 0.02;
+	// rant terenu zaslania ok. 2 px: warstwa zaczyna sie wyzej, zeby lustro bylo widac
+	float thick = 0.22 + hv * 0.85 + sin(t * 2.7 + gp.x * 2.3) * 0.02;
 	if (dist < -0.35 || dist > thick) return vec4(0.0);
 	vec4 col = shallow_color;
-	if ((thick - dist) * cell_px < 1.0) col = meniscus_color;
+	float under = (thick - dist) * cell_px;
+	if (under < 1.0) col = meniscus_color;
+	else if (under < 2.0) col = mix(shallow_color, meniscus_color, 0.45);
+	// odblaski plynacej wody: przesuwaja sie wzdluz warstwy
+	else if (fract(gp.x * 0.5 + gp.y * 0.5 - t * 0.9) < 0.08) col = mix(shallow_color, meniscus_color, 0.35);
 	return col;
 }
 

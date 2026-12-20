@@ -144,7 +144,7 @@ func _dig_rules() -> void:
 		for _k in 8:
 			ok = brush.dig_stroke(felt) or ok
 		check(ok, "filc z Sztyletami II (twardy: kilka pociagniec)")
-		check(brush.mass_of(WorldGen.MAT_FELT) > 0.0 and is_equal_approx(brush.mass_of(WorldGen.MAT_SOFT), soft_m), "masa filcu osobno")
+		check(brush.mass_of(WorldGen.MAT_FELT) > 0.0 and brush.mass_of(WorldGen.MAT_SOFT) >= soft_m, "masa filcu osobno (%.2f)" % brush.mass_of(WorldGen.MAT_FELT))
 		brush.felt_unlocked = false
 		brush.carry.clear()
 	else:

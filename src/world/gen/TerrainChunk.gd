@@ -35,6 +35,8 @@ var terrain_material: Material
 var stage: int = 0
 ## Woda startowa chunka (klucz -> wielokat w swiecie). Wlewana do WaterSim raz na gre (seed_water).
 var water_seeds := {}
+## Kamienie rosy chunka (klucz -> wylot w swiecie). Rejestrowane w WaterSim.add_spring.
+var springs := {}
 
 var _dens := PackedFloat32Array()        # kolizja (bez pni)
 var _dens_trunks := PackedFloat32Array() # tylko pnie (wizualnie z tylu, bez kolizji i bez Rim)
@@ -82,6 +84,7 @@ func advance() -> void:
 	match stage:
 		0:
 			_sample()
+			_place_spring()
 			_apply_pending_edits()
 		1: _build_mesh()
 		2: _build_details()
@@ -612,6 +615,49 @@ func _add_entity(scene_path: String, pos: Vector2) -> Node2D:
 	return n
 
 
+## Kamien rosy: niezniszczalny ziarno kwarcu na dnie jaskini, z ktorego bez konca saczy sie woda
+## (kondensat). Rzadki i gleboko (Tuning.world.spring_chance / spring_min_y). Wbijany w probki przed siatka.
+func _place_spring() -> void:
+	var W: WorldTuning = Tuning.world
+	var r := RandomNumberGenerator.new()
+	r.seed = WorldGen.hash2(cx, gen.world_seed, 4517)
+	if r.randf() > W.spring_chance:
+		return
+	for _a in 24:
+		var lx := r.randf_range(40.0, CHUNK_W - 40.0)
+		var ly := r.randf_range(maxf(W.spring_min_y, 60.0), float(NY) * CELL - 40.0)
+		if density_bilinear(Vector2(lx, ly)) > -3.0 or density_bilinear(Vector2(lx, ly - 18.0)) > -3.0:
+			continue
+		# dno pod punktem
+		var fy := ly
+		while fy < ly + 40.0 and density_bilinear(Vector2(lx, fy)) <= 0.0:
+			fy += 2.0
+		if fy >= ly + 40.0:
+			continue
+		var center := Vector2(lx, fy + 1.0)
+		var rad := 9.0
+		for i in range(NX + 1):
+			for j in range(NY + 1):
+				var dist := _cpos(i, j).distance_to(center)
+				if dist > rad + 10.0:
+					continue
+				var d := (rad - dist) * 2.0
+				var id := _idx(i, j)
+				if d > _dens[id]:
+					_dens[id] = d
+				if dist <= rad + 3.0 and _dens[id] > -6.0:
+					_mat[id] = WorldGen.MAT_QUARTZ
+		springs["q%d" % cx] = position + center + Vector2(0.0, -rad - 4.0)
+		return
+
+
+func _register_springs() -> void:
+	if not WaterSim.is_attached():
+		return
+	for k in springs:
+		WaterSim.add_spring(k, springs[k], Tuning.world.spring_rate, Tuning.world.spring_head)
+
+
 func _seed_water(key: String, world_poly: PackedVector2Array) -> void:
 	water_seeds[key] = world_poly
 	if WaterSim.is_attached():
@@ -622,6 +668,12 @@ func _build_entities() -> void:
 	# siatka wody mogla byc probkowana z generatora, zanim chunk mial luki i edycje
 	if WaterSim.is_attached():
 		WaterSim.on_terrain_changed(Rect2(position, Vector2(CHUNK_W, NY * CELL)))
+	_register_springs()
+	for k in springs:
+		var stone := SpringStone.new()
+		stone.name = "SpringStone"
+		stone.position = (springs[k] as Vector2) - position
+		add_child(stone)
 	_entities = Node2D.new()
 	_entities.name = "Entities"
 	add_child(_entities)

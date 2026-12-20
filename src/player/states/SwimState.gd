@@ -92,8 +92,11 @@ func physics_update(delta: float) -> void:
 	var max_spd := base_spd * player.get_speed_multiplier()
 
 	# Resultant water current from active zones (resisted when gripping claws onto moss)
+	# prad pcha slabiej, gdy pazury trzymaja podloze; w toni pcha mocniej, ale nigdy szybciej niz plyniemy
 	var flow := player.get_water_flow_velocity()
-	var flow_contrib := flow * (0.20 if gripping else 0.85)
+	var flow_contrib := flow * (0.20 if gripping else 0.5)
+	# winda: zalany szyb nad kamieniem rosy unosi niezaleznie od chwytu
+	flow_contrib.y -= WaterSim.lift_at(player.global_position + Vector2(0.0, -5.0))
 
 	if input_vec.length_squared() > 0.01:
 		player.set_facing_vector(input_vec)

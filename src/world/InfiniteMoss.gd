@@ -75,6 +75,7 @@ func _ready() -> void:
 		var ch: TerrainChunk = chunks[c]
 		for k in ch.water_seeds:
 			WaterSim.seed_water(k, ch.water_seeds[k])
+		ch._register_springs()
 	for _n in 120:
 		WaterSim.step()
 		if WaterSim.last_max_flow < 0.001:

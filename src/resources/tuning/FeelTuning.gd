@@ -9,7 +9,9 @@ extends Resource
 @export var climb_speed: float = 18.0
 @export var climb_max_free_angle_deg: float = 62.0
 @export var swim_speed: float = 54.0
-@export var swim_open_speed: float = 11.0
+@export var swim_open_speed: float = 22.0
+## Plywanie zaczyna sie, gdy woda siega tyle px nad stopy (plytka woda = brodzenie).
+@export var swim_min_depth: float = 6.0
 @export var gravity: float = 280.0
 @export var max_fall_speed: float = 240.0
 @export var tamped_path_mult: float = 1.5

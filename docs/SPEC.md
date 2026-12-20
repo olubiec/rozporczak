@@ -57,7 +57,7 @@ To jest granica między **systemami** (Anti-Gravity) a **feelem** (Claude). Szcz
 |---|---|
 | Pełzanie | 22 px/s, przyspieszenie 180 px/s², hamowanie 210 px/s² |
 | Wspinanie | po ścianie do 62° bez trzymania; powyżej tylko z chwytem (klawisz w górę przy ścianie), 18 px/s |
-| Pływanie | 54 px/s w wodzie z chwytem podłoża, 11 px/s w otwartej toni |
+| Pływanie | 54 px/s w wodzie z chwytem podłoża, 22 px/s w otwartej toni; pływanie zaczyna się, gdy woda sięga 6 px nad stopy (płycej = brodzenie) |
 | Grawitacja | 280 px/s², limit spadania 240 px/s |
 | Ubita ścieżka | 1,5× (patrz M1-E9) |
 | Udźwig | pełny ładunek −16% prędkości (liniowo od masy) |
@@ -71,7 +71,7 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
 - **M1-E4:** przebudowa bloku (kolizja) pod stojącym graczem nie może dać jednej klatki „w powietrzu”. Gracz stoi na starej kolizji do końca klatki fizyki, nowa obowiązuje od następnej.
 - **M1-E5:** krawędź świata: ściana kwarcu, nieprzekopywalna. Kamera nie pokazuje nic poza x ∈ [−1536, 1536].
 - **M1-E6:** przejście ląd–woda nie może szarpać. Prędkość jest interpolowana przez 0,28 s (napięcie powierzchniowe), a po wyjściu z wody dostajemy 0,3× przez tę chwilę.
-- **M1-E7:** prąd wody pcha najwyżej z siłą 0,7 prędkości pływania z chwytem. Gracz **zawsze** może iść pod prąd z chwytem.
+- **M1-E7:** prąd wody (`WaterSim.current_at`, z przepływu w symulacji) ma najwyżej 0,7 prędkości pływania z chwytem. Z chwytem pcha 20% siły, w toni 50%, więc pod prąd **zawsze** da się płynąć. Płytka spływająca woda nie wciąga w pływanie.
 - **M1-E8:** pad i klawiatura jednocześnie: wygrywa ostatnie wejście, bez sumowania.
 - **M1-E9:** ubita ścieżka. Komórka powietrza staje się „ubita”, gdy:
   - powstała z kopania gracza, albo
@@ -136,6 +136,7 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
 - **Wsiąkanie** do miękkiego torfu: komórka wody sąsiadująca z torfem traci 0,02 objętości na minutę gry na każdą krawędź z torfem. Filc i kwarc nie biorą wody.
 - **Parowanie:** tylko w fazie Wysychania, 0,05 na minutę z powierzchni wystawionej na powietrze. Pod przykryciem (≥ 3 komórki materiału nad wodą) zero.
 - **Deszcz:** w fazie Ranka spada objętość z pogody dnia (§8) rozłożona po powierzchni kępki, która ma otwarte niebo.
+- **Kamień rosy (źródło):** rzadkie (ok. 45% chunków, głębiej niż y 400) ziarno kwarcu na dnie jaskini, z którego bez końca sączy się kondensat (40 komórek/min). Kamienia nie da się wykopać. Woda wychodzi tylko do **ciśnienia** 14 komórek nad wylotem: w zamkniętym szybie nad kamieniem słup rośnie do tej wysokości i **unosi gracza** (winda, 36 px/s), a w otwartym terenie woda spływa jak każda inna (można ją kanałem doprowadzić do grządek i norki). Woda startowa (baseny, kieszenie, szyby) też jest w symulacji.
 - Symulacja działa w aktywnych chunkach (gracz ±1). Pozostałe są zamrożone. Przy śnie liczymy przyspieszone dojście do równowagi całego świata (do 200 kroków na chunk, budżet ≤ 1,5 s zasłonięte przejściem snu).
 
 **Przypadki brzegowe:**

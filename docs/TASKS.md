@@ -58,6 +58,7 @@ Granica, która pozwala pracować równolegle bez kolizji.
      - sygnały `carry_changed(mass, cap)` i `pile_material_changed(mat)` dla HUD (AG-07).
    - **Brzuch przy kopaniu (AG-03):** autoload `Economy` ma mieć `belly_t: int` i `spend_belly_t(t: int) -> bool`. Pędzel sam sprawdza `belly_t >= dig_cost_t` i wtedy woła `spend_belly_t`. Bez autoloadu kopanie jest darmowe.
    - **Dzień (AG-04):** autoload `DayCycle` ma mieć `day: int`. Czyta go ubita ścieżka (3 wizyty w różnych dniach). Bez autoloadu dzień = 0.
+   - **Woda dla farm i norek (AG-02, AG-05):** kamienie rosy z generatora (`TerrainChunk.springs`, `WaterSim.add_spring/has_spring`) dają stałą wodę; gracz doprowadza ją kanałami. Prąd: `WaterSim.current_at(p)`, winda: `WaterSim.lift_at(p)`. Sprajt kamienia: `spring_stone.png` (na razie rysowany w `src/world/gen/SpringStone.gd`).
    - **Deszcz (AG-04):** `WaterSim.add_rain(Tuning.world.rain_volume, Tuning.world.rain_duration_s)` pada stopniowo (krople na ekranie, `WaterSim.is_raining()`); `settle()` dolewa resztę od razu.
    - Odmowy pędzla (`EventBus.brush_refused`): `&"quartz"`, `&"felt_locked"`, `&"belly_empty"`, `&"self"`, `&"no_support"`, `&"empty_hands"`, `&"full"`, `&"no_room"` oraz `reason` z `lock_region`.
    - **Sterowanie** (pad PS3 / układ SDL): lewa gałka/krzyżak ruch, prawa gałka celowanie (8 kierunków tuż przy ciele), R2 kopie, L2 lepi, R3 zmiana materiału (klawiatura Tab / kółko myszy), □/R1 dźgnięcie, × interakcja, ○/L1 zwinięcie, △ zmysł. Debug: Select sam = pogoda (F11), Select+× deszcz (F7), Select+□ settle (F8), Select+△ parowanie (F9), Select+○ odkop gracza. Każda nowa akcja AG musi mieć klawisz **i** przycisk pada (AG-14 dostanie przypisywanie).
@@ -76,7 +77,8 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - Sygnały z SPEC §17 w `EventBus.gd`.
 - [~] **C-01 Ruch** (etap 1, SPEC §1)
   - Gotowe: liczby z `Tuning.feel` (prędkości, grawitacja, 62°), lądowanie z blokadą 0,15 s (M1-E1), odkopywanie (M1-E3: `Player.unbury()`, sprawdzane co 0,1 s, ostatnia bezpieczna pozycja), start nigdy w materiale (`InfiniteMoss._settle_spawn`), ciężar grudek −4%/szt., kopanie 1/3 prędkości, ubita ścieżka 1,5×, pad na równi z klawiaturą (M1-E8: wygrywa ostatnie urządzenie przy celowaniu).
-  - Zostało (nie blokuje AG): ściśnięcie w szczelinie (M1-E2), prąd wody (M1-E7), dopieszczenie przejścia ląd–woda (M1-E6).
+  - Prąd wody z symulacji (M1-E7), pływanie z chwytem 54 px/s i w toni 22 px/s, płytka woda to brodzenie, winda nad kamieniem rosy.
+  - Zostało (nie blokuje AG): ściśnięcie w szczelinie (M1-E2), dopieszczenie przejścia ląd–woda (M1-E6).
   - Test: `VerifyBrush.tscn` (start i odkopywanie).
 - [x] **C-02 Pędzel** (etap 1, SPEC §2–3)
   - Gotowe: `src/player/Brush.gd`, `BrushCursor.gd`. Mysz (zasięg 28 px) i pad (8 kierunków, 14 px), koło 5 px, pociągnięcia 0,125 s, ładunek jako masa per materiał (udźwig 24), odmowa przy pełnym (M2-E1), wybór materiału do lepienia, lepienie bez marnowania (`TerrainChunk.MASS_UNIT`), odmowy, opór filcu, `lock_region`, wypieranie wody (M2-E4), animacja kopania i lepienia (okruchy, ugryzienie), kulki ładunku na grzbiecie.
@@ -87,7 +89,8 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - Dla AG: `add_rain(objętość na kolumnę)`, `add_source(komórka, na minutę)`, `volume_in_rect`, `is_moist` (stan bieżący), `was_moist_today` + `end_day()` (odrost w nocy, M5-E2), `settle()`, `serialize/deserialize`. Parowanie włącza `WaterSim.evaporation_mult` (1 w Wysychaniu, × `wind_evap_mult` przy wietrze).
   - Debug w grze: F7 deszcz, F8 settle, F9 parowanie (na padzie Select + ×/□/△).
   - Jedna fizyka wody: baseny, kieszenie i szyby z generatora są wlewane do `WaterSim` (`TerrainChunk.water_seeds` → `WaterSim.seed_water`, raz na grę, klucze w zapisie). Stara powódź (`RainFloodArea`) usunięta; deszcz po timelapsie to `WaterSim.add_rain`. `WaterZone` zostaje tylko w starej scenie `MossCrossSection` (AG-08).
-  - Render: cienka woda na terenie to warstwa przylegająca do zbocza (gęstość terenu w teksturze), lustro interpolowane między kolumnami (spływ jest skosem), przejście między krokami symulacji (bez skoków co 50 ms).
+  - Kamienie rosy (źródła z ciśnieniem, winda), prąd (`current_at`), test w `VerifyWater` (45 asercji).
+  - Render: lustro także na spływającej wodzie (jasna krawędź, odblaski), cienka woda na terenie to warstwa przylegająca do zbocza (gęstość terenu w teksturze), lustro interpolowane między kolumnami (spływ jest skosem), przejście między krokami symulacji (bez skoków co 50 ms).
   - Poprawki po teście gracza: lepienie w kałuży nigdy nie kasuje wody (wypiera w górę, w razie potrzeby przez połączoną wodę), deszcz pada stopniowo z kroplami, lustro kałuży jest płaskie (bez ukośnych tafli), cienkie warstwy i strużki nie rysują się jako kwadraty.
   - `src/sim/water/WaterSim.gd`, `WaterRenderer.gd`, `assets/shaders/water_cells.gdshader`: spływ, wyrównywanie, wsiąkanie, parowanie, zamrażanie chunków, `settle()`, wilgoć.
   - Przebicie tamy ≤ 1 s (M4-E3).
