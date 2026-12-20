@@ -52,14 +52,15 @@ Granica, która pozwala pracować równolegle bez kolizji.
    - `InfiniteMoss.serialize_terrain()` / `deserialize_terrain(d)`: edycje pędzla + ubite ścieżki, JSON-owalne (AG-06). Wczytanie: najpierw scena z tym samym seedem, potem `deserialize_terrain`.
    - `InfiniteMoss.apply_brush(...)` zostaje niskopoziomowe: systemy go nie wołają, zasady SPEC §2 pilnuje `Brush`.
    - Pędzel gracza: `player.brush` (`src/player/Brush.gd`):
-     - `felt_unlocked` (Sztylety II, ustawia system ulepszeń), `carry_cap` (beczułka 1: `Tuning.economy.carry_lumps_tun1`), `lumps` (materiały grudek);
+     - `felt_unlocked` (Sztylety II, ustawia system ulepszeń), `carry_cap: float` (beczułka 1: `Tuning.economy.carry_mass_tun1`);
+     - ładunek jako masa: `carry` (`{materiał: masa}`), `carry_mass()`, `mass_of(mat)`, `is_full()`, `pile_mat` (materiał do lepienia);
      - `serialize()` / `deserialize(d)` do zapisu (AG-06);
-     - sygnał `lumps_changed(count, cap)` dla HUD (AG-07).
+     - sygnały `carry_changed(mass, cap)` i `pile_material_changed(mat)` dla HUD (AG-07).
    - **Brzuch przy kopaniu (AG-03):** autoload `Economy` ma mieć `belly_t: int` i `spend_belly_t(t: int) -> bool`. Pędzel sam sprawdza `belly_t >= dig_cost_t` i wtedy woła `spend_belly_t`. Bez autoloadu kopanie jest darmowe.
    - **Dzień (AG-04):** autoload `DayCycle` ma mieć `day: int`. Czyta go ubita ścieżka (3 wizyty w różnych dniach). Bez autoloadu dzień = 0.
    - **Deszcz (AG-04):** `WaterSim.add_rain(Tuning.world.rain_volume, Tuning.world.rain_duration_s)` pada stopniowo (krople na ekranie, `WaterSim.is_raining()`); `settle()` dolewa resztę od razu.
-   - Odmowy pędzla (`EventBus.brush_refused`): `&"quartz"`, `&"felt_locked"`, `&"belly_empty"`, `&"self"`, `&"no_support"`, `&"empty_hands"`, `&"no_room"` oraz `reason` z `lock_region`.
-   - **Sterowanie** (pad PS3 / układ SDL): lewa gałka/krzyżak ruch, prawa gałka celowanie, R2 kopie, L2 lepi, □/R1 dźgnięcie, × interakcja, ○/L1 zwinięcie, △ zmysł. Debug: Select sam = pogoda (F11), Select+× deszcz (F7), Select+□ settle (F8), Select+△ parowanie (F9), Select+○ odkop gracza. Każda nowa akcja AG musi mieć klawisz **i** przycisk pada (AG-14 dostanie przypisywanie).
+   - Odmowy pędzla (`EventBus.brush_refused`): `&"quartz"`, `&"felt_locked"`, `&"belly_empty"`, `&"self"`, `&"no_support"`, `&"empty_hands"`, `&"full"`, `&"no_room"` oraz `reason` z `lock_region`.
+   - **Sterowanie** (pad PS3 / układ SDL): lewa gałka/krzyżak ruch, prawa gałka celowanie (8 kierunków tuż przy ciele), R2 kopie, L2 lepi, R3 zmiana materiału (klawiatura Tab / kółko myszy), □/R1 dźgnięcie, × interakcja, ○/L1 zwinięcie, △ zmysł. Debug: Select sam = pogoda (F11), Select+× deszcz (F7), Select+□ settle (F8), Select+△ parowanie (F9), Select+○ odkop gracza. Każda nowa akcja AG musi mieć klawisz **i** przycisk pada (AG-14 dostanie przypisywanie).
 5. **Bramka feelu:** funkcja AG jest „Done”, gdy przejdą jej testy **i** Claude wykona przegląd feelu (C-11). Przegląd może dodać zadanie `C-xx` (feel) albo wrócić zadanie `AG-xx` z listą poprawek.
 6. Status zadań aktualizujemy w tym pliku: `[ ]` → `[~]` (w toku) → `[x]`.
 
@@ -78,13 +79,15 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - Zostało (nie blokuje AG): ściśnięcie w szczelinie (M1-E2), prąd wody (M1-E7), dopieszczenie przejścia ląd–woda (M1-E6).
   - Test: `VerifyBrush.tscn` (start i odkopywanie).
 - [x] **C-02 Pędzel** (etap 1, SPEC §2–3)
-  - Gotowe: `src/player/Brush.gd`, `BrushCursor.gd`. Mysz i pad, zasięg 40 px, pociągnięcia 0,125 s, udźwig, zsyp (M2-E1), odmowy, opór materiałów (filc 3 pociągnięcia), `lock_region`, wypieranie wody (M2-E4), grudki na grzbiecie.
-  - Test `VerifyBrush.tscn`: 48 asercji (M2-E1…E4, E6, E9, blokady, zapis terenu, mapa wejścia).
+  - Gotowe: `src/player/Brush.gd`, `BrushCursor.gd`. Mysz (zasięg 28 px) i pad (8 kierunków, 14 px), koło 5 px, pociągnięcia 0,125 s, ładunek jako masa per materiał (udźwig 24), odmowa przy pełnym (M2-E1), wybór materiału do lepienia, lepienie bez marnowania (`TerrainChunk.MASS_UNIT`), odmowy, opór filcu, `lock_region`, wypieranie wody (M2-E4), animacja kopania i lepienia (okruchy, ugryzienie), kulki ładunku na grzbiecie.
+  - Test `VerifyBrush.tscn`: 57 asercji (M2-E1…E4, E6, E9, masa bez strat, wybór materiału, blokady, zapis terenu, mapa wejścia).
   - Dźwięk, iskry i odrzut kursora przy kwarcu dokłada C-05 przez sygnały.
 - [x] **C-03 Woda** (etap 1, SPEC §4–5)
   - Gotowe: autoload `WaterSim` (`src/sim/water/WaterSim.gd`), `WaterRenderer.gd`, `water_cells.gdshader`, test `VerifyWater.tscn` (30 asercji).
   - Dla AG: `add_rain(objętość na kolumnę)`, `add_source(komórka, na minutę)`, `volume_in_rect`, `is_moist` (stan bieżący), `was_moist_today` + `end_day()` (odrost w nocy, M5-E2), `settle()`, `serialize/deserialize`. Parowanie włącza `WaterSim.evaporation_mult` (1 w Wysychaniu, × `wind_evap_mult` przy wietrze).
   - Debug w grze: F7 deszcz, F8 settle, F9 parowanie (na padzie Select + ×/□/△).
+  - Jedna fizyka wody: baseny, kieszenie i szyby z generatora są wlewane do `WaterSim` (`TerrainChunk.water_seeds` → `WaterSim.seed_water`, raz na grę, klucze w zapisie). Stara powódź (`RainFloodArea`) usunięta; deszcz po timelapsie to `WaterSim.add_rain`. `WaterZone` zostaje tylko w starej scenie `MossCrossSection` (AG-08).
+  - Render: cienka woda na terenie to warstwa przylegająca do zbocza (gęstość terenu w teksturze), lustro interpolowane między kolumnami (spływ jest skosem), przejście między krokami symulacji (bez skoków co 50 ms).
   - Poprawki po teście gracza: lepienie w kałuży nigdy nie kasuje wody (wypiera w górę, w razie potrzeby przez połączoną wodę), deszcz pada stopniowo z kroplami, lustro kałuży jest płaskie (bez ukośnych tafli), cienkie warstwy i strużki nie rysują się jako kwadraty.
   - `src/sim/water/WaterSim.gd`, `WaterRenderer.gd`, `assets/shaders/water_cells.gdshader`: spływ, wyrównywanie, wsiąkanie, parowanie, zamrażanie chunków, `settle()`, wilgoć.
   - Przebicie tamy ≤ 1 s (M4-E3).
@@ -154,7 +157,7 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - `src/ui/HUD.*`: ikona pogody, pasek fazy, spiżarnia w domu, podpowiedzi, ikony odmów (M15-E1).
   - Usunąć `TimelapseOverlay.*`.
 - [ ] **AG-08 Porządki, część 2**
-  - Usunąć `BurrowColony.gd`, `BurrowMenu.gd`, `WindDropPoint.*`, `SilicaCyst.gd`, `RainFloodArea.*`, `ExposureZone.*`, stare sygnały EventBus (kolonia, linienie, wiatr, timelapse), części `GameState.gd`, `verify_core_loop.gd`.
+  - Usunąć `BurrowColony.gd`, `BurrowMenu.gd`, `WindDropPoint.*`, `SilicaCyst.gd`, `WaterZone.*` (z `MossCrossSection`, `WebBridge`, `record_features`), `ExposureZone.*`, stare sygnały EventBus (kolonia, linienie, wiatr, timelapse), części `GameState.gd`, `verify_core_loop.gd`.
   - Każde usunięcie najpierw `grep` po odwołaniach.
 
 ### Etap 3
@@ -202,7 +205,7 @@ Styl i paleta: [`ART_BIBLE.md`](ART_BIBLE.md). Źródła `.aseprite` w `assets/a
 
 Dodatkowo:
 - maska brzucha `tardigrade_belly_mask.png` (zabarwienie robi shader Claude);
-- grudki na grzbiecie `lump_{soft,felt}.png` 4×4.
+- kulki ładunku na grzbiecie `lump_{soft,felt}.png` 4×4.
 
 **Glony** (`assets/sprites/props/algae/`):
 - kępka 5 stanów wielkości × 2 warianty (dzika / posadzona);

@@ -1,27 +1,94 @@
 shader_type canvas_item;
-// Woda komorkowa: `cells` to siatka WaterSim (R = objetosc, G = skala). Jeden piksel tekstury = komorka 8 px.
-// Rysowane pod terenem, wiec woda dociagnieta pod skale chowa schodki siatki za krzywa terenu.
-// Cienkie warstwy (< film_min) nie sa rysowane, spadajaca woda to krople albo gladka struzka.
+// Woda komorkowa: `cells` to siatka WaterSim (R = objetosc, G = skala, B = gestosc terenu w rogu).
+// Jeden piksel tekstury = komorka 8 px. Rysowane pod terenem.
+// Trzy tryby:
+//  - kaluza: woda na wodzie albo gleboka (>= pool_min): prostokat z gladkim lustrem,
+//  - film: plytka woda lezaca na terenie: warstwa o grubosci objetosci, przylega do zbocza
+//    (odleglosc od powierzchni terenu z gestosci), wiec splyw po skosie nie robi schodkow,
+//  - spadanie: krople albo gladka struzka.
+// cells_prev + blend: przejscie miedzy krokami symulacji (20 Hz), zeby woda plynela, a nie skakala.
 
 uniform vec4 shallow_color : source_color = vec4(0.247, 0.592, 0.651, 0.62);
 uniform vec4 deep_color : source_color = vec4(0.122, 0.357, 0.420, 0.80);
 uniform vec4 meniscus_color : source_color = vec4(0.737, 0.933, 0.949, 0.95);
 uniform vec4 drop_color : source_color = vec4(0.62, 0.86, 0.90, 0.85);
 uniform float cell_px = 8.0;
-uniform float film_min = 0.10;
+uniform float film_min = 0.06;
+uniform float pool_min = 0.75;
 uniform sampler2D cells : filter_nearest, repeat_disable;
+uniform sampler2D cells_prev : filter_nearest, repeat_disable;
+uniform float blend = 1.0;
 uniform float time_scale = 1.0;
 
+bool outside(vec2 ps, vec2 c) {
+	return c.x < 0.0 || c.y < 0.0 || c.x >= 1.0 / ps.x || c.y >= 1.0 / ps.y;
+}
 float vol(vec2 ps, vec2 c) {
-	if (c.x < 0.0 || c.y < 0.0 || c.x >= 1.0 / ps.x || c.y >= 1.0 / ps.y) return 0.0;
-	return texture(cells, (c + 0.5) * ps).r;
+	if (outside(ps, c)) return 0.0;
+	vec2 uv = (c + 0.5) * ps;
+	return mix(texture(cells_prev, uv).r, texture(cells, uv).r, blend);
 }
 float sol(vec2 ps, vec2 c) {
-	if (c.x < 0.0 || c.y < 0.0 || c.x >= 1.0 / ps.x || c.y >= 1.0 / ps.y) return 1.0;
+	if (outside(ps, c)) return 1.0;
 	return texture(cells, (c + 0.5) * ps).g;
+}
+float cden(vec2 ps, vec2 c) {
+	if (outside(ps, c)) return 4.0;
+	return (texture(cells, (c + 0.5) * ps).b * 255.0 - 128.0) / 8.0;
 }
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+// odleglosc od powierzchni terenu w komorkach (dodatnia w powietrzu), z gestosci w rogach
+float terrain_dist(vec2 ps, vec2 gp) {
+	vec2 c = floor(gp);
+	vec2 f = gp - c;
+	float a = cden(ps, c);
+	float b = cden(ps, c + vec2(1.0, 0.0));
+	float d = cden(ps, c + vec2(0.0, 1.0));
+	float e = cden(ps, c + vec2(1.0, 1.0));
+	float top = mix(a, b, f.x);
+	float bot = mix(d, e, f.x);
+	vec2 grad = vec2(mix(b - a, e - d, f.y), bot - top);
+	return -mix(top, bot, f.y) / max(length(grad), 0.75);
+}
+
+// komorka filmu: powietrze na terenie, bez wody nad soba, plytka
+float film_vol(vec2 ps, vec2 c) {
+	if (sol(ps, c) > 0.5) return 0.0;
+	if (sol(ps, c + vec2(0.0, 1.0)) < 0.5) return 0.0;
+	if (vol(ps, c - vec2(0.0, 1.0)) > 0.5) return 0.0;
+	float v = vol(ps, c);
+	if (v < pool_min) return v;
+	// gleboka, ale z boku woda ma gdzie zejsc (zbocze): nadal warstwa przy terenie, nie prostokat
+	vec2 l = c - vec2(1.0, 0.0);
+	vec2 r = c + vec2(1.0, 0.0);
+	if ((sol(ps, l) < 0.5 && vol(ps, l) < 0.3) || (sol(ps, r) < 0.5 && vol(ps, r) < 0.3)) return min(v, 1.0);
+	return 0.0;
+}
+
+// komorka kaluzy: powietrze z woda, ktora nie jest filmem
+bool pool_cell(vec2 ps, vec2 c) {
+	if (sol(ps, c) > 0.5) return false;
+	float v = vol(ps, c);
+	if (v < film_min) return false;
+	return film_vol(ps, c) <= 0.0;
+}
+
+// poziom wody kolumny wzgledem dolu wiersza c (w wierszach): 0..1 w tej komorce, ujemny = nizej
+// (woda w komorce pod spodem), > 1 = wyzej (woda nad). -9 = brak wody / sciana (nie ciagnie lustra).
+float level(vec2 ps, vec2 c) {
+	if (sol(ps, c) > 0.5) return -9.0;
+	vec2 u = c - vec2(0.0, 1.0);
+	float vu = vol(ps, u);
+	float v = vol(ps, c);
+	// woda nad komorka lezy na niej tylko wtedy, gdy komorka jest pelna (inaczej to spadajace krople)
+	if (vu > 0.05 && v >= 0.95 && sol(ps, u) < 0.5) return 1.0 + min(vu, 1.0);
+	if (v >= film_min) return v;
+	vec2 d = c + vec2(0.0, 1.0);
+	if (sol(ps, d) < 0.5 && vol(ps, d) >= film_min) return vol(ps, d) - 1.0;
+	return -9.0;
 }
 
 // woda spadajaca: krople (malo wody) albo struzka (duzo), ciagla miedzy komorkami
@@ -36,17 +103,38 @@ vec4 falling(vec2 c, vec2 f, float v, float t) {
 		col.a *= 1.0 - smoothstep(w - 1.0 / cell_px, w, dx) * 0.5;
 		return col;
 	}
-	// 1-2 tory kropel na kolumne, pozycja przesuwa sie w dol w czasie
 	float lanes = v > 0.15 ? 2.0 : 1.0;
 	for (float k = 0.0; k < 2.0; k += 1.0) {
 		if (k >= lanes) break;
 		float lx = 0.3 + 0.4 * hash(vec2(c.x, k));
 		float speed = 2.6 + hash(vec2(c.x, k + 7.0));
 		float ph = fract(hash(vec2(c.x * 1.7, k + 3.0)) - (t * speed - wy) * 0.5);
-		// kropla: ~2 px dlugosci, 1 px szerokosci
 		if (ph < 0.25 && abs(f.x - lx) < 0.75 / cell_px) return drop_color;
 	}
 	return vec4(0.0);
+}
+
+// film: warstwa przy terenie, grubosc z objetosci komorek filmu w sasiedztwie 3x3
+vec4 film(vec2 ps, vec2 gp, float t) {
+	vec2 c = floor(gp);
+	float hv = 0.0;
+	for (float dy = -1.0; dy <= 1.0; dy += 1.0) {
+		for (float dx = -1.0; dx <= 1.0; dx += 1.0) {
+			vec2 n = c + vec2(dx, dy);
+			float fv = film_vol(ps, n);
+			if (fv < film_min) continue;
+			// wplyw maleje z odlegloscia od srodka komorki filmu (gladkie przejscia miedzy komorkami)
+			float w = clamp(1.6 - length(gp - (n + vec2(0.5, 0.7))), 0.0, 1.0);
+			hv = max(hv, fv * w);
+		}
+	}
+	if (hv < film_min * 0.5) return vec4(0.0);
+	float dist = terrain_dist(ps, gp);
+	float thick = hv * 0.85 + 0.04 + sin(t * 2.7 + gp.x * 2.3) * 0.02;
+	if (dist < -0.35 || dist > thick) return vec4(0.0);
+	vec4 col = shallow_color;
+	if ((thick - dist) * cell_px < 1.0) col = meniscus_color;
+	return col;
 }
 
 vec4 shade(vec2 uv, vec2 ps, float t) {
@@ -60,40 +148,45 @@ vec4 shade(vec2 uv, vec2 ps, float t) {
 	vec2 lf = c - vec2(1.0, 0.0);
 	vec2 rt = c + vec2(1.0, 0.0);
 	float va = vol(ps, up);
+	vec4 fl = film(ps, gp, t);
 	if (s > 0.5) {
-		// komorka skaly: dociagnij wode sasiadow pod teren (zakrywa szczeliny miedzy siatka a krzywa terenu)
-		float vl = vol(ps, lf) * (1.0 - sol(ps, lf));
-		float vr = vol(ps, rt) * (1.0 - sol(ps, rt));
+		// komorka skaly: dociagnij wode kaluz sasiadow pod teren (zakrywa szczeliny przy brzegu)
+		float vl = pool_cell(ps, lf) ? vol(ps, lf) : 0.0;
+		float vr = pool_cell(ps, rt) ? vol(ps, rt) : 0.0;
 		v = max(vl, vr);
 		if (va > 0.9 && sol(ps, up) < 0.5) v = 1.0;
 		va = 0.0;
-		if (v < film_min) return vec4(0.0);
+		if (v < film_min) return fl;
 	} else {
 		bool fall = va < 0.05 && sol(ps, dn) < 0.5 && vol(ps, dn) < 0.95 && v < 0.95;
 		if (fall) {
-			if (v < 0.004) return vec4(0.0);
-			return falling(c, f, v, t);
+			if (v < 0.004) return fl;
+			vec4 fc = falling(c, f, v, t);
+			return fc.a > 0.0 ? fc : fl;
 		}
-		// pod spadajaca woda tez: struzka konczy sie w kaluzy, a nie urywa
-		if (va > 0.004 && va < 0.95 && v < film_min && sol(ps, up) < 0.5) return falling(c, f, va, t);
+		if (va > 0.004 && va < 0.95 && v < film_min && sol(ps, up) < 0.5) {
+			vec4 fc = falling(c, f, va, t);
+			return fc.a > 0.0 ? fc : fl;
+		}
+		if (film_vol(ps, c) > 0.0) return fl;
 	}
-	bool water_above = va > 0.05;
-	if (v < film_min && !water_above) return vec4(0.0);
+	bool water_above = va > 0.05 && (v >= 0.95 || va > 0.5);
 	float fill = 1.0;
 	if (!water_above) {
-		// gladkie lustro: interpolacja wysokosci z sasiadami (sciana = wlasny poziom)
-		float vl = sol(ps, lf) > 0.5 ? v : vol(ps, lf);
-		float vr = sol(ps, rt) > 0.5 ? v : vol(ps, rt);
-		if (vol(ps, lf - vec2(0.0, 1.0)) > 0.05) vl = 1.0;
-		if (vol(ps, rt - vec2(0.0, 1.0)) > 0.05) vr = 1.0;
-		// sasiad bez wody nie sciaga lustra w dol schodkiem: brzeg jest za terenem albo zwisa w kropli
-		if (vl < film_min) vl = v;
-		if (vr < film_min) vr = v;
-		float h = f.x < 0.5 ? mix((vl + v) * 0.5, v, f.x * 2.0) : mix(v, (v + vr) * 0.5, (f.x - 0.5) * 2.0);
-		fill = clamp(h, 0.0, 1.0) + sin(t * 2.3 + (c.x + f.x) * 2.1) * 0.025;
+		// lustro z poziomow kolumn: miedzy kolumnami interpolacja (takze o wiersz w dol),
+		// wiec splyw po zboczu jest skosem, a nie schodkami
+		float lc = s > 0.5 ? v : level(ps, c);
+		if (lc < -8.0) return fl;
+		float ll = level(ps, lf);
+		float lr = level(ps, rt);
+		if (ll < -8.0) ll = max(lc, 0.0);
+		if (lr < -8.0) lr = max(lc, 0.0);
+		float h = f.x < 0.5 ? mix((ll + lc) * 0.5, lc, f.x * 2.0) : mix(lc, (lc + lr) * 0.5, (f.x - 0.5) * 2.0);
+		fill = min(h, 1.0) + sin(t * 2.3 + (c.x + f.x) * 2.1) * 0.025;
+		if (fill <= 0.0) return fl;
 	}
 	float top = 1.0 - fill;
-	if (f.y < top) return vec4(0.0);
+	if (f.y < top) return fl;
 	float d = 0.0;
 	for (int k = 1; k <= 4; k++) d += step(0.5, vol(ps, c - vec2(0.0, float(k))));
 	float depth = clamp((d + f.y) / 5.0, 0.0, 1.0);

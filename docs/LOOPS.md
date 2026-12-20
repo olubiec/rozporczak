@@ -35,7 +35,7 @@ Skąd ta budowa: rosnąca liczba domowników to rosnące koszty utrzymania. Farm
 **Co gracz robi:**
 1. Pełznie (22 px/s, czyli ok. 15 s na szerokość ekranu).
 2. Widzi kępkę glonów i skubie ją (przytrzymanie: kęs 1 µg co 0,5 s). Kępka widocznie maleje, brzuch się zabarwia.
-3. Przekopuje przejście pędzlem, zbiera grudki i lepi z nich tamę.
+3. Przekopuje przejście pędzlem, zbiera materiał i lepi z niego tamę.
 4. Woda spływa w nowe miejsce.
 
 **Co ma być przyjemne:**
@@ -116,7 +116,7 @@ Plan rytmu pierwszej godziny. Te punkty trzeba trafić, a playtest mierzy odchy�
 ## Wytyczne (obowiązują w kodzie)
 
 1. **W1 – Woda jest jedynym limitem farmy.** Wszystkie inne liczby stroimy tak, żeby nigdy nie były wąskim gardłem przed nią.
-2. **W2 – Zachowanie masy.** Pędzel tylko przenosi materiał: kopanie daje grudki (udźwig 4), lepienie je zużywa. Nadmiar wysypuje się jako miękki kopczyk. Nic nie znika.
+2. **W2 – Zachowanie masy.** Pędzel tylko przenosi materiał: kopanie daje masę (udźwig 24 jednostki), lepienie zużywa tyle, ile przybyło terenu. Przy pełnym ładunku kopanie jest odrzucane. Nic nie znika.
 3. **W3 – Kopanie kosztuje.** 0,2 µg z brzucha na pociągnięcie i ok. 1/3 prędkości pełzania. Pusty brzuch = brak kopania.
 4. **W4 – Zalążek.** Ostatnie ~20% kępki to decyzja: zjeść, zostawić albo przesadzić. Sadzenie = przeniesienie zalążka.
 5. **W5 – Wilgoć lokalna.** Promień 2 komórek od wody, 1 dzień wygasania. Woda wsiąka w miękki torf, stoi na filcu i kwarcu.

@@ -60,7 +60,7 @@ To jest granica między **systemami** (Anti-Gravity) a **feelem** (Claude). Szcz
 | Pływanie | 54 px/s w wodzie z chwytem podłoża, 11 px/s w otwartej toni |
 | Grawitacja | 280 px/s², limit spadania 240 px/s |
 | Ubita ścieżka | 1,5× (patrz M1-E9) |
-| Udźwig | każda grudka −4% prędkości (4 grudki = −16%) |
+| Udźwig | pełny ładunek −16% prędkości (liniowo od masy) |
 
 Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
 
@@ -82,26 +82,28 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
 ## 2. Pędzel: kopanie i lepienie [VS]
 
 **Reguły:**
-- Celowanie myszą (na padzie prawą gałką) w zasięgu **40 px** od środka gracza. Poza zasięgiem kursor przykleja się do granicy.
-- Pędzel: koło o promieniu 7 px.
-- LPM kopie, PPM lepi.
+- Celowanie myszą w zasięgu **28 px** od środka gracza. Poza zasięgiem kursor przykleja się do granicy.
+- Na padzie kursor stoi **14 px** od środka gracza w jednym z **8 kierunków** prawej gałki (bez gałki: przód, obraca się z graczem). Pad celuje tylko tuż przy sobie, więc łatwo trafić.
+- Pędzel: koło o promieniu **5 px** (gęstość zmienia się w kole 8 px, bo siatka terenu ma 8 px).
+- LPM / R2 kopie, PPM / L2 lepi. Tab / kółko myszy / R3 zmienia materiał do lepienia.
 - Jedno **pociągnięcie** = 0,12 s trzymania. Trzymanie daje ciągłe pociągnięcia.
+- **Ładunek to masa**, osobno dla każdego materiału. Jednostka = jedna próbka terenu (ok. 8×8 px). Udźwig to **24 jednostki** (beczułka 1: 36).
 - **Kopanie:**
-  - zabiera do 1 grudki materiału na pociągnięcie (1 grudka = objętość koła pędzla × 0,5);
-  - kosztuje 0,2 µg z brzucha;
+  - zabiera tyle masy, ile naprawdę ubyło terenu w kole (zwykle 0,5–2 jednostki na pociągnięcie), ale nie ponad udźwig;
+  - kosztuje 0,2 µg z brzucha (tylko gdy coś wykopano);
   - gracz porusza się w tym czasie z 1/3 prędkości.
-- **Lepienie** zużywa 1 grudkę na pociągnięcie i jest darmowe.
-- Udźwig to **4 grudki** (MVP: beczułka 1 daje 6).
-- Grudki pamiętają materiał. Lepienie zawsze tworzy **miękki torf**, bo przemielony filc jest już torfem.
+- **Lepienie** wybranym materiałem zużywa tylko tyle masy, ile naprawdę przybyło terenu. Próbki już pełne nie biorą materiału, więc lepienie w ścianę nic nie marnuje. Jest darmowe dla brzucha.
+- Ciężar: pełny ładunek spowalnia o 16% (liniowo od masy).
+- Animacja: przy kopaniu gracz „gryzie” (animacja dźgnięcia), a okruchy lecą z miejsca kopania na grzbiet; przy lepieniu okruchy lecą z grzbietu do kursora. Ładunek widać jako kulki na grzbiecie (1 kulka = 1/8 udźwigu, kolor = materiał).
 
 | Materiał | Kopanie |
 |---|---|
-| Miękki torf | 1 pociągnięcie = 1 grudka |
-| Filc | wymaga Sztyletów II, 3 pociągnięcia na grudkę |
+| Miękki torf | zwykłe tempo |
+| Filc | wymaga Sztyletów II, 3× wolniej |
 | Kwarc | nie da się; odbicie (dźwięk, iskra, lekki odrzut kursora) |
 
 **Przypadki brzegowe:**
-- **M2-E1:** kopanie przy pełnym udźwigu. Materiał wypada jako miękki kopczyk w najbliższej wolnej komórce **poniżej** punktu kopania (zsyp). Zachowanie masy jest spełnione, a gracz widzi, że coś się stało.
+- **M2-E1:** kopanie przy pełnym udźwigu jest odrzucane (`&"full"`, kursor szarzeje, tobołek na grzbiecie ma znak pełnego). Przy prawie pełnym pociągnięcie zabiera tylko resztę do udźwigu. Teren nie traci masy.
 - **M2-E2:** pusty brzuch (< 0,2 µg). Kopanie nie działa: kursor szarzeje, brzuch na sprajcie mruga, krótki dźwięk „pusto”. Lepienie działa.
 - **M2-E3:** lepienie, które przecina hitbox gracza (+2 px marginesu), jest odrzucane w tych komórkach, a reszta koła się lepi. Nie da się zamurować samego siebie.
 - **M2-E4:** lepienie w wodzie wypiera wodę. Woda z komórki trafia do najbliższej wolnej komórki wody lub powietrza w górę. Jeśli takiej nie ma w promieniu 32 px, lepienie w tej komórce jest odrzucane.
@@ -367,7 +369,7 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
 ## 15. HUD i czytelność [VS]
 
 **Reguły:**
-- HUD jest minimalny. Brzuch i udźwig są **na sprajcie**: zabarwienie brzucha i grudki na grzbiecie.
+- HUD jest minimalny. Brzuch i udźwig są **na sprajcie**: zabarwienie brzucha i kulki ładunku na grzbiecie.
 - Na ekranie tylko:
   - ikona pogody i pasek fazy dnia (góra);
   - spiżarnia, tylko w domu;
@@ -390,9 +392,9 @@ Systemy emitują, feel słucha. Nazwy i argumenty są wiążące.
 
 | Sygnał | Emituje | Kiedy |
 |---|---|---|
-| `brush_dug(pos, mat, lumps_now)` | pędzel (Claude) | pociągnięcie kopania z efektem |
-| `brush_piled(pos, lumps_now)` | pędzel (Claude) | pociągnięcie lepienia |
-| `brush_refused(pos, reason)` | pędzel (Claude) | `&"quartz"`, `&"felt_locked"`, `&"belly_empty"`, `&"self"`, `&"no_support"`, `&"empty_hands"` (lepienie bez grudek), `&"no_room"` (M2-E4), `&"shell"` i inne powody z `lock_region` (np. `&"patch"`) |
+| `brush_dug(pos, mat, mass)` | pędzel (Claude) | pociągnięcie kopania z efektem (`mass` = wykopana masa) |
+| `brush_piled(pos, mat, mass)` | pędzel (Claude) | pociągnięcie lepienia (`mass` = zużyta masa) |
+| `brush_refused(pos, reason)` | pędzel (Claude) | `&"quartz"`, `&"felt_locked"`, `&"belly_empty"`, `&"self"`, `&"no_support"`, `&"empty_hands"` (lepienie bez ładunku), `&"full"` (M2-E1), `&"no_room"` (M2-E4 albo teren w kole już pełny), `&"shell"` i inne powody z `lock_region` (np. `&"patch"`) |
 | `water_breach(pos, volume)` | woda (Claude) | > 0,5 objętości przepłynęło przez komórkę, która przed chwilą była materiałem |
 | `patch_bitten(patch_id, pos, mass_left, cap)` | glony (AG) | kęs |
 | `patch_seedling_ready(patch_id, pos)` | glony (AG) | zalążek dostępny |

@@ -18,8 +18,9 @@ const BLOCK := 8
 const BX := 4   # NX / BLOCK
 const BY := 12  # ceil(NY / BLOCK)
 const EDIT_CLAMP := 30.0
+## Gestosc jednej probki = 1 jednostka masy pedzla (kopanie i lepienie licza tylko czesc 0..MASS_UNIT).
+const MASS_UNIT := 10.0
 
-const WATER_SCENE := "res://src/world/WaterZone.tscn"
 const SHELTER_SCENE := "res://src/world/ShelterSpot.tscn"
 const SPORE_SCENE := "res://src/world/GlowSpore.tscn"
 const RESOURCE_SCENE := "res://src/interactables/ResourceNode.tscn"
@@ -32,6 +33,8 @@ var gen: WorldGen
 var cx: int = 0
 var terrain_material: Material
 var stage: int = 0
+## Woda startowa chunka (klucz -> wielokat w swiecie). Wlewana do WaterSim raz na gre (seed_water).
+var water_seeds := {}
 
 var _dens := PackedFloat32Array()        # kolizja (bez pni)
 var _dens_trunks := PackedFloat32Array() # tylko pnie (wizualnie z tylu, bez kolizji i bez Rim)
@@ -416,7 +419,7 @@ func _build_block_details(b: Vector2i) -> void:
 ## Zwraca liczbe probek (komorek 8x8 px), ktore zmienily stan: + wykopane, - zalepione.
 ## Probki na brzegu chunka sa wspolne z sasiadem — swiat wola to dla obu chunkow, a ta sama
 ## formula daje te same wartosci, wiec szwu nie ma.
-func apply_brush(world_center: Vector2, radius: float, amount: float, max_mat: int, exclude: Rect2 = Rect2()) -> int:
+func apply_brush(world_center: Vector2, radius: float, amount: float, max_mat: int, exclude: Rect2 = Rect2(), stats: Variant = null, pile_mat: int = WorldGen.MAT_SOFT, budget: float = INF) -> int:
 	if stage < 2:
 		return 0
 	var lc := world_center - position
@@ -424,6 +427,10 @@ func apply_brush(world_center: Vector2, radius: float, amount: float, max_mat: i
 	var i_to := mini(NX, int(ceilf((lc.x + radius) / CELL)))
 	var j_from := maxi(1, int(floorf((lc.y - radius) / CELL)))
 	var j_to := mini(NY - 1, int(ceilf((lc.y + radius) / CELL)))
+	var st: Dictionary = stats if stats is Dictionary else {}
+	if not st.has("mass"):
+		st["mass"] = 0.0
+		st["mats"] = {}
 	var flipped := 0
 	for i in range(i_from, i_to + 1):
 		for j in range(j_from, j_to + 1):
@@ -436,23 +443,47 @@ func apply_brush(world_center: Vector2, radius: float, amount: float, max_mat: i
 			w = w * w * (3.0 - 2.0 * w)
 			var id := _idx(i, j)
 			var old := _dens[id]
+			var left: float = budget - float(st["mass"])
+			if left <= 0.0:
+				break
+			var nv := old
+			var mat := _mat[id]
 			if amount < 0.0:
 				if old <= 0.0 and old < -EDIT_CLAMP + 1.0:
 					continue
-				if _mat[id] > max_mat:
+				if mat > max_mat:
 					continue
-				var nv := maxf(old + amount * w, -EDIT_CLAMP)
-				_dens[id] = nv
+				# kopanie konczy sie tuz pod zerem: dalsze "powietrze" nic nie daje, a lepienie musialoby je odrabiac
+				nv = maxf(old + amount * w, minf(old, -MASS_UNIT * 0.5))
+				if nv >= old:
+					continue
+				# masa = ubytek dodatniej czesci gestosci (do MASS_UNIT na probke)
+				var got := (clampf(old, 0.0, MASS_UNIT) - clampf(nv, 0.0, MASS_UNIT)) / MASS_UNIT
+				if got > left:
+					nv = clampf(old, 0.0, MASS_UNIT) - left * MASS_UNIT
+					got = left
+				if got > 0.0:
+					st["mass"] = float(st["mass"]) + got
+					var mats: Dictionary = st["mats"]
+					mats[mat] = float(mats.get(mat, 0.0)) + got
 				if old > 0.0 and nv <= 0.0:
 					flipped += 1
 			else:
-				var nv := minf(old + amount * w, EDIT_CLAMP)
-				_dens[id] = nv
-				if old <= 0.0 and nv > 0.0:
-					_mat[id] = WorldGen.MAT_SOFT
-					flipped -= 1
-				elif old <= 0.0:
-					_mat[id] = WorldGen.MAT_SOFT
+				# lepienie dociaga probke najwyzej do MASS_UNIT: material nie idzie w to, co juz jest pelne
+				nv = minf(old + amount * w, maxf(old, MASS_UNIT))
+				var cost := (clampf(nv, 0.0, MASS_UNIT) - clampf(old, 0.0, MASS_UNIT)) / MASS_UNIT
+				if cost > left:
+					nv = clampf(old, 0.0, MASS_UNIT) + left * MASS_UNIT
+					cost = left
+				if nv <= old:
+					continue
+				st["mass"] = float(st["mass"]) + cost
+				st["changed"] = int(st.get("changed", 0)) + 1
+				if old <= 0.0:
+					_mat[id] = pile_mat
+					if nv > 0.0:
+						flipped -= 1
+			_dens[id] = nv
 			_mark_dirty(i, j)
 			edits[id] = _dens[id]
 			if amount > 0.0:
@@ -581,7 +612,16 @@ func _add_entity(scene_path: String, pos: Vector2) -> Node2D:
 	return n
 
 
+func _seed_water(key: String, world_poly: PackedVector2Array) -> void:
+	water_seeds[key] = world_poly
+	if WaterSim.is_attached():
+		WaterSim.seed_water(key, world_poly)
+
+
 func _build_entities() -> void:
+	# siatka wody mogla byc probkowana z generatora, zanim chunk mial luki i edycje
+	if WaterSim.is_attached():
+		WaterSim.on_terrain_changed(Rect2(position, Vector2(CHUNK_W, NY * CELL)))
 	_entities = Node2D.new()
 	_entities.name = "Entities"
 	add_child(_entities)
@@ -603,14 +643,7 @@ func _build_entities() -> void:
 		var y0 := _rng.randf_range(420.0, 715.0)
 		var poly := _find_pool(x, y0, 110.0, 26.0)
 		if poly.size() >= 4:
-			var wz := _add_entity(WATER_SCENE, poly[0] - position) as WaterZone
-			wz.z_as_relative = false
-			wz.z_index = -1
-			wz.seed_offset = _rng.randi_range(1, 900)
-			var rel := PackedVector2Array()
-			for k in range(1, poly.size()):
-				rel.append(poly[k] - poly[0])
-			wz.control_points = rel
+			_seed_water("p%d_%d" % [cx, pools], poly)
 			pools += 1
 
 	# kieszenie wodne / krople rosy na powierzchni (1-2 na chunk)
@@ -634,22 +667,14 @@ func _build_entities() -> void:
 			continue
 		var poly := _find_pool(sx, sy0, 34.0, 14.0)
 		if poly.size() >= 4:
-			var wz := _add_entity(WATER_SCENE, poly[0] - position) as WaterZone
-			wz.z_as_relative = false
-			wz.z_index = -1
-			wz.seed_offset = _rng.randi_range(1, 900)
-			var rel := PackedVector2Array()
-			for k in range(1, poly.size()):
-				rel.append(poly[k] - poly[0])
-			wz.control_points = rel
+			_seed_water("s%d_%d" % [cx, surface_pools], poly)
 			if first_water_local == Vector2.INF:
 				first_water_local = Vector2(sx - x0, fy - 6.0)
 		else:
-			var wz := _add_entity(WATER_SCENE, Vector2(sx - x0, fy - 3.0)) as WaterZone
-			wz.z_as_relative = false
-			wz.z_index = -1
-			wz.seed_offset = _rng.randi_range(1, 900)
-			wz.zone_size = Vector2(_rng.randf_range(26.0, 42.0), _rng.randf_range(14.0, 20.0))
+			var hw := _rng.randf_range(13.0, 21.0)
+			var hh := _rng.randf_range(14.0, 20.0)
+			_seed_water("s%d_%d" % [cx, surface_pools], PackedVector2Array([
+				Vector2(sx - hw, fy - hh), Vector2(sx + hw, fy - hh), Vector2(sx + hw, fy + 4.0), Vector2(sx - hw, fy + 4.0)]))
 			if first_water_local == Vector2.INF:
 				first_water_local = Vector2(sx - x0, fy - 3.0)
 		surface_pools += 1
@@ -680,12 +705,10 @@ func _build_entities() -> void:
 					rel.append(Vector2(pt.x + half_w, py) - anchor)
 				# Arched meniscus top center
 				rel.append(Vector2(pts[0].x, y_top - 3.0) - anchor)
-				var wz := _add_entity(WATER_SCENE, anchor - position) as WaterZone
-				wz.z_as_relative = false
-				wz.z_index = -1
-				wz.seed_offset = int(WorldGen.hash2(cx, int(roundf(p_x_top)), 713) % 900) + 1
-				wz.flow_velocity = Vector2(0.0, 9.0)
-				wz.control_points = rel
+				var wpoly := PackedVector2Array()
+				for q in rel:
+					wpoly.append(q + anchor)
+				_seed_water("v%d_%d" % [cx, int(roundf(p_x_top))], wpoly)
 				if first_water_local == Vector2.INF:
 					first_water_local = Vector2(p_x_top - x0, y_top + 12.0)
 

@@ -41,6 +41,7 @@ var last_max_flow := 0.0
 
 var _v := PackedFloat32Array()
 var _solid := PackedInt32Array()     # AIR albo material
+var _dens := PackedFloat32Array()    # gestosc terenu w lewym gornym rogu komorki (renderer: woda przy zboczu)
 var _wet := PackedByteArray()        # dni wilgoci pozostale (M5-E2)
 var _sampled := PackedByteArray()    # per chunk
 var _cell_fn: Callable               # func(i, j) -> int (AIR / material)
@@ -51,6 +52,7 @@ var _acc := 0.0
 var _sources: Array[Dictionary] = []
 var _rain_left := 0.0
 var _rain_rate := 0.0
+var _seeded := {}                    # klucze wody startowej juz wlanej (seed_water)
 
 
 # --------------------------------------------------------------------------------------
@@ -92,11 +94,15 @@ func _setup(c: int, r: int, org: Vector2, cell_fn: Callable) -> void:
 	_solid = PackedInt32Array()
 	_solid.resize(cols * rows)
 	_solid.fill(AIR)
+	_dens = PackedFloat32Array()
+	_dens.resize(cols * rows)
+	_dens.fill(-4.0)
 	_wet = PackedByteArray()
 	_wet.resize(cols * rows)
 	_sampled = PackedByteArray()
 	_sampled.resize(ceili(float(cols) / CHUNK_COLS))
 	_sources.clear()
+	_seeded.clear()
 	_rain_left = 0.0
 	seeped_total = 0.0
 	evaporated_total = 0.0
@@ -118,6 +124,8 @@ func _terrain_cell(i: int, j: int) -> int:
 	var mat := AIR
 	for o: Vector2 in [Vector2.ZERO, Vector2(cell, 0), Vector2(0, cell), Vector2(cell, cell)]:
 		var d: float = _terrain.density_at(p + o)
+		if o == Vector2.ZERO:
+			_dens[j * cols + i] = d
 		sum += d
 		if d > best:
 			best = d
@@ -136,6 +144,11 @@ func _resample(i0: int, i1: int, j0: int, j1: int) -> void:
 	for j in range(j0, j1):
 		for i in range(i0, i1):
 			_solid[j * cols + i] = _cell_fn.call(i, j)
+	if _terrain == null:
+		# siatka testowa bez terenu: gestosc rogu z sasiednich komorek
+		for j in range(j0, j1):
+			for i in range(i0, i1):
+				_dens[j * cols + i] = 4.0 if _solid[j * cols + i] != AIR else -4.0
 	_mark_render(i0, i1)
 
 
@@ -562,6 +575,38 @@ func _rain_columns(volume: float) -> void:
 
 
 ## Zrodlo: `rate` objetosci na minute w komorce `c`, tylko gdy nie jest pelna. Zwraca id zrodla.
+## Woda startowa z generatora (baseny, kieszenie, szyby): wypelnia komorki powietrza, ktorych
+## srodek lezy w wielokacie. Kazdy klucz tylko raz na gre (zapis pamieta klucze), wiec ponowne
+## zaladowanie chunka nie dolewa wody. Zwraca dolana objetosc.
+func seed_water(key: String, world_poly: PackedVector2Array) -> float:
+	if cols == 0 or _seeded.has(key) or world_poly.size() < 3:
+		return 0.0
+	_seeded[key] = true
+	var box := Rect2(world_poly[0], Vector2.ZERO)
+	for q in world_poly:
+		box = box.expand(q)
+	var i0 := clampi(floori((box.position.x - origin.x) / cell), 0, cols)
+	var i1 := clampi(ceili((box.end.x - origin.x) / cell), 0, cols)
+	var j0 := clampi(floori((box.position.y - origin.y) / cell), 0, rows)
+	var j1 := clampi(ceili((box.end.y - origin.y) / cell), 0, rows)
+	if i0 >= i1 or j0 >= j1:
+		return 0.0
+	_ensure_sampled(i0, i1)
+	_resample(i0, i1, j0, j1)
+	var added := 0.0
+	for j in range(j0, j1):
+		for i in range(i0, i1):
+			var id := j * cols + i
+			if _solid[id] != AIR or _v[id] >= 1.0:
+				continue
+			if Geometry2D.is_point_in_polygon(origin + (Vector2(i, j) + Vector2(0.5, 0.5)) * cell, world_poly):
+				added += 1.0 - _v[id]
+				_v[id] = 1.0
+	added_total += added
+	_mark_render(i0, i1)
+	return added
+
+
 func add_source(c: Vector2i, rate: float) -> int:
 	var id := _id(c)
 	if id < 0:
@@ -672,7 +717,7 @@ func serialize() -> Dictionary:
 	return {
 		"cols": cols, "rows": rows,
 		"v": _v.duplicate(), "wet": _wet.duplicate(),
-		"sources": _sources.duplicate(true),
+		"sources": _sources.duplicate(true), "seeded": _seeded.keys(),
 		"seeped": seeped_total, "evaporated": evaporated_total, "added": added_total,
 	}
 
@@ -684,6 +729,9 @@ func deserialize(d: Dictionary) -> bool:
 	_v = (d.v as PackedFloat32Array).duplicate()
 	_wet = (d.wet as PackedByteArray).duplicate()
 	_sources.assign((d.sources as Array).duplicate(true))
+	_seeded.clear()
+	for k in d.get("seeded", []):
+		_seeded[str(k)] = true
 	seeped_total = float(d.seeped)
 	evaporated_total = float(d.evaporated)
 	added_total = float(d.added)
@@ -691,12 +739,21 @@ func deserialize(d: Dictionary) -> bool:
 	return true
 
 
-## Do renderera: R = objetosc, G = skala (255) — tylko kolumny [i0, i1).
+## Do renderera: R = objetosc, G = skala (255), B = gestosc terenu w rogu (128 = 0, 8 na jednostke).
+## Tylko kolumny [i0, i1). Bajty RGBA8.
 func write_render_bytes(bytes: PackedByteArray, i0: int, i1: int) -> void:
 	for j in rows:
 		var row := j * cols
 		for i in range(i0, i1):
 			var id := row + i
 			var v := _v[id]
-			bytes[id * 2] = 0 if v <= 0.0 else clampi(int(v * 255.0 + 0.5), 1, 255)
-			bytes[id * 2 + 1] = 0 if _solid[id] == AIR else 255
+			var b := id * 4
+			bytes[b] = 0 if v <= 0.0 else clampi(int(v * 255.0 + 0.5), 1, 255)
+			bytes[b + 1] = 0 if _solid[id] == AIR else 255
+			bytes[b + 2] = clampi(int(_dens[id] * 8.0 + 128.0), 0, 255)
+			bytes[b + 3] = 255
+
+
+## Ulamek kroku do nastepnego tyku (renderer plynnie przechodzi miedzy stanami).
+func tick_fraction() -> float:
+	return clampf(_acc * float(Tuning.feel.water_hz), 0.0, 1.0)

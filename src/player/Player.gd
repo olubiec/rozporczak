@@ -68,7 +68,7 @@ var _rear_droop: float = 0.0
 var _belly_settle: float = 0.0
 var _fluid_wave: float = 0.0
 var _wet_sheen: float = 0.0
-## Pedzel (C-02): kopanie i lepienie, grudki na grzbiecie.
+## Pedzel (C-02): kopanie i lepienie, ladunek (masa) na grzbiecie.
 var brush: Brush
 var _land_lock: float = 0.0
 var _last_safe_pos: Vector2 = Vector2.INF

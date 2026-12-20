@@ -14,7 +14,8 @@ extends Resource
 @export var max_fall_speed: float = 240.0
 @export var tamped_path_mult: float = 1.5
 @export var tamped_path_visits: int = 3
-@export var lump_speed_penalty: float = 0.04
+## Spowolnienie przy pelnym udzwigu (liniowo od masy niesionej).
+@export var carry_speed_penalty: float = 0.16
 @export var land_thud_speed: float = 120.0
 @export var land_lock_time: float = 0.15
 @export var hitbox_height: float = 10.0
@@ -26,13 +27,17 @@ extends Resource
 @export var current_max_ratio: float = 0.7
 
 @export_group("Brush (SPEC §2–3)")
-@export var brush_reach: float = 40.0
-@export var brush_radius: float = 7.0
+## Zasieg kursora myszy od srodka ciala.
+@export var brush_reach: float = 28.0
+## Pad: kursor stoi w stalej odleglosci w jednym z 8 kierunkow prawej galki (blisko siebie, latwo trafic).
+@export var brush_reach_pad: float = 14.0
+@export var brush_radius: float = 5.0
 @export var stroke_time: float = 0.12
 @export var max_strokes_per_sec: float = 8.0
 @export var lump_volume_ratio: float = 0.5
 @export var dig_move_mult: float = 0.3333
-@export var felt_strokes_per_lump: int = 3
+## Filc stawia opor: kopanie filcu jest tyle razy wolniejsze.
+@export var felt_dig_slowdown: float = 3.0
 @export var self_pile_margin: float = 2.0
 @export var displace_water_radius: float = 32.0
 

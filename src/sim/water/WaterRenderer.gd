@@ -1,12 +1,15 @@
 class_name WaterRenderer
 extends Sprite2D
-## Rysuje siatke WaterSim jednym sprite'em: tekstura RG8 (komorka = piksel) + shader water_cells.
+## Rysuje siatke WaterSim jednym sprite'em: tekstura RGBA8 (komorka = piksel) + shader water_cells.
+## Dwie tekstury (poprzedni i biezacy krok) i blend: woda plynie, a nie skacze o 8 px co tyk.
 ## Pod terenem (z = -1), zeby woda dociagnieta pod skale chowala szczeliny.
 
 const SHADER := "res://assets/shaders/water_cells.gdshader"
 
 var _img: Image
 var _tex: ImageTexture
+var _prev_img: Image
+var _prev_tex: ImageTexture
 var _bytes := PackedByteArray()
 var _seen_version := -1
 var _cols := 0
@@ -51,26 +54,33 @@ func _process(_delta: float) -> void:
 		return
 	visible = true
 	_update_rain()
+	var sm := material as ShaderMaterial
 	if WaterSim.cols != _cols or WaterSim.rows != _rows:
 		_cols = WaterSim.cols
 		_rows = WaterSim.rows
-		_bytes.resize(_cols * _rows * 2)
+		_bytes.resize(_cols * _rows * 4)
 		_bytes.fill(0)
 		WaterSim.write_render_bytes(_bytes, 0, _cols)
-		_img = Image.create_from_data(_cols, _rows, false, Image.FORMAT_RG8, _bytes)
+		_img = Image.create_from_data(_cols, _rows, false, Image.FORMAT_RGBA8, _bytes)
 		_tex = ImageTexture.create_from_image(_img)
+		_prev_img = Image.create_from_data(_cols, _rows, false, Image.FORMAT_RGBA8, _bytes)
+		_prev_tex = ImageTexture.create_from_image(_prev_img)
 		texture = _tex
-		(material as ShaderMaterial).set_shader_parameter(&"cells", _tex)
+		sm.set_shader_parameter(&"cells", _tex)
+		sm.set_shader_parameter(&"cells_prev", _prev_tex)
 		position = WaterSim.origin
 		scale = Vector2.ONE * WaterSim.cell
 		_seen_version = WaterSim.version
 		return
+	sm.set_shader_parameter(&"blend", WaterSim.tick_fraction() if WaterSim.version == _seen_version else 0.0)
 	if WaterSim.version == _seen_version:
 		return
 	_seen_version = WaterSim.version
+	_prev_img.set_data(_cols, _rows, false, Image.FORMAT_RGBA8, _bytes)
+	_prev_tex.update(_prev_img)
 	WaterSim.write_render_bytes(_bytes, WaterSim.render_dirty_from, WaterSim.render_dirty_to)
 	WaterSim.render_dirty_to = WaterSim.render_dirty_from
-	_img.set_data(_cols, _rows, false, Image.FORMAT_RG8, _bytes)
+	_img.set_data(_cols, _rows, false, Image.FORMAT_RGBA8, _bytes)
 	_tex.update(_img)
 
 

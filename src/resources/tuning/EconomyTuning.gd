@@ -5,8 +5,9 @@ extends Resource
 
 @export_group("Brush cost")
 @export var dig_cost_t: int = 2
-@export var carry_lumps: int = 4
-@export var carry_lumps_tun1: int = 6
+## Udzwig w jednostkach masy (1 = jedna probka terenu, ok. 8x8 px). Beczulka 1 podnosi do _tun1.
+@export var carry_mass: float = 24.0
+@export var carry_mass_tun1: float = 36.0
 
 @export_group("Algae (SPEC §6)")
 @export var wild_mass_min_t: int = 60
