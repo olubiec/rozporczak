@@ -1,0 +1,55 @@
+class_name FeelTuning
+extends Resource
+## Feel numbers (SPEC §1–5). Owner: Claude. Edit data/tuning/feel.tres, not defaults here.
+
+@export_group("Movement (SPEC §1)")
+@export var crawl_speed: float = 22.0
+@export var crawl_accel: float = 180.0
+@export var crawl_friction: float = 210.0
+@export var climb_speed: float = 18.0
+@export var climb_max_free_angle_deg: float = 62.0
+@export var swim_speed: float = 54.0
+@export var swim_open_speed: float = 11.0
+@export var gravity: float = 280.0
+@export var max_fall_speed: float = 240.0
+@export var tamped_path_mult: float = 1.5
+@export var tamped_path_visits: int = 3
+@export var lump_speed_penalty: float = 0.04
+@export var land_thud_speed: float = 120.0
+@export var land_lock_time: float = 0.15
+@export var hitbox_height: float = 10.0
+@export var squeeze_height: float = 6.0
+@export var squeeze_speed_mult: float = 0.5
+@export var unbury_radius: float = 24.0
+@export var surface_tension_delay: float = 0.28
+@export var water_exit_speed_mult: float = 0.3
+@export var current_max_ratio: float = 0.7
+
+@export_group("Brush (SPEC §2–3)")
+@export var brush_reach: float = 40.0
+@export var brush_radius: float = 7.0
+@export var stroke_time: float = 0.12
+@export var max_strokes_per_sec: float = 8.0
+@export var lump_volume_ratio: float = 0.5
+@export var dig_move_mult: float = 0.3333
+@export var felt_strokes_per_lump: int = 3
+@export var self_pile_margin: float = 2.0
+@export var displace_water_radius: float = 32.0
+
+@export_group("Water (SPEC §4–5)")
+@export var water_cell: int = 8
+@export var water_hz: float = 20.0
+@export var water_side_flow_max: float = 0.25
+@export var water_min_flow: float = 0.02
+@export var seep_per_min_per_edge: float = 0.02
+@export var evaporation_per_min: float = 0.05
+@export var cover_cells_no_evap: int = 3
+@export var breach_volume: float = 0.5
+@export var breach_max_delay: float = 1.0
+@export var settle_steps_per_chunk: int = 200
+@export var settle_budget_ms: float = 1500.0
+@export var settle_tolerance: float = 0.02
+@export var conservation_tolerance: float = 0.005
+@export var moist_radius_cells: int = 2
+@export var moist_min_volume: float = 0.3
+@export var moist_decay_days: int = 1

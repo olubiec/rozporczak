@@ -58,7 +58,8 @@ Granica, która pozwala pracować równolegle bez kolizji.
 
 Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.md).
 
-- [ ] **C-00 Kontrakt** (start etapu 1, blokuje AG)
+- [x] **C-00 Kontrakt** (start etapu 1, blokuje AG)
+  - Gotowe: `Tuning.feel/economy/world`, sygnały §17 w `EventBus.gd`, test `VerifyContract.tscn`. Pole µg kończy się na `_t` (dziesiąte).
   - `src/resources/tuning/{FeelTuning,EconomyTuning,WorldTuning}.gd`, `data/tuning/*.tres` z liczbami z SPEC, autoload `Tuning`.
   - Sygnały z SPEC §17 w `EventBus.gd`.
 - [ ] **C-01 Ruch** (etap 1, SPEC §1)
