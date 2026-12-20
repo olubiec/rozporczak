@@ -58,7 +58,9 @@ func _ready() -> void:
 	var spawn := gen.find_spawn()
 	var start_chunk := floori(spawn.x / TerrainChunk.CHUNK_W)
 	for c in range(start_chunk - 1, start_chunk + 2):
-		_make_chunk(c).build_all()
+		var sc := _make_chunk(c)
+		if sc != null:
+			sc.build_all()
 	_last_chunk_x = start_chunk
 
 	player = $Gameplay/Player
@@ -122,8 +124,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _configure_camera_limits() -> void:
 	var cam := player.get_node_or_null("Camera2D") as Camera2D
 	if cam != null:
-		cam.limit_left = -100000000
-		cam.limit_right = 100000000
+		cam.limit_left = int(WorldGen.X_MIN)
+		cam.limit_right = int(WorldGen.X_MAX)
 		cam.limit_top = 0
 		cam.limit_bottom = int(WorldGen.WORLD_H)
 		cam.limit_smoothed = true
@@ -137,6 +139,8 @@ func _configure_camera_limits() -> void:
 func _make_chunk(c: int) -> TerrainChunk:
 	if chunks.has(c):
 		return chunks[c]
+	if c < WorldGen.CHUNK_MIN or c > WorldGen.CHUNK_MAX:
+		return null
 	var ch := TerrainChunk.new()
 	ch.setup(gen, c, terrain_material)
 	_terrain.add_child(ch)
@@ -151,12 +155,9 @@ func _process(delta: float) -> void:
 	var pc := floori(player.global_position.x / TerrainChunk.CHUNK_W)
 	if pc != _last_chunk_x:
 		_last_chunk_x = pc
+		# kepka jest skonczona (12 chunkow): chunki raz zbudowane zostaja w pamieci razem z edycjami
 		for c in range(pc - LOAD_RADIUS, pc + LOAD_RADIUS + 1):
 			_make_chunk(c)
-		for c in chunks.keys():
-			if absi(int(c) - pc) > UNLOAD_RADIUS:
-				(chunks[c] as TerrainChunk).queue_free()
-				chunks.erase(c)
 	_stream_chunks(pc)
 	_follow_camera()
 	if _seed_label != null:
@@ -165,6 +166,38 @@ func _process(delta: float) -> void:
 			_seed_label.queue_free()
 			_seed_label = null
 	_update_rain_flood(delta)
+
+
+## Pedzel terenu w swiecie: dotyka wszystkich chunkow w zasiegu (probki na szwach sa wspolne).
+## amount < 0 kopie, > 0 lepi. Zwraca liczbe komorek, ktore zmienily stan (+ wykopane, - zalepione).
+func apply_brush(world_pos: Vector2, radius: float, amount: float, max_mat: int) -> int:
+	var flipped := 0
+	var c0 := floori((world_pos.x - radius) / TerrainChunk.CHUNK_W)
+	var c1 := floori((world_pos.x + radius) / TerrainChunk.CHUNK_W)
+	for c in range(c0, c1 + 1):
+		var ch: TerrainChunk = chunks.get(c)
+		if ch != null:
+			flipped += ch.apply_brush(world_pos, radius, amount, max_mat)
+	for c in range(c0, c1 + 1):
+		var ch: TerrainChunk = chunks.get(c)
+		if ch != null:
+			ch.rebuild_dirty()
+	return flipped
+
+
+## Gestosc z uwzglednieniem edycji (dla wody, rozmieszczania, testow).
+func density_at(p: Vector2) -> float:
+	var ch: TerrainChunk = chunks.get(floori(p.x / TerrainChunk.CHUNK_W))
+	if ch != null and ch.stage >= 1:
+		return ch.density_local(p - ch.position)
+	return gen.density(p.x, p.y, gen.surface(p.x))
+
+
+func material_at(p: Vector2) -> int:
+	var ch: TerrainChunk = chunks.get(floori(p.x / TerrainChunk.CHUNK_W))
+	if ch != null and ch.stage >= 1:
+		return ch.material_local(p - ch.position)
+	return gen.material_at(p.x, p.y, gen.surface(p.x))
 
 
 func try_spawn_rain_flood(target_player: Player) -> bool:

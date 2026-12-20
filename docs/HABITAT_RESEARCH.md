@@ -1,6 +1,6 @@
 # Research: realne środowisko niesporczaków → świat gry
 
-Dokument źródłowy dla `ART_BIBLE.md`, `GDD.md` i generatora mapy. Oznaczenia pewności:
+Dokument źródłowy dla `ART_BIBLE.md`, `VISION.md` i generatora mapy. Oznaczenia pewności:
 **[✔]** potwierdzone w źródłach · **[~]** wiedza ogólna z botaniki/zoologii, niecytowana tutaj · **[?]** hipoteza projektowa (dobra dla gry, niepotwierdzona badaniem).
 
 ---
@@ -154,25 +154,6 @@ Pełna tabela (prędkość chodu, śliski kwarc, powolne wysychanie jako uzasadn
 
 ---
 
-## 9. Plan wdrożenia (techniczny, kolejność)
+## 9. Plan wdrożenia
 
-1. `MossStem` (`@tool`, splajn + grubość, pełna kolizja) zamiast części `OrganicMass` w Koronie i Gęstwinie.
-2. `MossLeaf` (`@tool`, krzywa Béziera + grubość 2–3 px, `one_way_collision`, shader siatki komórek + translucencja od tylnego światła).
-3. `SandGrain` (wielokąt 5–8 wierzchołków, fasety, kolizja) i `RhizoidTangle` (`Line2D`, bez kolizji albo jako strefa spowolnienia).
-4. `WaterZone.fill` + kotwica + rozrywanie mostków. Podpięcie pod `WeatherManager`.
-5. `SwimState` → `WaterCrawlState` (przyczepność do ścian w wodzie, dryf w toni).
-6. `OrganicMass` zostaje tylko dla dna (torf, martwe liście). Shader bez 1-pikselowego szumu: 3 płaskie tony + rzadkie plamy.
-
----
-
-## Źródła
-- Nelson & Adkins 2001, *Distribution of tardigrades within a moss cushion: do tardigrades migrate in response to changing moisture conditions?*: https://dc.etsu.edu/etsu-works/19180
-- Matsko i in. 2026, *Microhabitat structure predicts eye presence in bryophyte-dwelling tardigrade communities*, Applied Soil Ecology 226: 107308; preprint: https://ecoevorxiv.org/repository/view/14012/
-- Mäenpää i in., tardigrady na torfowisku boreal (kopce vs dolinki): https://helda.helsinki.fi/server/api/core/bitstreams/c05ba131-8d30-44d4-a3af-c9d150dfb1af/content
-- Limnoterrestryczność, film wody, beczułka: https://pmc.ncbi.nlm.nih.gov/articles/PMC6952461 · https://winvertebrates.uwsp.edu/lockwood_361_2015.html
-- Siedliska, drapieżniki (ameby, nicienie), mech vs porost: https://serc.carleton.edu/microbelife/topics/tardigrade/index.html · https://en.wikipedia.org/wiki/Tardigrade
-- Krioknit, *Hypsibius klebelsbergi* (lodowiec Forni): https://link.springer.com/10.1007/s00300-016-2063-2
-- *Echiniscoides*, siedliska morskie: https://microbewiki.kenyon.edu/index.php/Tardigrade_Ecology
-- *Milnesium tardigradum*, dieta: https://animaldiversity.org/accounts/Milnesium_tardigradum · https://bioinfo.bioimages.org.uk/html/Milnesium_tardigradum.htm
-- Morfologia mchu (liście jednowarstwowe, costa): https://www3.botany.ubc.ca/bryophyte/mossintro.html · https://life.illinois.edu/moss-guide/subguide-acrocarps.html
-- *Sphagnum*, komórki wodonośne z porami: https://ucmp.berkeley.edu/plants/bryophyta/sphagnomm.html
+Aktualny plan: [`ROADMAP.md`](ROADMAP.md). Wnioski z tego researchu weszły do [`VISION.md`](VISION.md) (strefy, materiały, woda).
