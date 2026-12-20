@@ -1,4 +1,4 @@
-# Architektura techniczna (Godot 4.3+ / GDScript — 2D Side-View `320x180`)
+# Architektura techniczna (Godot 4.7 / GDScript — 2D Side-View `320x180`)
 
 Kod podzielony jest na małe, modularne skrypty bez sztywnych ścieżek między węzłami scen. Cała komunikacja między światem, graczem, pogodą i HUD-em przechodzi przez `EventBus`.
 
@@ -12,7 +12,7 @@ Kod podzielony jest na małe, modularne skrypty bez sztywnych ścieżek między 
 ### Warstwy kolizji (Physics Layers 2D)
 | Numer warstwy | Nazwa | Przeznaczenie |
 | :--- | :--- | :--- |
-| Layer 1 | `WorldSolid` | Organiczne bryły `OrganicMass` (`StaticBody2D`) i zamknięte `SoftBarrier` |
+| Layer 1 | `WorldSolid` | Bloki kolizji terenu (`TerrainChunk`, `StaticBody2D` na blok 64 px) |
 | Layer 2 | `Player` | `CharacterBody2D` niesporczaka |
 | Layer 3 | `WaterZone` | Organiczne kieszenie i krople wody (`Area2D`) |
 | Layer 4 | `Interactable` | Zasoby (`Pollen`, `Algae`), `SoftBarrier`, `GrowSpot`, `ShelterSpot` |
@@ -20,67 +20,24 @@ Kod podzielony jest na małe, modularne skrypty bez sztywnych ścieżek między 
 
 ---
 
-## 2. Struktura katalogów
+## 2. Mapa kodu
 
-```text
-tardigrade-moss/
-├── README.md
-├── .gitignore
-├── project.godot
-├── docs/
-│   ├── GDD.md
-│   ├── ART_BIBLE.md
-│   ├── ARCHITECTURE.md
-│   └── MVP_ROADMAP.md
-├── assets/
-│   ├── aseprite_src/          # Źródła .aseprite (tardigrade_32.aseprite — 12 tagów animacji, warstwy body/gut; tileset, mikroskop)
-│   ├── sprites/
-│   │   ├── player/            # Atlas tardigrade_32.png + tardigrade_gut_32.png (12 animacji, 62 klatki 32x32), shadow.png
-│   │   ├── props/             # Grzybki, kępki mchu, korzonki, zasoby
-│   │   └── ui/                # Fiolka, ikony pogody, ramki NinePatchRect ze starego drewna
-│   ├── shaders/               # organic_moss_earth.gdshader, water.gdshader, screen_dry.gdshader
-│   ├── fonts/                 # Mała ostra czcionka pikselowa (5–6 px)
-│   └── audio/                 # sfx/, ambience/
-└── src/
-    ├── autoload/
-    │   ├── EventBus.gd        # Globalna szyna sygnałów
-    │   ├── GameState.gd       # Aktywna baza, odkryte wnęki, ekwipunek, slot w brzuchu
-    │   └── WeatherManager.gd  # Cykl pogody (HUMID/DRYING_WARNING/DROUGHT) i logika Timelapse/Wind
-    ├── resources/
-    │   └── ItemData.gd        # Custom Resource dla zasobów (Pollen, Algae)
-    ├── player/
-    │   ├── Player.tscn
-    │   ├── Player.gd          # Kontroler fizyki (slope walking + water grip), squash & stretch, parametry @export
-    │   ├── StateMachine.gd    # Zarządca stanów (Node-based FSM)
-    │   └── states/
-    │       ├── PlayerState.gd # Klasa bazowa stanu
-    │       ├── CrawlState.gd
-    │       ├── SwimState.gd
-    │       ├── PierceState.gd
-    │       ├── CurlingState.gd
-    │       ├── TunState.gd
-    │       ├── TimelapseState.gd
-    │       └── DehydratedState.gd
-    ├── world/
-    │   ├── MossCrossSection.tscn  # Główna ciągła mapa przekroju mchu (Korona -> Gęstwina -> Podłoże)
-    │   ├── OrganicMass.tscn       # Proceduralna bryła terenu (Polygon2D + CollisionPolygon2D + mech/korzonki)
-    │   ├── OrganicMass.gd         # Kontur 2-oktawowy (structure_seed, material_type) + fyloidy/ryzoidy/detrytus wokół obrysu
-    │   ├── MossBackdropGenerator.gd # Tło: ściana tylna (z -15), łodygi (z -8), zwisające fragmenty (z +8), Parallax2D z liśćmi (z 30)
-    │   ├── WaterZone.tscn         # Organiczny wielokąt wody (Area2D + water.gdshader)
-    │   ├── ExposureZone.tscn      # Area2D (SHELTERED / PARTIAL / EXPOSED)
-    │   ├── ShelterSpot.tscn       # Naturalna wnęka pod korzeniem (baza startowa + alternatywna)
-    │   ├── GlowMushroom.tscn      # Dziki świecący grzybek (ciepły PointLight2D + subtelne migotanie)
-    │   └── WindDropPoint.tscn     # Marker2D (grupa "wind_drop_points") na oddalonych kieszeniach wody
-    ├── interactables/
-    │   ├── SoftBarrier.tscn       # Naturalny korek z torfu/korzeni do przekucia sztyletami
-    │   ├── ResourceNode.tscn      # Ziarno pyłku / kępka glonów
-    │   └── GrowSpot.tscn          # Wilgotne miejsce w norce pod uprawę glonów
-    └── ui/
-        ├── HUD.tscn               # Ultrakompaktowy HUD (drewno/mosiądz dopasowany do 320x180)
-        └── TimelapseOverlay.tscn  # Sekwencja upływu czasu i komunikat po porwaniu przez wiatr
-```
+| Ścieżka | Rola |
+|---|---|
+| `src/world/InfiniteMoss.tscn/.gd` | Główna scena: buduje chunki kępki, kamera, `apply_brush`, `density_at`, `material_at` |
+| `src/world/gen/WorldGen.gd` | Funkcje świata z seeda: `density`, `material_at`, `biome_at`, granice kępki |
+| `src/world/gen/TerrainChunk.gd` | Chunk 256×760 px: próbki gęstości i materiału, marching squares, bloki, pędzel, `edits` |
+| `src/world/gen/TerrainDetailer.gd` | Detale na krawędziach (fyloidy, ryzoidy, kamyki) |
+| `assets/shaders/organic_moss_world.gdshader` | Shader terenu: strefy, materiały (filc, kwarc), głębia od krawędzi |
+| `src/player/` | Gracz i maszyna stanów |
+| `src/autoload/` | `EventBus`, `GameState`, `WeatherManager`, `Juice`, `InputPrompts`, `WebBridge` |
+| `src/ui/` | HUD, nakładka przeskoku |
+| `tools/tests/` | Testy headless (`Verify*.tscn`) |
+
+Kod starej pętli przeznaczony do wymiany: patrz [`ROADMAP.md`](ROADMAP.md#porządki-w-kodzie-przy-okazji-etapów-12).
 
 ---
+
 
 ## 3. Globalne Autoloady i Sygnały (`EventBus.gd`)
 
@@ -137,7 +94,7 @@ Player (CharacterBody2D, motion_mode = GROUNDED) [Player.gd]
 ### Kluczowe parametry fizyki i ruchu (skalibrowane pod `320x180`)
 - **Pełzanie po krzywiznach (`CrawlState`):**
   - `floor_max_angle = deg_to_rad(62.0)`, `floor_snap_length = 6.0`, `floor_constant_speed = true`.
-  - `crawl_speed = 30.0 px/s` (spokojne, przytulne tempo mikroskali).
+  - `crawl_speed = 22.0 px/s` (spokojne, przytulne tempo mikroskali).
   - `VisualPivot.rotation` płynnie dąży (`lerp_angle`) do kąta `get_floor_normal().angle() + PI / 2.0` (ograniczonego do `±55°`), dzięki czemu sprajt naturalnie przylega do falujących korzeni i pagórków.
   - Subtelny, sprężysty `squash & stretch` (`scale` w zakresie `0.95–1.05`) przy ruszaniu, hamowaniu i w trakcie `PierceState` / `CurlingState` — bez żadnej wiotkości.
 - **Chodzenie w wodzie (`SwimState`):**
@@ -145,18 +102,33 @@ Player (CharacterBody2D, motion_mode = GROUNDED) [Player.gd]
   - Gdy `WaterGripDetector` wykrywa ścianę/korzeń w zasięgu łapek: prędkość `swim_grip_speed = 38.0 px/s`, wysokie przyspieszenie i pewna kontrola 360° (chwytanie roślin pazurkami).
   - Przy wychodzeniu z `WaterZone` na ląd: `surface_tension_delay = 0.22 s` oporu na granicy tafli.
 - **Kamera (`Camera2D`):**
-  - Płynne śledzenie (`position_smoothing_enabled = true`) + twarde granice `limit_left/right/top/bottom` dopasowane do obrysu `MossCrossSection.tscn` (nigdy nie widać pustki poza mapą).
+  - Płynne śledzenie (`position_smoothing_enabled = true`) + twarde granice `limit_left/right/top/bottom` ustawione na `WorldGen.X_MIN/X_MAX` (nigdy nie widać pustki poza mapą).
 
 ---
 
-## 5. Generator organicznego terenu (`OrganicMass.gd`)
+## 5. Teren (`WorldGen` + `TerrainChunk`)
 
-- Każda masa ziemi/korzeni na mapie to zamknięty, domknięty wielokąt (brak luźnych, wiszących w powietrzu pojedynczych nitek mchu).
-- `OrganicMass.gd` wygładza bazowe punkty (Catmull-Rom), a kontur wizualny dostaje dwuoktawowy szum: gruby `FastNoiseLite` + drobne, ostre zęby (`edge_roughness`), wierzchołek co 3–5 px. `CollisionPolygon2D` używa wygładzonej wersji tego samego konturu (bez zębów), więc gracz się nie zahacza.
-- Eksporty: `structure_seed` (`0` = deterministycznie z `global_position`), `material_type` (`FreshMoss`, `TangledThicket`, `RhizoidMat`, `WetPeat`), `edge_roughness`, `foliage_density` oraz zgodne wstecznie `control_points`, `seed_offset`, `segment_length`, `noise_amplitude`, `enable_collision`, `add_edge_foliage`, `mass_tint`, `foliage_tint`.
-- Głębia od krawędzi: `Polygon2D` nie ma kolorów wewnątrz, więc `OrganicMass` rysuje zagnieżdżone, odsunięte (`Geometry2D.offset_polygon`) wielokąty w węźle `DepthLayers` z `COLOR.r` = `0.28 / 0.55 / 0.82 / 1.0`. Każda instancja ma własny `ShaderMaterial` (`seed_offset`, `biome_mode`, `tint_color`).
-- Shader `organic_moss_earth.gdshader` mapuje fakturę (Voronoi + włókna + ziarno z ditheringiem Bayer `4x4`, twarda paleta 5–6 kolorów) w **World-Space skwantowanym do `1.0 px` siatki `320x180`**, dzięki czemu stykające się bryły płynnie zlewają się w jedną masę bez widocznych szwów.
-- Krawędzie obrastają wg normalnej (małe `Polygon2D`, batchowane kolorami, zamiast `Line2D` trawy): góra/skosy = nakładające się spiczaste kępki fyloidów 3–6 px; ściany = postrzępione czubki łodyg, ziarna detrytusu i nawisy 2–4 px; stropy = ryzoidy `1 px` (4–18 px długości), nici glonów i rzadkie piksele rosy.
-- `MossBackdropGenerator.gd` (`@tool`, seedowany, `world_rect = Rect2(0, 0, 1680, 760)`) buduje ścianę tylną ze shaderem (biom `WetPeat`), łodygi tła, zwisające fragmenty i `Parallax2D` (`scroll_scale 1.18`, `z_index 30`).
-- `WaterZone` tworzy kapilarny menisk: jasna linia `#BCEEF2` (`1 px`) tylko na górnej, wolnej powierzchni (brzegi lekko unoszą się przy ścianach, wklęsły łuk), ściany i dno dostają ciemną, wchłoniętą krawędź; `water.gdshader` robi `1 px` refrakcję tła (`hint_screen_texture`) i dryfujące pyłki.
-- Sąsiadujące strefy wody (`WaterZone`) łączone są w pojedyncze wielokąty bez podwójnych linii przecięcia.
+**Kępka jest skończona**: chunki `-6..5` (`WorldGen.CHUNK_MIN/MAX`), x od −1536 do 1536 px, wszystkie w pamięci, bez wyładowywania. Brzegi zamyka kwarcowa ściana (`EDGE_WALL`).
+
+**Pole gęstości.** `WorldGen.density(x, y, seed)` > 0 oznacza bryłę. Chunk próbkuje siatkę 8 px (`NX=32 × NY=95` komórek) i meshuje ją marching squares. Kolizja to cienkie quady (7 px) wzdłuż konturu.
+
+**Strefy.** `biome_at` zwraca Koronę / Gęstwinę / Podłoże po falującej granicy (progi y ≈ 235 i 485). Ten sam wzór jest w shaderze (`world_biome`).
+
+**Materiały.** `material_at` daje `MAT_SOFT=0`, `MAT_FELT=1` albo `MAT_QUARTZ=2`:
+- kwarc: ściana krawędzi, szum `_n_quartz` w głębi, część głazów poniżej y 470;
+- filc: szum z progiem malejącym z głębokością;
+- przy powierzchni i przy spawnie zawsze miękki torf.
+
+Mesh przenosi materiał w `COLOR.g` (filc) i `COLOR.b` (kwarc), a `COLOR.r` to głębia od krawędzi.
+
+**Bloki.** Chunk dzieli się na bloki 8×8 komórek (64 px, `BX=4 × BY=12`). Każdy blok ma własny mesh, ciało kolizji i detale. Edycja przebudowuje tylko dotknięte bloki (`rebuild_dirty`, ~0,75 ms na pociągnięcie).
+
+**Pędzel.** `InfiniteMoss.apply_brush(pos, radius, amount, max_mat)`:
+- `amount < 0` kopie, `> 0` lepi; zwraca liczbę przełączonych komórek;
+- próbki z materiałem twardszym niż `max_mat` są nietykalne, a lepienie zawsze daje miękki torf;
+- gęstość jest obcinana do ±30;
+- próbki na szwie liczy się po obu stronach tym samym wzorem, więc sąsiednie chunki zostają zgodne.
+
+Edycje są w `TerrainChunk.edits` (indeks → gęstość) i posłużą do zapisu (etap 2).
+
+**Seed.** Ten sam seed daje ten sam świat. Test: `godot --headless --path . res://tools/tests/VerifyTerrain.tscn`.

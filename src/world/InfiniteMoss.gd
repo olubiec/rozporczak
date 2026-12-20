@@ -19,6 +19,7 @@ var _last_chunk_x: int = 99999
 var _terrain: Node2D
 var _seed_label: Label
 var _seed_label_time: float = 6.0
+var _debug_brush := false
 const FLOOD_CELL := 4.0
 const FLOOD_SAFETY_HALF_W := 220.0
 const FLOOD_MAX_RISE := 52.0
@@ -58,7 +59,9 @@ func _ready() -> void:
 	var spawn := gen.find_spawn()
 	var start_chunk := floori(spawn.x / TerrainChunk.CHUNK_W)
 	for c in range(start_chunk - 1, start_chunk + 2):
-		_make_chunk(c).build_all()
+		var sc := _make_chunk(c)
+		if sc != null:
+			sc.build_all()
 	_last_chunk_x = start_chunk
 
 	player = $Gameplay/Player
@@ -74,6 +77,21 @@ func _ready() -> void:
 	start_ez.zone_size = Vector2(96.0, 56.0)
 	start_ez.position = spawn + Vector2(0, -10)
 	$Gameplay.add_child(start_ez)
+	# grzadka glonow w norce startowej: wlasne, bezpieczne zrodlo wilgoci i glonow
+	var grow_x := spawn.x + 22.0
+	var grow_fy := gen.floor_below(grow_x, spawn.y - 14.0)
+	if grow_fy > 0.0 and absf(grow_fy - spawn.y) < 16.0:
+		var grow := (load("res://src/interactables/GrowSpot.tscn") as PackedScene).instantiate() as Node2D
+		grow.position = Vector2(grow_x, grow_fy - 6.0)
+		$Gameplay.add_child(grow)
+
+	# woda komorkowa (C-03): cala kepka, teren probkowany leniwie
+	WaterSim.attach_terrain(self, WorldGen.X_MIN, WorldGen.X_MAX, TerrainChunk.NY)
+	WaterSim.set_focus(spawn.x)
+	var water_renderer := WaterRenderer.new()
+	water_renderer.name = "WaterCells"
+	add_child(water_renderer)
+	tree_exiting.connect(WaterSim.detach)
 
 	_build_far_backdrop()
 	super._ready()
@@ -96,6 +114,17 @@ func _resolve_seed() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# debug (C-03, do czasu pedzla C-02): F10 wlacza; LPM kopie, PPM lepi pod kursorem
+	if _debug_brush and event is InputEventMouseButton and event.pressed:
+		var mp := get_global_mouse_position()
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			apply_brush(mp, 10.0, -20.0, WorldGen.MAT_FELT)
+			get_viewport().set_input_as_handled()
+			return
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			apply_brush(mp, 8.0, 20.0, WorldGen.MAT_SOFT)
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_F5:
 			var rng := RandomNumberGenerator.new()
@@ -103,6 +132,26 @@ func _unhandled_input(event: InputEvent) -> void:
 			pending_seed = rng.randi_range(1, 999999999)
 			GameState.reset_run()
 			get_tree().reload_current_scene()
+			return
+		elif event.keycode == KEY_F7:
+			# debug (C-03): deszcz na cala kepke
+			WaterSim.add_rain(Tuning.world.rain_volume)
+			print("[Water] deszcz, objetosc=%.1f" % WaterSim.total_volume())
+			return
+		elif event.keycode == KEY_F8:
+			# debug (C-03): rownowaga jak przy snie
+			var t0 := Time.get_ticks_msec()
+			var n := WaterSim.settle()
+			print("[Water] settle: %d krokow, %d ms" % [n, Time.get_ticks_msec() - t0])
+			return
+		elif event.keycode == KEY_F9:
+			# debug (C-03): parowanie wl./wyl. (normalnie steruje nim faza Wysychania)
+			WaterSim.evaporation_mult = 0.0 if WaterSim.evaporation_mult > 0.0 else 1.0
+			print("[Water] parowanie: ", WaterSim.evaporation_mult)
+			return
+		elif event.keycode == KEY_F10:
+			_debug_brush = not _debug_brush
+			print("[Water] debug pedzel: ", _debug_brush)
 			return
 		elif event.keycode == KEY_F6:
 			pending_seed = world_seed
@@ -115,8 +164,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _configure_camera_limits() -> void:
 	var cam := player.get_node_or_null("Camera2D") as Camera2D
 	if cam != null:
-		cam.limit_left = -100000000
-		cam.limit_right = 100000000
+		cam.limit_left = int(WorldGen.X_MIN)
+		cam.limit_right = int(WorldGen.X_MAX)
 		cam.limit_top = 0
 		cam.limit_bottom = int(WorldGen.WORLD_H)
 		cam.limit_smoothed = true
@@ -130,6 +179,8 @@ func _configure_camera_limits() -> void:
 func _make_chunk(c: int) -> TerrainChunk:
 	if chunks.has(c):
 		return chunks[c]
+	if c < WorldGen.CHUNK_MIN or c > WorldGen.CHUNK_MAX:
+		return null
 	var ch := TerrainChunk.new()
 	ch.setup(gen, c, terrain_material)
 	_terrain.add_child(ch)
@@ -144,13 +195,11 @@ func _process(delta: float) -> void:
 	var pc := floori(player.global_position.x / TerrainChunk.CHUNK_W)
 	if pc != _last_chunk_x:
 		_last_chunk_x = pc
+		# kepka jest skonczona (12 chunkow): chunki raz zbudowane zostaja w pamieci razem z edycjami
 		for c in range(pc - LOAD_RADIUS, pc + LOAD_RADIUS + 1):
 			_make_chunk(c)
-		for c in chunks.keys():
-			if absi(int(c) - pc) > UNLOAD_RADIUS:
-				(chunks[c] as TerrainChunk).queue_free()
-				chunks.erase(c)
 	_stream_chunks(pc)
+	WaterSim.set_focus(player.global_position.x)
 	_follow_camera()
 	if _seed_label != null:
 		_seed_label_time -= delta
@@ -158,6 +207,40 @@ func _process(delta: float) -> void:
 			_seed_label.queue_free()
 			_seed_label = null
 	_update_rain_flood(delta)
+
+
+## Pedzel terenu w swiecie: dotyka wszystkich chunkow w zasiegu (probki na szwach sa wspolne).
+## amount < 0 kopie, > 0 lepi. Zwraca liczbe komorek, ktore zmienily stan (+ wykopane, - zalepione).
+func apply_brush(world_pos: Vector2, radius: float, amount: float, max_mat: int) -> int:
+	var flipped := 0
+	var c0 := floori((world_pos.x - radius) / TerrainChunk.CHUNK_W)
+	var c1 := floori((world_pos.x + radius) / TerrainChunk.CHUNK_W)
+	for c in range(c0, c1 + 1):
+		var ch: TerrainChunk = chunks.get(c)
+		if ch != null:
+			flipped += ch.apply_brush(world_pos, radius, amount, max_mat)
+	for c in range(c0, c1 + 1):
+		var ch: TerrainChunk = chunks.get(c)
+		if ch != null:
+			ch.rebuild_dirty()
+	if flipped != 0:
+		WaterSim.on_terrain_changed(Rect2(world_pos - Vector2(radius, radius), Vector2(radius, radius) * 2.0))
+	return flipped
+
+
+## Gestosc z uwzglednieniem edycji (dla wody, rozmieszczania, testow).
+func density_at(p: Vector2) -> float:
+	var ch: TerrainChunk = chunks.get(floori(p.x / TerrainChunk.CHUNK_W))
+	if ch != null and ch.stage >= 1:
+		return ch.density_local(p - ch.position)
+	return gen.density(p.x, p.y, gen.surface(p.x))
+
+
+func material_at(p: Vector2) -> int:
+	var ch: TerrainChunk = chunks.get(floori(p.x / TerrainChunk.CHUNK_W))
+	if ch != null and ch.stage >= 1:
+		return ch.material_local(p - ch.position)
+	return gen.material_at(p.x, p.y, gen.surface(p.x))
 
 
 func try_spawn_rain_flood(target_player: Player) -> bool:

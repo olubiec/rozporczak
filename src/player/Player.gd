@@ -91,6 +91,7 @@ var _wet_sheen: float = 0.0
 
 
 func _ready() -> void:
+	add_to_group(&"player")
 	motion_mode = CharacterBody2D.MOTION_MODE_GROUNDED
 	floor_max_angle = deg_to_rad(62.0)
 	floor_snap_length = 6.0
@@ -111,7 +112,9 @@ func _ready() -> void:
 	interact_detector.area_entered.connect(_on_interact_area_entered)
 	interact_detector.area_exited.connect(_on_interact_area_exited)
 	EventBus.player_gut_color_changed.connect(_on_gut_color_changed)
+	EventBus.molted.connect(_on_molted)
 	_on_gut_color_changed(GameState.gut_color)
+	_apply_traits()
 
 	hydration = max_hydration
 	EventBus.hydration_changed.emit(hydration, max_hydration)
@@ -123,6 +126,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if sense_sfx.stream != null:
 			sense_sfx.play()
 		EventBus.shelter_sense_triggered.emit(GameState.active_shelter_pos)
+		_glow_ping()
 	state_machine.process_input(event)
 
 
@@ -410,13 +414,13 @@ func detect_submerged_surface() -> Dictionary:
 
 
 func is_in_water() -> bool:
-	return not current_water_zones.is_empty()
+	return not current_water_zones.is_empty() or WaterSim.is_submerged(global_position)
 
 
 func get_water_surface_y() -> float:
+	var best_y := minf(100000.0, WaterSim.surface_y_at(global_position))
 	if current_water_zones.is_empty():
-		return 100000.0
-	var best_y := 100000.0
+		return best_y
 	for zone in current_water_zones:
 		if not is_instance_valid(zone):
 			continue
@@ -589,7 +593,7 @@ func update_hydration(delta: float, is_protected: bool = false) -> void:
 	if is_in_water():
 		hydration = minf(max_hydration, hydration + water_regen_rate * delta)
 	elif not is_protected:
-		var mult := WeatherManager.get_drying_multiplier() * get_exposure_drain_multiplier()
+		var mult := WeatherManager.get_drying_multiplier() * get_exposure_drain_multiplier() * GameState.drying_multiplier()
 		hydration = maxf(0.0, hydration - air_drain_rate * mult * delta)
 
 	if not is_equal_approx(prev, hydration):
@@ -669,6 +673,96 @@ func reset_to_spawn() -> void:
 	EventBus.hydration_changed.emit(hydration, max_hydration)
 	EventBus.curl_progress_changed.emit(0.0)
 	state_machine.transition_to(&"Crawl")
+
+
+## Biolumen: impuls [Q] rozswietla pobliskie kesy pokarmu (fala od najblizszych).
+func _glow_ping() -> void:
+	var lvl := GameState.trait_level(&"glow")
+	if lvl <= 0:
+		return
+	var radius := 150.0 + 110.0 * float(lvl - 1)
+	var hits: Array = []
+	for n in get_tree().get_nodes_in_group(&"food"):
+		var r := n as ResourceNode
+		if r == null or r.is_collected:
+			continue
+		var d := r.global_position.distance_to(global_position)
+		if d <= radius:
+			hits.append(r)
+			Juice.ping(r.global_position + Vector2(0, -6), GameState.food_color(r.get_food_id()), d / 260.0)
+	EventBus.food_pinged.emit(hits)
+
+
+## Cechy z linienia przekladaja sie na parametry ciala.
+func _apply_traits() -> void:
+	max_hydration = 100.0 + 15.0 * GameState.trait_level(&"belly")
+	curl_duration = 1.5 * (1.0 - 0.15 * GameState.trait_level(&"cuticle"))
+	var glow := GameState.trait_level(&"glow")
+	var light := get_node_or_null("PointLight2D") as PointLight2D
+	if light != null:
+		if not has_meta(&"base_light_energy"):
+			set_meta(&"base_light_energy", light.energy)
+			set_meta(&"base_light_scale", light.texture_scale)
+		light.energy = float(get_meta(&"base_light_energy")) + 0.35 * glow
+		light.texture_scale = float(get_meta(&"base_light_scale")) * (1.0 + 0.45 * glow)
+		if glow > 0:
+			light.color = Color("9ff5e0")
+	EventBus.hydration_changed.emit(hydration, max_hydration)
+
+
+func _on_molted(trait_id: StringName, level: int) -> void:
+	_apply_traits()
+	hydration = max_hydration
+	EventBus.hydration_changed.emit(hydration, max_hydration)
+	_play_molt_fx(trait_id, level)
+
+
+const ROMAN := ["", "I", "II", "III", "IV", "V"]
+
+## Linienie: drzenie, rozblysk, stary oskorek zsuwa sie do tylu i zostaje w norce.
+func _play_molt_fx(trait_id: StringName, level: int) -> void:
+	if rig == null:
+		return
+	var tw := create_tween()
+	# 1. drzenie pod starym oskorkiem
+	for i in range(8):
+		var a := 1.5 if i % 2 == 0 else -1.5
+		tw.tween_property(visual_root, "position:x", a, 0.05)
+	tw.tween_property(visual_root, "position:x", 0.0, 0.04)
+	# 2. pekniecie: rozblysk, hit-stop, wylinka sie odkleja
+	tw.tween_callback(func():
+		Juice.hitstop(0.12, 0.08)
+		EventBus.camera_shake.emit(3.5, 0.3)
+		Juice.burst(global_position + Vector2(0, -8), Color("fff0c2"), 18, 70.0)
+		Juice.tone(1.5, -3.0)
+		_spawn_peeling_skin()
+		rig.add_squash_impulse(1.0)
+		rig.modulate = Color(2.2, 2.1, 1.8, 1.0))
+	tw.tween_property(rig, "modulate", Color.WHITE, 0.6)
+	tw.tween_callback(func():
+		var nm := str(GameState.TRAITS[trait_id]["name"]).to_upper()
+		Juice.float_text(global_position + Vector2(0, -14), "%s %s" % [nm, ROMAN[clampi(level, 0, 5)]], Color("FFE36E"))
+		Juice.tone(2.0, -6.0))
+
+
+func _spawn_peeling_skin() -> void:
+	var ghost := Sprite2D.new()
+	var at := AtlasTexture.new()
+	at.atlas = load("res://assets/sprites/player/tardigrade_32.png")
+	at.region = Rect2(0, 0, 32, 32)
+	ghost.texture = at
+	ghost.centered = false
+	ghost.offset = Vector2(-16, -25)
+	ghost.flip_h = facing_left
+	ghost.self_modulate = Color(1.8, 1.7, 1.5, 0.7)
+	ghost.global_position = global_position
+	ghost.z_index = 40
+	get_parent().add_child(ghost)
+	var back := 10.0 if facing_left else -10.0
+	var gt := ghost.create_tween()
+	gt.tween_property(ghost, "global_position", global_position + Vector2(back, 1), 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	gt.parallel().tween_property(ghost, "self_modulate:a", 0.0, 1.1).set_delay(0.4)
+	gt.tween_callback(ghost.queue_free)
 
 
 func _on_gut_color_changed(tint: Color) -> void:

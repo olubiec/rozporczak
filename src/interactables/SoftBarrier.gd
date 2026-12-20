@@ -24,7 +24,11 @@ func _ready() -> void:
 func apply_pierce() -> void:
 	if is_broken:
 		return
-	hits_remaining -= 1
+	# twarde, krzemionkowe sztylety przebijaja zator jednym uklociem
+	hits_remaining -= hits_remaining if GameState.trait_level(&"stylets") > 0 else 1
+	Juice.hitstop(0.06)
+	Juice.burst(global_position + Vector2(0, -16), Color("8a5a32"), 7, 34.0)
+	EventBus.camera_shake.emit(1.5, 0.12)
 	if sprite != null:
 		sprite.frame = 1 if hits_remaining < max_hits else 0
 		var tw := create_tween()
@@ -37,6 +41,9 @@ func apply_pierce() -> void:
 
 func _break_barrier() -> void:
 	is_broken = true
+	Juice.burst(global_position + Vector2(0, -16), Color("b07a48"), 14, 60.0)
+	Juice.float_text(global_position + Vector2(0, -20), "SHORTCUT!", Color("F5E6B8"))
+	EventBus.camera_shake.emit(3.0, 0.25)
 	body_shape.set_deferred("disabled", true)
 	hit_shape.set_deferred("disabled", true)
 	visible = false

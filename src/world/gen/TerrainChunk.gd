@@ -14,6 +14,10 @@ const CHUNK_W := 256.0
 const DEPTH_PX := 17.0
 const STAGES := 5
 const COLLISION_THICKNESS := 7.0
+const BLOCK := 8
+const BX := 4   # NX / BLOCK
+const BY := 12  # ceil(NY / BLOCK)
+const EDIT_CLAMP := 30.0
 
 const WATER_SCENE := "res://src/world/WaterZone.tscn"
 const SHELTER_SCENE := "res://src/world/ShelterSpot.tscn"
@@ -31,7 +35,14 @@ var stage: int = 0
 
 var _dens := PackedFloat32Array()        # kolizja (bez pni)
 var _dens_trunks := PackedFloat32Array() # tylko pnie (wizualnie z tylu, bez kolizji i bez Rim)
-var _vis_segs: Array = [] # [p: Vector2, q: Vector2, n: Vector2] w ukladzie lokalnym, po przesunieciu
+var _mat := PackedByteArray()          # material probki (WorldGen.MAT_*)
+var _blocks := {}                      # Vector2i -> {mesh, body, det, segs}
+var _dirty := {}                       # Vector2i -> true (bloki do przebudowy po edycji)
+var _mass_root: Node2D
+var _col_root: Node2D
+var _det_root: Node2D
+## Edycje pedzla: indeks probki -> gestosc. Do zapisu gry (Etap 2).
+var edits := {}
 var _disp: FastNoiseLite
 var _entities: Node2D
 var _rng := RandomNumberGenerator.new()
@@ -81,6 +92,16 @@ func _idx(i: int, j: int) -> int:
 func _sample() -> void:
 	_dens.resize((NX + 1) * (NY + 1))
 	_dens_trunks.resize((NX + 1) * (NY + 1))
+	_mat.resize((NX + 1) * (NY + 1))
+	_mass_root = Node2D.new()
+	_mass_root.name = "Mass"
+	add_child(_mass_root)
+	_col_root = Node2D.new()
+	_col_root.name = "Collision"
+	add_child(_col_root)
+	_det_root = Node2D.new()
+	_det_root.name = "EdgeDetails"
+	add_child(_det_root)
 	for i in range(NX + 1):
 		var x := float(cx * NX + i) * CELL
 		var s := gen.surface(x)
@@ -88,6 +109,7 @@ func _sample() -> void:
 			var y := float(j) * CELL
 			var d := gen.density(x, y, s)
 			_dens[_idx(i, j)] = d
+			_mat[_idx(i, j)] = gen.material_at(x, y, s) if d > -12.0 else WorldGen.MAT_SOFT
 			_dens_trunks[_idx(i, j)] = gen.trunk_density(x, y) if y < s + 30.0 else -99.0
 
 
@@ -122,23 +144,45 @@ func _depth(v: float) -> float:
 	return clampf(v / DEPTH_PX, 0.0, 1.0)
 
 
+## Siatka, kolizja i detale sa w blokach BLOCK x BLOCK komorek (64 px), zeby kopanie
+## przebudowywalo tylko male kawalki (kilkadziesiat ksztaltow), a nie caly chunk.
 func _build_mesh() -> void:
-	_march(_dens, true, "Mass", true, 0, Color.WHITE)
-	_march(_dens, false)
-	_march(_dens_trunks, true, "Trunks", false, -5, Color(0.62, 0.68, 0.64, 1.0))
+	for bi in range(BX):
+		for bj in range(BY):
+			_build_block(Vector2i(bi, bj), false)
+	var tr := _march_range(_dens_trunks, 0, NX, 0, NY, true, false, false)
+	_add_mesh(tr, "Trunks", -5, Color(0.62, 0.68, 0.64, 1.0), self)
 
 
-## visual = true: siatka (opcjonalnie + segmenty dla detali); false: tylko segmenty kolizji.
-func _march(field: PackedFloat32Array, visual: bool, mesh_name: String = "Mass", record_segs: bool = true, z_off: int = 0, mod: Color = Color.WHITE) -> void:
+func _build_block(b: Vector2i, with_details: bool) -> void:
+	var old: Dictionary = _blocks.get(b, {})
+	for key in ["mesh", "body", "det"]:
+		var n: Node = old.get(key)
+		if n != null and is_instance_valid(n):
+			n.queue_free()
+	var i0 := b.x * BLOCK
+	var j0 := b.y * BLOCK
+	var r := _march_range(_dens, i0, mini(i0 + BLOCK, NX), j0, mini(j0 + BLOCK, NY), true, true, true)
+	var entry := {"segs": r["segs"]}
+	entry["mesh"] = _add_mesh(r, "Mass_%d_%d" % [b.x, b.y], 0, Color.WHITE, _mass_root)
+	entry["body"] = _add_collision(r["col"], b)
+	_blocks[b] = entry
+	if with_details:
+		_build_block_details(b)
+
+
+## Marching squares na zakresie komorek [i0, i1) x [j0, j1).
+## mesh: wielokaty (z przesunieciem krawedzi), col: surowe odcinki konturu, segs: odcinki do detali.
+func _march_range(field: PackedFloat32Array, i0: int, i1: int, j0: int, j1: int, want_mesh: bool, want_col: bool, want_segs: bool) -> Dictionary:
 	var verts := PackedVector2Array()
 	var cols := PackedColorArray()
 	var idxs := PackedInt32Array()
 	var col_segs := PackedVector2Array()
-	if visual and record_segs:
-		_vis_segs.clear()
+	var segs: Array = []
+	var use_mat := field == _dens
 
-	for i in range(NX):
-		for j in range(NY):
+	for i in range(i0, i1):
+		for j in range(j0, j1):
 			var v := [field[_idx(i, j)], field[_idx(i + 1, j)], field[_idx(i + 1, j + 1)], field[_idx(i, j + 1)]]
 			var c := [Vector2i(i, j), Vector2i(i + 1, j), Vector2i(i + 1, j + 1), Vector2i(i, j + 1)]
 			var solid := [v[0] > 0.0, v[1] > 0.0, v[2] > 0.0, v[3] > 0.0]
@@ -147,12 +191,14 @@ func _march(field: PackedFloat32Array, visual: bool, mesh_name: String = "Mass",
 				continue
 			var pp := PackedVector2Array()
 			var pd := PackedFloat32Array()
+			var pm := PackedFloat32Array()
 			if n_solid == 4:
-				if not visual:
+				if not want_mesh:
 					continue
 				for k in range(4):
 					pp.append(_cpos(c[k].x, c[k].y))
 					pd.append(_depth(v[k]))
+					pm.append(_matv(c[k], use_mat))
 			else:
 				var crossings: Array = [] # [raw, visual, leaving_solid]
 				for k in range(4):
@@ -160,11 +206,13 @@ func _march(field: PackedFloat32Array, visual: bool, mesh_name: String = "Mass",
 					if solid[k]:
 						pp.append(_cpos(c[k].x, c[k].y))
 						pd.append(_depth(v[k]))
+						pm.append(_matv(c[k], use_mat))
 					if solid[k] != solid[k2]:
 						var raw := _crossing(field, c[k].x, c[k].y, c[k2].x, c[k2].y)
 						var vis := _displace(raw)
 						pp.append(vis)
 						pd.append(0.0)
+						pm.append(_matv(c[k] if solid[k] else c[k2], use_mat))
 						crossings.append([raw, vis, solid[k]])
 				var nc := crossings.size()
 				for m in range(nc):
@@ -173,17 +221,17 @@ func _march(field: PackedFloat32Array, visual: bool, mesh_name: String = "Mass",
 						var raw_p: Vector2 = crossings[m][0]
 						var raw_q: Vector2 = nx[0]
 						if raw_p.distance_squared_to(raw_q) > 0.01:
-							if not visual:
+							if want_col:
 								col_segs.append(raw_p)
 								col_segs.append(raw_q)
-								continue
-							if record_segs:
+							if want_segs:
 								var vp: Vector2 = crossings[m][1]
 								var vq: Vector2 = nx[1]
 								var dir := vq - vp
 								if dir.length_squared() > 0.01:
-									_vis_segs.append([vp, vq, Vector2(dir.y, -dir.x).normalized()])
-			if pp.size() < 3 or not visual:
+									var ms := maxf(_matv(c[0], use_mat), maxf(_matv(c[1], use_mat), maxf(_matv(c[2], use_mat), _matv(c[3], use_mat))))
+									segs.append([vp, vq, Vector2(dir.y, -dir.x).normalized(), int(roundf(ms * 2.0))])
+			if pp.size() < 3 or not want_mesh:
 				continue
 			var base := verts.size()
 			var cen := Vector2.ZERO
@@ -194,38 +242,59 @@ func _march(field: PackedFloat32Array, visual: bool, mesh_name: String = "Mass",
 			cen /= float(pp.size())
 			cd /= float(pp.size())
 			verts.append(cen)
-			cols.append(Color(cd, 0.0, 0.0, 1.0))
+			var cf := 0.0
+			var cq := 0.0
+			for k in range(pp.size()):
+				cf += 1.0 if absf(pm[k] - 0.5) < 0.1 else 0.0
+				cq += 1.0 if pm[k] > 0.9 else 0.0
+			cols.append(Color(cd, cf / float(pp.size()), cq / float(pp.size()), 1.0))
 			for k in range(pp.size()):
 				verts.append(pp[k])
-				cols.append(Color(pd[k], 0.0, 0.0, 1.0))
+				cols.append(Color(pd[k], 1.0 if absf(pm[k] - 0.5) < 0.1 else 0.0, 1.0 if pm[k] > 0.9 else 0.0, 1.0))
 			for k in range(pp.size()):
 				idxs.append(base)
 				idxs.append(base + 1 + k)
 				idxs.append(base + 1 + (k + 1) % pp.size())
+	return {"verts": verts, "cols": cols, "idxs": idxs, "col": col_segs, "segs": segs}
 
-	if visual and verts.size() > 0:
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = verts
-		arrays[Mesh.ARRAY_COLOR] = cols
-		arrays[Mesh.ARRAY_INDEX] = idxs
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		var mi := MeshInstance2D.new()
-		mi.name = mesh_name
-		mi.mesh = mesh
-		mi.material = terrain_material
-		mi.z_index = z_off
-		mi.modulate = mod
-		add_child(mi)
 
-	if visual:
-		return
+## Material probki jako 0 / 0.5 / 1. W siatce idzie jako COLOR.g = filc, COLOR.b = kwarc (osobno,
+## zeby przejscie miekki->kwarc nie dawalo paska filcu po interpolacji).
+func _matv(c: Vector2i, use_mat: bool) -> float:
+	if not use_mat:
+		return 0.0
+	return float(_mat[_idx(c.x, c.y)]) * 0.5
+
+
+func _add_mesh(r: Dictionary, mesh_name: String, z_off: int, mod: Color, parent: Node) -> MeshInstance2D:
+	var verts: PackedVector2Array = r["verts"]
+	if verts.is_empty():
+		return null
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_COLOR] = r["cols"]
+	arrays[Mesh.ARRAY_INDEX] = r["idxs"]
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mi := MeshInstance2D.new()
+	mi.name = mesh_name
+	mi.mesh = mesh
+	mi.material = terrain_material
+	mi.z_index = z_off
+	mi.modulate = mod
+	parent.add_child(mi)
+	return mi
+
+
+func _add_collision(col_segs: PackedVector2Array, b: Vector2i) -> StaticBody2D:
+	if col_segs.is_empty():
+		return null
 	var body := StaticBody2D.new()
-	body.name = "Collision"
+	body.name = "Collision_%d_%d" % [b.x, b.y]
 	body.collision_layer = 1
 	body.collision_mask = 0
-	add_child(body)
+	_col_root.add_child(body)
 	# kolizja: kazdy odcinek konturu to grube (7 px) wypukle czworokaty, a nie nieskonczenie cienkie
 	# odcinki. Cienkie odcinki dawaly drgania o 1 px na zboczach (niesporczak "wisial" na wierzcholkach).
 	var k := 0
@@ -240,6 +309,7 @@ func _march(field: PackedFloat32Array, visual: bool, mesh_name: String = "Mass",
 		var cs := CollisionShape2D.new()
 		cs.shape = shape
 		body.add_child(cs)
+	return body
 
 
 # --------------------------------------------------------------------------------------
@@ -247,9 +317,32 @@ func _march(field: PackedFloat32Array, visual: bool, mesh_name: String = "Mass",
 # --------------------------------------------------------------------------------------
 
 func _build_details() -> void:
+	for b in _blocks.keys():
+		_build_block_details(b)
+
+
+## Paleta detali: miekki teren wg strefy, filc = ryzoidy (2), kwarc = Podloze z ziarnami (3).
+func _detail_palette(wp: Vector2, mat: int) -> int:
+	if mat == WorldGen.MAT_FELT:
+		return 2
+	if mat == WorldGen.MAT_QUARTZ:
+		return 3
+	return WorldGen.biome_at(wp.x, wp.y)
+
+
+func _build_block_details(b: Vector2i) -> void:
+	var entry: Dictionary = _blocks[b]
+	var old: Node = entry.get("det")
+	if old != null and is_instance_valid(old):
+		old.queue_free()
+	var segs: Array = entry["segs"]
+	if segs.is_empty():
+		entry["det"] = null
+		return
 	var holder := Node2D.new()
-	holder.name = "EdgeDetails"
-	add_child(holder)
+	holder.name = "Details_%d_%d" % [b.x, b.y]
+	_det_root.add_child(holder)
+	entry["det"] = holder
 	var det := TerrainDetailer.new()
 	det.detail_root = holder
 	var batches := {}
@@ -257,13 +350,13 @@ func _build_details() -> void:
 	var rim_c := PackedColorArray()
 	var rng := RandomNumberGenerator.new()
 
-	for seg in _vis_segs:
+	for seg in segs:
 		var p: Vector2 = seg[0]
 		var q: Vector2 = seg[1]
 		var n: Vector2 = seg[2]
 		var mid := (p + q) * 0.5
 		var wp := mid + position
-		var bm := WorldGen.biome_at(wp.x, wp.y)
+		var bm := _detail_palette(wp, int(seg[3]))
 		det.material_type = bm
 		det.seed_offset = cx
 		rng.seed = WorldGen.hash2(int(roundf(wp.x * 2.0)), int(roundf(wp.y * 2.0)), gen.world_seed)
@@ -285,13 +378,13 @@ func _build_details() -> void:
 				det._spawn_wall_detail(batches, mid, n, rng)
 
 	var keys := batches.keys()
-	keys.sort_custom(func(a, b): return batches[a]["order"] < batches[b]["order"])
+	keys.sort_custom(func(a, bb): return batches[a]["order"] < batches[bb]["order"])
 	for key in keys:
-		var b: Dictionary = batches[key]
+		var bt: Dictionary = batches[key]
 		var poly := Polygon2D.new()
-		poly.polygon = b["pts"]
-		poly.polygons = b["polys"]
-		poly.color = b["color"]
+		poly.polygon = bt["pts"]
+		poly.polygons = bt["polys"]
+		poly.color = bt["color"]
 		poly.antialiased = false
 		holder.add_child(poly)
 
@@ -306,6 +399,84 @@ func _build_details() -> void:
 		mi.name = "Rim"
 		mi.mesh = mesh
 		holder.add_child(mi)
+
+
+# --------------------------------------------------------------------------------------
+# Edycja terenu (pedzel): kopanie i lepienie
+# --------------------------------------------------------------------------------------
+
+## Zmienia gestosc w kole (wspolrzedne swiata). amount < 0 kopie, > 0 lepi.
+## Kopanie omija probki twardsze niz max_mat. Lepienie zapisuje miekki material.
+## Zwraca liczbe probek (komorek 8x8 px), ktore zmienily stan: + wykopane, - zalepione.
+## Probki na brzegu chunka sa wspolne z sasiadem — swiat wola to dla obu chunkow, a ta sama
+## formula daje te same wartosci, wiec szwu nie ma.
+func apply_brush(world_center: Vector2, radius: float, amount: float, max_mat: int) -> int:
+	if stage < 2:
+		return 0
+	var lc := world_center - position
+	var i_from := maxi(0, int(floorf((lc.x - radius) / CELL)))
+	var i_to := mini(NX, int(ceilf((lc.x + radius) / CELL)))
+	var j_from := maxi(1, int(floorf((lc.y - radius) / CELL)))
+	var j_to := mini(NY - 1, int(ceilf((lc.y + radius) / CELL)))
+	var flipped := 0
+	for i in range(i_from, i_to + 1):
+		for j in range(j_from, j_to + 1):
+			var dist := _cpos(i, j).distance_to(lc)
+			if dist > radius:
+				continue
+			var w := 1.0 - dist / radius
+			w = w * w * (3.0 - 2.0 * w)
+			var id := _idx(i, j)
+			var old := _dens[id]
+			if amount < 0.0:
+				if old <= 0.0 and old < -EDIT_CLAMP + 1.0:
+					continue
+				if _mat[id] > max_mat:
+					continue
+				var nv := maxf(old + amount * w, -EDIT_CLAMP)
+				_dens[id] = nv
+				if old > 0.0 and nv <= 0.0:
+					flipped += 1
+			else:
+				var nv := minf(old + amount * w, EDIT_CLAMP)
+				_dens[id] = nv
+				if old <= 0.0 and nv > 0.0:
+					_mat[id] = WorldGen.MAT_SOFT
+					flipped -= 1
+				elif old <= 0.0:
+					_mat[id] = WorldGen.MAT_SOFT
+			_mark_dirty(i, j)
+			edits[id] = _dens[id]
+	return flipped
+
+
+func _mark_dirty(i: int, j: int) -> void:
+	# probka (i, j) nalezy do komorek i-1..i oraz j-1..j
+	for bi in [int(floor(float(i - 1) / BLOCK)), int(floor(float(i) / BLOCK))]:
+		for bj in [int(floor(float(j - 1) / BLOCK)), int(floor(float(j) / BLOCK))]:
+			if bi >= 0 and bi < BX and bj >= 0 and bj < BY:
+				_dirty[Vector2i(bi, bj)] = true
+
+
+## Przebudowuje tylko bloki zmienione pedzlem. Zwraca liczbe przebudowanych blokow.
+func rebuild_dirty() -> int:
+	var n := _dirty.size()
+	for b in _dirty.keys():
+		_build_block(b, true)
+	_dirty.clear()
+	return n
+
+
+func density_local(lp: Vector2) -> float:
+	var i := clampi(int(roundf(lp.x / CELL)), 0, NX)
+	var j := clampi(int(roundf(lp.y / CELL)), 0, NY)
+	return _dens[_idx(i, j)]
+
+
+func material_local(lp: Vector2) -> int:
+	var i := clampi(int(roundf(lp.x / CELL)), 0, NX)
+	var j := clampi(int(roundf(lp.y / CELL)), 0, NY)
+	return _mat[_idx(i, j)]
 
 
 # --------------------------------------------------------------------------------------
@@ -481,9 +652,55 @@ func _build_entities() -> void:
 		var cy := gen.ceiling_above(x, fy - 4.0, 90.0)
 		if cy < 0.0:
 			continue
-		var sp := _add_entity(SPORE_SCENE, Vector2(x - x0, cy + 6.0 if _rng.randf() < 0.5 else fy - 3.0)) as GlowSpore
+		var on_floor := _rng.randf() >= 0.5
+		var sp := _add_entity(SPORE_SCENE, Vector2(x - x0, fy - 3.0 if on_floor else cy + 6.0)) as GlowSpore
 		sp.is_amber = _rng.randf() < 0.5
 		spores += 1
+		# glebiej grzybnia owocuje: zarodnik do zebrania obok
+		if on_floor and fy > WorldGen.THICKET_END_Y - 40.0 and _rng.randf() < 0.75:
+			var sx := clampf(x + (10.0 if _rng.randf() < 0.5 else -10.0), x0 + 8.0, x0 + CHUNK_W - 8.0)
+			var sfy := gen.floor_below(sx, fy - 12.0)
+			if sfy > 0.0 and absf(sfy - fy) < 10.0:
+				var spore_node := _add_entity(RESOURCE_SCENE, Vector2(sx - x0, sfy - 8.0)) as ResourceNode
+				spore_node.resource_type = ResourceNode.ResourceType.SPORE
+
+	# Podloze: krzemionkowe okrzemki na dnie jaskin (budulec Krzemionkowych Sztyletow)
+	var diatoms := 0
+	var diatom_target := _rng.randi_range(1, 2)
+	for _a in range(18):
+		if diatoms >= diatom_target:
+			break
+		var x := x0 + _rng.randf_range(10.0, CHUNK_W - 10.0)
+		var y0 := _rng.randf_range(WorldGen.THICKET_END_Y, 715.0)
+		if gen.is_solid(x, y0):
+			continue
+		var fy := gen.floor_below(x, y0)
+		if fy < WorldGen.THICKET_END_Y or fy > WorldGen.WORLD_H - 14.0:
+			continue
+		var cy := gen.ceiling_above(x, fy - 4.0, 60.0)
+		if cy > 0.0 and fy - cy < 18.0:
+			continue
+		var d_node := _add_entity(RESOURCE_SCENE, Vector2(x - x0, fy - 8.0)) as ResourceNode
+		d_node.resource_type = ResourceNode.ResourceType.DIATOM
+		diatoms += 1
+
+	# rzadka cysta krzemionkowa: widoczny lup, ktory otworza dopiero twarde sztylety
+	if _rng.randf() < 0.3:
+		for _a in range(14):
+			var x := x0 + _rng.randf_range(16.0, CHUNK_W - 16.0)
+			var y0 := _rng.randf_range(WorldGen.CANOPY_Y + 60.0, 700.0)
+			if gen.is_solid(x, y0):
+				continue
+			var fy := gen.floor_below(x, y0)
+			if fy < WorldGen.CANOPY_Y + 60.0 or fy > WorldGen.WORLD_H - 14.0:
+				continue
+			var cy := gen.ceiling_above(x, fy - 4.0, 60.0)
+			if cy > 0.0 and fy - cy < 22.0:
+				continue
+			var cyst := SilicaCyst.new()
+			cyst.position = Vector2(x - x0, fy - 1.0)
+			_entities.add_child(cyst)
+			break
 
 	# resources: 1-2 surface POLLEN
 	var pollen_target := _rng.randi_range(1, 2)

@@ -14,7 +14,20 @@ var _curr_target_pos: Vector2 = Vector2.ZERO
 var _smooth_pos: Vector2 = Vector2.ZERO
 
 
+var _shake_amp: float = 0.0
+var _shake_left: float = 0.0
+var _shake_total: float = 0.0
+
+
+func shake(amount: float, duration: float) -> void:
+	if amount >= _shake_amp * (_shake_left / maxf(0.001, _shake_total)):
+		_shake_amp = amount
+		_shake_left = duration
+		_shake_total = duration
+
+
 func _ready() -> void:
+	EventBus.camera_shake.connect(shake)
 	position_smoothing_enabled = false
 	top_level = true
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -51,7 +64,12 @@ func _process(delta: float) -> void:
 		_smooth_pos.y = lerpf(_smooth_pos.y, target_y, wy)
 
 	_smooth_pos = _clamp_to_limits(_smooth_pos)
-	global_position = _smooth_pos.round()
+	var shake_off := Vector2.ZERO
+	if _shake_left > 0.0:
+		_shake_left = maxf(0.0, _shake_left - delta)
+		var k := _shake_amp * (_shake_left / maxf(0.001, _shake_total))
+		shake_off = Vector2(randf_range(-k, k), randf_range(-k, k))
+	global_position = (_smooth_pos + shake_off).round()
 
 
 func sync_to_target() -> void:
