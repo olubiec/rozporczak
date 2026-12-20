@@ -19,6 +19,7 @@ var _last_chunk_x: int = 99999
 var _terrain: Node2D
 var _seed_label: Label
 var _seed_label_time: float = 6.0
+var _debug_brush := false
 const FLOOD_CELL := 4.0
 const FLOOD_SAFETY_HALF_W := 220.0
 const FLOOD_MAX_RISE := 52.0
@@ -84,6 +85,14 @@ func _ready() -> void:
 		grow.position = Vector2(grow_x, grow_fy - 6.0)
 		$Gameplay.add_child(grow)
 
+	# woda komorkowa (C-03): cala kepka, teren probkowany leniwie
+	WaterSim.attach_terrain(self, WorldGen.X_MIN, WorldGen.X_MAX, TerrainChunk.NY)
+	WaterSim.set_focus(spawn.x)
+	var water_renderer := WaterRenderer.new()
+	water_renderer.name = "WaterCells"
+	add_child(water_renderer)
+	tree_exiting.connect(WaterSim.detach)
+
 	_build_far_backdrop()
 	super._ready()
 	_make_seed_label()
@@ -105,6 +114,17 @@ func _resolve_seed() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# debug (C-03, do czasu pedzla C-02): F10 wlacza; LPM kopie, PPM lepi pod kursorem
+	if _debug_brush and event is InputEventMouseButton and event.pressed:
+		var mp := get_global_mouse_position()
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			apply_brush(mp, 10.0, -20.0, WorldGen.MAT_FELT)
+			get_viewport().set_input_as_handled()
+			return
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			apply_brush(mp, 8.0, 20.0, WorldGen.MAT_SOFT)
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_F5:
 			var rng := RandomNumberGenerator.new()
@@ -112,6 +132,26 @@ func _unhandled_input(event: InputEvent) -> void:
 			pending_seed = rng.randi_range(1, 999999999)
 			GameState.reset_run()
 			get_tree().reload_current_scene()
+			return
+		elif event.keycode == KEY_F7:
+			# debug (C-03): deszcz na cala kepke
+			WaterSim.add_rain(Tuning.world.rain_volume)
+			print("[Water] deszcz, objetosc=%.1f" % WaterSim.total_volume())
+			return
+		elif event.keycode == KEY_F8:
+			# debug (C-03): rownowaga jak przy snie
+			var t0 := Time.get_ticks_msec()
+			var n := WaterSim.settle()
+			print("[Water] settle: %d krokow, %d ms" % [n, Time.get_ticks_msec() - t0])
+			return
+		elif event.keycode == KEY_F9:
+			# debug (C-03): parowanie wl./wyl. (normalnie steruje nim faza Wysychania)
+			WaterSim.evaporation_mult = 0.0 if WaterSim.evaporation_mult > 0.0 else 1.0
+			print("[Water] parowanie: ", WaterSim.evaporation_mult)
+			return
+		elif event.keycode == KEY_F10:
+			_debug_brush = not _debug_brush
+			print("[Water] debug pedzel: ", _debug_brush)
 			return
 		elif event.keycode == KEY_F6:
 			pending_seed = world_seed
@@ -159,6 +199,7 @@ func _process(delta: float) -> void:
 		for c in range(pc - LOAD_RADIUS, pc + LOAD_RADIUS + 1):
 			_make_chunk(c)
 	_stream_chunks(pc)
+	WaterSim.set_focus(player.global_position.x)
 	_follow_camera()
 	if _seed_label != null:
 		_seed_label_time -= delta
@@ -182,6 +223,8 @@ func apply_brush(world_pos: Vector2, radius: float, amount: float, max_mat: int)
 		var ch: TerrainChunk = chunks.get(c)
 		if ch != null:
 			ch.rebuild_dirty()
+	if flipped != 0:
+		WaterSim.on_terrain_changed(Rect2(world_pos - Vector2(radius, radius), Vector2(radius, radius) * 2.0))
 	return flipped
 
 

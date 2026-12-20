@@ -414,13 +414,13 @@ func detect_submerged_surface() -> Dictionary:
 
 
 func is_in_water() -> bool:
-	return not current_water_zones.is_empty()
+	return not current_water_zones.is_empty() or WaterSim.is_submerged(global_position)
 
 
 func get_water_surface_y() -> float:
+	var best_y := minf(100000.0, WaterSim.surface_y_at(global_position))
 	if current_water_zones.is_empty():
-		return 100000.0
-	var best_y := 100000.0
+		return best_y
 	for zone in current_water_zones:
 		if not is_instance_valid(zone):
 			continue

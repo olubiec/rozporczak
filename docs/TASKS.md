@@ -69,7 +69,10 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - `src/player/Brush.gd`, `BrushCursor.gd`: celowanie mysz i pad, zasięg, pociągnięcia, udźwig, zsyp (M2-E1), odmowy jednym językiem (M15-E1), opór materiałów (tempo, dźwięk, odbicie od kwarcu), `lock_region`.
   - Grudki na grzbiecie (rysowane proceduralnie do czasu sprajtów AG-12).
   - Test `verify_brush.gd`: M2-E1…E9.
-- [ ] **C-03 Woda** (etap 1, SPEC §4–5)
+- [x] **C-03 Woda** (etap 1, SPEC §4–5)
+  - Gotowe: autoload `WaterSim` (`src/sim/water/WaterSim.gd`), `WaterRenderer.gd`, `water_cells.gdshader`, test `VerifyWater.tscn` (30 asercji).
+  - Dla AG: `add_rain(objętość na kolumnę)`, `add_source(komórka, na minutę)`, `volume_in_rect`, `is_moist` (stan bieżący), `was_moist_today` + `end_day()` (odrost w nocy, M5-E2), `settle()`, `serialize/deserialize`. Parowanie włącza `WaterSim.evaporation_mult` (1 w Wysychaniu, × `wind_evap_mult` przy wietrze).
+  - Debug w grze: F7 deszcz, F8 settle, F9 parowanie, F10 pędzel myszą (LPM kopie, PPM lepi), do czasu C-02.
   - `src/sim/water/WaterSim.gd`, `WaterRenderer.gd`, `assets/shaders/water_cells.gdshader`: spływ, wyrównywanie, wsiąkanie, parowanie, zamrażanie chunków, `settle()`, wilgoć.
   - Przebicie tamy ≤ 1 s (M4-E3).
   - Test `verify_water.gd`: zachowanie objętości (M4-E1), oscylacje, wodospad, `settle` vs na żywo (M9-E6), wydajność.
