@@ -13,6 +13,8 @@ extends Resource
 @export var phase_drying_s: float = 60.0
 @export var phase_drought_s: float = 30.0
 @export var rain_volume: float = 1.0
+## Deszcz pada stopniowo przez tyle sekund (WaterSim.add_rain(volume, duration_s)).
+@export var rain_duration_s: float = 12.0
 @export var dew_volume: float = 0.35
 @export var wind_volume: float = 0.1
 @export var wind_evap_mult: float = 1.5

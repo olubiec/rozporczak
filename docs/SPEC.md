@@ -392,7 +392,7 @@ Systemy emitują, feel słucha. Nazwy i argumenty są wiążące.
 |---|---|---|
 | `brush_dug(pos, mat, lumps_now)` | pędzel (Claude) | pociągnięcie kopania z efektem |
 | `brush_piled(pos, lumps_now)` | pędzel (Claude) | pociągnięcie lepienia |
-| `brush_refused(pos, reason)` | pędzel (Claude) | `&"quartz"`, `&"felt_locked"`, `&"belly_empty"`, `&"self"`, `&"no_support"`, `&"shell"` |
+| `brush_refused(pos, reason)` | pędzel (Claude) | `&"quartz"`, `&"felt_locked"`, `&"belly_empty"`, `&"self"`, `&"no_support"`, `&"empty_hands"` (lepienie bez grudek), `&"no_room"` (M2-E4), `&"shell"` i inne powody z `lock_region` (np. `&"patch"`) |
 | `water_breach(pos, volume)` | woda (Claude) | > 0,5 objętości przepłynęło przez komórkę, która przed chwilą była materiałem |
 | `patch_bitten(patch_id, pos, mass_left, cap)` | glony (AG) | kęs |
 | `patch_seedling_ready(patch_id, pos)` | glony (AG) | zalążek dostępny |

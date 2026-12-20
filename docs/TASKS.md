@@ -46,9 +46,20 @@ Granica, która pozwala pracować równolegle bez kolizji.
    - `WaterSim.is_moist(world_pos)`
    - `WaterSim.settle(max_ms)`
    - `WaterSim.serialize()` / `deserialize()`
-4. **API pędzla i terenu:**
-   - `InfiniteMoss.apply_brush(...)`, `InfiniteMoss.material_at(pos)`;
-   - `InfiniteMoss.lock_region(rect, reason)` / `unlock_region(id)`, dodane w C-02 na potrzeby skorup stempli (AG-09).
+4. **API pędzla i terenu** (C-02, gotowe):
+   - `InfiniteMoss.lock_region(rect, reason, pile_only := false) -> id` / `unlock_region(id)`. Skorupa stempla (AG-09): `reason = &"shell"`. Kępka glonów (AG-02, M2-E6): `reason = &"patch"`, `pile_only = true` (kopanie pod kępką dozwolone, lepienie odrzucone).
+   - `InfiniteMoss.material_at(pos)`, `density_smooth(pos)` (> 0 = materiał), `is_tamped(pos)`.
+   - `InfiniteMoss.serialize_terrain()` / `deserialize_terrain(d)`: edycje pędzla + ubite ścieżki, JSON-owalne (AG-06). Wczytanie: najpierw scena z tym samym seedem, potem `deserialize_terrain`.
+   - `InfiniteMoss.apply_brush(...)` zostaje niskopoziomowe: systemy go nie wołają, zasady SPEC §2 pilnuje `Brush`.
+   - Pędzel gracza: `player.brush` (`src/player/Brush.gd`):
+     - `felt_unlocked` (Sztylety II, ustawia system ulepszeń), `carry_cap` (beczułka 1: `Tuning.economy.carry_lumps_tun1`), `lumps` (materiały grudek);
+     - `serialize()` / `deserialize(d)` do zapisu (AG-06);
+     - sygnał `lumps_changed(count, cap)` dla HUD (AG-07).
+   - **Brzuch przy kopaniu (AG-03):** autoload `Economy` ma mieć `belly_t: int` i `spend_belly_t(t: int) -> bool`. Pędzel sam sprawdza `belly_t >= dig_cost_t` i wtedy woła `spend_belly_t`. Bez autoloadu kopanie jest darmowe.
+   - **Dzień (AG-04):** autoload `DayCycle` ma mieć `day: int`. Czyta go ubita ścieżka (3 wizyty w różnych dniach). Bez autoloadu dzień = 0.
+   - **Deszcz (AG-04):** `WaterSim.add_rain(Tuning.world.rain_volume, Tuning.world.rain_duration_s)` pada stopniowo (krople na ekranie, `WaterSim.is_raining()`); `settle()` dolewa resztę od razu.
+   - Odmowy pędzla (`EventBus.brush_refused`): `&"quartz"`, `&"felt_locked"`, `&"belly_empty"`, `&"self"`, `&"no_support"`, `&"empty_hands"`, `&"no_room"` oraz `reason` z `lock_region`.
+   - **Sterowanie** (pad PS3 / układ SDL): lewa gałka/krzyżak ruch, prawa gałka celowanie, R2 kopie, L2 lepi, □/R1 dźgnięcie, × interakcja, ○/L1 zwinięcie, △ zmysł. Debug: Select sam = pogoda (F11), Select+× deszcz (F7), Select+□ settle (F8), Select+△ parowanie (F9), Select+○ odkop gracza. Każda nowa akcja AG musi mieć klawisz **i** przycisk pada (AG-14 dostanie przypisywanie).
 5. **Bramka feelu:** funkcja AG jest „Done”, gdy przejdą jej testy **i** Claude wykona przegląd feelu (C-11). Przegląd może dodać zadanie `C-xx` (feel) albo wrócić zadanie `AG-xx` z listą poprawek.
 6. Status zadań aktualizujemy w tym pliku: `[ ]` → `[~]` (w toku) → `[x]`.
 
@@ -62,21 +73,23 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - Gotowe: `Tuning.feel/economy/world`, sygnały §17 w `EventBus.gd`, test `VerifyContract.tscn`. Pole µg kończy się na `_t` (dziesiąte).
   - `src/resources/tuning/{FeelTuning,EconomyTuning,WorldTuning}.gd`, `data/tuning/*.tres` z liczbami z SPEC, autoload `Tuning`.
   - Sygnały z SPEC §17 w `EventBus.gd`.
-- [ ] **C-01 Ruch** (etap 1, SPEC §1)
-  - Strojenie `Player.gd` i stanów: limit 62°, chwyt, ściśnięcie w szczelinie (M1-E2), lądowanie (M1-E1), wypychanie (M1-E3), stabilność przy przebudowie bloku (M1-E4), przejście ląd–woda (M1-E6), prąd (M1-E7), ciężar grudek.
-  - Test `tools/tests/verify_movement.gd`.
-- [ ] **C-02 Pędzel** (etap 1, SPEC §2–3)
-  - `src/player/Brush.gd`, `BrushCursor.gd`: celowanie mysz i pad, zasięg, pociągnięcia, udźwig, zsyp (M2-E1), odmowy jednym językiem (M15-E1), opór materiałów (tempo, dźwięk, odbicie od kwarcu), `lock_region`.
-  - Grudki na grzbiecie (rysowane proceduralnie do czasu sprajtów AG-12).
-  - Test `verify_brush.gd`: M2-E1…E9.
+- [~] **C-01 Ruch** (etap 1, SPEC §1)
+  - Gotowe: liczby z `Tuning.feel` (prędkości, grawitacja, 62°), lądowanie z blokadą 0,15 s (M1-E1), odkopywanie (M1-E3: `Player.unbury()`, sprawdzane co 0,1 s, ostatnia bezpieczna pozycja), start nigdy w materiale (`InfiniteMoss._settle_spawn`), ciężar grudek −4%/szt., kopanie 1/3 prędkości, ubita ścieżka 1,5×, pad na równi z klawiaturą (M1-E8: wygrywa ostatnie urządzenie przy celowaniu).
+  - Zostało (nie blokuje AG): ściśnięcie w szczelinie (M1-E2), prąd wody (M1-E7), dopieszczenie przejścia ląd–woda (M1-E6).
+  - Test: `VerifyBrush.tscn` (start i odkopywanie).
+- [x] **C-02 Pędzel** (etap 1, SPEC §2–3)
+  - Gotowe: `src/player/Brush.gd`, `BrushCursor.gd`. Mysz i pad, zasięg 40 px, pociągnięcia 0,125 s, udźwig, zsyp (M2-E1), odmowy, opór materiałów (filc 3 pociągnięcia), `lock_region`, wypieranie wody (M2-E4), grudki na grzbiecie.
+  - Test `VerifyBrush.tscn`: 48 asercji (M2-E1…E4, E6, E9, blokady, zapis terenu, mapa wejścia).
+  - Dźwięk, iskry i odrzut kursora przy kwarcu dokłada C-05 przez sygnały.
 - [x] **C-03 Woda** (etap 1, SPEC §4–5)
   - Gotowe: autoload `WaterSim` (`src/sim/water/WaterSim.gd`), `WaterRenderer.gd`, `water_cells.gdshader`, test `VerifyWater.tscn` (30 asercji).
   - Dla AG: `add_rain(objętość na kolumnę)`, `add_source(komórka, na minutę)`, `volume_in_rect`, `is_moist` (stan bieżący), `was_moist_today` + `end_day()` (odrost w nocy, M5-E2), `settle()`, `serialize/deserialize`. Parowanie włącza `WaterSim.evaporation_mult` (1 w Wysychaniu, × `wind_evap_mult` przy wietrze).
-  - Debug w grze: F7 deszcz, F8 settle, F9 parowanie, F10 pędzel myszą (LPM kopie, PPM lepi), do czasu C-02.
+  - Debug w grze: F7 deszcz, F8 settle, F9 parowanie (na padzie Select + ×/□/△).
+  - Poprawki po teście gracza: lepienie w kałuży nigdy nie kasuje wody (wypiera w górę, w razie potrzeby przez połączoną wodę), deszcz pada stopniowo z kroplami, lustro kałuży jest płaskie (bez ukośnych tafli), cienkie warstwy i strużki nie rysują się jako kwadraty.
   - `src/sim/water/WaterSim.gd`, `WaterRenderer.gd`, `assets/shaders/water_cells.gdshader`: spływ, wyrównywanie, wsiąkanie, parowanie, zamrażanie chunków, `settle()`, wilgoć.
   - Przebicie tamy ≤ 1 s (M4-E3).
   - Test `verify_water.gd`: zachowanie objętości (M4-E1), oscylacje, wodospad, `settle` vs na żywo (M9-E6), wydajność.
-- [ ] **C-04 Ubite ścieżki** (etap 1, M1-E9): bit w danych chunka, bonus 1,5×, subtelny ślad na terenie.
+- [~] **C-04 Ubite ścieżki** (etap 1, M1-E9): bit w danych chunka (`TerrainChunk.tamped`), bonus 1,5×, zapis w `serialize_terrain()`. Zostało: subtelny ślad na terenie (C-11).
 - [ ] **C-05 Warstwa feelu** (etap 1, rośnie z każdym etapem)
   - `src/feel/FeelDirector.gd` podpięty pod sygnały §17. Dla każdego: dźwięk, cząstki, hitstop, drganie kamery.
   - Limity drgań i błysków, żeby nie męczyły.

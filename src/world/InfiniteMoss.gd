@@ -19,7 +19,10 @@ var _last_chunk_x: int = 99999
 var _terrain: Node2D
 var _seed_label: Label
 var _seed_label_time: float = 6.0
-var _debug_brush := false
+var _locks := {}            # id -> {rect, reason, pile_only}
+var _next_lock := 1
+var _saved_chunk_edits := {}  # chunk x -> dane z deserialize_terrain() dla chunkow jeszcze nie zbudowanych
+var _select_combo := false
 const FLOOD_CELL := 4.0
 const FLOOD_SAFETY_HALF_W := 220.0
 const FLOOD_MAX_RISE := 52.0
@@ -47,6 +50,7 @@ var _rain_flood_drain_elapsed: float = 0.0
 
 
 func _ready() -> void:
+	add_to_group(&"terrain_world")
 	_resolve_seed()
 	gen = WorldGen.new(world_seed)
 	_terrain = $Terrain
@@ -63,6 +67,7 @@ func _ready() -> void:
 		if sc != null:
 			sc.build_all()
 	_last_chunk_x = start_chunk
+	spawn = _settle_spawn(spawn)
 
 	player = $Gameplay/Player
 	player.global_position = spawn
@@ -99,6 +104,36 @@ func _ready() -> void:
 	print("[InfiniteMoss] seed=", world_seed, " spawn=", spawn)
 
 
+## find_spawn() liczy start przed lukiem nad norka (spawn_overhang_pos), ktory potrafi go zasypac.
+## Tu sprawdzamy gotowy teren: najblizsze wolne miejsce z podlozem w promieniu 64 px.
+func _settle_spawn(spawn: Vector2) -> Vector2:
+	if _spawn_ok(spawn):
+		return spawn
+	var best := spawn
+	var best_d := INF
+	for dy in range(-64, 65, 4):
+		for dx in range(-64, 65, 4):
+			var c := spawn + Vector2(dx, dy)
+			var d := Vector2(dx, dy * 1.5).length()
+			if d < best_d and _spawn_ok(c):
+				best_d = d
+				best = c
+	if best_d == INF:
+		push_warning("[InfiniteMoss] brak wolnego startu przy %s" % spawn)
+	return best
+
+
+func _spawn_ok(p: Vector2) -> bool:
+	for o: Vector2 in [Vector2(0, -5), Vector2(-10, -5), Vector2(10, -5), Vector2(0, -10), Vector2(-8, -1), Vector2(8, -1)]:
+		if density_smooth(p + o) > 0.0:
+			return false
+	# podloze w zasiegu 16 px pod stopami
+	for k in range(1, 5):
+		if density_smooth(p + Vector2(0, 4.0 * k)) > 0.0:
+			return true
+	return false
+
+
 func _resolve_seed() -> void:
 	if pending_seed != 0:
 		world_seed = pending_seed
@@ -114,15 +149,23 @@ func _resolve_seed() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# debug (C-03, do czasu pedzla C-02): F10 wlacza; LPM kopie, PPM lepi pod kursorem
-	if _debug_brush and event is InputEventMouseButton and event.pressed:
-		var mp := get_global_mouse_position()
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			apply_brush(mp, 10.0, -20.0, WorldGen.MAT_FELT)
+	# debug wody na padzie: Select trzymany + przycisk (Select sam = zmiana pogody, jak F11)
+	if event is InputEventJoypadButton:
+		var jb := event as InputEventJoypadButton
+		if jb.button_index == JOY_BUTTON_BACK:
+			if jb.pressed:
+				_select_combo = false
+			elif not _select_combo:
+				WeatherManager.cycle_phase()
 			get_viewport().set_input_as_handled()
 			return
-		elif event.button_index == MOUSE_BUTTON_RIGHT:
-			apply_brush(mp, 8.0, 20.0, WorldGen.MAT_SOFT)
+		if jb.pressed and Input.is_joy_button_pressed(jb.device, JOY_BUTTON_BACK):
+			_select_combo = true
+			match jb.button_index:
+				JOY_BUTTON_A: _debug_rain()       # krzyzyk
+				JOY_BUTTON_X: _debug_settle()     # kwadrat
+				JOY_BUTTON_Y: _debug_evap()       # trojkat
+				JOY_BUTTON_B: _debug_unstuck()    # kolko
 			get_viewport().set_input_as_handled()
 			return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -134,24 +177,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_tree().reload_current_scene()
 			return
 		elif event.keycode == KEY_F7:
-			# debug (C-03): deszcz na cala kepke
-			WaterSim.add_rain(Tuning.world.rain_volume)
-			print("[Water] deszcz, objetosc=%.1f" % WaterSim.total_volume())
+			_debug_rain()
 			return
 		elif event.keycode == KEY_F8:
-			# debug (C-03): rownowaga jak przy snie
-			var t0 := Time.get_ticks_msec()
-			var n := WaterSim.settle()
-			print("[Water] settle: %d krokow, %d ms" % [n, Time.get_ticks_msec() - t0])
+			_debug_settle()
 			return
 		elif event.keycode == KEY_F9:
-			# debug (C-03): parowanie wl./wyl. (normalnie steruje nim faza Wysychania)
-			WaterSim.evaporation_mult = 0.0 if WaterSim.evaporation_mult > 0.0 else 1.0
-			print("[Water] parowanie: ", WaterSim.evaporation_mult)
-			return
-		elif event.keycode == KEY_F10:
-			_debug_brush = not _debug_brush
-			print("[Water] debug pedzel: ", _debug_brush)
+			_debug_evap()
 			return
 		elif event.keycode == KEY_F6:
 			pending_seed = world_seed
@@ -159,6 +191,30 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_tree().reload_current_scene()
 			return
 	super._unhandled_input(event)
+
+
+func _debug_rain() -> void:
+	# debug (C-03): deszcz na cala kepke, pada stopniowo
+	WaterSim.add_rain(Tuning.world.rain_volume, Tuning.world.rain_duration_s)
+	print("[Water] deszcz: %.1f na kolumne przez %.0f s" % [Tuning.world.rain_volume, Tuning.world.rain_duration_s])
+
+
+func _debug_settle() -> void:
+	# debug (C-03): rownowaga jak przy snie
+	var t0 := Time.get_ticks_msec()
+	var n := WaterSim.settle()
+	print("[Water] settle: %d krokow, %d ms" % [n, Time.get_ticks_msec() - t0])
+
+
+func _debug_evap() -> void:
+	# debug (C-03): parowanie wl./wyl. (normalnie steruje nim faza Wysychania)
+	WaterSim.evaporation_mult = 0.0 if WaterSim.evaporation_mult > 0.0 else 1.0
+	print("[Water] parowanie: ", WaterSim.evaporation_mult)
+
+
+func _debug_unstuck() -> void:
+	if player != null:
+		player.unbury(true)
 
 
 func _configure_camera_limits() -> void:
@@ -183,6 +239,9 @@ func _make_chunk(c: int) -> TerrainChunk:
 		return null
 	var ch := TerrainChunk.new()
 	ch.setup(gen, c, terrain_material)
+	if _saved_chunk_edits.has(c):
+		ch.deserialize_edits(_saved_chunk_edits[c])
+		_saved_chunk_edits.erase(c)
 	_terrain.add_child(ch)
 	chunks[c] = ch
 	return ch
@@ -210,15 +269,17 @@ func _process(delta: float) -> void:
 
 
 ## Pedzel terenu w swiecie: dotyka wszystkich chunkow w zasiegu (probki na szwach sa wspolne).
-## amount < 0 kopie, > 0 lepi. Zwraca liczbe komorek, ktore zmienily stan (+ wykopane, - zalepione).
-func apply_brush(world_pos: Vector2, radius: float, amount: float, max_mat: int) -> int:
+## amount < 0 kopie, > 0 lepi. exclude: probki w tym prostokacie nie sa lepione (M2-E3: gracz).
+## Zwraca liczbe komorek, ktore zmienily stan (+ wykopane, - zalepione).
+## Systemy nie wolaja tego wprost: pedzel gracza (Brush.gd) pilnuje zasad SPEC §2.
+func apply_brush(world_pos: Vector2, radius: float, amount: float, max_mat: int, exclude: Rect2 = Rect2()) -> int:
 	var flipped := 0
 	var c0 := floori((world_pos.x - radius) / TerrainChunk.CHUNK_W)
 	var c1 := floori((world_pos.x + radius) / TerrainChunk.CHUNK_W)
 	for c in range(c0, c1 + 1):
 		var ch: TerrainChunk = chunks.get(c)
 		if ch != null:
-			flipped += ch.apply_brush(world_pos, radius, amount, max_mat)
+			flipped += ch.apply_brush(world_pos, radius, amount, max_mat, exclude)
 	for c in range(c0, c1 + 1):
 		var ch: TerrainChunk = chunks.get(c)
 		if ch != null:
@@ -228,11 +289,91 @@ func apply_brush(world_pos: Vector2, radius: float, amount: float, max_mat: int)
 	return flipped
 
 
+# --------------------------------------------------------------------------------------
+# Blokady (skorupy stempli AG-09, kepki glonow AG-02)
+# --------------------------------------------------------------------------------------
+
+## Blokuje pedzel w prostokacie. pile_only = true: blokuje tylko lepienie (kepka glonow, M2-E6).
+## reason trafia do EventBus.brush_refused (np. &"shell"). Zwraca id do unlock_region().
+func lock_region(rect: Rect2, reason: StringName = &"shell", pile_only: bool = false) -> int:
+	var id := _next_lock
+	_next_lock += 1
+	_locks[id] = {"rect": rect, "reason": reason, "pile_only": pile_only}
+	return id
+
+
+func unlock_region(id: int) -> void:
+	_locks.erase(id)
+
+
+## Powod blokady dla kola pedzla albo &"" gdy wolno.
+func lock_reason(center: Vector2, radius: float, digging: bool) -> StringName:
+	for id in _locks:
+		var l: Dictionary = _locks[id]
+		if digging and bool(l.pile_only):
+			continue
+		var r: Rect2 = l.rect
+		var q := Vector2(clampf(center.x, r.position.x, r.end.x), clampf(center.y, r.position.y, r.end.y))
+		if q.distance_to(center) <= radius:
+			return l.reason
+	return &""
+
+
+# --------------------------------------------------------------------------------------
+# Ubite sciezki (C-04) i zapis terenu (dla AG-06)
+# --------------------------------------------------------------------------------------
+
+func is_tamped(p: Vector2) -> bool:
+	var ch: TerrainChunk = chunks.get(floori(p.x / TerrainChunk.CHUNK_W))
+	return ch != null and ch.stage >= 1 and ch.is_tamped_local(p - ch.position)
+
+
+func visit_path(p: Vector2, day: int) -> void:
+	var ch: TerrainChunk = chunks.get(floori(p.x / TerrainChunk.CHUNK_W))
+	if ch != null and ch.stage >= 1:
+		ch.visit_local(p - ch.position, day, Tuning.feel.tamped_path_visits)
+
+
+## Edycje terenu calej kepki (pedzel + ubite sciezki) do zapisu gry. JSON-owalne.
+func serialize_terrain() -> Dictionary:
+	var out := _saved_chunk_edits.duplicate(true)
+	for c in chunks:
+		var ch: TerrainChunk = chunks[c]
+		var d := ch.serialize_edits()
+		if not (d.e as Dictionary).is_empty() or not (d.t as Dictionary).is_empty():
+			out[c] = d
+	var json := {}
+	for c in out:
+		json[str(c)] = out[c]
+	return {"seed": world_seed, "chunks": json}
+
+
+## Odtwarza edycje (wolac po wczytaniu sceny z tym samym seedem). Nie zbudowane chunki dostana je przy budowie.
+func deserialize_terrain(d: Dictionary) -> void:
+	var cs: Dictionary = d.get("chunks", {})
+	for k in cs:
+		var c := int(k)
+		var ch: TerrainChunk = chunks.get(c)
+		if ch != null:
+			ch.deserialize_edits(cs[k])
+		else:
+			_saved_chunk_edits[c] = cs[k]
+	WaterSim.on_terrain_changed(Rect2(WorldGen.X_MIN, 0.0, WorldGen.X_MAX - WorldGen.X_MIN, WorldGen.WORLD_H))
+
+
 ## Gestosc z uwzglednieniem edycji (dla wody, rozmieszczania, testow).
 func density_at(p: Vector2) -> float:
 	var ch: TerrainChunk = chunks.get(floori(p.x / TerrainChunk.CHUNK_W))
 	if ch != null and ch.stage >= 1:
 		return ch.density_local(p - ch.position)
+	return gen.density(p.x, p.y, gen.surface(p.x))
+
+
+## Gestosc gladka (interpolacja rogow): do pytan "czy tu jest material" z dokladnoscia do piksela.
+func density_smooth(p: Vector2) -> float:
+	var ch: TerrainChunk = chunks.get(floori(p.x / TerrainChunk.CHUNK_W))
+	if ch != null and ch.stage >= 1:
+		return ch.density_bilinear(p - ch.position)
 	return gen.density(p.x, p.y, gen.surface(p.x))
 
 

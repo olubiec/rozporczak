@@ -154,6 +154,58 @@ func _ready() -> void:
 	check(absf(WaterSim.total_volume() - t0) < 0.001 and WaterSim.seeped_total == 0.0, "objetosc zachowana")
 	check(WaterSim.volume_at(Vector2(20, 28)) == 0.0, "komorka zasypana jest sucha")
 
+	print("[M2-E4] lepienie w srodku pelnej kaluzy: woda idzie w gore, nie znika")
+	grid([
+		"#########",
+		"#.......#",
+		"#.......#",
+		"#wwwwwww#",
+		"#wwwwwww#",
+		"#wwwwwww#",
+		"#########",
+	])
+	t0 = WaterSim.total_volume()
+	for jj in [4, 5]:
+		for ii in [3, 4, 5]:
+			_map[jj][ii] = WorldGen.MAT_SOFT
+	WaterSim.on_terrain_changed(Rect2(24, 32, 24, 16))
+	check(absf(WaterSim.total_volume() - t0) < 0.001 and WaterSim.seeped_total == 0.0, "6 zasypanych komorek: objetosc zachowana")
+	var l0 := ledger()
+	for _k in 200:
+		WaterSim.step()
+	check(WaterSim.volume_in_rect(Rect2(8, 16, 56, 8)) > 0.5, "poziom kaluzy podniosl sie o rzad")
+	check(absf(ledger() - l0) < 0.02, "bilans po wyrownaniu")
+	check(WaterSim.can_displace_at(Vector2(36, 36)), "pedzel moze lepic w kaluzy (jest dokad wypchnac)")
+
+	print("[deszcz w czasie] add_rain(v, s) dolewa stopniowo, settle() dolewa reszte")
+	grid([
+		"..........",
+		"..........",
+		"..........",
+		"##########",
+	])
+	WaterSim.add_rain(1.0, 2.0)
+	check(WaterSim.is_raining() and WaterSim.total_volume() == 0.0, "nic nie spada od razu")
+	WaterSim.settle()
+	check(not WaterSim.is_raining() and absf(WaterSim.total_volume() - 10.0) < 0.01, "settle dolewa cala objetosc")
+
+	print("[lustro] gorna warstwa na dnie ma jeden poziom (brak ukosnej tafli)")
+	grid([
+		"............",
+		"............",
+		"############",
+	])
+	for ii in 12:
+		WaterSim.set_volume(Vector2i(ii, 1), 0.05 + 0.02 * ii)
+	WaterSim.step()
+	var lo := 1.0
+	var hi := 0.0
+	for ii in 12:
+		var vv := WaterSim.volume_at(WaterSim.cell_to_world(Vector2i(ii, 1)))
+		lo = minf(lo, vv)
+		hi = maxf(hi, vv)
+	check(hi - lo < 0.001, "rozjazd poziomu %.4f" % (hi - lo))
+
 	print("[M9-E6] settle = symulacja na zywo")
 	var basin := [
 		"################",
