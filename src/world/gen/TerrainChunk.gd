@@ -43,6 +43,10 @@ var _col_root: Node2D
 var _det_root: Node2D
 ## Edycje pedzla: indeks probki -> gestosc. Do zapisu gry (Etap 2).
 var edits := {}
+## Ubite sciezki (C-04, M1-E9): indeks probki -> TAMPED_BIT albo licznik wizyt (dzien << 4 | n).
+var tamped := {}
+const TAMPED_BIT := -1
+var _pending_edits := {}
 var _disp: FastNoiseLite
 var _entities: Node2D
 var _rng := RandomNumberGenerator.new()
@@ -73,7 +77,9 @@ func build_all() -> void:
 
 func advance() -> void:
 	match stage:
-		0: _sample()
+		0:
+			_sample()
+			_apply_pending_edits()
 		1: _build_mesh()
 		2: _build_details()
 		3: _build_entities()
@@ -410,7 +416,7 @@ func _build_block_details(b: Vector2i) -> void:
 ## Zwraca liczbe probek (komorek 8x8 px), ktore zmienily stan: + wykopane, - zalepione.
 ## Probki na brzegu chunka sa wspolne z sasiadem — swiat wola to dla obu chunkow, a ta sama
 ## formula daje te same wartosci, wiec szwu nie ma.
-func apply_brush(world_center: Vector2, radius: float, amount: float, max_mat: int) -> int:
+func apply_brush(world_center: Vector2, radius: float, amount: float, max_mat: int, exclude: Rect2 = Rect2()) -> int:
 	if stage < 2:
 		return 0
 	var lc := world_center - position
@@ -423,6 +429,8 @@ func apply_brush(world_center: Vector2, radius: float, amount: float, max_mat: i
 		for j in range(j_from, j_to + 1):
 			var dist := _cpos(i, j).distance_to(lc)
 			if dist > radius:
+				continue
+			if amount > 0.0 and exclude.has_area() and exclude.has_point(_cpos(i, j) + position):
 				continue
 			var w := 1.0 - dist / radius
 			w = w * w * (3.0 - 2.0 * w)
@@ -447,6 +455,10 @@ func apply_brush(world_center: Vector2, radius: float, amount: float, max_mat: i
 					_mat[id] = WorldGen.MAT_SOFT
 			_mark_dirty(i, j)
 			edits[id] = _dens[id]
+			if amount > 0.0:
+				tamped.erase(id)
+			elif _dens[id] <= 0.0:
+				tamped[id] = TAMPED_BIT
 	return flipped
 
 
@@ -471,6 +483,85 @@ func density_local(lp: Vector2) -> float:
 	var i := clampi(int(roundf(lp.x / CELL)), 0, NX)
 	var j := clampi(int(roundf(lp.y / CELL)), 0, NY)
 	return _dens[_idx(i, j)]
+
+
+## Gestosc interpolowana miedzy 4 rogami komorki (kontur 0 = krawedz terenu, jak w siatce).
+func density_bilinear(lp: Vector2) -> float:
+	var fx := clampf(lp.x / CELL, 0.0, float(NX) - 0.001)
+	var fy := clampf(lp.y / CELL, 0.0, float(NY) - 0.001)
+	var i := int(fx)
+	var j := int(fy)
+	var tx := fx - float(i)
+	var ty := fy - float(j)
+	var a := lerpf(_dens[_idx(i, j)], _dens[_idx(i + 1, j)], tx)
+	var b := lerpf(_dens[_idx(i, j + 1)], _dens[_idx(i + 1, j + 1)], tx)
+	return lerpf(a, b, ty)
+
+
+## Ubita sciezka pod punktem (najblizsza probka).
+func is_tamped_local(lp: Vector2) -> bool:
+	var i := clampi(int(roundf(lp.x / CELL)), 0, NX)
+	var j := clampi(int(roundf(lp.y / CELL)), 0, NY)
+	return int(tamped.get(_idx(i, j), 0)) == TAMPED_BIT
+
+
+## Wizyta gracza w probce: 3 wizyty w roznych dniach ubijaja sciezke.
+func visit_local(lp: Vector2, day: int, needed: int) -> void:
+	var i := clampi(int(roundf(lp.x / CELL)), 0, NX)
+	var j := clampi(int(roundf(lp.y / CELL)), 0, NY)
+	var id := _idx(i, j)
+	if _dens[id] > 0.0:
+		return
+	var cur := int(tamped.get(id, 0))
+	if cur == TAMPED_BIT:
+		return
+	var last_day := cur >> 4
+	var n := cur & 15
+	if n > 0 and last_day == day:
+		return
+	n += 1
+	tamped[id] = TAMPED_BIT if n >= needed else ((day << 4) | n)
+
+
+## Zapis gry (AG-06): edycje gestosci, materialy edytowanych probek, ubite sciezki.
+func serialize_edits() -> Dictionary:
+	var e := {}
+	for id in edits:
+		e[str(id)] = [snappedf(float(edits[id]), 0.01), int(_mat[id])]
+	var t := {}
+	for id in tamped:
+		t[str(id)] = int(tamped[id])
+	return {"e": e, "t": t}
+
+
+## Odtworzenie edycji przed zbudowaniem siatki (stage 0) albo po (przebudowa calego chunka).
+func deserialize_edits(d: Dictionary) -> void:
+	_pending_edits = d
+	if stage >= 1:
+		_apply_pending_edits()
+		if stage >= 2:
+			for bx in BX:
+				for by in BY:
+					_dirty[Vector2i(bx, by)] = true
+			rebuild_dirty()
+
+
+func _apply_pending_edits() -> void:
+	if _pending_edits.is_empty():
+		return
+	var e: Dictionary = _pending_edits.get("e", {})
+	for k in e:
+		var id := int(k)
+		var pair: Array = e[k]
+		if id >= 0 and id < _dens.size():
+			_dens[id] = float(pair[0])
+			_mat[id] = int(pair[1])
+			edits[id] = _dens[id]
+	tamped.clear()
+	var t: Dictionary = _pending_edits.get("t", {})
+	for k in t:
+		tamped[int(k)] = int(t[k])
+	_pending_edits = {}
 
 
 func material_local(lp: Vector2) -> int:

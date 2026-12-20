@@ -68,6 +68,13 @@ var _rear_droop: float = 0.0
 var _belly_settle: float = 0.0
 var _fluid_wave: float = 0.0
 var _wet_sheen: float = 0.0
+## Pedzel (C-02): kopanie i lepienie, grudki na grzbiecie.
+var brush: Brush
+var _land_lock: float = 0.0
+var _last_safe_pos: Vector2 = Vector2.INF
+var _safe_timer: float = 0.0
+var _path_timer: float = 0.0
+var _bury_check: float = 0.0
 
 @onready var visual_root: Node2D = $VisualRoot
 @onready var shadow_sprite: Sprite2D = $VisualRoot/ShadowSprite
@@ -98,6 +105,11 @@ func _ready() -> void:
 	floor_constant_speed = true
 	floor_stop_on_slope = true
 	gravity = float(ProjectSettings.get_setting("physics/2d/default_gravity", 280.0))
+	_apply_feel_tuning()
+	brush = Brush.new()
+	brush.name = "Brush"
+	add_child(brush)
+	brush.setup(self)
 
 	spawn_position = global_position
 	if GameState.active_shelter_pos == Vector2.ZERO:
@@ -143,8 +155,124 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if surface_tension_timer > 0.0:
 		surface_tension_timer = maxf(0.0, surface_tension_timer - delta)
+	_land_lock = maxf(0.0, _land_lock - delta)
 	state_machine.process_physics(delta)
 	_update_terrain_and_fluid(delta)
+	_update_safety(delta)
+
+
+## Liczby ruchu z Tuning.feel (SPEC §1). Eksporty w scenie zostaja jako awaryjne domyslne.
+func _apply_feel_tuning() -> void:
+	var F: FeelTuning = Tuning.feel
+	crawl_speed = F.crawl_speed
+	climb_speed = F.climb_speed
+	swim_speed = F.swim_speed
+	swim_open_speed = F.swim_open_speed
+	gravity = F.gravity
+	max_fall_speed = F.max_fall_speed
+	surface_tension_delay = F.surface_tension_delay
+	surface_tension_speed_mult = F.water_exit_speed_mult
+	floor_max_angle = deg_to_rad(F.climb_max_free_angle_deg)
+
+
+# --------------------------------------------------------------------------------------
+# Bezpieczenstwo: zasypanie (M1-E3), ostatnia bezpieczna pozycja, ubite sciezki (M1-E9)
+# --------------------------------------------------------------------------------------
+
+func _terrain_world() -> Node:
+	return get_tree().get_first_node_in_group(&"terrain_world")
+
+
+## Czy cialo jest w materiale: 2 z 3 punktow osi ciala w gestosci > 0.
+func is_buried(at: Vector2 = Vector2.INF) -> bool:
+	var w := _terrain_world()
+	if w == null:
+		return false
+	var p := global_position if at == Vector2.INF else at
+	var n := 0
+	for o: Vector2 in [Vector2(0, -5), Vector2(-7, -5), Vector2(7, -5)]:
+		if float(w.density_smooth(p + o)) > 0.0:
+			n += 1
+	return n >= 2
+
+
+func _is_free(p: Vector2) -> bool:
+	var w := _terrain_world()
+	if w == null:
+		return true
+	for o: Vector2 in [Vector2(0, -5), Vector2(-9, -5), Vector2(9, -5), Vector2(0, -9), Vector2(-6, -2), Vector2(6, -2)]:
+		if float(w.density_smooth(p + o)) > 0.0:
+			return false
+	return true
+
+
+## M1-E3: wypycha gracza do najblizszego wolnego miejsca w promieniu unbury_radius (najpierw w gore),
+## inaczej do ostatniej bezpiecznej pozycji, a w ostatecznosci do schronu. force: bez sprawdzania.
+func unbury(force: bool = false) -> bool:
+	var w := _terrain_world()
+	if w == null:
+		return false
+	if not force and not is_buried():
+		return false
+	var rad := Tuning.feel.unbury_radius
+	var best := Vector2.INF
+	var r := 2.0
+	while r <= rad and best == Vector2.INF:
+		for k in 16:
+			# kolejnosc: w gore, skosy w gore, boki, w dol
+			var a := -PI * 0.5 + (PI / 8.0) * float((k + 1) / 2) * (1.0 if k % 2 == 0 else -1.0)
+			var cand := global_position + Vector2(cos(a), sin(a)) * r
+			if _is_free(cand):
+				best = cand
+				break
+		r += 2.0
+	if best == Vector2.INF and _last_safe_pos != Vector2.INF and _is_free(_last_safe_pos):
+		best = _last_safe_pos
+	if best == Vector2.INF:
+		# ostatecznosc: szukaj w gore az do wolnego miejsca (spawn/schron zasypany na amen)
+		var up := global_position
+		for _i in 80:
+			up.y -= 4.0
+			if _is_free(up):
+				best = up
+				break
+	if best == Vector2.INF:
+		return false
+	global_position = best
+	velocity = Vector2.ZERO
+	reset_physics_interpolation()
+	if smooth_camera != null:
+		smooth_camera.sync_to_target()
+	return true
+
+
+func _update_safety(delta: float) -> void:
+	_bury_check -= delta
+	if _bury_check <= 0.0:
+		_bury_check = 0.1
+		if is_buried():
+			unbury()
+	_safe_timer -= delta
+	if _safe_timer <= 0.0 and is_on_floor() and not is_in_water():
+		_safe_timer = 0.25
+		if _is_free(global_position):
+			_last_safe_pos = global_position
+	_path_timer -= delta
+	if _path_timer <= 0.0 and is_on_floor():
+		_path_timer = 0.3
+		var w := _terrain_world()
+		if w != null and w.has_method(&"visit_path"):
+			w.visit_path(global_position + Vector2(0, -4), _current_day())
+
+
+func _current_day() -> int:
+	var dc := get_node_or_null(^"/root/DayCycle")
+	return int(dc.get(&"day")) if dc != null else 0
+
+
+func is_on_tamped_path() -> bool:
+	var w := _terrain_world()
+	return w != null and w.has_method(&"is_tamped") and bool(w.is_tamped(global_position + Vector2(0, -4)))
 
 
 func apply_gravity(delta: float) -> void:
@@ -156,8 +284,13 @@ func soft_move_and_slide() -> void:
 	var fall_speed := velocity.y
 	move_and_slide()
 	var on_floor := is_on_floor()
-	if on_floor and not _was_on_floor and rig != null:
-		rig.notify_landed(fall_speed)
+	if on_floor and not _was_on_floor:
+		if rig != null:
+			rig.notify_landed(fall_speed)
+		# M1-E1: twarde ladowanie nie rani, tylko na chwile przyklei
+		if fall_speed > Tuning.feel.land_thud_speed:
+			_land_lock = Tuning.feel.land_lock_time
+			velocity.x = 0.0
 	_was_on_floor = on_floor
 
 
@@ -484,6 +617,12 @@ func get_speed_multiplier() -> float:
 	if rig != null:
 		# while the barrel is still unwinding the legs only gradually find grip
 		mult *= 1.0 - clampf(rig.get_curl_amount(), 0.0, 1.0)
+	if brush != null:
+		mult *= brush.speed_multiplier()
+	if _land_lock > 0.0:
+		mult = 0.0
+	elif not is_in_water() and is_on_floor() and is_on_tamped_path():
+		mult *= Tuning.feel.tamped_path_mult
 	return mult
 
 
@@ -600,6 +739,7 @@ func reset_to_shelter() -> void:
 	hydration = maxf(hydration, max_hydration * 0.65)
 	EventBus.hydration_changed.emit(hydration, max_hydration)
 	EventBus.curl_progress_changed.emit(0.0)
+	call_deferred(&"unbury")
 	state_machine.transition_to(&"Crawl")
 
 
@@ -632,6 +772,7 @@ func reset_to_spawn() -> void:
 	hydration = max_hydration
 	EventBus.hydration_changed.emit(hydration, max_hydration)
 	EventBus.curl_progress_changed.emit(0.0)
+	call_deferred(&"unbury")
 	state_machine.transition_to(&"Crawl")
 
 

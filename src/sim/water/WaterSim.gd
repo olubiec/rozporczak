@@ -49,6 +49,8 @@ var _active_from := 0
 var _active_to := 0
 var _acc := 0.0
 var _sources: Array[Dictionary] = []
+var _rain_left := 0.0
+var _rain_rate := 0.0
 
 
 # --------------------------------------------------------------------------------------
@@ -95,6 +97,7 @@ func _setup(c: int, r: int, org: Vector2, cell_fn: Callable) -> void:
 	_sampled = PackedByteArray()
 	_sampled.resize(ceili(float(cols) / CHUNK_COLS))
 	_sources.clear()
+	_rain_left = 0.0
 	seeped_total = 0.0
 	evaporated_total = 0.0
 	added_total = 0.0
@@ -179,6 +182,10 @@ func _physics_process(delta: float) -> void:
 	_acc = minf(_acc + delta, dt * 3.0)
 	while _acc >= dt:
 		_acc -= dt
+		if _rain_left > 0.0:
+			var dv := minf(_rain_left, _rain_rate * dt)
+			_rain_left -= dv
+			_rain_columns(dv)
 		step()
 
 
@@ -236,14 +243,21 @@ func step(from_col: int = -1, to_col: int = -1) -> void:
 			if rem > 0.0:
 				var fl := 0.0
 				var fr := 0.0
+				# sasiad nad przepascia (powietrze pod nim): resztki splywaja w calosci,
+				# bez progu min_side, zeby zbocza nie zostawaly w schodkach cienkich warstw
+				var on_bed := j + 1 >= rows or _solid[id + c] != AIR or _v[id + c] >= 0.99
 				if i - 1 >= a and _solid[id - 1] == AIR:
 					var d := rem - _v[id - 1]
 					if d >= min_side:
 						fl = d * side_max
+					elif on_bed and d > 0.0 and rem < min_side * 3.0 and j + 1 < rows and _solid[id - 1 + c] == AIR and _v[id - 1 + c] < 0.99:
+						fl = rem
 				if i + 1 < b and _solid[id + 1] == AIR:
 					var d2 := rem - _v[id + 1]
 					if d2 >= min_side:
 						fr = d2 * side_max
+					elif on_bed and d2 > 0.0 and rem < min_side * 3.0 and j + 1 < rows and _solid[id + 1 + c] == AIR and _v[id + 1 + c] < 0.99:
+						fr = rem
 				var tot := fl + fr
 				if tot > rem:
 					fl *= rem / tot
@@ -303,7 +317,32 @@ func step(from_col: int = -1, to_col: int = -1) -> void:
 			var add := minf(float(s.rate) * dt / 60.0, 1.0 - nv[sid])
 			nv[sid] += add
 			added_total += add
-	# drobne ujemne bledy zaokraglen
+	# 6. lustro: polaczony odcinek gornej warstwy lezacy na dnie (skala albo pelna woda) ma jeden
+	# poziom. Bez tego rozjazd < min_side zostaje jako ukosna tafla. Objetosc sie nie zmienia.
+	for j in rows:
+		var row2 := j * c
+		var run_start := -1
+		var run_sum := 0.0
+		for i in range(a, b + 1):
+			var ok := false
+			if i < b:
+				var id2 := row2 + i
+				var w := nv[id2]
+				if _solid[id2] == AIR and w > 0.0 and w < 1.0 \
+						and (j + 1 >= rows or _solid[id2 + c] != AIR or nv[id2 + c] >= 0.99) \
+						and (j == 0 or _solid[id2 - c] != AIR or nv[id2 - c] < 0.005):
+					ok = true
+					if run_start < 0:
+						run_start = i
+						run_sum = 0.0
+					run_sum += w
+			if not ok and run_start >= 0:
+				var n := i - run_start
+				if n > 1:
+					var avg := run_sum / float(n)
+					for k in range(run_start, i):
+						nv[row2 + k] = avg
+				run_start = -1
 	_v = nv
 	last_max_flow = maxflow
 	last_step_usec = Time.get_ticks_usec() - t0
@@ -315,6 +354,9 @@ func settle(max_ms: float = -1.0) -> int:
 	if cols == 0:
 		return 0
 	_ensure_sampled(0, cols)
+	if _rain_left > 0.0:
+		_rain_columns(_rain_left)
+		_rain_left = 0.0
 	var F: FeelTuning = Tuning.feel
 	var budget := F.settle_budget_ms if max_ms < 0.0 else max_ms
 	var t0 := Time.get_ticks_msec()
@@ -357,8 +399,11 @@ func on_terrain_changed(world_rect: Rect2) -> void:
 				opened.append(id)
 			elif was == AIR and now != AIR and _v[id] > 0.0:
 				closed.append(id)
+	var through := {}
 	for id in closed:
-		_displace(id)
+		through[id] = true
+	for id in closed:
+		_displace(id, through)
 	_mark_render(i0, i1)
 	if opened.is_empty():
 		return
@@ -377,34 +422,86 @@ func on_terrain_changed(world_rect: Rect2) -> void:
 		EventBus.water_breach.emit(origin + (Vector2(bi, bj) + Vector2(0.5, 0.5)) * cell, breach_vol)
 
 
-func _displace(id: int) -> void:
+func _displace(id: int, through: Dictionary = {}) -> void:
+	# M2-E4: woda z zalepionej komorki idzie do najblizszej polaczonej komorki z miejscem
+	# (wyzej przed nizej). Gdy w zasiegu wszystko pelne, wciskamy ja do sasiedniej wody:
+	# nadcisnienie wypchnie ja w gore w nastepnych krokach. Woda nigdy nie znika.
 	var vol := _v[id]
 	_v[id] = 0.0
 	var r := int(Tuning.feel.displace_water_radius / cell)
 	var ci := id % cols
 	var cj := id / cols
-	# najblizsze wolne komorki, wyzej przed nizej
-	var best: Array = []
-	for dj in range(-r, r + 1):
-		for di in range(-r, r + 1):
-			var i := ci + di
-			var j := cj + dj
-			if i < 0 or i >= cols or j < 0 or j >= rows:
+	var seen := {id: true}
+	var frontier: Array[int] = [id]
+	var water_nb: Array[int] = []
+	var head := 0
+	var free: Array = []
+	while head < frontier.size() and head < 4000:
+		var cur := frontier[head]
+		head += 1
+		if _solid[cur] != AIR:
+			# komorka zasypana w tym samym pociagnieciu: tylko przejscie dalej
+			for n in _neighbors(cur):
+				if not seen.has(n) and (_solid[n] == AIR or through.has(n)):
+					seen[n] = true
+					frontier.append(n)
+			continue
+		var di := cur % cols - ci
+		var dj := cur / cols - cj
+		if _v[cur] < 1.0:
+			free.append([absi(di) + absi(dj) + (2 if dj > 0 else 0), cur])
+		elif water_nb.size() < 8:
+			water_nb.append(cur)
+		# po wodzie idziemy dalej niz promien (naczynia polaczone), po powietrzu tylko w promieniu
+		if absi(di) > r or absi(dj) > r:
+			if _v[cur] < 0.5:
 				continue
-			var n := j * cols + i
-			if _solid[n] == AIR and _v[n] < 1.0:
-				best.append([absi(di) + absi(dj) + (1 if dj > 0 else 0), n])
-	best.sort_custom(func(x, y): return x[0] < y[0])
-	for e in best:
+		for n in _neighbors(cur):
+			if not seen.has(n) and (_solid[n] == AIR or through.has(n)):
+				seen[n] = true
+				frontier.append(n)
+		if free.size() >= 24:
+			break
+	free.sort_custom(func(x, y): return x[0] < y[0])
+	for e in free:
 		if vol <= 0.0:
 			break
 		var n: int = e[1]
 		var add := minf(vol, 1.0 - _v[n])
 		_v[n] += add
 		vol -= add
+	if vol > 0.0 and not water_nb.is_empty():
+		_v[water_nb[0]] += vol
+		vol = 0.0
 	if vol > 0.0:
-		# brak miejsca: woda wchodzi w torf
+		# zamknieta komorka bez zadnego sasiedniego powietrza: wchodzi w torf
 		seeped_total += vol
+
+
+func _neighbors(id: int) -> Array[int]:
+	var out: Array[int] = []
+	var i := id % cols
+	if id - cols >= 0:
+		out.append(id - cols)
+	if i > 0:
+		out.append(id - 1)
+	if i + 1 < cols:
+		out.append(id + 1)
+	if id + cols < _v.size():
+		out.append(id + cols)
+	return out
+
+
+## Czy zalepienie komorki pod world_pos ma dokad wypchnac wode (M2-E4). Pedzel pyta przed lepieniem.
+func can_displace_at(p: Vector2) -> bool:
+	var c := world_to_cell(p)
+	var id := _id(c)
+	if id < 0 or _v[id] <= 0.0:
+		return true
+	for n in _neighbors(id):
+		if _solid[n] == AIR:
+			return true
+	return false
 
 
 # --------------------------------------------------------------------------------------
@@ -426,10 +523,24 @@ func _id(c: Vector2i) -> int:
 
 
 ## Deszcz: `volume` na kazda kolumne z otwartym niebem, na pierwsza wolna komorke nad gruntem.
-func add_rain(volume: float) -> void:
+## duration_s > 0: deszcz pada stopniowo przez tyle sekund (kropla po kropli, sciekajac po zboczach);
+## 0 = od razu (testy, przeskok nocy). settle() dolewa reszte zaleglego deszczu od razu.
+func add_rain(volume: float, duration_s: float = 0.0) -> void:
 	if cols == 0 or volume <= 0.0:
 		return
 	_ensure_sampled(0, cols)
+	if duration_s > 0.0:
+		_rain_left += volume
+		_rain_rate = _rain_left / duration_s
+		return
+	_rain_columns(volume)
+
+
+func is_raining() -> bool:
+	return _rain_left > 0.0
+
+
+func _rain_columns(volume: float) -> void:
 	for i in cols:
 		var top := -1
 		for j in rows:
