@@ -125,6 +125,44 @@ func get_surface_y_at(world_x: float) -> float:
 	return best_y if best_y < INF else min_poly_y
 
 
+func get_surface_point_nearest(world_x: float) -> Vector2:
+	if _active_polygon.size() < 3:
+		return Vector2(world_x, global_position.y - zone_size.y * 0.5)
+	var n := _active_polygon.size()
+	var best_hit_y := INF
+	var has_hit := false
+	var nearest_pt := Vector2(world_x, global_position.y - zone_size.y * 0.5)
+	var nearest_dx := INF
+	for i in range(n):
+		var a := to_global(_active_polygon[i])
+		var b := to_global(_active_polygon[(i + 1) % n])
+		var seg := b - a
+		if seg.length_squared() < 0.0001:
+			continue
+		var nrm := Vector2(seg.y, -seg.x).normalized()
+		if nrm.y >= -0.45:
+			continue
+		var min_x := minf(a.x, b.x)
+		var max_x := maxf(a.x, b.x)
+		if world_x >= min_x - 0.5 and world_x <= max_x + 0.5:
+			var t := clampf((world_x - a.x) / (b.x - a.x), 0.0, 1.0) if absf(b.x - a.x) > 0.001 else 0.5
+			var y_at := lerpf(a.y, b.y, t)
+			if y_at < best_hit_y:
+				best_hit_y = y_at
+				has_hit = true
+		var da := absf(a.x - world_x)
+		if da < nearest_dx or (is_equal_approx(da, nearest_dx) and a.y < nearest_pt.y):
+			nearest_dx = da
+			nearest_pt = a
+		var db := absf(b.x - world_x)
+		if db < nearest_dx or (is_equal_approx(db, nearest_dx) and b.y < nearest_pt.y):
+			nearest_dx = db
+			nearest_pt = b
+	if has_hit:
+		return Vector2(world_x, best_hit_y)
+	return nearest_pt
+
+
 func _generate_organic_oval(sz: Vector2) -> PackedVector2Array:
 	var rx := maxf(10.0, sz.x * 0.5)
 	var ry := maxf(8.0, sz.y * 0.5)

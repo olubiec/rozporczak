@@ -4,6 +4,8 @@ extends PlayerState
 var _exit_timer: float = -1.0
 var _exit_anchor: Vector2 = Vector2.ZERO
 var _last_surface_y: float = 100000.0
+var _last_water_left: Vector2 = Vector2.INF
+var _last_water_right: Vector2 = Vector2.INF
 var _drift_time: float = 0.0
 
 
@@ -11,6 +13,8 @@ func enter(_msg: Dictionary = {}) -> void:
 	_exit_timer = -1.0
 	_exit_anchor = player.global_position
 	_last_surface_y = player.get_water_surface_y()
+	_last_water_left = Vector2.INF
+	_last_water_right = Vector2.INF
 	_drift_time = 0.0
 	player.motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	if player.rig != null:
@@ -56,7 +60,9 @@ func physics_update(delta: float) -> void:
 			_exit_anchor = Vector2(player.global_position.x, anchor_y)
 		_exit_timer -= delta
 		tension = clampf(1.0 - (_exit_timer / maxf(0.01, player.surface_tension_delay)), 0.0, 1.0)
-		player.set_surface_tension_film(true, _exit_anchor, tension, true)
+		var wl := _last_water_left if _last_water_left.is_finite() else _exit_anchor + Vector2(-16.0, 0.0)
+		var wr := _last_water_right if _last_water_right.is_finite() else _exit_anchor + Vector2(16.0, 0.0)
+		player.set_surface_tension_film(true, _exit_anchor, tension, true, wl, wr)
 		if _exit_timer <= 0.0:
 			var exit_dir := input_vec.normalized() if input_vec.length_squared() > 0.01 else (player.global_position - _exit_anchor).normalized()
 			if exit_dir.length_squared() < 0.01:
@@ -68,11 +74,20 @@ func physics_update(delta: float) -> void:
 	else:
 		_exit_timer = -1.0
 		_last_surface_y = player.get_water_surface_y()
-		var body_top_y := player.global_position.y - 12.0
+		_last_water_left = player.get_water_surface_point_at(player.global_position.x - 18.0)
+		_last_water_right = player.get_water_surface_point_at(player.global_position.x + 18.0)
+		var body_top_y := player.global_position.y - 16.5
 		var protrude := _last_surface_y - body_top_y
-		if _last_surface_y < 90000.0 and protrude > 0.5 and player.global_position.y >= _last_surface_y - 8.0:
-			var partial_t := clampf(protrude / 13.0, 0.18, 0.85)
-			player.set_surface_tension_film(true, Vector2(player.global_position.x, _last_surface_y), partial_t, false)
+		if _last_surface_y < 90000.0 and protrude > 0.5 and player.global_position.y >= _last_surface_y - 10.0:
+			var partial_t := clampf(protrude / 16.0, 0.15, 0.90)
+			player.set_surface_tension_film(
+				true,
+				Vector2(player.global_position.x, _last_surface_y),
+				partial_t,
+				false,
+				_last_water_left,
+				_last_water_right
+			)
 		else:
 			player.set_surface_tension_film(false, Vector2.ZERO, 0.0, false)
 

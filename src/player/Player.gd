@@ -427,6 +427,27 @@ func get_water_surface_y() -> float:
 	return best_y
 
 
+func get_water_surface_point_at(world_x: float) -> Vector2:
+	if current_water_zones.is_empty():
+		return Vector2(world_x, 100000.0)
+	var best_pt := Vector2(world_x, 100000.0)
+	var found := false
+	for zone in current_water_zones:
+		if not is_instance_valid(zone):
+			continue
+		var pt := Vector2(world_x, 100000.0)
+		if zone.has_method(&"get_surface_point_nearest"):
+			pt = zone.call(&"get_surface_point_nearest", world_x) as Vector2
+		elif "water_level_y" in zone:
+			pt = Vector2(world_x, float(zone.get("water_level_y")))
+		else:
+			continue
+		if not found or pt.y < best_pt.y:
+			best_pt = pt
+			found = true
+	return best_pt
+
+
 func get_water_flow_velocity() -> Vector2:
 	if current_water_zones.is_empty():
 		return Vector2.ZERO
@@ -439,9 +460,28 @@ func get_water_flow_velocity() -> Vector2:
 	return total / float(count) if count > 0 else Vector2.ZERO
 
 
-func set_surface_tension_film(active: bool, anchor: Vector2, tension: float, stretching_exit: bool = true) -> void:
+func set_surface_tension_film(
+	active: bool,
+	anchor: Vector2,
+	tension: float,
+	stretching_exit: bool = true,
+	water_left: Vector2 = Vector2.INF,
+	water_right: Vector2 = Vector2.INF
+) -> void:
 	if surface_tension_film != null:
-		surface_tension_film.update_film(active, anchor, global_position, tension, facing_left, stretching_exit)
+		var body_pos := global_position + Vector2(0.0, _visual_y_offset)
+		var body_rot := visual_root.rotation if visual_root != null else 0.0
+		surface_tension_film.update_film(
+			active,
+			anchor,
+			body_pos,
+			tension,
+			facing_left,
+			stretching_exit,
+			water_left,
+			water_right,
+			body_rot
+		)
 
 
 func get_current_exposure() -> int:
