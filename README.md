@@ -42,6 +42,7 @@ Przytulna gra eksploracyjno-survivalowa 2D (side-view) w niskiej, grubopikselowe
 - [`docs/ART_BIBLE.md`](docs/ART_BIBLE.md) — rozdzielczość `320x180`, paleta bursztynu, anatomia sprajtu `32x32 px`, środowisko i HUD.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — konfiguracja Godot, warstwy kolizji, autoloady i maszyna stanów gracza.
 - [`docs/WORLDGEN.md`](docs/WORLDGEN.md) — nieskończony generator świata z seeda (chunki, gęstość, marching squares).
+- [`docs/WORLD_REDESIGN.md`](docs/WORLD_REDESIGN.md) — koncept i plan przebudowy wyglądu świata (propozycja).
 - [`docs/MVP_ROADMAP.md`](docs/MVP_ROADMAP.md) — kamienie milowe M1–M4 i lista świadomych cięć.
 - [`docs/HABITAT_RESEARCH.md`](docs/HABITAT_RESEARCH.md) — research środowiska niesporczaków i skali świata.
 - [`docs/REFERENCES.md`](docs/REFERENCES.md) — biblioteka referencji.
