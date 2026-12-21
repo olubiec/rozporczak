@@ -174,6 +174,102 @@ func _ready() -> void:
 	body.animation_finished.connect(_on_anim_finished)
 	_next_rear = randf_range(rear_up_delay.x, rear_up_delay.y)
 	_apply_anim(&"idle")
+	_setup_belly_orbs()
+
+
+# ---------------------------------------------------------------- brzuch: widoczne kesy
+
+var _belly_orbs: _BellyOrbs = null
+var _gut_bounds_cache := {}
+var _gut_image: Image = null
+
+
+func _setup_belly_orbs() -> void:
+	_belly_orbs = _BellyOrbs.new()
+	_belly_orbs.name = "BellyOrbs"
+	_belly_orbs.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	pivot.add_child(_belly_orbs)
+	var gt := load(ATLAS_GUT) as Texture2D
+	if gt != null:
+		_gut_image = gt.get_image()
+	EventBus.inventory_updated.connect(func(_i): _refresh_belly_orbs(true))
+	_refresh_belly_orbs(false)
+
+
+func _refresh_belly_orbs(pop: bool) -> void:
+	if _belly_orbs == null:
+		return
+	var cols: Array[Color] = []
+	for f in GameState.belly:
+		cols.append(GameState.food_color(f))
+	if pop and cols.size() > _belly_orbs.colors.size():
+		_belly_orbs.pop = 1.0
+	_belly_orbs.colors = cols
+	_belly_orbs.queue_redraw()
+
+
+## Granice brzucha w biezacej klatce (z maski gut), w ukladzie lokalnym sprite'a.
+func _gut_bounds() -> Rect2:
+	var tex := gut.sprite_frames.get_frame_texture(gut.animation, gut.frame) as AtlasTexture if gut.sprite_frames != null else null
+	if tex == null or _gut_image == null:
+		return Rect2()
+	var key := tex.region
+	if _gut_bounds_cache.has(key):
+		return _gut_bounds_cache[key]
+	var minp := Vector2i(999, 999)
+	var maxp := Vector2i(-1, -1)
+	var r := Rect2i(tex.region)
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if _gut_image.get_pixel(x, y).a > 0.1:
+				minp = Vector2i(mini(minp.x, x), mini(minp.y, y))
+				maxp = Vector2i(maxi(maxp.x, x), maxi(maxp.y, y))
+	var out := Rect2()
+	if maxp.x >= 0:
+		out = Rect2(Vector2(minp - r.position) + gut.offset, Vector2(maxp - minp + Vector2i.ONE))
+	_gut_bounds_cache[key] = out
+	return out
+
+
+func _update_belly_orbs(delta: float) -> void:
+	if _belly_orbs == null:
+		return
+	var b := _gut_bounds()
+	var hidden := b.size.x < 4.0 or _curl > 0.35 or _mode == &"dehydrated"
+	_belly_orbs.visible = not hidden and not _belly_orbs.colors.is_empty()
+	if not _belly_orbs.visible:
+		return
+	var rect := b
+	if _flip:
+		rect.position.x = -rect.position.x - rect.size.x
+	_belly_orbs.rect = rect
+	_belly_orbs.slosh = _gut_lag.x
+	_belly_orbs.pop = maxf(0.0, _belly_orbs.pop - delta * 3.0)
+	_belly_orbs.position = gut.position
+	_belly_orbs.queue_redraw()
+
+
+class _BellyOrbs extends Node2D:
+	var colors: Array[Color] = []
+	var rect: Rect2 = Rect2()
+	var slosh: float = 0.0
+	var pop: float = 0.0
+
+	func _draw() -> void:
+		var n := colors.size()
+		if n == 0 or rect.size.x <= 0.0:
+			return
+		var inner_l := rect.position.x + 2.0
+		var inner_w := maxf(2.0, rect.size.x - 4.0)
+		var cy := rect.position.y + rect.size.y * 0.5 - 1.0
+		for i in range(n):
+			var u := (float(i) + 0.5) / float(n)
+			var x := roundf(inner_l + u * inner_w - 1.0 + slosh)
+			var y := roundf(cy + (1.0 if i % 2 == 1 else 0.0))
+			var c := colors[i]
+			var grow := 1.0 if (i == n - 1 and pop > 0.5) else 0.0
+			draw_rect(Rect2(x - grow, y - grow, 2.0 + grow * 2.0, 2.0 + grow * 2.0), c)
+			draw_rect(Rect2(x, y, 1, 1), c.lightened(0.55))
 
 
 func _build_frames(atlas: Texture2D) -> SpriteFrames:
@@ -351,7 +447,15 @@ func set_dehydrated(active: bool) -> void:
 
 func trigger_pierce(duration: float = 0.32) -> void:
 	_pierce_timer = duration
-	_refresh_anim()
+	if body != null and body.sprite_frames != null and body.animation == &"pierce":
+		body.frame = 0
+		gut.frame = 0
+		ocellus.frame = 0
+		body.play(&"pierce")
+		gut.play(&"pierce")
+		ocellus.play(&"pierce")
+	else:
+		_refresh_anim()
 
 
 func set_water_grip(gripping: bool, _surface_pos: Vector2 = Vector2.ZERO, surface_normal: Vector2 = Vector2.UP) -> void:
@@ -636,6 +740,7 @@ func _process(delta: float) -> void:
 	_update_step_pulse()
 	_update_springs(delta)
 	_update_ocellus_modulate()
+	_update_belly_orbs(delta)
 	_apply_transform(delta)
 
 
@@ -770,6 +875,11 @@ func _apply_transform(delta: float) -> void:
 		rot += snappedf(_roll, TAU / 8.0)
 		origin = BARREL_CENTER
 		shear = 0.0
+	elif _mode == &"swim":
+		var swim_rot := snappedf(clampf(parent_rot, deg_to_rad(-48.0), deg_to_rad(48.0)), deg_to_rad(15.0))
+		rot = swim_rot - parent_rot
+		origin = BARREL_CENTER
+		_roll = 0.0
 	else:
 		_roll = 0.0
 	var xf := Transform2D(rot, sc, shear, Vector2.ZERO)

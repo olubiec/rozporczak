@@ -1,12 +1,12 @@
-# Project: Tardigrade (tytuł roboczy: Kępka)
+# Rozporczak (tytuł roboczy)
 
-Przytulna gra eksploracyjno-survivalowa 2D (side-view) w niskiej, grubopikselowej rozdzielczości (`320x180`), osadzona w mikroskali wewnątrz dzikiej, proceduralnie generowanej kępki mchu. Wcielasz się w pękatego, bursztynowego niesporczaka, który przemierza kręte jamy i korzenie, urządza ukrytą norkę i przetrwa cykle suszy, wykorzystując prawdziwą biologię tego gatunku.
+Przytulna gra 2D (side-view, `320x180`) w mikroskali: niesporczak w skończonej, proceduralnej kępce mchu. Hak to **utrzymanie**: glony rosną tylko tam, gdzie jest wilgotno, więc farmę budujesz, prowadząc wodę pędzlem (kopanie i lepienie). Dzień trwa ~5 minut, susza oznacza sen, a progres to trzy uśpione beczułki i Wielka Susza na koniec roku.
 
 ## Filary projektu
-- **Przyjazny, niski pixel art (`320x180`):** Anatomicznie wierny niesporczak (`32x32 px`, brak oczu, rurkowaty aparat gębowy, 4 pary grubych łapek z tylną parą skierowaną do tyłu) wygląda przytulnie i czytelnie.
-- **Dzika, nieskończona natura bez kwadratów:** Główna scena (`src/world/InfiniteMoss.tscn`) generuje proceduralny przekrój kępki mchu na podstawie seeda (chunki, jaskinie, marching squares, domain warp — zero kwadratowych kafli).
-- **Prawdziwa biologia jako mechanika:** Nawilżenie wpływa na ruch, zwijanie w beczułkę (`TUN`) chroni przed suszą, a chód opiera się na fali kroków z rytmicznymi impulsami ciała.
-- **Miękki survival (cozy, bez frustracji):** Spóźnienie ze zwinięciem wywołuje szok osmotyczny zamiast końca gry, a porwanie przez wiatr otwiera nową część kępki.
+- **Farma = hydraulika:** woda jest jedynym prawdziwym limitem farmy.
+- **Fizyka z regułami:** pędzel przenosi masę, kwarc jest niezniszczalny, filc wymaga Sztyletów II, a niesporczak nie skacze.
+- **Organiczny świat z seeda:** strefy Korona → Gęstwina → Podłoże, trzy materiały, zero kwadratowych kafli.
+- **Miękka kara:** nic nie kasuje bazy; zaskoczenie suszą kosztuje brzuch i czas.
 
 ## Stack technologiczny
 - **Silnik:** Godot 4.7 (`GL Compatibility`, GDScript)
@@ -33,26 +33,26 @@ Przytulna gra eksploracyjno-survivalowa 2D (side-view) w niskiej, grubopikselowe
     ├── aseprite/       # Skrypty Lua dla Aseprite
     ├── dev/            # Sceny i skrypty developerskie (zrzuty, nagrania, testy chodu)
     ├── generators/     # Skrypty Python do generowania atlasu i assetów
-    ├── tests/          # Testy weryfikacyjne (VerifyMVP.tscn)
+    ├── tests/          # Testy headless (Verify*.tscn)
     └── web_preview/    # Panel podglądu Web (HTML)
 ```
 
 ## Dokumentacja
-- [`docs/GDD.md`](docs/GDD.md) — pełny projekt mechanik, biologii, pogody, ruchu i pętli rozgrywki.
-- [`docs/ART_BIBLE.md`](docs/ART_BIBLE.md) — rozdzielczość `320x180`, paleta bursztynu, anatomia sprajtu `32x32 px`, środowisko i HUD.
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — konfiguracja Godot, warstwy kolizji, autoloady i maszyna stanów gracza.
-- [`docs/WORLDGEN.md`](docs/WORLDGEN.md) — nieskończony generator świata z seeda (chunki, gęstość, marching squares).
-- [`docs/WORLD_REDESIGN.md`](docs/WORLD_REDESIGN.md) — koncept i plan przebudowy wyglądu świata (propozycja).
-- [`docs/MVP_ROADMAP.md`](docs/MVP_ROADMAP.md) — kamienie milowe M1–M4 i lista świadomych cięć.
-- [`docs/HABITAT_RESEARCH.md`](docs/HABITAT_RESEARCH.md) — research środowiska niesporczaków i skali świata.
-- [`docs/REFERENCES.md`](docs/REFERENCES.md) — biblioteka referencji.
-- [`docs/reference/NIESPORCZAK_REFERENCJE.md`](docs/reference/NIESPORCZAK_REFERENCJE.md) — analiza ruchu, anatomii i podogram.
+- [`docs/VISION.md`](docs/VISION.md) — **wizja MVP**: świat, fizyka, glony, ekonomia, dzień, mapa, progres.
+- [`docs/LOOPS.md`](docs/LOOPS.md) — **pętle 30 s / 5 min / 1 h**, ryzyka nudy, exploity i wytyczne W1–W11.
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) — etapy 0–4 z kryteriami odbioru i porządki w kodzie.
+- [`docs/SPEC.md`](docs/SPEC.md) — **twarda specyfikacja** MVP i Vertical Slice: reguły, liczby, przypadki brzegowe, kontrakt zdarzeń.
+- [`docs/TASKS.md`](docs/TASKS.md) — podział zadań: Claude (feel, fizyka) i Anti-Gravity (systemy, UI, grafika, dźwięk); zasady agenta w [`AGENTS.md`](AGENTS.md).
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — ustawienia Godot, mapa kodu, gracz, teren (chunki, materiały, bloki, pędzel).
+- [`docs/ART_BIBLE.md`](docs/ART_BIBLE.md) — styl, paleta, sprajt `32x32`, czytelność materiałów.
+- [`docs/HABITAT_RESEARCH.md`](docs/HABITAT_RESEARCH.md), [`docs/REFERENCES.md`](docs/REFERENCES.md), [`docs/reference/`](docs/reference/) — research i referencje.
+- [`docs/WORLD_REDESIGN.md`](docs/WORLD_REDESIGN.md) — koncept i plan przebudowy wyglądu świata.
 
-## Sterowanie (MVP)
+## Sterowanie (obecny build; zmieni się w etapie 1)
 | Akcja | Klawisz | Opis |
 | :--- | :--- | :--- |
 | Pełzanie / Chód w wodzie | `A` / `D` (+ `W` / `S` w wodzie) | Powolne pełzanie po korzeniach i stokach; w wodzie ruch w 360° |
-| Interakcja | `E` | Zbieranie zasobów, interakcja w bazie |
+| Interakcja | `E` | Zbieranie zasobów, menu norki (linienie), grządka |
 | Sztylety (pierce) | `F` lub `LPM` | Wysunięcie sztyletów gębowych |
 | Zwijanie w beczułkę | Przytrzymanie `Space` lub `Shift` | Przejście w kryptobiozę (`TUN`) przed suszą |
 | Zmysł powrotu (puls) | `Q` | Krótki impuls wskazujący kierunek do aktywnej norki |
@@ -62,7 +62,10 @@ Przytulna gra eksploracyjno-survivalowa 2D (side-view) w niskiej, grubopikselowe
 - **Otwórz w Godot 4.7:** główna scena to `res://src/world/InfiniteMoss.tscn`.
 - **Weryfikacja MVP (headless):**
   ```bash
+  godot --headless --path . res://tools/tests/VerifyTerrain.tscn
   godot --headless --path . res://tools/tests/VerifyMVP.tscn
+  godot --headless --path . res://tools/tests/VerifyFixes.tscn
+  godot --headless --path . res://tools/tests/VerifyCoreLoop.tscn
   ```
 - **Regeneracja atlasu niesporczaka:**
   ```bash

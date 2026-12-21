@@ -148,6 +148,11 @@ Referencje ruchu, wyglądu i zachowań niesporczaka (dane chodu, pozy, przełoż
 
 ---
 
-## 2c. Świat nieskończony i organiczny
+## 2c. Świat organiczny (skończona kępka)
 
-Świat nie jest już układany ręcznie. Powstaje z seeda (`docs/WORLDGEN.md`): wzgórza mchu, zwisające liście-dachy, jaskinie z głazami kwarcu i basenami. Zasada artystyczna: **nic nie jest regularne**. Brzeg każdej bryły ma szum (grubo i drobno), nachylenia zmieniają się co kilkadziesiąt pikseli, a warstwy (Korona, Gęstwina, Ryzoidy, Podłoże) przechodzą jedna w drugą po falującej granicy, nie po linii.
+Świat powstaje z seeda (szczegóły: `docs/ARCHITECTURE.md`, sekcja 5). Zasada artystyczna: **nic nie jest regularne**. Brzeg każdej bryły ma szum (gruby i drobny), nachylenia zmieniają się co kilkadziesiąt pikseli, a strefy (Korona, Gęstwina, Podłoże) przechodzą jedna w drugą po falującej granicy, nie po linii.
+
+**Czytelność materiałów** (gracz musi bez pytania wiedzieć, co da się kopać):
+- miękki torf: ciepły, miękki, bez dużych kamieni;
+- filc ryzoidów: ciemny, włóknisty;
+- kwarc: jasny, piaskowy, z ziarnem i rzadkim błyskiem; dźwięczy przy uderzeniu.

@@ -20,6 +20,22 @@ const SUBSTRATE_Y := 515.0
 const STALK_CELL := 150.0
 const PASSAGE_CELL := 320.0
 const CACHE_LIMIT := 400
+## Skonczona kepka: chunki CHUNK_MIN..CHUNK_MAX, na brzegach niezniszczalne ziarna kwarcu.
+const CHUNK_MIN := -6
+const CHUNK_MAX := 5
+const X_MIN := CHUNK_MIN * 256.0
+const X_MAX := (CHUNK_MAX + 1) * 256.0
+const EDGE_WALL := 44.0
+## Materialy terenu (twardosc i rodzaj). Pedzel kopie tylko do swojego progu.
+enum { MAT_SOFT = 0, MAT_FELT = 1, MAT_QUARTZ = 2, MAT_MOSS = 3, MAT_THICKET = 4 }
+
+
+static func is_soft_mat(m: int) -> bool:
+	return m == MAT_SOFT or m == MAT_MOSS or m == MAT_THICKET
+
+
+static func can_dig(mat: int, max_mat: int) -> bool:
+	return is_soft_mat(mat) or (mat == MAT_FELT and max_mat >= MAT_FELT)
 
 var world_seed: int = 1
 var spawn_overhang_pos: Vector2 = Vector2.INF
@@ -35,6 +51,9 @@ var _n_cav: FastNoiseLite
 var _n_ent: FastNoiseLite
 var _n_bould: FastNoiseLite
 var _n_floor: FastNoiseLite
+var _n_felt: FastNoiseLite
+var _n_felt_w: FastNoiseLite
+var _n_quartz: FastNoiseLite
 var _stalk_cache := {}
 var _passage_cache := {}
 
@@ -51,6 +70,9 @@ func _init(p_seed: int = 1) -> void:
 	_n_ent = _mk(8, 0.0035)
 	_n_bould = _mk(9, 0.02)
 	_n_floor = _mk(10, 0.012)
+	_n_felt = _mk(11, 0.009)
+	_n_felt_w = _mk(12, 0.021)
+	_n_quartz = _mk(13, 0.026)
 
 
 func _mk(offset: int, freq: float) -> FastNoiseLite:
@@ -77,16 +99,57 @@ static func hf(a: int, b: int, s: int) -> float:
 	return float(hash2(a, b, s) % 100003) / 100003.0
 
 
-## Material wg wysokosci z falujaca granica. Ten sam wzor jest w organic_moss_world.gdshader.
+## Strefa (swiatlo/klimat) wg wysokosci z poszarpana granica: 0 Korona, 1 Gestwina, 3 Podloze.
+## Pas ryzoidow (2) nie jest juz strefa, tylko materialem (filc) — patrz material_at.
+## Ten sam wzor jest w organic_moss_world.gdshader (world_biome).
 static func biome_at(x: float, y: float) -> int:
-	var w := y + 22.0 * sin(x * 0.0113 + 1.7) + 11.0 * sin(x * 0.0371 + 0.4) + 7.0 * sin(x * 0.0097 + y * 0.021)
+	var w := y + 30.0 * sin(x * 0.0113 + 1.7) + 16.0 * sin(x * 0.0371 + 0.4) + 12.0 * sin(x * 0.0097 + y * 0.021)
 	if w < CANOPY_Y:
 		return 0
-	if w < THICKET_END_Y:
+	if w < (THICKET_END_Y + SUBSTRATE_Y) * 0.5:
 		return 1
-	if w < SUBSTRATE_Y:
-		return 2
 	return 3
+
+
+## Twardosc terenu w punkcie (tylko tam, gdzie density > 0 ma to znaczenie).
+## Kwarc: brzegi kepki, glazy w glebi, rozsiane ziarna. Filc: zyly z szumu, glebiej czestsze.
+func material_at(x: float, y: float, s: float) -> int:
+	if _edge_wall(x, y) > -6.0:
+		return MAT_QUARTZ
+	var depth := y - s
+	if depth > 24.0 and _n_quartz.get_noise_2d(x, y) > 0.63:
+		return MAT_QUARTZ
+	# glazy w glebi: polowa to kwarc, polowa zbity (miekki) torf
+	if y > 470.0 and _n_bould.get_noise_2d(x, y) > 0.47 and _n_cav.get_noise_2d(x * 0.37 + 900.0, y * 0.37) > -0.05:
+		return MAT_QUARTZ
+	if depth < 22.0:
+		return _soft_for_pos(x, y)
+	if spawn_overhang_pos != Vector2.INF and absf(x - spawn_overhang_pos.x) < 70.0 and depth < 90.0:
+		return _soft_for_pos(x, y)
+	var t := clampf((depth - 30.0) / 380.0, 0.0, 1.0)
+	var f := _n_felt.get_noise_2d(x * 0.8 + _n_felt_w.get_noise_2d(x, y) * 40.0, y * 1.3)
+	if f > lerpf(0.42, 0.08, t):
+		return MAT_FELT
+	return _soft_for_pos(x, y)
+
+
+func _soft_for_pos(x: float, y: float) -> int:
+	var bm := biome_at(x, y)
+	if bm == 0:
+		return MAT_MOSS
+	if bm == 1:
+		return MAT_THICKET
+	return MAT_SOFT
+
+
+## > 0 wewnatrz sciany brzegowej kepki.
+func _edge_wall(x: float, y: float) -> float:
+	var wob := _n_s2.get_noise_1d(y * 2.7 + 500.0) * 14.0
+	return maxf(X_MIN + EDGE_WALL + wob - x, x - (X_MAX - EDGE_WALL - wob))
+
+
+func in_bounds(x: float) -> bool:
+	return x >= X_MIN and x <= X_MAX
 
 
 # --------------------------------------------------------------------------------------
@@ -118,6 +181,11 @@ func density(x: float, y: float, s: float) -> float:
 			var b := _n_bould.get_noise_2d(x, y)
 			if b > 0.5:
 				d = maxf(d, (b - 0.5) * 70.0)
+		if depth > 24.0:
+			# rozsiane ziarna kwarcu: niezniszczalne glazy w kazdej strefie
+			var q := _n_quartz.get_noise_2d(x, y)
+			if q > 0.67:
+				d = maxf(d, (q - 0.67) * 200.0)
 		var corr := _corridor_air(x, y, s)
 		if corr > 0.0:
 			d = minf(d, -corr)
@@ -134,6 +202,9 @@ func density(x: float, y: float, s: float) -> float:
 			var arch_r := 5.5 * (1.0 - 0.35 * t * t)
 			var arch_d := arch_r - absf(y - arch_cy) - maxf(0.0, absf(dx) - 40.0)
 			d = maxf(d, arch_d)
+	var wall := _edge_wall(x, y)
+	if wall > -20.0:
+		d = maxf(d, wall * 1.6)
 	return d
 
 

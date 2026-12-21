@@ -211,81 +211,103 @@ func _run_tests() -> void:
 	rig._update_ocellus_modulate()
 	_assert(is_equal_approx(rig.ocellus.modulate.a, 0.50), "Ocellus alpha in substrate == 0.50")
 
-	# 2c. Find an underground air cavity on seed=2 and test connected-vessels try_spawn_rain_flood
-	var gen := world.gen
-	var test_pos := Vector2.INF
-	for x in range(-400, 401, 16):
-		var y := gen.upper_corridor_y(float(x))
-		if y > gen.surface(float(x)) + 16.0 and not gen.is_solid(float(x), y):
-			test_pos = Vector2(float(x), y)
-			break
-	_assert(test_pos != Vector2.INF, "Found underground corridor cavity on seed=2")
-	if test_pos != Vector2.INF:
-		player.global_position = test_pos
-		var spawned := world.try_spawn_rain_flood(player)
-		_assert(spawned, "try_spawn_rain_flood returned true inside cavity on seed=2")
-		var flood := world.get_node_or_null("RainFloodWater") as RainFloodArea
-		_assert(flood != null and flood.z_index == -1 and not flood.z_as_relative and flood.collision_layer == 4, "RainFloodWater is RainFloodArea layer 4 with global z_index = -1")
-		var bad_density := 0
-		var bad_surface := 0
-		var bad_horiz := 0
-		var bad_height := 0
-		var open_wall_ends := 0
-		for cell in world._rain_flood_cells:
-			var wx := (float(cell.x) + 0.5) * InfiniteMoss.FLOOD_CELL
-			var wy := (float(cell.y) + 0.5) * InfiniteMoss.FLOOD_CELL
-			var surf := gen.surface(wx)
-			if gen.density(wx, wy, surf) > 0.0:
-				bad_density += 1
-			if wy < surf + InfiniteMoss.FLOOD_SURFACE_MARGIN - 0.1:
-				bad_surface += 1
-			if absf(wx - player.global_position.x) > InfiniteMoss.FLOOD_SAFETY_HALF_W + InfiniteMoss.FLOOD_CELL:
-				bad_horiz += 1
-			if player.global_position.y - wy > InfiniteMoss.FLOOD_MAX_RISE + InfiniteMoss.FLOOD_CELL:
-				bad_height += 1
-		# Every main basin row run must terminate on a solid wall at BOTH ends (no vertical walls in air)
-		for gy_k in world._rain_flood_basin_rows.keys():
-			var gy: int = int(gy_k)
-			var wy := (float(gy) + 0.5) * InfiniteMoss.FLOOD_CELL
-			for r in world._rain_flood_basin_rows[gy_k]:
-				var rv: Vector2i = r
-				var left_wx := (float(rv.x - 1) + 0.5) * InfiniteMoss.FLOOD_CELL
-				var right_wx := (float(rv.y + 1) + 0.5) * InfiniteMoss.FLOOD_CELL
-				if not gen.is_solid(left_wx, wy):
-					open_wall_ends += 1
-				if not gen.is_solid(right_wx, wy):
-					open_wall_ends += 1
-		_assert(
-			world._rain_flood_cells.size() >= 4 and bad_density == 0,
-			"All %d flooded basin cells have density <= 0.0 (bad=%d)" % [world._rain_flood_cells.size(), bad_density]
-		)
-		_assert(bad_surface == 0, "All flooded cells stay >= 4 px below surface (bad=%d)" % bad_surface)
-		_assert(bad_horiz == 0, "All flooded cells stay within +/-220 px safety limit (bad=%d)" % bad_horiz)
-		_assert(bad_height == 0, "All flooded cells stay <= 56 px above player (bad=%d)" % bad_height)
-		_assert(open_wall_ends == 0, "Every flooded basin row ends against solid walls on both sides (open_ends=%d)" % open_wall_ends)
-		if spawned and world._rain_flood_mat != null:
-			var start_level := world._rain_flood_level_y
-			var start_rows := world._rain_flood_row_shapes.size()
-			world._rain_flood_timer = 0.0
-			world._update_rain_flood(0.01)
-			world._update_rain_flood(2.0)
-			var shader_lvl := float(world._rain_flood_mat.get_shader_parameter(&"water_level_y"))
-			_assert(world._rain_flood_level_y > start_level and is_equal_approx(shader_lvl, world._rain_flood_level_y), "Drain lowers water_level_y and syncs shader uniform")
-			_assert(world._rain_flood_row_shapes.size() < start_rows, "Drain removes upper row collision shapes")
+	# 2c. Deszcz po timelapsie idzie do WaterSim (jedna fizyka wody, bez starej powodzi)
+	var spawned := world.try_spawn_rain_flood(player)
+	_assert(spawned and WaterSim.is_raining(), "try_spawn_rain_flood starts WaterSim rain")
+	_assert(world.get_node_or_null("RainFloodWater") == null, "No legacy RainFloodWater node")
 
-	# 2d. Verify WaterZone flow_velocity and downward current on vertical water shafts
-	var found_shaft_flow := false
+	# 2d. Woda startowa chunkow jest w WaterSim, nie w statycznych WaterZone
+	var seeded := 0
+	var zones := 0
 	for c_idx in range(-4, 5):
 		var ch := world._make_chunk(c_idx)
 		ch.build_all()
-		for wz in ch.find_children("*", "WaterZone", true, false):
-			var water_zone := wz as WaterZone
-			if water_zone != null and water_zone.flow_velocity.y > 0.0:
-				found_shaft_flow = true
+		seeded += ch.water_seeds.size()
+		zones += ch.find_children("*", "WaterZone", true, false).size()
+	_assert(seeded > 0 and zones == 0, "Chunk water is seeded into WaterSim (%d seeds, %d WaterZones)" % [seeded, zones])
+	_assert(WaterSim.total_volume() > 1.0, "WaterSim holds generated pool water (%.1f)" % WaterSim.total_volume())
+	# 2e. Podkopanie basenu z generatora: woda splywa do wykopu (jedna fizyka)
+	WaterSim.settle()
+	var pool_cell := Vector2i(-1, -1)
+	for j in range(2, WaterSim.rows - 4):
+		for i in range(1, WaterSim.cols - 1):
+			var w := WaterSim.cell_to_world(Vector2i(i, j))
+			var chk = world.chunks.get(floori(w.x / TerrainChunk.CHUNK_W))
+			if chk == null or chk.stage < 2:
+				continue
+			if WaterSim.volume_at(w) > 0.9 and WaterSim.is_solid_cell(Vector2i(i, j + 1)) and WaterSim.is_solid_cell(Vector2i(i, j + 2)) \
+					and WorldGen.is_soft_mat(world.material_at(w + Vector2(0, 12))):
+				pool_cell = Vector2i(i, j)
 				break
-		if found_shaft_flow:
+		if pool_cell.x >= 0:
 			break
-	_assert(found_shaft_flow, "Vertical water shafts in TerrainChunk have non-zero downward flow_velocity.y > 0")
+	_assert(pool_cell.x >= 0, "Found a generated pool cell over soft peat")
+	if pool_cell.x >= 0:
+		var wpos := WaterSim.cell_to_world(pool_cell)
+		WaterSim.set_focus(wpos.x)
+		var below_before := WaterSim.volume_in_rect(Rect2(wpos + Vector2(-12, 6), Vector2(24, 14)))
+		world.apply_brush(wpos + Vector2(0, 12), 10.0, -60.0, WorldGen.MAT_SOFT)
+		for _k in 40:
+			WaterSim.step()
+		var below_after := WaterSim.volume_in_rect(Rect2(wpos + Vector2(-12, 6), Vector2(24, 14)))
+		_assert(below_after > below_before + 0.3, "Dug hole under a generated pool fills with water (%.2f -> %.2f)" % [below_before, below_after])
+
+	# 2f. Zrodla: winda wylaczona dla lift=false, a wyloty powierzchniowe sa w powietrzu blisko terenu
+	var test_cell := Vector2i(-1, -1)
+	for j in range(10, WaterSim.rows - 4):
+		for i in range(4, WaterSim.cols - 4):
+			var ok_col := true
+			for dj in range(0, 4):
+				if WaterSim.is_solid_cell(Vector2i(i, j - dj)):
+					ok_col = false
+					break
+			if ok_col:
+				test_cell = Vector2i(i, j)
+				break
+		if test_cell.x >= 0:
+			break
+	if test_cell.x >= 0:
+		var sp_pos := WaterSim.cell_to_world(test_cell)
+		for dj in range(0, 4):
+			WaterSim.set_volume(Vector2i(test_cell.x, test_cell.y - dj), 1.0)
+		WaterSim.add_spring("test_nolift", sp_pos, 0.0, 4, false)
+		_assert(WaterSim.lift_at(sp_pos + Vector2(0, -16)) == 0.0, "Spring with lift=false gives zero lift")
+		WaterSim.add_spring("test_lift", sp_pos, 0.0, 4, true)
+		_assert(WaterSim.lift_at(sp_pos + Vector2(0, -16)) > 0.0, "Spring with lift=true gives positive lift in flooded column")
+
+	var surf_checked := 0
+	var surf_ok := 0
+	for c_idx in world.chunks:
+		var ch: TerrainChunk = world.chunks[c_idx]
+		for k in ch.surface_springs:
+			var out: Vector2 = ch.surface_springs[k]
+			surf_checked += 1
+			var is_air := not WaterSim.is_solid_cell(WaterSim.world_to_cell(out))
+			var near_ground := false
+			for dy in [4.0, 8.0, 12.0]:
+				if world.density_smooth(out + Vector2(0.0, dy)) > 0.0:
+					near_ground = true
+					break
+			if is_air and near_ground:
+				surf_ok += 1
+	if surf_checked > 0:
+		_assert(surf_ok == surf_checked, "Surface spring outlets are AIR and <= 12 px above terrain (%d/%d)" % [surf_ok, surf_checked])
+
+	# 2g. Walled spring shaft fills upwards >= 2 cells above outlet
+	WaterSim.attach_grid(12, 20, Vector2.ZERO, func(i: int, j: int) -> int:
+		if j == 18 or i == 3 or i == 7:
+			return WorldGen.MAT_QUARTZ
+		return WaterSim.AIR
+	)
+	var shaft_out := WaterSim.cell_to_world(Vector2i(5, 17))
+	WaterSim.add_spring("test_walled", shaft_out, 60.0, 10, true)
+	for _s in 200:
+		WaterSim.step()
+	var filled_above := 0
+	for dy in range(1, 5):
+		if WaterSim.volume_at(WaterSim.cell_to_world(Vector2i(5, 17 - dy))) >= 0.9:
+			filled_above += 1
+	_assert(filled_above >= 2, "Walled spring shaft fills >= 2 cells above outlet (%d filled)" % filled_above)
 
 	for node in world.find_children("*", "AudioStreamPlayer", true, false):
 		var ap := node as AudioStreamPlayer

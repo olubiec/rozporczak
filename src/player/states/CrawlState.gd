@@ -35,20 +35,21 @@ func physics_update(delta: float) -> void:
 	var wall := player.detect_climbable_wall(axis_x)
 	var has_wall := bool(wall.get("hit", false))
 	var wall_n: Vector2 = wall.get("normal", Vector2.ZERO)
-	var pushing_into_wall := has_wall and (axis_x * wall_n.x < -0.15)
-	var want_climb := has_wall and (pushing_into_wall or axis_y < -0.15 or (player.is_wall_climbing and absf(axis_y) > 0.15))
+	var hold_up := axis_y < -0.25
+	var hold_down := player.is_wall_climbing and axis_y > 0.25
+	var want_climb := has_wall and (hold_up or hold_down)
 
 	if want_climb:
 		player.is_wall_climbing = true
 		var wall_dir_x := -signf(wall_n.x)
 		player.set_facing_vector(Vector2(wall_dir_x, 0.0))
 		var climb_spd := player.climb_speed * player.get_speed_multiplier()
-		if bool(wall.get("crest", false)) and (axis_y <= 0.1 or pushing_into_wall):
+		if bool(wall.get("crest", false)) and hold_up:
 			# Smoothly crest over the top lip onto the ledge above
 			player.velocity.y = lerpf(player.velocity.y, -climb_spd * 0.95, 1.0 - exp(-14.0 * delta))
 			player.velocity.x = lerpf(player.velocity.x, wall_dir_x * player.crawl_speed * 0.9, 1.0 - exp(-14.0 * delta))
 		else:
-			var target_vy := climb_spd * 0.85 if axis_y > 0.15 else -climb_spd
+			var target_vy := climb_spd * 0.85 if hold_down else -climb_spd
 			player.velocity.y = lerpf(player.velocity.y, target_vy, 1.0 - exp(-12.0 * delta))
 			player.velocity.x = wall_dir_x * 16.0
 		player.soft_move_and_slide()

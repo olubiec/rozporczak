@@ -68,6 +68,13 @@ var _rear_droop: float = 0.0
 var _belly_settle: float = 0.0
 var _fluid_wave: float = 0.0
 var _wet_sheen: float = 0.0
+## Pedzel (C-02): kopanie i lepienie, ladunek (masa) na grzbiecie.
+var brush: Brush
+var _land_lock: float = 0.0
+var _last_safe_pos: Vector2 = Vector2.INF
+var _safe_timer: float = 0.0
+var _path_timer: float = 0.0
+var _bury_check: float = 0.0
 
 @onready var visual_root: Node2D = $VisualRoot
 @onready var shadow_sprite: Sprite2D = $VisualRoot/ShadowSprite
@@ -91,12 +98,18 @@ var _wet_sheen: float = 0.0
 
 
 func _ready() -> void:
+	add_to_group(&"player")
 	motion_mode = CharacterBody2D.MOTION_MODE_GROUNDED
 	floor_max_angle = deg_to_rad(62.0)
 	floor_snap_length = 6.0
 	floor_constant_speed = true
 	floor_stop_on_slope = true
 	gravity = float(ProjectSettings.get_setting("physics/2d/default_gravity", 280.0))
+	_apply_feel_tuning()
+	brush = Brush.new()
+	brush.name = "Brush"
+	add_child(brush)
+	brush.setup(self)
 
 	spawn_position = global_position
 	if GameState.active_shelter_pos == Vector2.ZERO:
@@ -111,7 +124,9 @@ func _ready() -> void:
 	interact_detector.area_entered.connect(_on_interact_area_entered)
 	interact_detector.area_exited.connect(_on_interact_area_exited)
 	EventBus.player_gut_color_changed.connect(_on_gut_color_changed)
+	EventBus.molted.connect(_on_molted)
 	_on_gut_color_changed(GameState.gut_color)
+	_apply_traits()
 
 	hydration = max_hydration
 	EventBus.hydration_changed.emit(hydration, max_hydration)
@@ -123,6 +138,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if sense_sfx.stream != null:
 			sense_sfx.play()
 		EventBus.shelter_sense_triggered.emit(GameState.active_shelter_pos)
+		_glow_ping()
 	state_machine.process_input(event)
 
 
@@ -139,8 +155,125 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if surface_tension_timer > 0.0:
 		surface_tension_timer = maxf(0.0, surface_tension_timer - delta)
+	_land_lock = maxf(0.0, _land_lock - delta)
 	state_machine.process_physics(delta)
 	_update_terrain_and_fluid(delta)
+	_update_safety(delta)
+
+
+## Liczby ruchu z Tuning.feel (SPEC §1). Eksporty w scenie zostaja jako awaryjne domyslne.
+func _apply_feel_tuning() -> void:
+	var F: FeelTuning = Tuning.feel
+	crawl_speed = F.crawl_speed
+	climb_speed = F.climb_speed
+	swim_speed = F.swim_speed
+	swim_open_speed = F.swim_open_speed
+	swim_grip_speed = F.swim_speed
+	gravity = F.gravity
+	max_fall_speed = F.max_fall_speed
+	surface_tension_delay = F.surface_tension_delay
+	surface_tension_speed_mult = F.water_exit_speed_mult
+	floor_max_angle = deg_to_rad(F.climb_max_free_angle_deg)
+
+
+# --------------------------------------------------------------------------------------
+# Bezpieczenstwo: zasypanie (M1-E3), ostatnia bezpieczna pozycja, ubite sciezki (M1-E9)
+# --------------------------------------------------------------------------------------
+
+func _terrain_world() -> Node:
+	return get_tree().get_first_node_in_group(&"terrain_world")
+
+
+## Czy cialo jest w materiale: 2 z 3 punktow osi ciala w gestosci > 0.
+func is_buried(at: Vector2 = Vector2.INF) -> bool:
+	var w := _terrain_world()
+	if w == null:
+		return false
+	var p := global_position if at == Vector2.INF else at
+	var n := 0
+	for o: Vector2 in [Vector2(0, -5), Vector2(-7, -5), Vector2(7, -5)]:
+		if float(w.density_smooth(p + o)) > 0.0:
+			n += 1
+	return n >= 2
+
+
+func _is_free(p: Vector2) -> bool:
+	var w := _terrain_world()
+	if w == null:
+		return true
+	for o: Vector2 in [Vector2(0, -5), Vector2(-9, -5), Vector2(9, -5), Vector2(0, -9), Vector2(-6, -2), Vector2(6, -2)]:
+		if float(w.density_smooth(p + o)) > 0.0:
+			return false
+	return true
+
+
+## M1-E3: wypycha gracza do najblizszego wolnego miejsca w promieniu unbury_radius (najpierw w gore),
+## inaczej do ostatniej bezpiecznej pozycji, a w ostatecznosci do schronu. force: bez sprawdzania.
+func unbury(force: bool = false) -> bool:
+	var w := _terrain_world()
+	if w == null:
+		return false
+	if not force and not is_buried():
+		return false
+	var rad := Tuning.feel.unbury_radius
+	var best := Vector2.INF
+	var r := 2.0
+	while r <= rad and best == Vector2.INF:
+		for k in 16:
+			# kolejnosc: w gore, skosy w gore, boki, w dol
+			var a := -PI * 0.5 + (PI / 8.0) * float((k + 1) / 2) * (1.0 if k % 2 == 0 else -1.0)
+			var cand := global_position + Vector2(cos(a), sin(a)) * r
+			if _is_free(cand):
+				best = cand
+				break
+		r += 2.0
+	if best == Vector2.INF and _last_safe_pos != Vector2.INF and _is_free(_last_safe_pos):
+		best = _last_safe_pos
+	if best == Vector2.INF:
+		# ostatecznosc: szukaj w gore az do wolnego miejsca (spawn/schron zasypany na amen)
+		var up := global_position
+		for _i in 80:
+			up.y -= 4.0
+			if _is_free(up):
+				best = up
+				break
+	if best == Vector2.INF:
+		return false
+	global_position = best
+	velocity = Vector2.ZERO
+	reset_physics_interpolation()
+	if smooth_camera != null:
+		smooth_camera.sync_to_target()
+	return true
+
+
+func _update_safety(delta: float) -> void:
+	_bury_check -= delta
+	if _bury_check <= 0.0:
+		_bury_check = 0.1
+		if is_buried():
+			unbury()
+	_safe_timer -= delta
+	if _safe_timer <= 0.0 and is_on_floor() and not is_in_water():
+		_safe_timer = 0.25
+		if _is_free(global_position):
+			_last_safe_pos = global_position
+	_path_timer -= delta
+	if _path_timer <= 0.0 and is_on_floor():
+		_path_timer = 0.3
+		var w := _terrain_world()
+		if w != null and w.has_method(&"visit_path"):
+			w.visit_path(global_position + Vector2(0, -4), _current_day())
+
+
+func _current_day() -> int:
+	var dc := get_node_or_null(^"/root/DayCycle")
+	return int(dc.get(&"day")) if dc != null else 0
+
+
+func is_on_tamped_path() -> bool:
+	var w := _terrain_world()
+	return w != null and w.has_method(&"is_tamped") and bool(w.is_tamped(global_position + Vector2(0, -4)))
 
 
 func apply_gravity(delta: float) -> void:
@@ -152,8 +285,13 @@ func soft_move_and_slide() -> void:
 	var fall_speed := velocity.y
 	move_and_slide()
 	var on_floor := is_on_floor()
-	if on_floor and not _was_on_floor and rig != null:
-		rig.notify_landed(fall_speed)
+	if on_floor and not _was_on_floor:
+		if rig != null:
+			rig.notify_landed(fall_speed)
+		# M1-E1: twarde ladowanie nie rani, tylko na chwile przyklei
+		if fall_speed > Tuning.feel.land_thud_speed:
+			_land_lock = Tuning.feel.land_lock_time
+			velocity.x = 0.0
 	_was_on_floor = on_floor
 
 
@@ -376,13 +514,42 @@ func detect_climbable_wall(input_x: float = 0.0) -> Dictionary:
 
 	if not mid_hit.is_empty():
 		var n: Vector2 = mid_hit["normal"]
-		if absf(n.x) > 0.45:
+		var min_nx := 0.78 if (is_on_floor() and not is_wall_climbing) else 0.65
+		if absf(n.x) > min_nx and n.y <= 0.25:
 			return {"hit": true, "normal": n, "crest": top_hit.is_empty()}
 	if is_on_wall():
 		var wn := get_wall_normal()
-		if absf(wn.x) > 0.45:
+		var min_wnx := 0.78 if (is_on_floor() and not is_wall_climbing) else 0.65
+		if absf(wn.x) > min_wnx and wn.y <= 0.25:
 			return {"hit": true, "normal": wn, "crest": top_hit.is_empty()}
 	return {"hit": false, "normal": Vector2.ZERO, "crest": false}
+
+
+## Dodatkowe pochylenie ciala w wodzie przy ciasnych przesmykach i szybach.
+func detect_swim_channel_tilt(move_dir: Vector2) -> float:
+	var space_state := get_world_2d().direct_space_state
+	var origin := global_position + Vector2(0.0, -5.0)
+	var facing_sign := -1.0 if facing_left else 1.0
+	var ray_len := 14.0
+	var fwd_q := PhysicsRayQueryParameters2D.create(origin, origin + Vector2(facing_sign * ray_len, 0.0), TERRAIN_WORLD_MASK, [get_rid()])
+	fwd_q.collide_with_areas = false
+	var back_q := PhysicsRayQueryParameters2D.create(origin, origin + Vector2(-facing_sign * ray_len, 0.0), TERRAIN_WORLD_MASK, [get_rid()])
+	back_q.collide_with_areas = false
+	var up_q := PhysicsRayQueryParameters2D.create(origin, origin + Vector2(0.0, -ray_len), TERRAIN_WORLD_MASK, [get_rid()])
+	up_q.collide_with_areas = false
+	var down_q := PhysicsRayQueryParameters2D.create(origin, origin + Vector2(0.0, ray_len), TERRAIN_WORLD_MASK, [get_rid()])
+	down_q.collide_with_areas = false
+	var fwd_hit := not space_state.intersect_ray(fwd_q).is_empty()
+	var back_hit := not space_state.intersect_ray(back_q).is_empty()
+	var up_hit := not space_state.intersect_ray(up_q).is_empty()
+	var down_hit := not space_state.intersect_ray(down_q).is_empty()
+	if fwd_hit and back_hit:
+		return clampf(move_dir.y, -1.0, 1.0) * deg_to_rad(22.0) * facing_sign
+	if fwd_hit and not up_hit and (down_hit or move_dir.y <= 0.1):
+		return -deg_to_rad(18.0) * facing_sign
+	if fwd_hit and not down_hit and (up_hit or move_dir.y >= -0.1):
+		return deg_to_rad(18.0) * facing_sign
+	return 0.0
 
 
 func detect_submerged_surface() -> Dictionary:
@@ -409,14 +576,19 @@ func detect_submerged_surface() -> Dictionary:
 	return best_res
 
 
+## W wodzie = woda siega swim_min_depth nad stopy. Plytka, splywajaca woda to brodzenie (Crawl),
+## a nie plywanie, ktore szarpie przy kazdym ubytku warstwy.
 func is_in_water() -> bool:
-	return not current_water_zones.is_empty()
+	return not current_water_zones.is_empty() or WaterSim.is_submerged(global_position - Vector2(0.0, Tuning.feel.swim_min_depth))
 
 
 func get_water_surface_y() -> float:
+	var sim_y := WaterSim.surface_y_at(global_position + Vector2(0.0, -4.0))
+	if not is_finite(sim_y):
+		sim_y = WaterSim.surface_y_at(global_position)
+	var best_y := minf(100000.0, sim_y)
 	if current_water_zones.is_empty():
-		return 100000.0
-	var best_y := 100000.0
+		return best_y
 	for zone in current_water_zones:
 		if not is_instance_valid(zone):
 			continue
@@ -428,10 +600,16 @@ func get_water_surface_y() -> float:
 
 
 func get_water_surface_point_at(world_x: float) -> Vector2:
-	if current_water_zones.is_empty():
-		return Vector2(world_x, 100000.0)
 	var best_pt := Vector2(world_x, 100000.0)
 	var found := false
+	for dy in [-4.0, 0.0, 4.0]:
+		var sim_y := WaterSim.surface_y_at(Vector2(world_x, global_position.y + dy))
+		if is_finite(sim_y):
+			best_pt = Vector2(world_x, sim_y)
+			found = true
+			break
+	if current_water_zones.is_empty():
+		return best_pt
 	for zone in current_water_zones:
 		if not is_instance_valid(zone):
 			continue
@@ -448,16 +626,18 @@ func get_water_surface_point_at(world_x: float) -> Vector2:
 	return best_pt
 
 
+## Prad: z symulacji wody (M1-E7) i ze starych stref WaterZone (stara scena).
 func get_water_flow_velocity() -> Vector2:
+	var sim := WaterSim.current_at(global_position + Vector2(0.0, -5.0))
 	if current_water_zones.is_empty():
-		return Vector2.ZERO
+		return sim
 	var total := Vector2.ZERO
 	var count := 0
 	for zone in current_water_zones:
 		if is_instance_valid(zone) and "flow_velocity" in zone:
 			total += zone.get("flow_velocity") as Vector2
 			count += 1
-	return total / float(count) if count > 0 else Vector2.ZERO
+	return sim + (total / float(count) if count > 0 else Vector2.ZERO)
 
 
 func set_surface_tension_film(
@@ -520,6 +700,12 @@ func get_speed_multiplier() -> float:
 	if rig != null:
 		# while the barrel is still unwinding the legs only gradually find grip
 		mult *= 1.0 - clampf(rig.get_curl_amount(), 0.0, 1.0)
+	if brush != null:
+		mult *= brush.speed_multiplier()
+	if _land_lock > 0.0:
+		mult = 0.0
+	elif not is_in_water() and is_on_floor() and is_on_tamped_path():
+		mult *= Tuning.feel.tamped_path_mult
 	return mult
 
 
@@ -589,7 +775,7 @@ func update_hydration(delta: float, is_protected: bool = false) -> void:
 	if is_in_water():
 		hydration = minf(max_hydration, hydration + water_regen_rate * delta)
 	elif not is_protected:
-		var mult := WeatherManager.get_drying_multiplier() * get_exposure_drain_multiplier()
+		var mult := WeatherManager.get_drying_multiplier() * get_exposure_drain_multiplier() * GameState.drying_multiplier()
 		hydration = maxf(0.0, hydration - air_drain_rate * mult * delta)
 
 	if not is_equal_approx(prev, hydration):
@@ -636,6 +822,7 @@ func reset_to_shelter() -> void:
 	hydration = maxf(hydration, max_hydration * 0.65)
 	EventBus.hydration_changed.emit(hydration, max_hydration)
 	EventBus.curl_progress_changed.emit(0.0)
+	call_deferred(&"unbury")
 	state_machine.transition_to(&"Crawl")
 
 
@@ -668,7 +855,98 @@ func reset_to_spawn() -> void:
 	hydration = max_hydration
 	EventBus.hydration_changed.emit(hydration, max_hydration)
 	EventBus.curl_progress_changed.emit(0.0)
+	call_deferred(&"unbury")
 	state_machine.transition_to(&"Crawl")
+
+
+## Biolumen: impuls [Q] rozswietla pobliskie kesy pokarmu (fala od najblizszych).
+func _glow_ping() -> void:
+	var lvl := GameState.trait_level(&"glow")
+	if lvl <= 0:
+		return
+	var radius := 150.0 + 110.0 * float(lvl - 1)
+	var hits: Array = []
+	for n in get_tree().get_nodes_in_group(&"food"):
+		var r := n as ResourceNode
+		if r == null or r.is_collected:
+			continue
+		var d := r.global_position.distance_to(global_position)
+		if d <= radius:
+			hits.append(r)
+			Juice.ping(r.global_position + Vector2(0, -6), GameState.food_color(r.get_food_id()), d / 260.0)
+	EventBus.food_pinged.emit(hits)
+
+
+## Cechy z linienia przekladaja sie na parametry ciala.
+func _apply_traits() -> void:
+	max_hydration = 100.0 + 15.0 * GameState.trait_level(&"belly")
+	curl_duration = 1.5 * (1.0 - 0.15 * GameState.trait_level(&"cuticle"))
+	var glow := GameState.trait_level(&"glow")
+	var light := get_node_or_null("PointLight2D") as PointLight2D
+	if light != null:
+		if not has_meta(&"base_light_energy"):
+			set_meta(&"base_light_energy", light.energy)
+			set_meta(&"base_light_scale", light.texture_scale)
+		light.energy = float(get_meta(&"base_light_energy")) + 0.35 * glow
+		light.texture_scale = float(get_meta(&"base_light_scale")) * (1.0 + 0.45 * glow)
+		if glow > 0:
+			light.color = Color("9ff5e0")
+	EventBus.hydration_changed.emit(hydration, max_hydration)
+
+
+func _on_molted(trait_id: StringName, level: int) -> void:
+	_apply_traits()
+	hydration = max_hydration
+	EventBus.hydration_changed.emit(hydration, max_hydration)
+	_play_molt_fx(trait_id, level)
+
+
+const ROMAN := ["", "I", "II", "III", "IV", "V"]
+
+## Linienie: drzenie, rozblysk, stary oskorek zsuwa sie do tylu i zostaje w norce.
+func _play_molt_fx(trait_id: StringName, level: int) -> void:
+	if rig == null:
+		return
+	var tw := create_tween()
+	# 1. drzenie pod starym oskorkiem
+	for i in range(8):
+		var a := 1.5 if i % 2 == 0 else -1.5
+		tw.tween_property(visual_root, "position:x", a, 0.05)
+	tw.tween_property(visual_root, "position:x", 0.0, 0.04)
+	# 2. pekniecie: rozblysk, hit-stop, wylinka sie odkleja
+	tw.tween_callback(func():
+		Juice.hitstop(0.12, 0.08)
+		EventBus.camera_shake.emit(3.5, 0.3)
+		Juice.burst(global_position + Vector2(0, -8), Color("fff0c2"), 18, 70.0)
+		Juice.tone(1.5, -3.0)
+		_spawn_peeling_skin()
+		rig.add_squash_impulse(1.0)
+		rig.modulate = Color(2.2, 2.1, 1.8, 1.0))
+	tw.tween_property(rig, "modulate", Color.WHITE, 0.6)
+	tw.tween_callback(func():
+		var nm := str(GameState.TRAITS[trait_id]["name"]).to_upper()
+		Juice.float_text(global_position + Vector2(0, -14), "%s %s" % [nm, ROMAN[clampi(level, 0, 5)]], Color("FFE36E"))
+		Juice.tone(2.0, -6.0))
+
+
+func _spawn_peeling_skin() -> void:
+	var ghost := Sprite2D.new()
+	var at := AtlasTexture.new()
+	at.atlas = load("res://assets/sprites/player/tardigrade_32.png")
+	at.region = Rect2(0, 0, 32, 32)
+	ghost.texture = at
+	ghost.centered = false
+	ghost.offset = Vector2(-16, -25)
+	ghost.flip_h = facing_left
+	ghost.self_modulate = Color(1.8, 1.7, 1.5, 0.7)
+	ghost.global_position = global_position
+	ghost.z_index = 40
+	get_parent().add_child(ghost)
+	var back := 10.0 if facing_left else -10.0
+	var gt := ghost.create_tween()
+	gt.tween_property(ghost, "global_position", global_position + Vector2(back, 1), 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	gt.parallel().tween_property(ghost, "self_modulate:a", 0.0, 1.1).set_delay(0.4)
+	gt.tween_callback(ghost.queue_free)
 
 
 func _on_gut_color_changed(tint: Color) -> void:

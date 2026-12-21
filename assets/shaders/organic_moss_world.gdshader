@@ -18,6 +18,9 @@ uniform float detail_strength : hint_range(0.0, 1.0) = 1.0;
 
 varying vec2 v_world_pos;
 varying float v_edge_depth;
+varying float v_felt;      // COLOR.g: filc ryzoidow
+varying float v_quartz;    // COLOR.b: kwarc
+varying float v_soft_kind; // COLOR.a: 1.0 mech, 0.5 gestwina, 0.0 torf
 
 
 
@@ -334,9 +337,9 @@ vec3 mat_wet_peat(vec2 wp, float seed, float k) {
 		}
 	}
 
-	// grube ziarna (srednica ~18-42 px) i drobne (6-12 px)
-	vec3 g = quartz_grain(wp, 48.0, seed, 0.42, 0.2, 0.44);
-	if (g.x < 0.5) g = quartz_grain(wp + 17.0, 15.0, seed + 31.0, 0.16, 0.2, 0.4);
+	// tylko drobne ziarenka (6-12 px) jako faktura. Duze ziarna to prawdziwy kwarc (material, v_quartz),
+	// wiec w miekkim torfie nie rysujemy niczego, co udaje niezniszczalny kamien.
+	vec3 g = quartz_grain(wp + 17.0, 15.0, seed + 31.0, 0.07, 0.15, 0.3);
 	if (g.x > 0.5) {
 		float lit = g.y;
 		vec3 qc = lit > 0.78 ? c_q_l : (lit > 0.4 ? c_q : c_q_d);
@@ -358,19 +361,35 @@ vec3 mat_wet_peat(vec2 wp, float seed, float k) {
 	return col;
 }
 
-// Warstwy swiata (y w px): Korona <235, Gestwina 235-455, Ryzoidy 455-515, Podloze >515.
-// Granice faluja sinusami; ten sam wzor jest w WorldGen.biome_at (GDScript), zeby krawedzie pasowaly.
+// Strefy swiata (swiatlo/klimat): Korona <235, Gestwina do ~485, Podloze nizej. Granice poszarpane.
+// Ten sam wzor jest w WorldGen.biome_at (GDScript). Filc ryzoidow i kwarc to materialy (v_felt/v_quartz), nie strefy.
 int world_biome(vec2 wp, float seed) {
-	float w = wp.y + 22.0 * sin(wp.x * 0.0113 + 1.7) + 11.0 * sin(wp.x * 0.0371 + 0.4) + 7.0 * sin(wp.x * 0.0097 + wp.y * 0.021);
+	float w = wp.y + 30.0 * sin(wp.x * 0.0113 + 1.7) + 16.0 * sin(wp.x * 0.0371 + 0.4) + 12.0 * sin(wp.x * 0.0097 + wp.y * 0.021);
 	if (w < 235.0) return 0;
-	if (w < 455.0) return 1;
-	if (w < 515.0) return 2;
+	if (w < 485.0) return 1;
 	return 3;
+}
+
+// Kwarc: niezniszczalne ziarna. Jasne, szkliste fasety z ciemnymi szczelinami — od razu widac "tego nie skopiesz".
+vec3 mat_quartz_rock(vec2 wp, float seed, float k) {
+	vec3 g = quartz_grain(wp, 15.0, seed + 19.0, 1.0, 0.5, 0.72);
+	vec3 crack = hx(58.0, 50.0, 40.0);
+	vec3 dark = hx(122.0, 110.0, 88.0);
+	vec3 mid = hx(176.0, 164.0, 130.0);
+	vec3 lit = hx(220.0, 212.0, 180.0);
+	if (g.x < 0.5) return crack;
+	vec3 col = g.y > 0.62 ? lit : (g.y > 0.36 ? mid : dark);
+	if (g.z > 0.86) col = mix(col, crack, 0.5);
+	if (hash21(floor(wp * 0.5) + seed) > 0.985 * (2.0 - k)) col = hx(236.0, 240.0, 232.0);
+	return col;
 }
 
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
 	v_edge_depth = COLOR.r;
+	v_felt = COLOR.g;
+	v_quartz = COLOR.b;
+	v_soft_kind = COLOR.a;
 }
 
 void fragment() {
@@ -384,7 +403,26 @@ void fragment() {
 	vec2 ww = wp + vec2(vnoise(wp * 0.011 + seed) - 0.5, vnoise(wp * 0.011 + seed + 31.0) - 0.5) * 46.0
 		+ vec2(vnoise(wp * 0.043 + seed + 5.0) - 0.5, vnoise(wp * 0.043 + seed + 61.0) - 0.5) * 9.0;
 	int bm = by_depth ? world_biome(wp, seed) : biome_mode;
-	if (bm == 0) {
+	// granica materialu poszarpana szumem, zeby nie szla po trojkatach siatki
+	float mj = (vnoise(wp * 0.21 + seed + 13.0) - 0.5) * 0.5;
+	if (by_depth && v_quartz + mj > 0.5) {
+		bm = 4;
+	} else if (by_depth && v_felt + mj > 0.5) {
+		bm = 2;
+	} else if (by_depth) {
+		float sk = v_soft_kind + mj * 0.6;
+		if (sk > 0.75) {
+			bm = 0;
+		} else if (sk > 0.25) {
+			bm = 1;
+		} else {
+			bm = 3;
+		}
+	}
+	if (bm == 4) {
+		col = mat_quartz_rock(ww * 0.6 + wp * 0.4, seed, k);
+		deep = hx(96.0, 86.0, 68.0);
+	} else if (bm == 0) {
 		col = mat_fresh_moss(ww, seed, k);
 		deep = hx(24.0, 52.0, 32.0);
 	} else if (bm == 1) {

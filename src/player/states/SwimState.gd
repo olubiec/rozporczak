@@ -74,12 +74,12 @@ func physics_update(delta: float) -> void:
 	else:
 		_exit_timer = -1.0
 		_last_surface_y = player.get_water_surface_y()
-		_last_water_left = player.get_water_surface_point_at(player.global_position.x - 18.0)
-		_last_water_right = player.get_water_surface_point_at(player.global_position.x + 18.0)
-		var body_top_y := player.global_position.y - 16.5
+		_last_water_left = player.get_water_surface_point_at(player.global_position.x - 14.0)
+		_last_water_right = player.get_water_surface_point_at(player.global_position.x + 14.0)
+		var body_top_y := player.global_position.y - 12.0
 		var protrude := _last_surface_y - body_top_y
-		if _last_surface_y < 90000.0 and protrude > 0.5 and player.global_position.y >= _last_surface_y - 10.0:
-			var partial_t := clampf(protrude / 16.0, 0.15, 0.90)
+		if _last_surface_y < 90000.0 and protrude > 0.0 and player.global_position.y >= _last_surface_y - 8.0:
+			var partial_t := clampf(protrude / 10.0, 0.0, 1.0)
 			player.set_surface_tension_film(
 				true,
 				Vector2(player.global_position.x, _last_surface_y),
@@ -107,14 +107,25 @@ func physics_update(delta: float) -> void:
 	var max_spd := base_spd * player.get_speed_multiplier()
 
 	# Resultant water current from active zones (resisted when gripping claws onto moss)
+	# prad pcha slabiej, gdy pazury trzymaja podloze; w toni pcha mocniej, ale nigdy szybciej niz plyniemy
 	var flow := player.get_water_flow_velocity()
-	var flow_contrib := flow * (0.20 if gripping else 0.85)
+	var flow_contrib := flow * (0.20 if gripping else 0.5)
+	# winda: zalany szyb nad kamieniem rosy unosi niezaleznie od chwytu
+	var lift_y := WaterSim.lift_at(player.global_position + Vector2(0.0, -5.0))
+	if input_vec.y > 0.3:
+		lift_y = 0.0
+	elif lift_y > 0.0 and player.test_move(player.global_transform, Vector2(0.0, -4.0)):
+		lift_y = 0.0
 
 	if input_vec.length_squared() > 0.01:
 		player.set_facing_vector(input_vec)
-		player.velocity = player.velocity.move_toward(input_vec * max_spd + flow_contrib, accel * delta)
+		var target_vel := (input_vec * max_spd + flow_contrib).limit_length(max_spd + 6.0)
+		target_vel.y -= lift_y
+		player.velocity = player.velocity.move_toward(target_vel, accel * delta)
 	else:
-		player.velocity = player.velocity.move_toward(flow_contrib, drag * delta)
+		var idle_vel := flow_contrib.limit_length(max_spd + 6.0)
+		idle_vel.y -= lift_y
+		player.velocity = player.velocity.move_toward(idle_vel, drag * delta)
 		if not gripping:
 			# Subtle weightless micro-buoyancy drift when unanchored in open water
 			player.velocity.y += sin(_drift_time * 2.1) * 4.5 * delta
@@ -126,8 +137,15 @@ func physics_update(delta: float) -> void:
 			var pull_strength := lerpf(12.0, 34.0, tension)
 			player.velocity += to_anchor.normalized() * pull_strength * delta
 
-	var pitch := clampf(player.velocity.y * 0.004 * (-1.0 if player.facing_left else 1.0), -0.42, 0.42)
-	player.update_slope_tilt(delta, pitch, 8.0)
+	var facing_sign := -1.0 if player.facing_left else 1.0
+	var swim_dir := input_vec if input_vec.length_squared() > 0.04 else (player.velocity / maxf(1.0, max_spd)).limit_length(1.0)
+	var vel_pitch := clampf(swim_dir.y, -1.0, 1.0) * deg_to_rad(36.0) * facing_sign
+	var channel_pitch := player.detect_swim_channel_tilt(swim_dir)
+	var grip_pitch := 0.0
+	if gripping and input_vec.length_squared() < 0.04:
+		grip_pitch = clampf(player.water_grip_normal.angle() + PI * 0.5, deg_to_rad(-30.0), deg_to_rad(30.0)) * 0.5
+	var pitch := clampf(vel_pitch + channel_pitch + grip_pitch, deg_to_rad(-48.0), deg_to_rad(48.0))
+	player.update_slope_tilt(delta, pitch, 9.0)
 	player.relax_terrain_conform(delta)
 	player.update_fluid_wave(0.7, delta)
 

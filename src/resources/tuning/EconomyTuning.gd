@@ -1,0 +1,44 @@
+class_name EconomyTuning
+extends Resource
+## Economy numbers (SPEC §2, §6, §7, §9, §11). Owner: Claude.
+## Every µg value is an int of tenths: 120 = 12.0 µg (SPEC 0.2.2).
+
+@export_group("Brush cost")
+@export var dig_cost_t: int = 2
+## Udzwig w jednostkach masy (1 = jedna probka terenu, ok. 8x8 px). Beczulka 1 podnosi do _tun1.
+@export var carry_mass: float = 24.0
+@export var carry_mass_tun1: float = 36.0
+
+@export_group("Algae (SPEC §6)")
+@export var wild_mass_min_t: int = 60
+@export var wild_mass_max_t: int = 140
+@export var wild_regrow_days: int = 3
+@export var planted_start_t: int = 10
+@export var planted_cap_start_t: int = 80
+@export var planted_cap_step_t: int = 10
+@export var planted_cap_max_t: int = 120
+@export var planted_dry_nights_to_die: int = 2
+@export var dead_trace_days: int = 1
+@export var bite_t: int = 10
+@export var bite_time: float = 0.5
+@export var nibble_reach: float = 12.0
+@export var seedling_ratio: float = 0.2
+@export var seedling_min_t: int = 10
+@export var plant_min_distance: float = 16.0
+@export var plant_max_water_cells: int = 1
+@export var max_planted: int = 24
+@export var dropped_seedling_days: int = 1
+
+@export_group("Belly & pantry (SPEC §7)")
+@export var belly_cap_t: int = 120
+@export var pantry_cap_t: int = 400
+@export var belly_keep_on_deposit_t: int = 40
+@export var night_cost_player_t: int = 30
+@export var night_cost_resident_t: int = 20
+@export var hungry_day_shorten_s: float = 30.0
+
+@export_group("Sleep (SPEC §9)")
+@export var kryptobiosis_late_wake_s: float = 60.0
+
+@export_group("Tuns (SPEC §10)")
+@export var tun2_deposit_t: int = 200
