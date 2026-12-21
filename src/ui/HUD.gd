@@ -1,24 +1,23 @@
 extends CanvasLayer
 
-const VIAL_TOP_Y := 8.0
-const VIAL_MAX_H := 18.0
+const KIT := "res://assets/sprites/ui/kit/"
+const SHADOW := Color("050e10")
+const WEATHER_ICONS := {0: "weather_humid", 1: "weather_drying", 2: "weather_drought"}
 
 var _hydration_ratio: float = 1.0
+var _shown_ratio: float = 1.0
 var _vial_base_pos: Vector2 = Vector2.ZERO
 var _prompt_timer: float = 0.0
 var _raw_prompt: String = ""
 
 @onready var dry_vignette: ColorRect = $DryVignette
-@onready var vial_panel: NinePatchRect = $VialPanel
-@onready var vial_fill: TextureRect = $VialPanel/VialFill
-@onready var vial_meniscus: TextureRect = $VialPanel/VialMeniscus
+@onready var vial_panel: Control = $VialPanel
+@onready var vial_fill: TextureProgressBar = $VialPanel/VialFill
 @onready var vial_label: Label = $VialPanel/VialLabel
 @onready var weather_panel: NinePatchRect = $WeatherPanel
 @onready var weather_icon: TextureRect = $WeatherPanel/WeatherIcon
 @onready var weather_label: Label = $WeatherPanel/WeatherLabel
 @onready var inv_panel: NinePatchRect = $InventoryPanel
-@onready var algae_count: Label = $InventoryPanel/AlgaeCount
-@onready var pollen_count: Label = $InventoryPanel/PollenCount
 @onready var curl_bar: ProgressBar = $CurlBar
 @onready var prompt_label: RichTextLabel = $PromptLabel
 
@@ -42,8 +41,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var sec := Time.get_ticks_msec() * 0.001
-	if vial_meniscus != null and vial_meniscus.visible:
-		vial_meniscus.flip_h = fmod(sec * 2.2, 2.0) >= 1.0
+	# poziom plynu dogania stan i lekko faluje
+	_shown_ratio = lerpf(_shown_ratio, _hydration_ratio, 1.0 - exp(-7.0 * delta))
+	vial_fill.value = clampf(0.08 + _shown_ratio * 0.68 + sin(sec * 2.4) * 0.008, 0.0, 1.0) if _shown_ratio > 0.01 else 0.0
 
 	if _hydration_ratio < 0.25:
 		var t := sec * 30.0
@@ -66,28 +66,13 @@ func _on_hydration_changed(current: float, max_value: float) -> void:
 	_hydration_ratio = clampf(current / maxf(1.0, max_value), 0.0, 1.0)
 	vial_label.text = "%d%%" % int(round(_hydration_ratio * 100.0))
 
-	var fill_h := VIAL_MAX_H * _hydration_ratio
-	var fill_y := VIAL_TOP_Y + (VIAL_MAX_H - fill_h)
-	vial_fill.size.y = fill_h
-	vial_fill.position.y = fill_y
-
-	if vial_meniscus != null:
-		vial_meniscus.visible = fill_h >= 2.0
-		vial_meniscus.position.y = fill_y - 1.0
-
 	if dry_vignette.material is ShaderMaterial:
 		var dryness := clampf((0.25 - _hydration_ratio) / 0.25, 0.0, 1.0)
 		(dry_vignette.material as ShaderMaterial).set_shader_parameter("dryness", dryness)
 
 
 func _on_weather_phase_changed(phase: int) -> void:
-	match phase:
-		WeatherManager.WeatherPhase.HUMID:
-			weather_icon.texture = load("res://assets/sprites/ui/weather_humid.png")
-		WeatherManager.WeatherPhase.DRYING_WARNING:
-			weather_icon.texture = load("res://assets/sprites/ui/weather_drying.png")
-		WeatherManager.WeatherPhase.DROUGHT:
-			weather_icon.texture = load("res://assets/sprites/ui/weather_drought.png")
+	weather_icon.texture = load(KIT + str(WEATHER_ICONS.get(phase, "weather_humid")) + ".png")
 	var label_txt := WeatherManager.get_phase_label()
 	weather_label.text = label_txt
 	# Keep WeatherPanel snugly fitted to text width (no wasted blank box)
@@ -98,12 +83,10 @@ func _on_weather_phase_changed(phase: int) -> void:
 	weather_label.offset_right = panel_w - 4.0
 
 
-func _on_inventory_updated(items: Dictionary) -> void:
-	algae_count.text = str(int(items.get(&"algae", 0)))
-	pollen_count.text = str(int(items.get(&"pollen", 0)))
+func _on_inventory_updated(_items: Dictionary) -> void:
 	if _belly_view != null:
 		var cap := GameState.belly_capacity()
-		inv_panel.offset_right = inv_panel.offset_left + 8.0 + 8.0 * cap
+		inv_panel.offset_right = inv_panel.offset_left + 10.0 + 8.0 * cap
 		_belly_view.queue_redraw()
 
 
@@ -111,6 +94,7 @@ func _on_inventory_updated(items: Dictionary) -> void:
 
 var _belly_view: _BellyView = null
 var _phase_bar: _PhaseBar = null
+var _curl_beads: _BeadBar = null
 var _season_label: Label = null
 var _toast: Label = null
 var _toast_timer: float = 0.0
@@ -119,9 +103,6 @@ var _burrow_menu: BurrowMenu = null
 
 
 func _build_core_loop_hud() -> void:
-	for n in [$InventoryPanel/AlgaeIcon, algae_count, $InventoryPanel/PollenIcon, pollen_count]:
-		(n as CanvasItem).visible = false
-	inv_panel.offset_top = -18.0
 	_belly_view = _BellyView.new()
 	_belly_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_belly_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -137,8 +118,8 @@ func _build_core_loop_hud() -> void:
 	_season_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_season_label.offset_left = -140.0
 	_season_label.offset_right = -6.0
-	_season_label.offset_top = 28.0
-	_season_label.offset_bottom = 38.0
+	_season_label.offset_top = 30.0
+	_season_label.offset_bottom = 40.0
 	add_child(_season_label)
 
 	_toast = _mk_label(font, Color("FFE36E"))
@@ -153,6 +134,11 @@ func _build_core_loop_hud() -> void:
 
 	_burrow_menu = BurrowMenu.new()
 	add_child(_burrow_menu)
+
+	_curl_beads = _BeadBar.new()
+	_curl_beads.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_curl_beads.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	curl_bar.add_child(_curl_beads)
 
 	EventBus.food_eaten.connect(func(_f, _n, _c): _belly_view.kick(1.0))
 	EventBus.belly_full_bumped.connect(func(): _belly_view.kick(-1.0))
@@ -194,7 +180,7 @@ func _mk_label(font: Font, col: Color) -> Label:
 	l.add_theme_font_override("font", font)
 	l.add_theme_font_size_override("font_size", 8)
 	l.add_theme_color_override("font_color", col)
-	l.add_theme_color_override("font_shadow_color", Color(0.141, 0.086, 0.055, 1))
+	l.add_theme_color_override("font_shadow_color", SHADOW)
 	l.add_theme_constant_override("shadow_offset_x", 1)
 	l.add_theme_constant_override("shadow_offset_y", 1)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -261,8 +247,8 @@ func _tick_core_hud(delta: float) -> void:
 		if _toast_timer <= 0.0:
 			_next_toast()
 	if _phase_bar != null:
-		_phase_bar.position = Vector2(4, weather_panel.size.y - 4)
-		_phase_bar.size = Vector2(weather_panel.size.x - 9, 2)
+		_phase_bar.position = Vector2(6, weather_panel.size.y - 7)
+		_phase_bar.size = Vector2(weather_panel.size.x - 12, 3)
 		_phase_bar.queue_redraw()
 	if _belly_view != null:
 		_belly_view.danger = _hydration_ratio < 0.3 and not GameState.belly.is_empty()
@@ -270,6 +256,8 @@ func _tick_core_hud(delta: float) -> void:
 
 ## Sloty brzucha: kolorowe kesy + puste kolka. Pelny brzuch = sygnal powrotu.
 class _BellyView extends Control:
+	const FULL := preload("res://assets/sprites/ui/kit/food_vesicle.png")
+	const EMPTY := preload("res://assets/sprites/ui/kit/food_empty.png")
 	var _kick: float = 0.0
 	var danger: bool = false
 
@@ -286,7 +274,7 @@ class _BellyView extends Control:
 		var t := Time.get_ticks_msec() * 0.001
 		var full := GameState.is_belly_full()
 		for i in range(cap):
-			var p := Vector2(8.0 + 8.0 * i, 8.0)
+			var p := Vector2(9.0 + 8.0 * i, 9.0)
 			if _kick < 0.0:
 				p.x += sin(t * 70.0) * absf(_kick) * 1.5
 			elif i == GameState.belly.size() - 1:
@@ -295,17 +283,16 @@ class _BellyView extends Control:
 				var c := GameState.food_color(GameState.belly[i])
 				if danger and i > 0:
 					c = c.lerp(Color("ff6a4a"), 0.35 + 0.35 * sin(t * 8.0))
-				draw_circle(p, 3.0, Color(c.r * 0.3, c.g * 0.3, c.b * 0.3, 1.0))
-				draw_circle(p, 2.5, c)
-				draw_rect(Rect2(p + Vector2(-1, -2), Vector2(1, 1)), Color(1, 1, 1, 0.85))
+				draw_texture(FULL, (p - Vector2(4, 4)).round(), c.lightened(0.12))
 				if i == 0:
 					# najglebszy kes: przetrwa wypadek
-					draw_rect(Rect2(p + Vector2(-2, 4), Vector2(4, 1)), Color(1, 1, 1, 0.5))
+					draw_rect(Rect2(p + Vector2(-1, 5), Vector2(3, 1)), Color("d6ffe0"))
 			else:
-				draw_arc(p, 2.5, 0.0, TAU, 10, Color(0.92, 0.86, 0.72, 0.35 if not full else 0.6), 1.0)
+				draw_texture(EMPTY, (p - Vector2(4, 4)).round())
 		if full:
 			var a := 0.5 + 0.5 * sin(t * 5.0)
-			draw_rect(Rect2(Vector2(3, 2), Vector2(8.0 * cap + 2.0, 13)), Color(1.0, 0.9, 0.45, 0.35 * a), false, 1.0)
+			for i in range(cap):
+				draw_arc(Vector2(9.5 + 8.0 * i, 9.5), 4.0, 0.0, TAU, 12, Color(1.0, 0.85, 0.45, 0.75 * a), 1.0)
 
 
 ## Pasek czasu fazy pogody: ile zostalo do suszy (decyzja "jeszcze jeden kes?").
@@ -318,13 +305,34 @@ class _PhaseBar extends Control:
 				col = Color("ffc860")
 			WeatherManager.WeatherPhase.DROUGHT:
 				col = Color("ff7a4a")
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.07, 0.04, 0.9))
-		draw_rect(Rect2(Vector2.ZERO, Vector2(size.x * (1.0 - prog), size.y)), col)
+		# sznur pecherzykow: gasna jeden po drugim, ostatni przygasa plynnie
+		var n := int((size.x + 1.0) / 4.0)
+		var left := (1.0 - prog) * float(n)
+		for i in n:
+			var c := Color("0f2a2b").lerp(col, clampf(left - float(i), 0.0, 1.0))
+			draw_rect(Rect2(i * 4, 0, 3, 3), c.darkened(0.35))
+			draw_rect(Rect2(i * 4, 0, 2, 2), c)
+
+
+## Postep zwijania: pecherzyki pojawiaja sie od srodka na boki, jak zamykajacy sie oskorek.
+class _BeadBar extends Control:
+	const BEAD := preload("res://assets/sprites/ui/kit/bar_bead.png")
+	var ratio := 0.0
+
+	func _draw() -> void:
+		var n := int((size.x - 6.0) / 6.0)
+		var x0 := roundf((size.x - n * 6.0) * 0.5)
+		for i in n:
+			var from_mid := absf(float(i) - (n - 1) * 0.5) / (n * 0.5)
+			if from_mid <= ratio:
+				draw_texture(BEAD, Vector2(x0 + i * 6, 2))
 
 
 func _on_curl_progress_changed(progress: float) -> void:
 	curl_bar.visible = progress > 0.01
 	curl_bar.value = progress * 100.0
+	_curl_beads.ratio = progress
+	_curl_beads.queue_redraw()
 
 
 func _on_prompt_changed(text: String) -> void:

@@ -134,14 +134,29 @@ Wszystkie animacje eksportowane jako czyste PNG (`32x32 px` na klatkę, postać 
 
 ---
 
-## 5. Mikro-HUD ze starego drewna i mosiądzu (skala `320x180`)
+## 5. Interfejs z żywej tkanki (skala `320x180`)
 
-W `320x180` każdy piksel interfejsu jest na wagę złota — HUD zachowuje klimat starego, rzeźbionego drewna i mosiądzu, ale jest **ultrakompaktowy**, aby 90%+ ekranu należało do dzikiego mchu:
-- **Czcionka:** ostra, malutka czcionka pikselowa `5–6 px` wysokości (np. `m3x6` / bitmapowa bez antyaliasingu).
-- **Kolory drewna i mosiądzu:** drewno `#24160E`, `#3D2518`, `#5E3B26`; mosiężne nity `1x1 px` `#DFB75B`; tekst `#EBDCB9`.
-- **Lewy górny róg (Fiolka wilgoci):** smukła szklana fiolka w mosiężnej oprawie (~`18 x 38 px`) z płynem i małym napisem procentowym pod spodem.
-- **Prawy górny róg (Medalion pogody):** wąski pasek dopasowany do treści (~`58 x 16 px`) z ikoną `8x8 px` (kropla / słońce / susza) i krótkim napisem.
-- **Lewy dolny róg (Ekwipunek):** cieniutki, dopasowany pasek (~`46 x 15 px`) na ikony pyłku i glonów + liczby.
+Interfejs jest z tego samego materiału co świat: panel to komórka z rozświetloną błoną, pasek to sznur pęcherzyków, zaznaczenie to bursztyn (kolor niesporczaka). **Bez** drewna, mosiądzu, szkła i innych rzeczy w ludzkiej skali. HUD jest ultrakompaktowy: ponad 90% ekranu należy do mchu.
+
+- **Zestaw:** `assets/sprites/ui/kit/` (generator `tools/generators/build_ui_kit.py`, arkusz `docs/concept/ui_kit.png`). PNG nie poprawiamy ręcznie, tylko w generatorze.
+- **Motyw Godota:** `assets/ui/moss_theme.tres` (generator `tools/generators/build_ui_theme.gd`). W nowym menu wystarczy ustawić `theme` na korzeniu. Odmiany (`theme_type_variation`): `PanelAlt`, `PanelDanger`, `PanelInset`, `SlotButton`.
+- **Podgląd i makiety menu:** `tools/dev/UiKit.tscn` (tytuł, pauza, opcje, sloty zapisu, legenda mapy).
+- **Czcionka:** `pixel_8px.fnt`, krem `#F5E6B8`, cień `#050E10`, wyróżnienie `#FFE08A`.
+- **Znaczenie barw:** morska zieleń = zwykły element, bursztyn = zaznaczenie, śliwka = panel poboczny, rdza = odmowa lub zagrożenie, szarość = niedostępne.
+- **Lewy górny róg:** pęcherzyk wilgoci (`24x28 px`) i procent pod spodem.
+- **Prawy górny róg:** pogoda: ikona, napis, sznur pęcherzyków gasnący do końca fazy.
+- **Lewy dolny róg:** brzuch, jedno miejsce = jeden pęcherzyk.
+
+## 5a. Co znaczą kolory świata
+
+| Kolor | Znaczenie |
+|---|---|
+| zieleń / śliwka / indygo z humusem | strefa głębokości: Korona / Gęstwina / Podłoże |
+| rdza | filc ryzoidów: twardszy, wymaga odblokowania |
+| lodowy błękit | kwarc: nie da się kopać |
+| oliwka i odcienie wewnątrz strefy | tylko ozdoba |
+
+Rdza jest zarezerwowana dla filcu. Kulki na plecach mają te same barwy co materiał, z którego powstały.
 
 ---
 

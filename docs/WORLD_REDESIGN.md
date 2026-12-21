@@ -59,7 +59,7 @@ Głębię daje `pore_depth.gdshader`: trzy dalsze warstwy splotu z paralaksą i 
 
 ## Do zrobienia
 
-- Bariera, cysta, HUD (drewno i mosiądz) i dymek pogody mają jeszcze stary styl.
+- Bariera, cysta i dymek pogody mają jeszcze stary styl (HUD i menu norki są już w nowym, `ART_BIBLE.md` §5).
 - Test na sprzęcie docelowym: shadery były sprawdzone tylko na renderze programowym.
 - Zmiana kształtu świata unieważnia edycje terenu ze starych zapisów.
 

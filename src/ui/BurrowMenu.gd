@@ -7,7 +7,14 @@ const FONT := "res://assets/fonts/pixel_8px.fnt"
 const PANEL := Rect2(34, 16, 252, 150)
 const INK := Color("F5E6B8")
 const INK_DIM := Color(0.92, 0.86, 0.72, 0.45)
-const SHADOW := Color(0.08, 0.05, 0.03, 1)
+const SHADOW := Color("050e10")
+const LINE := Color("4aa581")
+const PANEL_TEX := preload("res://assets/sprites/ui/kit/panel.png")
+const DIVIDER := preload("res://assets/sprites/ui/kit/divider.png")
+const ROW_TEX := preload("res://assets/sprites/ui/kit/button_focus.png")
+const ROW_OFF := preload("res://assets/sprites/ui/kit/button_disabled.png")
+const POINTER := preload("res://assets/sprites/ui/kit/pointer.png")
+const PIP := preload("res://assets/sprites/ui/kit/food_vesicle.png")
 
 var is_open: bool = false
 var _sel: int = 0
@@ -30,15 +37,12 @@ func _ready() -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(dim)
-	var panel := Panel.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.13, 0.085, 0.05, 0.96)
-	sb.border_color = Color(0.66, 0.49, 0.2, 1.0)
-	sb.set_border_width_all(1)
-	sb.shadow_color = Color(0, 0, 0, 0.5)
-	sb.shadow_size = 2
-	sb.shadow_offset = Vector2(1, 2)
-	panel.add_theme_stylebox_override("panel", sb)
+	var panel := NinePatchRect.new()
+	panel.texture = PANEL_TEX
+	for side in 4:
+		panel.set_patch_margin(side, 8)
+	panel.axis_stretch_horizontal = NinePatchRect.AXIS_STRETCH_MODE_TILE
+	panel.axis_stretch_vertical = NinePatchRect.AXIS_STRETCH_MODE_TILE
 	panel.position = PANEL.position
 	panel.size = PANEL.size
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -134,7 +138,8 @@ func draw_into(c: Control) -> void:
 		px += 26.0
 	_text_right(c, Vector2(PANEL.end.x - 8, y), "Colony %d  Eggs %d" % [GameState.colony, GameState.eggs], Color("FFF0C2"))
 	y += 13.0
-	c.draw_rect(Rect2(x0, y, PANEL.size.x - 16, 1), Color(0.66, 0.49, 0.2, 0.6))
+	c.draw_texture_rect(DIVIDER, Rect2(x0, y - 2, 48 * 4, 5), true)
+	c.draw_texture_rect_region(DIVIDER, Rect2(x0 + 192, y - 2, PANEL.size.x - 16 - 192, 5), Rect2(0, 0, PANEL.size.x - 16 - 192, 5))
 	y += 4.0
 
 	# cechy
@@ -148,8 +153,8 @@ func draw_into(c: Control) -> void:
 		if i == _sel:
 			var shake := sin(Time.get_ticks_msec() * 0.08) * 2.0 * (_deny / 0.35)
 			row.position.x += shake
-			c.draw_rect(row, Color(1.0, 0.85, 0.4, 0.16 if can else 0.07))
-			c.draw_rect(row, Color(1.0, 0.85, 0.4, 0.7 if can else 0.3), false, 1.0)
+			_box(c, ROW_TEX if can else ROW_OFF, row.grow_individual(0, 0, 0, 1))
+			c.draw_texture(POINTER, Vector2(row.position.x - 6, y + 2).round())
 		var food: StringName = d["food"]
 		var col := GameState.food_color(food)
 		_orb(c, Vector2(row.position.x + 7, y + 6), col)
@@ -158,7 +163,8 @@ func draw_into(c: Control) -> void:
 		var pip_x := row.position.x + 92.0
 		for k in range(int(d["max"])):
 			var r := Rect2(pip_x + 6.0 * k, y + 4, 4, 4)
-			c.draw_rect(r, Color("FFE36E") if k < lvl else Color(0.3, 0.22, 0.14, 1.0))
+			c.draw_rect(r, SHADOW)
+			c.draw_rect(r.grow(-1.0) if k >= lvl else Rect2(r.position, Vector2(3, 3)), Color("FFE36E") if k < lvl else Color("1d5a4c"))
 		var cost_txt := "MAX" if maxed else "%d/%d" % [int(GameState.pantry.get(food, 0)), GameState.molt_cost(t)]
 		_text_right(c, Vector2(row.end.x - 4, y + 2), cost_txt, Color("9CF29A") if can else (INK_DIM if not maxed else Color("FFE36E")))
 		if not maxed:
@@ -173,6 +179,15 @@ func draw_into(c: Control) -> void:
 	var hint := "[E] MOLT  -  leaves 2 eggs in the old skin" if GameState.can_molt(st) else "Bring more %s home to molt" % str(GameState.FOODS[sd["food"]]["name"]).to_lower()
 	_text(c, Vector2(x0, y + 1), hint, Color("9CF29A") if GameState.can_molt(st) else INK_DIM)
 	_text_right(c, Vector2(PANEL.end.x - 8, PANEL.end.y - 11), "[Q] back", INK_DIM)
+
+
+## 9-latka z zestawu UI (margines 7) rysowana na plotnie menu.
+func _box(c: Control, tex: Texture2D, r: Rect2) -> void:
+	var sb := StyleBoxTexture.new()
+	sb.texture = tex
+	sb.set_texture_margin_all(7)
+	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	c.draw_style_box(sb, r)
 
 
 func _w(s: String) -> float:
@@ -191,9 +206,7 @@ func _text_right(c: Control, pos: Vector2, s: String, col: Color) -> void:
 
 
 func _orb(c: Control, p: Vector2, col: Color) -> void:
-	c.draw_circle(p, 3.0, Color(col.r * 0.35, col.g * 0.35, col.b * 0.35, 1.0))
-	c.draw_circle(p, 2.0, col)
-	c.draw_rect(Rect2(p + Vector2(-1, -1), Vector2(1, 1)), Color(1, 1, 1, 0.9))
+	c.draw_texture(PIP, (p - Vector2(5, 4)).round(), col.lightened(0.12))
 
 
 class _MenuCanvas extends Control:
