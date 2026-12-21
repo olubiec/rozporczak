@@ -3,7 +3,7 @@ extends Node2D
 ## Jeden pas swiata 256 px szerokosci (cala wysokosc 760 px) zbudowany z pola gestosci WorldGen.
 ## Budowany etapami (advance()), po jednym na klatke, zeby ruch po swiecie nie zacinal:
 ##   0 probkowanie gestosci   1 siatka (marching squares) + kolizja   2 detale krawedzi
-##   3 woda, schronienia, zarodniki, zasoby   4 tlo (pedy w oddali)
+##   3 mostki miedzy pasmami   4 woda, schronienia, zarodniki, zasoby
 ## Szwy miedzy chunkami nie istnieja: wspolne rogi siatki maja te same wartosci, a punkty
 ## przeciecia liczone sa zawsze w tej samej kolejnosci.
 
@@ -18,6 +18,9 @@ const BLOCK := 8
 const BX := 4   # NX / BLOCK
 const BY := 12  # ceil(NY / BLOCK)
 const BLOCKS_PER_ADVANCE := 8
+const SAMPLE_COLS := 2
+## Wokol startowej norki generator nie stawia kaluz ani zrodel (px).
+const DRY_HOME := 170.0
 const EDIT_CLAMP := 30.0
 ## Gestosc jednej probki = 1 jednostka masy pedzla (kopanie i lepienie licza tylko czesc 0..MASS_UNIT).
 const MASS_UNIT := 10.0
@@ -33,6 +36,8 @@ const BARRIER_SCENE := "res://src/interactables/SoftBarrier.tscn"
 var gen: WorldGen
 var cx: int = 0
 var terrain_material: Material
+## Pionowe nitki w tle (bez kolizji): ta sama tkanka, przygaszona.
+var trunk_material: Material
 var stage: int = 0
 ## Woda startowa chunka (klucz -> wielokat w swiecie). Wlewana do WaterSim raz na gre (seed_water).
 var water_seeds := {}
@@ -61,6 +66,8 @@ var _entities: Node2D
 var _rng := RandomNumberGenerator.new()
 var _mesh_block_idx := 0
 var _det_block_idx := 0
+var _sample_col := 0
+var _food_pos: Array[Vector2] = []
 
 
 func setup(g: WorldGen, chunk_x: int, mat: Material) -> void:
@@ -89,7 +96,8 @@ func build_all() -> void:
 func advance() -> void:
 	match stage:
 		0:
-			_sample()
+			if not _sample_slice():
+				return
 			_place_spring()
 			_place_surface_spring()
 			_apply_pending_edits()
@@ -103,10 +111,10 @@ func advance() -> void:
 			if _build_details_slice():
 				stage += 1
 		3:
-			_build_entities()
+			_build_bridges()
 			stage += 1
 		4:
-			_build_backdrop()
+			_build_entities()
 			stage += 1
 
 
@@ -118,20 +126,23 @@ func _idx(i: int, j: int) -> int:
 # 0. Probkowanie
 # --------------------------------------------------------------------------------------
 
-func _sample() -> void:
-	_dens.resize((NX + 1) * (NY + 1))
-	_dens_trunks.resize((NX + 1) * (NY + 1))
-	_mat.resize((NX + 1) * (NY + 1))
-	_mass_root = Node2D.new()
-	_mass_root.name = "Mass"
-	add_child(_mass_root)
-	_col_root = Node2D.new()
-	_col_root.name = "Collision"
-	add_child(_col_root)
-	_det_root = Node2D.new()
-	_det_root.name = "EdgeDetails"
-	add_child(_det_root)
-	for i in range(NX + 1):
+## Probkuje SAMPLE_COLS kolumn na wywolanie. Zwraca true, gdy caly chunk jest gotowy.
+func _sample_slice() -> bool:
+	if _sample_col == 0:
+		_dens.resize((NX + 1) * (NY + 1))
+		_dens_trunks.resize((NX + 1) * (NY + 1))
+		_mat.resize((NX + 1) * (NY + 1))
+		_mass_root = Node2D.new()
+		_mass_root.name = "Mass"
+		add_child(_mass_root)
+		_col_root = Node2D.new()
+		_col_root.name = "Collision"
+		add_child(_col_root)
+		_det_root = Node2D.new()
+		_det_root.name = "EdgeDetails"
+		add_child(_det_root)
+	var end := mini(_sample_col + SAMPLE_COLS, NX + 1)
+	for i in range(_sample_col, end):
 		var x := float(cx * NX + i) * CELL
 		var s := gen.surface(x)
 		for j in range(NY + 1):
@@ -140,6 +151,8 @@ func _sample() -> void:
 			_dens[_idx(i, j)] = d
 			_mat[_idx(i, j)] = gen.material_at(x, y, s) if d > -12.0 else WorldGen.MAT_SOFT
 			_dens_trunks[_idx(i, j)] = gen.trunk_density(x, y) if y < s + 30.0 else -99.0
+	_sample_col = end
+	return _sample_col > NX
 
 
 # --------------------------------------------------------------------------------------
@@ -185,7 +198,7 @@ func _build_mesh_slice() -> bool:
 		_mesh_block_idx += 1
 	if _mesh_block_idx >= total:
 		var tr := _march_range(_dens_trunks, 0, NX, 0, NY, true, false, false)
-		_add_mesh(tr, "Trunks", -5, Color(0.62, 0.68, 0.64, 1.0), self)
+		_add_mesh(tr, "Trunks", -5, Color.WHITE, self, trunk_material)
 		return true
 	return false
 
@@ -303,7 +316,7 @@ func _march_range(field: PackedFloat32Array, i0: int, i1: int, j0: int, j1: int,
 ##   COLOR.g = filc, COLOR.b = kwarc, COLOR.a = rodzaj miekkiego (1.0 mech, 0.5 gestwina, 0.0 torf).
 func _mat_id(c: Vector2i, use_mat: bool) -> int:
 	if not use_mat:
-		return WorldGen.MAT_SOFT
+		return WorldGen.MAT_MOSS
 	return int(_mat[_idx(c.x, c.y)])
 
 
@@ -330,7 +343,7 @@ func _dominant_mat(corners: Array, use_mat: bool) -> int:
 	return best
 
 
-func _add_mesh(r: Dictionary, mesh_name: String, z_off: int, mod: Color, parent: Node) -> MeshInstance2D:
+func _add_mesh(r: Dictionary, mesh_name: String, z_off: int, mod: Color, parent: Node, mat: Material = null) -> MeshInstance2D:
 	var verts: PackedVector2Array = r["verts"]
 	if verts.is_empty():
 		return null
@@ -344,7 +357,7 @@ func _add_mesh(r: Dictionary, mesh_name: String, z_off: int, mod: Color, parent:
 	var mi := MeshInstance2D.new()
 	mi.name = mesh_name
 	mi.mesh = mesh
-	mi.material = terrain_material
+	mi.material = mat if mat != null else terrain_material
 	mi.z_index = z_off
 	mi.modulate = mod
 	parent.add_child(mi)
@@ -393,15 +406,17 @@ func _build_details_slice() -> bool:
 	return _det_block_idx >= total
 
 
-## Paleta detali wg materialu bloku (zachowana niezaleznie od wysokosci polozenia).
-func _detail_palette(_wp: Vector2, mat: int) -> int:
-	if mat == WorldGen.MAT_MOSS:
-		return 0
-	if mat == WorldGen.MAT_THICKET:
-		return 1
-	if mat == WorldGen.MAT_FELT:
-		return 2
-	return 3
+func _detail_kind(mat: int) -> int:
+	match mat:
+		WorldGen.MAT_MOSS:
+			return TerrainDetailer.CROWN
+		WorldGen.MAT_THICKET:
+			return TerrainDetailer.THICKET
+		WorldGen.MAT_FELT:
+			return TerrainDetailer.FELT
+		WorldGen.MAT_QUARTZ:
+			return TerrainDetailer.QUARTZ
+	return TerrainDetailer.SUBSTRATE
 
 
 func _build_block_details(b: Vector2i) -> void:
@@ -409,70 +424,43 @@ func _build_block_details(b: Vector2i) -> void:
 	var old: Node = entry.get("det")
 	if old != null and is_instance_valid(old):
 		old.queue_free()
-	var segs: Array = entry["segs"]
-	if segs.is_empty():
-		entry["det"] = null
-		return
-	var holder := Node2D.new()
-	holder.name = "Details_%d_%d" % [b.x, b.y]
-	_det_root.add_child(holder)
-	entry["det"] = holder
+	entry["det"] = null
 	var det := TerrainDetailer.new()
-	det.detail_root = holder
-	var batches := {}
-	var rim_v := PackedVector2Array()
-	var rim_c := PackedColorArray()
 	var rng := RandomNumberGenerator.new()
-
-	for seg in segs:
-		var p: Vector2 = seg[0]
-		var q: Vector2 = seg[1]
-		var n: Vector2 = seg[2]
-		var mid := (p + q) * 0.5
+	for seg in entry["segs"]:
+		var mid: Vector2 = (seg[0] + seg[1]) * 0.5
 		var wp := mid + position
-		var bm := _detail_palette(wp, int(seg[3]))
-		det.material_type = bm
-		det.seed_offset = cx
 		rng.seed = WorldGen.hash2(int(roundf(wp.x * 2.0)), int(roundf(wp.y * 2.0)), gen.world_seed)
+		det.decorate(_detail_kind(int(seg[3])), mid, seg[2], rng)
+	if det.is_empty():
+		return
+	var mi := MeshInstance2D.new()
+	mi.name = "Details_%d_%d" % [b.x, b.y]
+	mi.mesh = det.build_mesh()
+	_det_root.add_child(mi)
+	entry["det"] = mi
 
-		if n.y < -0.45:
-			var rim := Color(TerrainDetailer.EDGE_PAL[bm]["rim"])
-			rim_v.append(p + n * 0.5)
-			rim_v.append(q + n * 0.5)
-			rim_c.append(rim)
-			rim_c.append(rim)
-		if n.y < -0.3:
-			if rng.randf() < 0.5:
-				det._spawn_top_detail(batches, mid, n, rng)
-		elif n.y > 0.4:
-			if rng.randf() < 0.42:
-				det._spawn_ceiling_detail(batches, mid, n, rng)
-		else:
-			if rng.randf() < 0.33:
-				det._spawn_wall_detail(batches, mid, n, rng)
 
-	var keys := batches.keys()
-	keys.sort_custom(func(a, bb): return batches[a]["order"] < batches[bb]["order"])
-	for key in keys:
-		var bt: Dictionary = batches[key]
-		var poly := Polygon2D.new()
-		poly.polygon = bt["pts"]
-		poly.polygons = bt["polys"]
-		poly.color = bt["color"]
-		poly.antialiased = false
-		holder.add_child(poly)
-
-	if rim_v.size() > 0:
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = rim_v
-		arrays[Mesh.ARRAY_COLOR] = rim_c
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, arrays)
-		var mi := MeshInstance2D.new()
-		mi.name = "Rim"
-		mi.mesh = mesh
-		holder.add_child(mi)
+## Mostki miedzy pasmami: peki nitek za graczem (z = -2), ciemniejsze od blon, bez kolizji.
+func _build_bridges() -> void:
+	var det := TerrainDetailer.new()
+	var rng := RandomNumberGenerator.new()
+	for br in gen.net_bridges(position.x, position.x + CHUNK_W):
+		var a: Vector2 = br[0] - position
+		var b: Vector2 = br[1] - position
+		rng.seed = int(br[2])
+		if rng.randf() < 0.12:
+			continue
+		var wm: Vector2 = (br[0] + br[1]) * 0.5
+		var bm := WorldGen.biome_at(wm.x, wm.y)
+		det.bridge(TerrainDetailer.CROWN if bm == 0 else (TerrainDetailer.THICKET if bm == 1 else TerrainDetailer.SUBSTRATE), a, b, rng)
+	if det.is_empty():
+		return
+	var mi := MeshInstance2D.new()
+	mi.name = "Bridges"
+	mi.mesh = det.build_mesh()
+	mi.z_index = -2
+	add_child(mi)
 
 
 # --------------------------------------------------------------------------------------
@@ -722,6 +710,65 @@ func _add_entity(scene_path: String, pos: Vector2) -> Node2D:
 	return n
 
 
+## Podloze pod punktem na gotowej siatce chunka: Vector3(x, y, kat zbocza) albo INF, gdy brak.
+func _ground_at(lx: float, ly: float, reach: float = 90.0) -> Vector3:
+	if lx < 6.0 or lx > CHUNK_W - 6.0 or density_bilinear(Vector2(lx, ly)) > 0.0:
+		return Vector3.INF
+	var y := ly
+	var end := minf(ly + reach, float(NY) * CELL - 10.0)
+	while y < end:
+		y += 1.0
+		if density_bilinear(Vector2(lx, y)) > 0.0:
+			var g := Vector2(
+				density_bilinear(Vector2(lx + 5.0, y)) - density_bilinear(Vector2(lx - 5.0, y)),
+				density_bilinear(Vector2(lx, y + 5.0)) - density_bilinear(Vector2(lx, y - 5.0)))
+			return Vector3(lx, y, atan2(-g.x, maxf(0.001, g.y)))
+	return Vector3.INF
+
+
+## Grupka kesow rozsypana po podlozu: 1-3 sztuki w nierownych odstepach, kazda obrocona do zbocza.
+func _scatter_food(lx: float, ly: float, type: int, count: int) -> int:
+	var placed := 0
+	var x := lx
+	var y := ly
+	var dir := 1.0 if _rng.randf() < 0.5 else -1.0
+	for _k in count:
+		var g := _ground_at(x, y)
+		if g != Vector3.INF and absf(g.z) < deg_to_rad(52.0) and _food_free(Vector2(g.x, g.y)):
+			var n := _add_entity(RESOURCE_SCENE, Vector2(g.x, g.y)) as ResourceNode
+			n.rotation = g.z + _rng.randf_range(-0.2, 0.2)
+			n.resource_type = type
+			n.variant = _rng.randi() % 6
+			_food_pos.append(Vector2(g.x, g.y))
+			placed += 1
+			y = g.y - 12.0
+		x += dir * _rng.randf_range(9.0, 26.0)
+	return placed
+
+
+func _food_free(p: Vector2) -> bool:
+	for q in _food_pos:
+		if q.distance_to(p) < 9.0:
+			return false
+	return true
+
+
+## Losuje grupki w pasie [y_min, y_max] az do target sztuk. Zwraca liczbe polozonych kesow.
+func _scatter_band(type: int, target: int, y_min: float, y_max: float, min_depth: float) -> int:
+	var placed := 0
+	for _a in 60:
+		if placed >= target:
+			break
+		var lx := _rng.randf_range(10.0, CHUNK_W - 10.0)
+		var top := maxf(y_min, gen.surface(position.x + lx) + min_depth)
+		if top >= y_max:
+			continue
+		var roll := _rng.randf()
+		var count := 1 if roll < 0.5 else (2 if roll < 0.82 else 3)
+		placed += _scatter_food(lx, _rng.randf_range(top, y_max), type, mini(count, target - placed))
+	return placed
+
+
 ## Pilnuje, aby wylot zrodla trafil w komorke powietrza (suma 4 rogow <= 0.0).
 func _ensure_air_outlet(local_pos: Vector2) -> Vector2:
 	var p := local_pos
@@ -781,7 +828,7 @@ func _place_surface_spring() -> void:
 	for _a in 16:
 		var lx := r.randf_range(36.0, CHUNK_W - 36.0)
 		var wx := position.x + lx
-		if gen.spawn_overhang_pos != Vector2.INF and absf(wx - gen.spawn_overhang_pos.x) < 75.0:
+		if gen.spawn_overhang_pos != Vector2.INF and absf(wx - gen.spawn_overhang_pos.x) < DRY_HOME:
 			continue
 		var near_passage := false
 		for p in gen.passages_in_chunk(cx):
@@ -891,6 +938,8 @@ func _build_entities() -> void:
 		if surface_pools >= surface_pools_target:
 			break
 		var sx := x0 + _rng.randf_range(24.0, CHUNK_W - 24.0)
+		if gen.spawn_overhang_pos != Vector2.INF and absf(sx - gen.spawn_overhang_pos.x) < DRY_HOME:
+			continue
 		var near_passage := false
 		for p in gen.passages_in_chunk(cx):
 			if absf(sx - float(p["x_top"])) < 28.0:
@@ -978,7 +1027,9 @@ func _build_entities() -> void:
 			if fy < 0.0:
 				continue
 			var cy := gen.ceiling_above(x, fy - 6.0, 80.0)
-			if cy < 0.0 or fy - cy < 26.0:
+			if cy < 0.0 or fy - cy < 20.0:
+				continue
+			if gen.spawn_overhang_pos != Vector2.INF and Vector2(x, fy).distance_to(gen.spawn_overhang_pos) < DRY_HOME:
 				continue
 			if gen.is_solid(x - 14.0, fy - 8.0) or gen.is_solid(x + 14.0, fy - 8.0):
 				continue
@@ -1005,35 +1056,13 @@ func _build_entities() -> void:
 			continue
 		var on_floor := _rng.randf() >= 0.5
 		var sp := _add_entity(SPORE_SCENE, Vector2(x - x0, fy - 3.0 if on_floor else cy + 6.0)) as GlowSpore
-		sp.is_amber = _rng.randf() < 0.5
 		spores += 1
 		# glebiej grzybnia owocuje: zarodnik do zebrania obok
 		if on_floor and fy > WorldGen.THICKET_END_Y - 40.0 and _rng.randf() < 0.75:
-			var sx := clampf(x + (10.0 if _rng.randf() < 0.5 else -10.0), x0 + 8.0, x0 + CHUNK_W - 8.0)
-			var sfy := gen.floor_below(sx, fy - 12.0)
-			if sfy > 0.0 and absf(sfy - fy) < 10.0:
-				var spore_node := _add_entity(RESOURCE_SCENE, Vector2(sx - x0, sfy - 8.0)) as ResourceNode
-				spore_node.resource_type = ResourceNode.ResourceType.SPORE
+			_scatter_food(x - x0 + 8.0, fy - 12.0, ResourceNode.ResourceType.SPORE, 1 + _rng.randi() % 2)
 
 	# Podloze: krzemionkowe okrzemki na dnie jaskin (budulec Krzemionkowych Sztyletow)
-	var diatoms := 0
-	var diatom_target := _rng.randi_range(1, 2)
-	for _a in range(18):
-		if diatoms >= diatom_target:
-			break
-		var x := x0 + _rng.randf_range(10.0, CHUNK_W - 10.0)
-		var y0 := _rng.randf_range(WorldGen.THICKET_END_Y, 715.0)
-		if gen.is_solid(x, y0):
-			continue
-		var fy := gen.floor_below(x, y0)
-		if fy < WorldGen.THICKET_END_Y or fy > WorldGen.WORLD_H - 14.0:
-			continue
-		var cy := gen.ceiling_above(x, fy - 4.0, 60.0)
-		if cy > 0.0 and fy - cy < 18.0:
-			continue
-		var d_node := _add_entity(RESOURCE_SCENE, Vector2(x - x0, fy - 8.0)) as ResourceNode
-		d_node.resource_type = ResourceNode.ResourceType.DIATOM
-		diatoms += 1
+	_scatter_band(ResourceNode.ResourceType.DIATOM, _rng.randi_range(1, 3), WorldGen.THICKET_END_Y, 715.0, 30.0)
 
 	# rzadka cysta krzemionkowa: widoczny lup, ktory otworza dopiero twarde sztylety
 	if _rng.randf() < 0.3:
@@ -1053,81 +1082,21 @@ func _build_entities() -> void:
 			_entities.add_child(cyst)
 			break
 
-	# resources: 1-2 surface POLLEN
-	var pollen_target := _rng.randi_range(1, 2)
-	var pollen_xs: Array[float] = []
-	for _a in range(10):
-		if pollen_xs.size() >= pollen_target:
+	# pylek opada na wierzch kepki, glony trzymaja sie wilgoci w srodku sieci
+	var pollen_left := _rng.randi_range(1, 3)
+	for _a in 14:
+		if pollen_left <= 0:
 			break
-		var x := x0 + _rng.randf_range(12.0, CHUNK_W - 12.0)
-		var too_close := false
-		for px_prev in pollen_xs:
-			if absf(x - px_prev) < 24.0:
-				too_close = true
-				break
-		if too_close:
-			continue
-		var fy := gen.floor_below(x, gen.surface(x) - 30.0)
-		if fy > 0.0:
-			var p_node := _add_entity(RESOURCE_SCENE, Vector2(x - x0, fy - 8.0)) as ResourceNode
-			p_node.resource_type = ResourceNode.ResourceType.POLLEN
-			pollen_xs.append(x)
-
-	# resources: 2-3 guaranteed underground / water-side ALGAE
-	var algae_target := _rng.randi_range(2, 3)
-	var algae_xs: Array[float] = []
-	var algae_candidates: Array[Vector2] = []
-	for p in gen.passages_in_chunk(cx):
-		var pts: PackedVector2Array = p["pts"]
-		if pts.size() >= 2:
-			var last_pt := pts[pts.size() - 1]
-			algae_candidates.append(Vector2(clampf(last_pt.x - 14.0, x0 + 8.0, x0 + CHUNK_W - 8.0), last_pt.y - 6.0))
-			algae_candidates.append(Vector2(clampf(last_pt.x + 14.0, x0 + 8.0, x0 + CHUNK_W - 8.0), last_pt.y - 6.0))
-			var mid_pt := pts[pts.size() / 2]
-			algae_candidates.append(Vector2(clampf(mid_pt.x, x0 + 8.0, x0 + CHUNK_W - 8.0), mid_pt.y - 4.0))
-	for k in range(4):
-		var u := (float(k) + _rng.randf_range(0.15, 0.85)) / 4.0
-		var ax := x0 + lerpf(16.0, CHUNK_W - 16.0, u)
-		algae_candidates.append(Vector2(ax, gen.upper_corridor_y(ax)))
-		algae_candidates.append(Vector2(ax, gen.lower_corridor_y(ax)))
-	for _a in range(24):
-		var ax := x0 + _rng.randf_range(12.0, CHUNK_W - 12.0)
-		var ay := gen.upper_corridor_y(ax) if _rng.randf() < 0.5 else gen.lower_corridor_y(ax)
-		algae_candidates.append(Vector2(ax, ay))
-
-	for cand in algae_candidates:
-		if algae_xs.size() >= algae_target:
-			break
-		var ax := cand.x
-		if ax < x0 + 8.0 or ax > x0 + CHUNK_W - 8.0:
-			continue
-		var too_close := false
-		for ax_prev in algae_xs:
-			if absf(ax - ax_prev) < 28.0:
-				too_close = true
-				break
-		if too_close:
-			continue
-		var y0 := cand.y
-		if gen.is_solid(ax, y0):
-			if not gen.is_solid(ax, y0 - 6.0):
-				y0 -= 6.0
-			elif not gen.is_solid(ax, y0 + 6.0):
-				y0 += 6.0
-			else:
-				continue
-		var fy := gen.floor_below(ax, y0)
-		if fy > 0.0 and fy < WorldGen.WORLD_H - 12.0:
-			var a_node := _add_entity(RESOURCE_SCENE, Vector2(ax - x0, fy - 8.0)) as ResourceNode
-			a_node.resource_type = ResourceNode.ResourceType.ALGAE
-			algae_xs.append(ax)
+		var plx := _rng.randf_range(12.0, CHUNK_W - 12.0)
+		pollen_left -= _scatter_food(plx, gen.surface(x0 + plx) - 26.0, ResourceNode.ResourceType.POLLEN, mini(pollen_left, 1 + _rng.randi() % 2))
+	_scatter_band(ResourceNode.ResourceType.ALGAE, _rng.randi_range(3, 5), 0.0, 640.0, 34.0)
 
 	# miejsce do hodowli (cykl wzrostu), rzadko
 	if _rng.randf() < 0.2:
 		var x := x0 + _rng.randf_range(20.0, CHUNK_W - 20.0)
-		var fy := gen.floor_below(x, gen.surface(x) - 30.0)
-		if fy > 0.0:
-			_add_entity(GROW_SCENE, Vector2(x - x0, fy - 6.0))
+		var g := _ground_at(x - x0, gen.surface(x) - 30.0)
+		if g != Vector3.INF and absf(g.z) < deg_to_rad(30.0):
+			_add_entity(GROW_SCENE, Vector2(g.x, g.y - 6.0)).rotation = g.z
 
 
 ## Basen: powierzchnia dopasowana do nizszego brzegu zaglebienia, gladki mikro-menisk.
@@ -1235,20 +1204,3 @@ func _find_pool(x: float, y0: float, max_half: float, max_depth: float) -> Packe
 	if Geometry2D.triangulate_polygon(out).is_empty():
 		return none
 	return out
-
-
-# --------------------------------------------------------------------------------------
-# 4. Tlo (pedy w oddali) - ten sam generator co w starym poziomie, ale per chunk
-# --------------------------------------------------------------------------------------
-
-func _build_backdrop() -> void:
-	var bd := MossBackdropGenerator.new()
-	bd.name = "Backdrop"
-	bd.back_parallax_path = NodePath("../__none__")
-	bd.fore_parallax_path = NodePath("../__none__")
-	bd.world_rect = Rect2(0.0, 0.0, CHUNK_W, 760.0)
-	bd.generator_seed = int(WorldGen.hash2(cx, gen.world_seed, 4107))
-	bd.deep_shoot_spacing = 70.0
-	bd.near_shoot_spacing = 170.0
-	add_child(bd)
-	move_child(bd, 0)

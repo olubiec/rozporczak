@@ -525,6 +525,31 @@ func detect_climbable_wall(input_x: float = 0.0) -> Dictionary:
 	return {"hit": false, "normal": Vector2.ZERO, "crest": false}
 
 
+## Siegniecie: niesporczak staje na tylnych nogach i chwyta sciane, ktora zaczyna sie wyzej
+## (rozwidlenie sieci). Zwraca najblizszy chwyt nad graczem w zasiegu Tuning.feel.climb_reach.
+## Szuka po stronie wejscia gracza, potem po drugiej; droga pionowa nad cialem musi byc wolna.
+func detect_reach_wall(input_x: float = 0.0) -> Dictionary:
+	var space := get_world_2d().direct_space_state
+	var first := signf(input_x) if absf(input_x) > 0.1 else (-1.0 if facing_left else 1.0)
+	var base := global_position + Vector2(0.0, -5.0)
+	var h := 4.0
+	while h <= Tuning.feel.climb_reach:
+		var from := base + Vector2(0.0, -h)
+		var up_q := PhysicsRayQueryParameters2D.create(base, from + Vector2(0.0, -5.0), TERRAIN_WORLD_MASK, [get_rid()])
+		if not space.intersect_ray(up_q).is_empty():
+			break
+		for dir: float in [first, -first]:
+			var q := PhysicsRayQueryParameters2D.create(from, from + Vector2(dir * Tuning.feel.climb_reach_side, 0.0), TERRAIN_WORLD_MASK, [get_rid()])
+			var hit := space.intersect_ray(q)
+			if hit.is_empty():
+				continue
+			var n: Vector2 = hit["normal"]
+			if absf(n.x) > 0.65 and n.y <= 0.25:
+				return {"hit": true, "normal": n, "height": h}
+		h += 4.0
+	return {"hit": false}
+
+
 ## Dodatkowe pochylenie ciala w wodzie przy ciasnych przesmykach i szybach.
 func detect_swim_channel_tilt(move_dir: Vector2) -> float:
 	var space_state := get_world_2d().direct_space_state

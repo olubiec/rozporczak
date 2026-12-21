@@ -112,10 +112,12 @@ Player (CharacterBody2D, motion_mode = GROUNDED) [Player.gd]
 
 **Pole gęstości.** `WorldGen.density(x, y, seed)` > 0 oznacza bryłę. Chunk próbkuje siatkę 8 px (`NX=32 × NY=95` komórek) i meshuje ją marching squares. Kolizja to cienkie quady (7 px) wzdłuż konturu.
 
-**Strefy.** `biome_at` zwraca Koronę / Gęstwinę / Podłoże po falującej granicy (progi y ≈ 235 i 485). Ten sam wzór jest w shaderze (`world_biome`).
+**Strefy.** `biome_at` zwraca Koronę / Gęstwinę / Podłoże po falującej granicy (progi y ≈ 235 i 485).
+
+**Sieć.** Wnętrze kępki to splot pasm i prześwitów (`net_density`), opis i liczby: [`WORLD_REDESIGN.md`](WORLD_REDESIGN.md), część II. Budowa chunka idzie w 5 etapach, a próbkowanie po 2 kolumny na krok, więc `advance()` trzeba wołać aż do zmiany `stage`.
 
 **Materiały.** `material_at` daje `MAT_SOFT=0`, `MAT_FELT=1` albo `MAT_QUARTZ=2`:
-- kwarc: ściana krawędzi, szum `_n_quartz` w głębi, część głazów poniżej y 470;
+- kwarc: ściana krawędzi i wylosowane całe pasma sieci;
 - filc: szum z progiem malejącym z głębokością;
 - przy powierzchni i przy spawnie zawsze miękki torf.
 

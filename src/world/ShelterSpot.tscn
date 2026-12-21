@@ -1,7 +1,7 @@
 [gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://src/world/ShelterSpot.gd" id="1_shelter"]
-[ext_resource type="Texture2D" path="res://assets/sprites/props/shelter_marker.png" id="2_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/props/burrow_vesicle.png" id="2_tex"]
 [ext_resource type="PackedScene" path="res://src/world/GlowSpore.tscn" id="3_spore"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_shelter"]
@@ -14,11 +14,14 @@ monitoring = false
 script = ExtResource("1_shelter")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
-position = Vector2(0, -4)
+z_index = -1
+z_as_relative = false
+position = Vector2(0, -10)
 texture = ExtResource("2_tex")
 
 [node name="GlowSpore" parent="." instance=ExtResource("3_spore")]
-position = Vector2(-10, -2)
+position = Vector2(0, -8)
+visible_mycelium = false
 is_amber = true
 base_energy = 0.42
 

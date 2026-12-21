@@ -11,11 +11,12 @@ enum ResourceType {
 }
 
 const TEXTURES := {
-	ResourceType.ALGAE: "res://assets/sprites/props/algae_cluster.png",
-	ResourceType.POLLEN: "res://assets/sprites/props/pollen_grain.png",
-	ResourceType.DIATOM: "res://assets/sprites/props/diatom.png",
-	ResourceType.SPORE: "res://assets/sprites/props/spore_pod.png",
+	ResourceType.ALGAE: "res://assets/sprites/props/ground_algae.png",
+	ResourceType.POLLEN: "res://assets/sprites/props/ground_pollen.png",
+	ResourceType.DIATOM: "res://assets/sprites/props/ground_diatom.png",
+	ResourceType.SPORE: "res://assets/sprites/props/ground_spore.png",
 }
+const VARIANTS := 3
 const FOOD_IDS := {
 	ResourceType.ALGAE: &"algae",
 	ResourceType.POLLEN: &"pollen",
@@ -26,6 +27,11 @@ const FOOD_IDS := {
 @export_enum("Algae", "Pollen", "Diatom", "Spore") var resource_type: int = ResourceType.ALGAE:
 	set(value):
 		resource_type = value
+		_sync_visual()
+## Odmiana ksztaltu (3 klatki x odbicie), z seeda swiata.
+@export var variant: int = 0:
+	set(value):
+		variant = value
 		_sync_visual()
 ## Kes wysypany z cysty: nie odrasta po deszczu, znika po podniesieniu.
 @export var one_shot: bool = false
@@ -55,15 +61,17 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	_bump = move_toward(_bump, 0.0, delta * 4.0)
-	# lekkie "oddychanie" kesu; dojrzaly pylek migocze, zarodnik pulsuje
-	var breathe := 1.0 + 0.04 * sin(_t * 2.2)
+	# kes lezy na ziemi: nie buja sie, tylko co ~3 s przebiega po nim blysk
+	var breathe := 1.0
+	var glint := pow(maxf(0.0, sin(_t * 1.05)), 24.0)
 	sprite.scale = Vector2(breathe + _bump * 0.3, breathe - _bump * 0.25)
 	sprite.position.x = sin(_t * 40.0) * _bump * 2.0
 	if is_ripe():
 		var tw := 0.5 + 0.5 * sin(_t * 6.0)
 		sprite.modulate = Color(1.25 + 0.25 * tw, 1.0 + 0.15 * tw, 0.55, 1.0)
-	elif resource_type == ResourceType.SPORE:
-		sprite.modulate = Color(1.0, 1.0, 1.0, 1.0) * (1.05 + 0.2 * sin(_t * 3.0))
+	else:
+		var k := 1.12 + 0.55 * glint
+		sprite.modulate = Color(k, k, k, 1.0)
 
 
 ## Pylek w Koronie dojrzewa, gdy przychodzi wysychanie: push-your-luck w oknie pogodowym.
@@ -121,3 +129,6 @@ func _sync_visual() -> void:
 		return
 	sprite.texture = load(TEXTURES.get(resource_type, TEXTURES[ResourceType.ALGAE]))
 	sprite.modulate = Color.WHITE
+	sprite.hframes = VARIANTS
+	sprite.frame = variant % VARIANTS
+	sprite.flip_h = (variant / VARIANTS) % 2 == 1

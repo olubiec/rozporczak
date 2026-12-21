@@ -6,6 +6,9 @@ extends Node2D
 		is_amber = value
 		_apply_style()
 
+## false = samo swiatlo (norka swieci wlasnym wnetrzem).
+@export var visible_mycelium: bool = true
+
 @export var base_energy: float = 0.40
 
 var _time: float = 0.0
@@ -33,9 +36,12 @@ func _apply_style() -> void:
 	if not is_node_ready():
 		return
 	var tex_path := "res://assets/sprites/props/glow_mycelium_amber.png" if is_amber else "res://assets/sprites/props/glow_mycelium_teal.png"
-	var light_col := Color("ffb648") if is_amber else Color("6ff0d8") # zarodniki grzybni: bursztyn / turkus (paleta Aura)
+	var light_col := Color("ffb648") if is_amber else Color("6f9cf0") # zarodniki grzybni: bursztyn / turkus (paleta Aura)
 	if sprite != null:
 		sprite.texture = load(tex_path)
+		sprite.visible = visible_mycelium
+		# ozdoba nie moze udawac znajdzki: chlodny, przygaszony blekit
+		sprite.modulate = Color.WHITE if is_amber else Color(0.45, 0.55, 0.95, 0.8)
 	if light != null:
 		light.color = light_col
 		light.energy = base_energy

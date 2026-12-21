@@ -8,8 +8,10 @@ extends RefCounted
 ## Z czego sklada sie pole gestosci:
 ##   1. wzgorza mchu: powierzchnia z 3 oktaw szumu 1D, zbocza lagodne (chodliwe do ~45 stopni)
 ##   2. zaglebienia i nawisy: szum 2D zniekształca brzeg, wiec nic nie jest gladka krzywa
-##   3. jaskinie: tunely (|szum| < r), komory w Podlozu, wejscia tylko tam, gdzie pozwala szum
-##   4. glazy: bloby w jaskiniach (kwarc i zbity torf)
+##   3. siec: wnetrze kepki to splot pasm (komorki Voronoi na przesunietej siatce) i waskich
+##      przeswitow miedzy nimi. Czesc przeswitow jest zrosnieta, wiec pasma lacza sie w rozgalezione
+##      nitki. Kazdy pionowy przeswit konczy sie na grzbiecie pasma nizej: spadek jest krotki.
+##   4. ziarna kwarcu: niektore pasma w calosci sa mineralem
 ##   5. lodygi z liscmi: wysokie pedy, a liscie zwisaja jak dachy nad ziemia (miejsce na norki)
 ##   6. litosc dna swiata
 
@@ -19,6 +21,13 @@ const THICKET_END_Y := 455.0
 const SUBSTRATE_Y := 515.0
 const STALK_CELL := 150.0
 const PASSAGE_CELL := 320.0
+## Siec pasm: odstep srodkow pasm i polowa szerokosci przeswitu (hitbox gracza 12,5 x 10 px).
+const NET_W := 66.0
+const NET_H := 50.0
+const NET_GAP_MIN := 8.5
+## Grubosc scianki kapilary (musi objac co najmniej 1 probke 8 px).
+const CASING := 13.0
+const NET_GAP_MAX := 11.5
 const CACHE_LIMIT := 400
 ## Skonczona kepka: chunki CHUNK_MIN..CHUNK_MAX, na brzegach niezniszczalne ziarna kwarcu.
 const CHUNK_MIN := -6
@@ -48,18 +57,26 @@ var _n_blob: FastNoiseLite
 var _n_cave: FastNoiseLite
 var _n_cave_w: FastNoiseLite
 var _n_cav: FastNoiseLite
-var _n_ent: FastNoiseLite
-var _n_bould: FastNoiseLite
 var _n_floor: FastNoiseLite
 var _n_felt: FastNoiseLite
 var _n_felt_w: FastNoiseLite
-var _n_quartz: FastNoiseLite
 var _stalk_cache := {}
 var _passage_cache := {}
+var _site_cache := {}
+# robocze bufory net_density (bez alokacji na probke) i komorka z ostatniego zapytania
+var _nb_site := PackedVector3Array()
+var _nb_cell: Array[Vector2i] = []
+var _nb_d := PackedFloat32Array()
+var _casing := -1.0
+var _last_net_p := Vector2.INF
+var _last_net_cell := Vector2i.ZERO
 
 
 func _init(p_seed: int = 1) -> void:
 	world_seed = p_seed
+	_nb_site.resize(9)
+	_nb_cell.resize(9)
+	_nb_d.resize(9)
 	_n_s1 = _mk(1, 0.0011)
 	_n_s2 = _mk(2, 0.0042)
 	_n_s3 = _mk(3, 0.013)
@@ -67,12 +84,9 @@ func _init(p_seed: int = 1) -> void:
 	_n_cave = _mk(5, 0.0065)
 	_n_cave_w = _mk(6, 0.006)
 	_n_cav = _mk(7, 0.0042)
-	_n_ent = _mk(8, 0.0035)
-	_n_bould = _mk(9, 0.02)
 	_n_floor = _mk(10, 0.012)
 	_n_felt = _mk(11, 0.009)
 	_n_felt_w = _mk(12, 0.021)
-	_n_quartz = _mk(13, 0.026)
 
 
 func _mk(offset: int, freq: float) -> FastNoiseLite:
@@ -101,7 +115,6 @@ static func hf(a: int, b: int, s: int) -> float:
 
 ## Strefa (swiatlo/klimat) wg wysokosci z poszarpana granica: 0 Korona, 1 Gestwina, 3 Podloze.
 ## Pas ryzoidow (2) nie jest juz strefa, tylko materialem (filc) — patrz material_at.
-## Ten sam wzor jest w organic_moss_world.gdshader (world_biome).
 static func biome_at(x: float, y: float) -> int:
 	var w := y + 30.0 * sin(x * 0.0113 + 1.7) + 16.0 * sin(x * 0.0371 + 0.4) + 12.0 * sin(x * 0.0097 + y * 0.021)
 	if w < CANOPY_Y:
@@ -117,11 +130,11 @@ func material_at(x: float, y: float, s: float) -> int:
 	if _edge_wall(x, y) > -6.0:
 		return MAT_QUARTZ
 	var depth := y - s
-	if depth > 24.0 and _n_quartz.get_noise_2d(x, y) > 0.63:
-		return MAT_QUARTZ
-	# glazy w glebi: polowa to kwarc, polowa zbity (miekki) torf
-	if y > 470.0 and _n_bould.get_noise_2d(x, y) > 0.47 and _n_cav.get_noise_2d(x * 0.37 + 900.0, y * 0.37) > -0.05:
-		return MAT_QUARTZ
+	# cale pasmo jest mineralem: niezniszczalny wezel sieci (glebiej czestszy)
+	if depth > 30.0:
+		var c := net_cell_at(x, y)
+		if _net_site(c.x, c.y).z < lerpf(0.06, 0.13, clampf((y - 300.0) / 350.0, 0.0, 1.0)):
+			return MAT_QUARTZ
 	if depth < 22.0:
 		return _soft_for_pos(x, y)
 	if spawn_overhang_pos != Vector2.INF and absf(x - spawn_overhang_pos.x) < 70.0 and depth < 90.0:
@@ -172,26 +185,13 @@ func density(x: float, y: float, s: float) -> float:
 	var d := depth
 	if y > s - 460.0:
 		d += _n_blob.get_noise_2d(x, y) * 8.0
-		if depth > 6.0:
-			var air := _cave_air(x, y, depth)
-			if air > -60.0:
-				d = minf(d, -air)
-		if y > 470.0:
-			# glazy kwarcu / zbity torf: organiczne bloby w jaskiniach
-			var b := _n_bould.get_noise_2d(x, y)
-			if b > 0.5:
-				d = maxf(d, (b - 0.5) * 70.0)
-		if depth > 24.0:
-			# rozsiane ziarna kwarcu: niezniszczalne glazy w kazdej strefie
-			var q := _n_quartz.get_noise_2d(x, y)
-			if q > 0.67:
-				d = maxf(d, (q - 0.67) * 200.0)
-		var corr := _corridor_air(x, y, s)
-		if corr > 0.0:
-			d = minf(d, -corr)
+		if depth > -10.0:
+			d = minf(d, net_density(x, y, depth))
 		var pass_air := _passage_air(x, y)
 		if pass_air > 0.0:
 			d = minf(d, -pass_air)
+		elif _casing > 0.0:
+			d = maxf(d, _casing)
 		d = maxf(d, y - floor_y(x))
 		d = maxf(d, _stalks(x, y))
 	if spawn_overhang_pos != Vector2.INF:
@@ -208,26 +208,137 @@ func density(x: float, y: float, s: float) -> float:
 	return d
 
 
-func _cave_air(x: float, y: float, depth: float) -> float:
-	var w := absf(_n_cave.get_noise_2d(x, y * 1.5))
-	# tunele tylko w "zyznych" regionach, reszta to lita masa
-	var region := smoothstep(-0.05, 0.4, _n_cave_w.get_noise_2d(x * 0.8, y * 1.2))
-	var r := 0.08 + 0.2 * region
-	if region <= 0.0:
-		r = 0.0
-	var open := clampf((depth - 16.0) / 55.0, 0.0, 1.0)
-	var ent := smoothstep(0.50, 0.72, _n_ent.get_noise_1d(x))
-	open = maxf(open, ent * clampf(depth / 12.0, 0.0, 1.0))
-	var air := (r * open - w) * 80.0
-	if y > 430.0:
-		var c := _n_cav.get_noise_2d(x, y)
-		if c > 0.5:
-			air = maxf(air, (c - 0.5) * 170.0 - (1.0 - clampf((y - 430.0) / 70.0, 0.0, 1.0)) * 70.0)
-	return air
+## Srodek pasma w komorce sieci: Vector3(x, y, los 0..1).
+func _net_site(ci: int, cj: int) -> Vector3:
+	var key := Vector2i(ci, cj)
+	var hit: Variant = _site_cache.get(key)
+	if hit != null:
+		return hit
+	if _site_cache.size() > 6000:
+		_site_cache.clear()
+	var h := hash2(ci, cj, world_seed * 31 + 401)
+	var jx := float(h & 1023) / 1023.0 - 0.5
+	var jy := float((h >> 10) & 1023) / 1023.0 - 0.5
+	var v := Vector3(
+		(float(ci) + 0.5 + 0.5 * float(cj & 1) + jx * 0.42) * NET_W,
+		(float(cj) + 0.5 + jy * 0.40) * NET_H,
+		float((h >> 20) & 1023) / 1023.0)
+	_site_cache[key] = v
+	return v
+
+
+func _net_warp(x: float, y: float) -> Vector2:
+	return Vector2(x + _n_blob.get_noise_2d(x + 700.0, y) * 13.0 + _n_felt_w.get_noise_2d(x, y + 300.0) * 5.0,
+		y + _n_blob.get_noise_2d(x, y + 900.0) * 11.0 + _n_felt_w.get_noise_2d(x + 500.0, y) * 4.0)
+
+
+## Komorka sieci (pasmo), do ktorej nalezy punkt.
+func net_cell_at(x: float, y: float) -> Vector2i:
+	if _last_net_p == Vector2(x, y):
+		return _last_net_cell
+	var p := _net_warp(x, y)
+	var cj0 := int(floorf(p.y / NET_H))
+	var best := Vector2i.ZERO
+	var best_d := INF
+	for cj in range(cj0 - 1, cj0 + 2):
+		var c0 := int(floorf(p.x / NET_W - 0.5 * float(cj & 1)))
+		for ci in range(c0 - 1, c0 + 2):
+			var st := _net_site(ci, cj)
+			var d := (p.x - st.x) * (p.x - st.x) + (p.y - st.y) * (p.y - st.y)
+			if d < best_d:
+				best_d = d
+				best = Vector2i(ci, cj)
+	return best
+
+
+## Siec pasm: > 0 w pasmie, < 0 w przeswicie. Odleglosc do symetralnej najblizszych pasm minus
+## polowa przeswitu; zrosniete pary pasm nie maja przeswitu. Gladkie minimum zaokragla rogi.
+func _net_fuse(region: float) -> float:
+	return clampf(0.27 - region * 0.16, 0.14, 0.36)
+
+
+## Otwarte przeswity w zakresie x: [punkt w pasmie A, punkt w pasmie B, los]. Tamtedy ida mostki
+## (cienkie nitki w tle), ktore wizualnie wiaza pasma w jedna siec i nie blokuja drogi.
+func net_bridges(x0: float, x1: float) -> Array:
+	var out: Array = []
+	for cj in range(int(150.0 / NET_H), int(WORLD_H / NET_H) + 1):
+		for ci in range(int(floorf(x0 / NET_W)) - 1, int(ceilf(x1 / NET_W)) + 1):
+			var a := _net_site(ci, cj)
+			var pa := _net_unwarp(Vector2(a.x, a.y))
+			if pa.x < x0 or pa.x >= x1:
+				continue
+			var odd := cj & 1
+			for nb: Vector2i in [Vector2i(ci + 1, cj), Vector2i(ci + odd, cj + 1), Vector2i(ci + odd - 1, cj + 1)]:
+				var b := _net_site(nb.x, nb.y)
+				var pb := _net_unwarp(Vector2(b.x, b.y))
+				var mid := (pa + pb) * 0.5
+				var depth := mid.y - surface(mid.x)
+				if depth < 14.0 or not in_bounds(mid.x):
+					continue
+				if density(mid.x, mid.y, mid.y - depth) > 0.0:
+					continue
+				out.append([pa, pb, hash2(ci * 3 + nb.x, cj * 5 + nb.y, world_seed + 77)])
+	return out
+
+
+func _net_unwarp(p: Vector2) -> Vector2:
+	var q := p - (_net_warp(p.x, p.y) - p)
+	return q - (_net_warp(q.x, q.y) - p)
+
+
+func net_density(x: float, y: float, depth: float) -> float:
+	var p := _net_warp(x, y)
+	var cj0 := int(floorf(p.y / NET_H))
+	var bi := 0
+	var best_d := INF
+	var n := 0
+	for cj in range(cj0 - 1, cj0 + 2):
+		var c0 := int(floorf(p.x / NET_W - 0.5 * float(cj & 1)))
+		for ci in range(c0 - 1, c0 + 2):
+			var st := _net_site(ci, cj)
+			var d := (p.x - st.x) * (p.x - st.x) + (p.y - st.y) * (p.y - st.y)
+			_nb_site[n] = st
+			_nb_cell[n] = Vector2i(ci, cj)
+			_nb_d[n] = d
+			if d < best_d:
+				best_d = d
+				bi = n
+			n += 1
+	var a := _nb_site[bi]
+	var ca := _nb_cell[bi]
+	_last_net_p = Vector2(x, y)
+	_last_net_cell = ca
+	var region := _n_cave_w.get_noise_2d(x * 0.7, y * 0.7) # -1..1: luzniejsze i gestsze okolice
+	var gap := lerpf(NET_GAP_MIN, NET_GAP_MAX, clampf(region * 0.9 + 0.5, 0.0, 1.0))
+	var fuse := _net_fuse(region)
+	# pod sama powierzchnia siec sie zamyka (skorka), otwarte zostaja tylko wybrane pionowe pory
+	var skin := 1.0 - clampf((depth - 6.0) / 24.0, 0.0, 1.0)
+	var out := 26.0
+	for k in range(9):
+		if k == bi:
+			continue
+		var b := _nb_site[k]
+		var dx := a.x - b.x
+		var dy := a.y - b.y
+		# e = odleglosc do symetralnej = (|p-b|^2 - |p-a|^2) / 2|a-b|
+		var e := (_nb_d[k] - best_d) * 0.5 / sqrt(dx * dx + dy * dy)
+		if e > 46.0:
+			continue
+		var cb := _nb_cell[k]
+		var h := float(hash2(ca.x + cb.x, ca.y + cb.y, world_seed * 17 + 811) & 1023) / 1023.0
+		if h < fuse:
+			continue
+		e -= gap
+		if skin > 0.0 and not (ca.y == cb.y and h > 0.62):
+			e += skin * (gap + 10.0)
+		# gladkie minimum (k = 8 px)
+		var m := clampf(0.5 + 0.5 * (out - e) / 8.0, 0.0, 1.0)
+		out = lerpf(out, e, m) - 8.0 * m * (1.0 - m)
+	return out
 
 
 # --------------------------------------------------------------------------------------
-# Guaranteed underground corridors, walkable ramps & vertical water shafts
+# Poziomy rozmieszczania obiektow, zejscia po skosie i kapilary (obudowane studzienki z woda)
 # --------------------------------------------------------------------------------------
 
 func upper_corridor_y(x: float) -> float:
@@ -239,18 +350,6 @@ func lower_corridor_y(x: float) -> float:
 	return clampf(595.0 + _n_cav.get_noise_1d(x * 0.3) * 55.0, 535.0, 665.0)
 
 
-func _corridor_air(x: float, y: float, s: float) -> float:
-	var air := -1.0
-	if y > s + 55.0:
-		var yu := upper_corridor_y(x)
-		var r_u := 15.0 + 4.0 * sin(x * 0.017)
-		air = maxf(air, (r_u - absf(y - yu)) * 2.2)
-	var yl := lower_corridor_y(x)
-	var r_l := 17.0 + 5.0 * cos(x * 0.013)
-	air = maxf(air, (r_l - absf(y - yl)) * 2.2)
-	return air
-
-
 func _make_passage(x_top: float, is_shaft: bool, seed_key: int) -> Dictionary:
 	var y_start := surface(x_top) - (14.0 if is_shaft else 18.0)
 	var pts := PackedVector2Array()
@@ -258,15 +357,14 @@ func _make_passage(x_top: float, is_shaft: bool, seed_key: int) -> Dictionary:
 	var chamber_r := 0.0
 	var steps := 9
 	if is_shaft:
-		var y_end := lower_corridor_y(x_top)
+		var y_end := surface(x_top) + lerpf(46.0, 66.0, hf(seed_key, 9, 709))
 		var phase := hf(seed_key, 7, 707) * TAU
 		for i in range(steps + 1):
 			var t := float(i) / float(steps)
 			var px := x_top + sin(t * TAU + phase) * 9.0
 			var py := lerpf(y_start, y_end, t)
 			pts.append(Vector2(px, py))
-		radius = lerpf(13.0, 16.0, hf(seed_key, 8, 708))
-		chamber_r = 28.0
+		radius = lerpf(12.0, 14.0, hf(seed_key, 8, 708))
 	else:
 		var dir := 1.0 if hf(seed_key, 4, 704) < 0.5 else -1.0
 		var y_end_est := upper_corridor_y(x_top + dir * 200.0)
@@ -279,9 +377,9 @@ func _make_passage(x_top: float, is_shaft: bool, seed_key: int) -> Dictionary:
 			var px := lerpf(x_top, x_end, t) + sin(t * TAU) * 10.0
 			var py := lerpf(y_start, y_end, t)
 			pts.append(Vector2(px, py))
-		radius = lerpf(16.0, 19.0, hf(seed_key, 6, 706))
+		radius = lerpf(12.0, 13.5, hf(seed_key, 6, 706))
 
-	var pad := maxf(radius, chamber_r) + 4.0
+	var pad := maxf(radius, chamber_r) + CASING + 2.0
 	var minx := pts[0].x
 	var maxx := pts[0].x
 	var miny := pts[0].y
@@ -350,7 +448,11 @@ func _eval_single_passage_air(p: Dictionary, x: float, y: float) -> float:
 		var d := pt.distance_to(a + ab * t)
 		if d < min_d:
 			min_d = d
-	var best := (float(p["radius"]) - min_d) * 2.5
+	var rad := float(p["radius"])
+	if str(p["type"]) == "shaft" and y > pts[0].y + 16.0:
+		# scianka kapilary: szczelna rurka grubosci CASING wokol slupa wody
+		_casing = maxf(_casing, minf(min_d - rad, rad + CASING - min_d))
+	var best := (rad - min_d) * 2.5
 	var cr := float(p["chamber_r"])
 	if cr > 0.0:
 		var end_pt := pts[pts.size() - 1]
@@ -360,6 +462,7 @@ func _eval_single_passage_air(p: Dictionary, x: float, y: float) -> float:
 
 func _passage_air(x: float, y: float) -> float:
 	var best := -1.0
+	_casing = -1.0
 	var ci0 := int(floorf(x / PASSAGE_CELL))
 	for ci in range(ci0 - 1, ci0 + 2):
 		for p in passages_in_cell(ci):

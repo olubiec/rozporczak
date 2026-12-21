@@ -8,6 +8,10 @@ extends Resource
 @export var crawl_friction: float = 210.0
 @export var climb_speed: float = 18.0
 @export var climb_max_free_angle_deg: float = 62.0
+## Jak wysoko nad cialem niesporczak siega do sciany, ktorej jeszcze nie dotyka (px).
+@export var climb_reach: float = 34.0
+## Jak daleko w bok siega przy tym do sciany (px).
+@export var climb_reach_side: float = 24.0
 @export var swim_speed: float = 18.0
 @export var swim_open_speed: float = 12.0
 ## Plywanie zaczyna sie, gdy woda siega tyle px nad stopy (plytka woda = brodzenie).

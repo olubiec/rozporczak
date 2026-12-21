@@ -1,5 +1,73 @@
 # Przebudowa wyglądu świata: koncept i plan
 
+> **Stan: część II poniżej jest wdrożona i obowiązuje.** Dalsza treść (część I) to wcześniejszy research i koncept z „listkami jak dachówki”. Zostaje jako źródło wiedzy, ale tam, gdzie się różnią, wygrywa część II.
+
+# Część II: świat jako żywa sieć (wdrożone)
+
+![Gra: przed i po](concept/gra_przed_po.png)
+
+## Zasady
+
+1. **Sieć zamiast masy.** Wnętrze kępki to splot pasm i wąskich prześwitów. Nie ma dużych jam: spadek jest krótki, a ściana zawsze blisko.
+2. **Nic z ludzkiej skali.** Zero trawy, liści, kamieni, mebli i misek. Wszystko jest tkanką, błoną, śluzem, pęcherzykiem albo minerałem.
+3. **Adaptacja, nie podręcznik.** Kształty mają biologiczne źródło, ale kolory i proporcje służą grze.
+4. **Bursztyn należy do niesporczaka i norki.** Tkanki są zielone, winne, oliwkowe, indygo i rdzawe.
+
+## Kształt (`WorldGen.net_density`)
+
+- Komórki Voronoi na przesuniętej siatce 66×50 px. Prześwit ma 17–23 px, a jego szerokość zmienia się okolicami.
+- 14–36% prześwitów jest zrośniętych, więc pasma łączą się w rozgałęzione nitki.
+- Pod powierzchnią jest skórka z wybranymi pionowymi porami jako wejściami.
+- Całe pasmo może być kwarcem (6–13%, głębiej częściej).
+- Proste szyby do dna i stałe korytarze usunięte. Szyb to teraz krótka, obudowana **kapilara** z wodą.
+- Cienkie **mostki** (`net_bridges`) łączą pasma wizualnie. Są w tle i nie mają kolizji.
+
+| Pomiar (seedy 1, 123, 777) | Przed | Po |
+|---|---|---|
+| Najwyższa pionowa pustka | 424–488 px | 152–168 px |
+| Powietrze pod powierzchnią | 34–35% | 46–47% |
+| Bot trzymający „w górę”: ile z 12 miejsc dało ≥ 40 px w 8 s (seed 123) | 0 | 8 |
+
+Pomiar: `tools/dev/measure_voids.gd`. Pilnuje tego test `VerifyNet`.
+
+## Sięgnięcie (`Player.detect_reach_wall`)
+
+Przy trzymaniu „w górę” niesporczak staje na tylnych nogach i chwyta ścianę, która zaczyna się wyżej (do 34 px w górę i 24 px w bok, `Tuning.feel.climb_reach*`). Bez tego rozwidlenia sieci byłyby nie do przejścia, bo gracz nie skacze.
+
+## Tkanki (`organic_moss_world.gdshader`)
+
+Każde pasmo ma tę samą budowę: ciemny obrys, błona (jasna od góry, ciemna od spodu), komórki, przygaszony rdzeń. Jasna górna błona znaczy „tędy się chodzi”.
+
+| Materiał | Tkanki | Kolory |
+|---|---|---|
+| Korona | chloroplasty przy ścianach, spirale z porami, pęcherzyki | chlorofil, szklista mięta |
+| Gęstwina | spirale, siateczka, pęcherzyki, włókna | czerwień torfowca, oliwka |
+| Podłoże | grudki humusu, siateczka, pęcherzyki | indygo, brązowy fiolet |
+| Filc | splecione włókna | ciemna rdza |
+| Kwarc | przejrzyste fasety | chłodny błękit |
+
+Głębię daje `pore_depth.gdshader`: trzy dalsze warstwy splotu z paralaksą i mgłą zależną od wysokości.
+
+## Obiekty (`tools/generators/build_micro_props.py`)
+
+| Obiekt | Czym jest | Jak go poznać |
+|---|---|---|
+| Pyłek, glony, okrzemki, zarodniki | po 3 odmiany, leżą w grupkach 1–3 na konturze ziemi, obrócone do zbocza | czarny obrys, własny kolor (żółty, miętowy, biały, magenta), krótki błysk co kilka sekund |
+| Norka | pęknięty zlepek pęcherzyków z nitkami w środku | jedyne ciepłe światło w świecie |
+| Uprawa glonów | śluzowy polip: zwinięty, z zalążkami na palcach, pełen kolonii | fiolet z miętowymi czubkami |
+| Grzybnia | ozdoba | przygaszony błękit, bez obrysu |
+
+## Do zrobienia
+
+- Bariera, cysta, HUD (drewno i mosiądz) i dymek pogody mają jeszcze stary styl.
+- Test na sprzęcie docelowym: shadery były sprawdzone tylko na renderze programowym.
+- Zmiana kształtu świata unieważnia edycje terenu ze starych zapisów.
+
+---
+
+# Część I: wcześniejszy research i koncept
+
+
 Status: **propozycja do akceptacji**. W grze nic jeszcze nie zmieniono.
 Plan dotyczy tła, terenu i obiektów. Woda i postać zostają takie, jakie są w Twojej nowszej, lokalnej wersji.
 

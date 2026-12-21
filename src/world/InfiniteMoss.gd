@@ -4,6 +4,7 @@ extends MossCrossSection
 ## Seed: argument `-- seed=123` w linii polecen, klawisz F5 losuje nowy swiat, F6 restartuje ten sam.
 
 const MOSS_WORLD_SHADER := "res://assets/shaders/organic_moss_world.gdshader"
+const PORE_DEPTH_SHADER := "res://assets/shaders/pore_depth.gdshader"
 const LOAD_RADIUS := 3
 const UNLOAD_RADIUS := 6
 const FRAME_BUDGET_USEC := 4500
@@ -15,6 +16,8 @@ var world_seed: int = 0
 var gen: WorldGen
 var chunks := {}
 var terrain_material: ShaderMaterial
+var _trunk_material: ShaderMaterial
+var _depth_backdrop: Polygon2D
 var _last_chunk_x: int = 99999
 var _terrain: Node2D
 var _seed_label: Label
@@ -33,8 +36,9 @@ func _ready() -> void:
 	_terrain = $Terrain
 	terrain_material = ShaderMaterial.new()
 	terrain_material.shader = load(MOSS_WORLD_SHADER) as Shader
-	terrain_material.set_shader_parameter(&"by_depth", true)
 	terrain_material.set_shader_parameter(&"seed_offset", float(world_seed % 97))
+	_trunk_material = terrain_material.duplicate() as ShaderMaterial
+	_trunk_material.set_shader_parameter(&"detail_strength", 0.0)
 
 	# start: najpierw teren pod nogami, dopiero potem logika swiata
 	var spawn := gen.find_spawn()
@@ -85,7 +89,7 @@ func _ready() -> void:
 	add_child(water_renderer)
 	tree_exiting.connect(WaterSim.detach)
 
-	_build_far_backdrop()
+	_build_depth_backdrop()
 	super._ready()
 	_make_seed_label()
 	print("[InfiniteMoss] seed=", world_seed, " spawn=", spawn)
@@ -226,6 +230,7 @@ func _make_chunk(c: int) -> TerrainChunk:
 		return null
 	var ch := TerrainChunk.new()
 	ch.setup(gen, c, terrain_material)
+	ch.trunk_material = _trunk_material
 	if _saved_chunk_edits.has(c):
 		ch.deserialize_edits(_saved_chunk_edits[c])
 		_saved_chunk_edits.erase(c)
@@ -247,6 +252,7 @@ func _process(delta: float) -> void:
 	_stream_chunks(pc)
 	WaterSim.set_focus(player.global_position.x)
 	_follow_camera()
+	_update_depth_backdrop()
 	if _seed_label != null:
 		_seed_label_time -= delta
 		if _seed_label_time <= 0.0:
@@ -419,19 +425,28 @@ func _follow_camera() -> void:
 			p.global_position.x = px
 
 
-func _build_far_backdrop() -> void:
-	# dalekie sylwety pedow i duze liscie na pierwszym planie: powtarzane w nieskonczonosc przez Parallax2D
-	var bd := MossBackdropGenerator.new()
-	bd.name = "FarBackdrop"
-	bd.parallax_only = true
-	bd.world_rect = Rect2(0.0, 0.0, 900.0, 760.0)
-	bd.generator_seed = int(WorldGen.hash2(world_seed, 1, 4107))
-	add_child(bd)
-	var back := $BackParallax as Parallax2D
-	back.repeat_size = Vector2(900.0 * 1.0, 0.0)
-	var fore := $ForeParallax as Parallax2D
-	fore.repeat_size = Vector2(900.0 * 1.2 + 320.0, 0.0)
-	fore.repeat_times = 5
+## Glebia za siecia: jeden prostokat za kamera, warstwy splotu i paralakse liczy shader.
+func _build_depth_backdrop() -> void:
+	$BackParallax.visible = false
+	$ForeParallax.visible = false
+	_depth_backdrop = Polygon2D.new()
+	_depth_backdrop.name = "PoreDepth"
+	_depth_backdrop.z_index = -30
+	_depth_backdrop.polygon = PackedVector2Array([Vector2(-240, -150), Vector2(240, -150), Vector2(240, 150), Vector2(-240, 150)])
+	var m := ShaderMaterial.new()
+	m.shader = load(PORE_DEPTH_SHADER) as Shader
+	m.set_shader_parameter(&"seed_offset", float(world_seed % 97))
+	_depth_backdrop.material = m
+	add_child(_depth_backdrop)
+
+
+func _update_depth_backdrop() -> void:
+	var cam := get_viewport().get_camera_2d()
+	if cam == null or _depth_backdrop == null:
+		return
+	var c := cam.get_screen_center_position().round()
+	_depth_backdrop.global_position = c
+	(_depth_backdrop.material as ShaderMaterial).set_shader_parameter(&"cam", c)
 
 
 func _make_seed_label() -> void:

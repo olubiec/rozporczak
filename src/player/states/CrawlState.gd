@@ -65,6 +65,13 @@ func physics_update(delta: float) -> void:
 			state_machine.transition_to(&"Dehydrated")
 		return
 
+	# siegniecie do sciany nad rozwidleniem: z ziemi albo w trakcie wspinaczki
+	if hold_up and (player.is_on_floor() or player.is_wall_climbing):
+		var reach := player.detect_reach_wall(axis_x)
+		if bool(reach.hit):
+			_stretch_up(delta, reach.normal)
+			return
+
 	player.is_wall_climbing = false
 	var max_spd := player.crawl_speed * player.get_speed_multiplier()
 
@@ -94,5 +101,24 @@ func physics_update(delta: float) -> void:
 
 	player.update_hydration(delta, false)
 
+	if player.hydration <= 0.0:
+		state_machine.transition_to(&"Dehydrated")
+
+
+func _stretch_up(delta: float, wall_n: Vector2) -> void:
+	var dir := -signf(wall_n.x)
+	player.is_wall_climbing = true
+	player.set_facing_vector(Vector2(dir, 0.0))
+	var spd := player.climb_speed * player.get_speed_multiplier()
+	player.velocity.y = lerpf(player.velocity.y, -spd, 1.0 - exp(-12.0 * delta))
+	player.velocity.x = lerpf(player.velocity.x, dir * 13.0, 1.0 - exp(-12.0 * delta))
+	player.floor_snap_length = 0.0
+	player.soft_move_and_slide()
+	player.floor_snap_length = 6.0
+	player.update_slope_tilt(delta, -dir * deg_to_rad(50.0), 9.0)
+	player.play_directional_anim(&"climb")
+	if player.shadow_sprite != null:
+		player.shadow_sprite.visible = false
+	player.update_hydration(delta, false)
 	if player.hydration <= 0.0:
 		state_machine.transition_to(&"Dehydrated")

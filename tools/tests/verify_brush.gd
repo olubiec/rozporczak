@@ -266,7 +266,8 @@ func _paths_and_save() -> void:
 	var fresh := TerrainChunk.new()
 	fresh.setup(world.gen, c, world.terrain_material)
 	fresh.deserialize_edits(data2.chunks[str(c)])
-	fresh.advance()
+	while fresh.stage == 0: # probkowanie idzie po kilka kolumn na krok
+		fresh.advance()
 	check(absf(fresh.density_bilinear(probe - fresh.position) - dug_d) < 0.05, "edycja odtworzona w nowym chunku")
 	check(fresh.is_tamped_local(probe - fresh.position) == world.is_tamped(probe), "ubicie odtworzone")
 	fresh.free()

@@ -1,5 +1,7 @@
 # Art Bible — Low-Res Cozy Pixel Art (`320x180`) i Dzika Natura
 
+> **Wygląd terenu, tła, znajdziek, norki i uprawy** opisuje teraz [`WORLD_REDESIGN.md`](WORLD_REDESIGN.md), część II. Zastępuje sekcje 2b (tkanki, tło) i 4 (środowisko) tam, gdzie się różnią.
+
 ## 1. Filozofia stylu: dlaczego niższa rozdzielczość (`320x180`)
 Przy próbie rysowania niesporczaka w wysokiej rozdzielczości (`48x32` lub proceduralny rig wielosegmentowy) na pierwszy plan wychodzą mięsiste, robakowe detale. Obniżenie siatki gry do **`320x180 px`** i zamknięcie bohatera w zwartej, grubopikselowej ramce **`32x32 px`** (ciało ok. `28x17 px`) rozwiązuje ten problem u źródła:
 - Niesporczak pozostaje **w 100% wierny biologii** (wewnętrzna plamka oczna 1 px pod oskórkiem, warstwa `OcellusSprite`, prześwit zależny od światła; charakterystyczny okrągły ryjek; 4 pary grubych łapek z tylną skierowaną do tyłu), ale dzięki grubym pikselom jest **pulchny, misiowaty, ciepły i natychmiast sympatyczny**.
