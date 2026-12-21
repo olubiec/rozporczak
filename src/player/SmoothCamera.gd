@@ -3,15 +3,19 @@ extends Camera2D
 ## Pixel-snapped smooth camera with slower vertical tracking and a small Y deadzone
 ## to eliminate 1-px jitter on uneven moss slopes.
 
-@export var follow_speed_x: float = 7.5
-@export var follow_speed_y: float = 4.5
-@export var deadzone_y: float = 4.0
+const SNAP_HYSTERESIS: float = 0.62
+
+@export var follow_speed_x: float = 6.0
+@export var follow_speed_y: float = 3.8
+@export var deadzone_x: float = 2.0
+@export var deadzone_y: float = 5.0
 @export var target_offset: Vector2 = Vector2(0.0, -8.0)
 
 var _target: Node2D = null
 var _prev_target_pos: Vector2 = Vector2.ZERO
 var _curr_target_pos: Vector2 = Vector2.ZERO
 var _smooth_pos: Vector2 = Vector2.ZERO
+var _snapped_pos: Vector2 = Vector2.ZERO
 
 
 var _shake_amp: float = 0.0
@@ -51,25 +55,33 @@ func _process(delta: float) -> void:
 	if _curr_target_pos.distance_squared_to(target_now) > 1024.0:
 		_prev_target_pos = target_now
 		_curr_target_pos = target_now
+	var dt := minf(delta, 0.05)
 	var frac: float = clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
 	var interp_pos: Vector2 = _prev_target_pos.lerp(_curr_target_pos, frac)
 	var desired: Vector2 = interp_pos + target_offset
-	var wx: float = 1.0 - exp(-follow_speed_x * delta)
-	_smooth_pos.x = lerpf(_smooth_pos.x, desired.x, wx)
+	var dx: float = desired.x - _smooth_pos.x
+	if absf(dx) > deadzone_x:
+		var target_x: float = desired.x - signf(dx) * deadzone_x
+		var wx: float = 1.0 - exp(-follow_speed_x * dt)
+		_smooth_pos.x = lerpf(_smooth_pos.x, target_x, wx)
 
 	var dy: float = desired.y - _smooth_pos.y
 	if absf(dy) > deadzone_y:
 		var target_y: float = desired.y - signf(dy) * deadzone_y
-		var wy: float = 1.0 - exp(-follow_speed_y * delta)
+		var wy: float = 1.0 - exp(-follow_speed_y * dt)
 		_smooth_pos.y = lerpf(_smooth_pos.y, target_y, wy)
 
 	_smooth_pos = _clamp_to_limits(_smooth_pos)
+	if absf(_smooth_pos.x - _snapped_pos.x) >= SNAP_HYSTERESIS:
+		_snapped_pos.x = roundf(_smooth_pos.x)
+	if absf(_smooth_pos.y - _snapped_pos.y) >= SNAP_HYSTERESIS:
+		_snapped_pos.y = roundf(_smooth_pos.y)
 	var shake_off := Vector2.ZERO
 	if _shake_left > 0.0:
-		_shake_left = maxf(0.0, _shake_left - delta)
+		_shake_left = maxf(0.0, _shake_left - dt)
 		var k := _shake_amp * (_shake_left / maxf(0.001, _shake_total))
 		shake_off = Vector2(randf_range(-k, k), randf_range(-k, k))
-	global_position = (_smooth_pos + shake_off).round()
+	global_position = _snapped_pos + shake_off.round()
 
 
 func sync_to_target() -> void:
@@ -80,7 +92,8 @@ func sync_to_target() -> void:
 	_prev_target_pos = _target.global_position
 	_curr_target_pos = _target.global_position
 	_smooth_pos = _clamp_to_limits(_curr_target_pos + target_offset)
-	global_position = _smooth_pos.round()
+	_snapped_pos = _smooth_pos.round()
+	global_position = _snapped_pos
 	reset_smoothing()
 
 

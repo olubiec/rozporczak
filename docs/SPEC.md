@@ -57,7 +57,7 @@ To jest granica między **systemami** (Anti-Gravity) a **feelem** (Claude). Szcz
 |---|---|
 | Pełzanie | 22 px/s, przyspieszenie 180 px/s², hamowanie 210 px/s² |
 | Wspinanie | po ścianie do 62° bez trzymania; powyżej tylko z chwytem (klawisz w górę przy ścianie), 18 px/s |
-| Pływanie | 54 px/s w wodzie z chwytem podłoża, 22 px/s w otwartej toni; pływanie zaczyna się, gdy woda sięga 6 px nad stopy (płycej = brodzenie) |
+| Pływanie | 18 px/s w wodzie z chwytem podłoża, 12 px/s w otwartej toni; pływanie zaczyna się, gdy woda sięga 6 px nad stopy (płycej = brodzenie) |
 | Grawitacja | 280 px/s², limit spadania 240 px/s |
 | Ubita ścieżka | 1,5× (patrz M1-E9) |
 | Udźwig | pełny ładunek −16% prędkości (liniowo od masy) |
@@ -94,6 +94,8 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
   - gracz porusza się w tym czasie z 1/3 prędkości.
 - **Lepienie** wybranym materiałem zużywa tylko tyle masy, ile naprawdę przybyło terenu. Próbki już pełne nie biorą materiału, więc lepienie w ścianę nic nie marnuje. Jest darmowe dla brzucha.
 - Ciężar: pełny ładunek spowalnia o 16% (liniowo od masy).
+- Celowanie powierzchniowe działa z dwóch punktów (środek ciała i głowa): gdy promień z głowy jest czysty, da się sięgać po szczyty kolumn i krawędzie obok gracza.
+- Kursor pokazuje dokładne próbki z symulacji (dry-run) tego samego pociągnięcia: próbki do wykopania/ulepienia i próbki zablokowane (w kolorze materiału: filc rdzawy, kwarc szary). Odmowa powoduje krótkie drgnięcie kursora i iskry odbicia (dla kwarcu/filcu).
 - Animacja: przy kopaniu gracz „gryzie” (animacja dźgnięcia), a okruchy lecą z miejsca kopania na grzbiet; przy lepieniu okruchy lecą z grzbietu do kursora. Ładunek widać jako kulki na grzbiecie (1 kulka = 1/8 udźwigu, kolor = materiał).
 
 | Materiał | Kopanie |
@@ -112,6 +114,7 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
 - **M2-E7:** limit wydajności: maks. 8 pociągnięć na sekundę, a przebudowa bloku w tej samej klatce < 2 ms (budżet z VerifyTerrain: cały pędzel < 12 ms, cel do strojenia < 4 ms).
 - **M2-E8:** kopanie wprost pod sobą, gdy gracz stoi. Gracz opada w wykop płynnie (M1-E4), bez szarpnięcia kamery.
 - **M2-E9:** lepienie w powietrzu bez podparcia jest dozwolone. Torf w tej grze się nie sypie (to mech i filc, nie piasek), ale grudka musi dotykać istniejącego materiału co najmniej 1 komórką. W przeciwnym razie odrzut z dźwiękiem „pac w pustkę”.
+- **M2-E10:** status kopania i lepienia na kursorze pochodzi z symulacji (dry-run) tego samego pociągnięcia (`apply_brush(..., dry_run = true)`), więc musi być zgodny z wynikiem prawdziwego pociągnięcia (`status == &"" ⇔ stroke == true`). Odmowa nie zmienia ładunku gracza.
 
 ## 3. Materiały [VS]
 
@@ -136,7 +139,7 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
 - **Wsiąkanie** do miękkiego torfu: komórka wody sąsiadująca z torfem traci 0,02 objętości na minutę gry na każdą krawędź z torfem. Filc i kwarc nie biorą wody.
 - **Parowanie:** tylko w fazie Wysychania, 0,05 na minutę z powierzchni wystawionej na powietrze. Pod przykryciem (≥ 3 komórki materiału nad wodą) zero.
 - **Deszcz:** w fazie Ranka spada objętość z pogody dnia (§8) rozłożona po powierzchni kępki, która ma otwarte niebo.
-- **Kamień rosy (źródło):** rzadkie (ok. 45% chunków, głębiej niż y 400) ziarno kwarcu na dnie jaskini, z którego bez końca sączy się kondensat (40 komórek/min). Kamienia nie da się wykopać. Woda wychodzi tylko do **ciśnienia** 14 komórek nad wylotem: w zamkniętym szybie nad kamieniem słup rośnie do tej wysokości i **unosi gracza** (winda, 36 px/s), a w otwartym terenie woda spływa jak każda inna (można ją kanałem doprowadzić do grządek i norki). Woda startowa (baseny, kieszenie, szyby) też jest w symulacji.
+- **Kamień rosy (źródło):** rzadkie (ok. 45% chunków, głębiej niż y 400) ziarno kwarcu na dnie jaskini, z którego bez końca sączy się kondensat (95 komórek/min). Kamienia nie da się wykopać. Woda wychodzi tylko do **ciśnienia** 14 komórek nad wylotem: w zamkniętym szybie nad kamieniem słup rośnie do tej wysokości i **unosi gracza** (winda, 26 px/s; przytrzymanie w dół wyłącza unoszenie, a pod sufitem gracz spoczywa i może odpłynąć w bok), a w otwartym terenie woda spływa jak każda inna (można ją kanałem doprowadzić do grządek i norki). Źródła powierzchniowe mają wylot na zboczu w dół (60 komórek/min, `head = 10`, `lift = true`): na otwartym zboczu spływają w dół, a po szczelnym zabudowaniu tworzą windę. Woda startowa (baseny, kieszenie, szyby) też jest w symulacji.
 - Symulacja działa w aktywnych chunkach (gracz ±1). Pozostałe są zamrożone. Przy śnie liczymy przyspieszone dojście do równowagi całego świata (do 200 kroków na chunk, budżet ≤ 1,5 s zasłonięte przejściem snu).
 
 **Przypadki brzegowe:**

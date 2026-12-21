@@ -17,6 +17,7 @@ const COLLISION_THICKNESS := 7.0
 const BLOCK := 8
 const BX := 4   # NX / BLOCK
 const BY := 12  # ceil(NY / BLOCK)
+const BLOCKS_PER_ADVANCE := 8
 const EDIT_CLAMP := 30.0
 ## Gestosc jednej probki = 1 jednostka masy pedzla (kopanie i lepienie licza tylko czesc 0..MASS_UNIT).
 const MASS_UNIT := 10.0
@@ -37,6 +38,9 @@ var stage: int = 0
 var water_seeds := {}
 ## Kamienie rosy chunka (klucz -> wylot w swiecie). Rejestrowane w WaterSim.add_spring.
 var springs := {}
+var surface_springs := {}
+var surface_spring_stones := {}
+var surface_spring_sides := {}
 
 var _dens := PackedFloat32Array()        # kolizja (bez pni)
 var _dens_trunks := PackedFloat32Array() # tylko pnie (wizualnie z tylu, bez kolizji i bez Rim)
@@ -55,6 +59,8 @@ var _pending_edits := {}
 var _disp: FastNoiseLite
 var _entities: Node2D
 var _rng := RandomNumberGenerator.new()
+var _mesh_block_idx := 0
+var _det_block_idx := 0
 
 
 func setup(g: WorldGen, chunk_x: int, mat: Material) -> void:
@@ -85,12 +91,23 @@ func advance() -> void:
 		0:
 			_sample()
 			_place_spring()
+			_place_surface_spring()
 			_apply_pending_edits()
-		1: _build_mesh()
-		2: _build_details()
-		3: _build_entities()
-		4: _build_backdrop()
-	stage += 1
+			_mesh_block_idx = 0
+			_det_block_idx = 0
+			stage += 1
+		1:
+			if _build_mesh_slice():
+				stage += 1
+		2:
+			if _build_details_slice():
+				stage += 1
+		3:
+			_build_entities()
+			stage += 1
+		4:
+			_build_backdrop()
+			stage += 1
 
 
 func _idx(i: int, j: int) -> int:
@@ -158,12 +175,19 @@ func _depth(v: float) -> float:
 
 ## Siatka, kolizja i detale sa w blokach BLOCK x BLOCK komorek (64 px), zeby kopanie
 ## przebudowywalo tylko male kawalki (kilkadziesiat ksztaltow), a nie caly chunk.
-func _build_mesh() -> void:
-	for bi in range(BX):
-		for bj in range(BY):
-			_build_block(Vector2i(bi, bj), false)
-	var tr := _march_range(_dens_trunks, 0, NX, 0, NY, true, false, false)
-	_add_mesh(tr, "Trunks", -5, Color(0.62, 0.68, 0.64, 1.0), self)
+func _build_mesh_slice() -> bool:
+	var total := BX * BY
+	var end_idx := mini(_mesh_block_idx + BLOCKS_PER_ADVANCE, total)
+	while _mesh_block_idx < end_idx:
+		var bi := _mesh_block_idx / BY
+		var bj := _mesh_block_idx % BY
+		_build_block(Vector2i(bi, bj), false)
+		_mesh_block_idx += 1
+	if _mesh_block_idx >= total:
+		var tr := _march_range(_dens_trunks, 0, NX, 0, NY, true, false, false)
+		_add_mesh(tr, "Trunks", -5, Color(0.62, 0.68, 0.64, 1.0), self)
+		return true
+	return false
 
 
 func _build_block(b: Vector2i, with_details: bool) -> void:
@@ -203,14 +227,14 @@ func _march_range(field: PackedFloat32Array, i0: int, i1: int, j0: int, j1: int,
 				continue
 			var pp := PackedVector2Array()
 			var pd := PackedFloat32Array()
-			var pm := PackedFloat32Array()
+			var pm := PackedInt32Array()
 			if n_solid == 4:
 				if not want_mesh:
 					continue
 				for k in range(4):
 					pp.append(_cpos(c[k].x, c[k].y))
 					pd.append(_depth(v[k]))
-					pm.append(_matv(c[k], use_mat))
+					pm.append(_mat_id(c[k], use_mat))
 			else:
 				var crossings: Array = [] # [raw, visual, leaving_solid]
 				for k in range(4):
@@ -218,13 +242,13 @@ func _march_range(field: PackedFloat32Array, i0: int, i1: int, j0: int, j1: int,
 					if solid[k]:
 						pp.append(_cpos(c[k].x, c[k].y))
 						pd.append(_depth(v[k]))
-						pm.append(_matv(c[k], use_mat))
+						pm.append(_mat_id(c[k], use_mat))
 					if solid[k] != solid[k2]:
 						var raw := _crossing(field, c[k].x, c[k].y, c[k2].x, c[k2].y)
 						var vis := _displace(raw)
 						pp.append(vis)
 						pd.append(0.0)
-						pm.append(_matv(c[k] if solid[k] else c[k2], use_mat))
+						pm.append(_mat_id(c[k] if solid[k] else c[k2], use_mat))
 						crossings.append([raw, vis, solid[k]])
 				var nc := crossings.size()
 				for m in range(nc):
@@ -241,8 +265,8 @@ func _march_range(field: PackedFloat32Array, i0: int, i1: int, j0: int, j1: int,
 								var vq: Vector2 = nx[1]
 								var dir := vq - vp
 								if dir.length_squared() > 0.01:
-									var ms := maxf(_matv(c[0], use_mat), maxf(_matv(c[1], use_mat), maxf(_matv(c[2], use_mat), _matv(c[3], use_mat))))
-									segs.append([vp, vq, Vector2(dir.y, -dir.x).normalized(), int(roundf(ms * 2.0))])
+									var seg_mat := _dominant_mat(c, use_mat)
+									segs.append([vp, vq, Vector2(dir.y, -dir.x).normalized(), seg_mat])
 			if pp.size() < 3 or not want_mesh:
 				continue
 			var base := verts.size()
@@ -256,13 +280,18 @@ func _march_range(field: PackedFloat32Array, i0: int, i1: int, j0: int, j1: int,
 			verts.append(cen)
 			var cf := 0.0
 			var cq := 0.0
+			var ca := 0.0
 			for k in range(pp.size()):
-				cf += 1.0 if absf(pm[k] - 0.5) < 0.1 else 0.0
-				cq += 1.0 if pm[k] > 0.9 else 0.0
-			cols.append(Color(cd, cf / float(pp.size()), cq / float(pp.size()), 1.0))
+				var mk := pm[k]
+				cf += 1.0 if mk == WorldGen.MAT_FELT else 0.0
+				cq += 1.0 if mk == WorldGen.MAT_QUARTZ else 0.0
+				ca += _soft_kind(mk)
+			var inv_n := 1.0 / float(pp.size())
+			cols.append(Color(cd, cf * inv_n, cq * inv_n, ca * inv_n))
 			for k in range(pp.size()):
 				verts.append(pp[k])
-				cols.append(Color(pd[k], 1.0 if absf(pm[k] - 0.5) < 0.1 else 0.0, 1.0 if pm[k] > 0.9 else 0.0, 1.0))
+				var mk2 := pm[k]
+				cols.append(Color(pd[k], 1.0 if mk2 == WorldGen.MAT_FELT else 0.0, 1.0 if mk2 == WorldGen.MAT_QUARTZ else 0.0, _soft_kind(mk2)))
 			for k in range(pp.size()):
 				idxs.append(base)
 				idxs.append(base + 1 + k)
@@ -270,12 +299,35 @@ func _march_range(field: PackedFloat32Array, i0: int, i1: int, j0: int, j1: int,
 	return {"verts": verts, "cols": cols, "idxs": idxs, "col": col_segs, "segs": segs}
 
 
-## Material probki jako 0 / 0.5 / 1. W siatce idzie jako COLOR.g = filc, COLOR.b = kwarc (osobno,
-## zeby przejscie miekki->kwarc nie dawalo paska filcu po interpolacji).
-func _matv(c: Vector2i, use_mat: bool) -> float:
+## Material probki: id z WorldGen.MAT_*. W siatce idzie jako:
+##   COLOR.g = filc, COLOR.b = kwarc, COLOR.a = rodzaj miekkiego (1.0 mech, 0.5 gestwina, 0.0 torf).
+func _mat_id(c: Vector2i, use_mat: bool) -> int:
 	if not use_mat:
-		return 0.0
-	return float(_mat[_idx(c.x, c.y)]) * 0.5
+		return WorldGen.MAT_SOFT
+	return int(_mat[_idx(c.x, c.y)])
+
+
+func _soft_kind(mat: int) -> float:
+	if mat == WorldGen.MAT_MOSS:
+		return 1.0
+	if mat == WorldGen.MAT_THICKET:
+		return 0.5
+	return 0.0
+
+
+func _dominant_mat(corners: Array, use_mat: bool) -> int:
+	if not use_mat:
+		return WorldGen.MAT_SOFT
+	var best := WorldGen.MAT_SOFT
+	for cc in corners:
+		var m := int(_mat[_idx(cc.x, cc.y)])
+		if m == WorldGen.MAT_QUARTZ:
+			return WorldGen.MAT_QUARTZ
+		if m == WorldGen.MAT_FELT:
+			best = WorldGen.MAT_FELT
+		elif best == WorldGen.MAT_SOFT and m != WorldGen.MAT_SOFT:
+			best = m
+	return best
 
 
 func _add_mesh(r: Dictionary, mesh_name: String, z_off: int, mod: Color, parent: Node) -> MeshInstance2D:
@@ -328,18 +380,28 @@ func _add_collision(col_segs: PackedVector2Array, b: Vector2i) -> StaticBody2D:
 # 2. Detale krawedzi: linia po ktorej sie chodzi + listki, ryzoidy, kwarc, krople
 # --------------------------------------------------------------------------------------
 
-func _build_details() -> void:
-	for b in _blocks.keys():
-		_build_block_details(b)
+func _build_details_slice() -> bool:
+	var total := BX * BY
+	var end_idx := mini(_det_block_idx + BLOCKS_PER_ADVANCE, total)
+	while _det_block_idx < end_idx:
+		var bi := _det_block_idx / BY
+		var bj := _det_block_idx % BY
+		var b := Vector2i(bi, bj)
+		if _blocks.has(b):
+			_build_block_details(b)
+		_det_block_idx += 1
+	return _det_block_idx >= total
 
 
-## Paleta detali: miekki teren wg strefy, filc = ryzoidy (2), kwarc = Podloze z ziarnami (3).
-func _detail_palette(wp: Vector2, mat: int) -> int:
+## Paleta detali wg materialu bloku (zachowana niezaleznie od wysokosci polozenia).
+func _detail_palette(_wp: Vector2, mat: int) -> int:
+	if mat == WorldGen.MAT_MOSS:
+		return 0
+	if mat == WorldGen.MAT_THICKET:
+		return 1
 	if mat == WorldGen.MAT_FELT:
 		return 2
-	if mat == WorldGen.MAT_QUARTZ:
-		return 3
-	return WorldGen.biome_at(wp.x, wp.y)
+	return 3
 
 
 func _build_block_details(b: Vector2i) -> void:
@@ -422,7 +484,7 @@ func _build_block_details(b: Vector2i) -> void:
 ## Zwraca liczbe probek (komorek 8x8 px), ktore zmienily stan: + wykopane, - zalepione.
 ## Probki na brzegu chunka sa wspolne z sasiadem — swiat wola to dla obu chunkow, a ta sama
 ## formula daje te same wartosci, wiec szwu nie ma.
-func apply_brush(world_center: Vector2, radius: float, amount: float, max_mat: int, exclude: Rect2 = Rect2(), stats: Variant = null, pile_mat: int = WorldGen.MAT_SOFT, budget: float = INF) -> int:
+func apply_brush(world_center: Vector2, radius: float, amount: float, max_mat: int, exclude: Rect2 = Rect2(), stats: Variant = null, pile_mat: int = WorldGen.MAT_SOFT, budget: float = INF, dry_run: bool = false) -> int:
 	if stage < 2:
 		return 0
 	var lc := world_center - position
@@ -434,13 +496,22 @@ func apply_brush(world_center: Vector2, radius: float, amount: float, max_mat: i
 	if not st.has("mass"):
 		st["mass"] = 0.0
 		st["mats"] = {}
+	if not st.has("blocked"):
+		st["blocked"] = {}
+	var has_cells := st.has("cells")
+	var cells_arr: Array = st["cells"] if has_cells else []
+	var blocked: Dictionary = st["blocked"]
 	var flipped := 0
 	for i in range(i_from, i_to + 1):
 		for j in range(j_from, j_to + 1):
-			var dist := _cpos(i, j).distance_to(lc)
+			var lp := _cpos(i, j)
+			var dist := lp.distance_to(lc)
 			if dist > radius:
 				continue
-			if amount > 0.0 and exclude.has_area() and exclude.has_point(_cpos(i, j) + position):
+			var wpos := lp + position
+			if amount > 0.0 and exclude.has_area() and exclude.has_point(wpos):
+				if has_cells:
+					cells_arr.append([wpos, 1])
 				continue
 			var w := 1.0 - dist / radius
 			w = w * w * (3.0 - 2.0 * w)
@@ -454,10 +525,15 @@ func apply_brush(world_center: Vector2, radius: float, amount: float, max_mat: i
 			if amount < 0.0:
 				if old <= 0.0 and old < -EDIT_CLAMP + 1.0:
 					continue
-				if mat > max_mat:
+				if not WorldGen.can_dig(mat, max_mat):
+					if old > 0.0:
+						blocked[mat] = int(blocked.get(mat, 0)) + 1
+						if has_cells:
+							cells_arr.append([wpos, 1])
 					continue
-				# kopanie konczy sie tuz pod zerem: dalsze "powietrze" nic nie daje, a lepienie musialoby je odrabiac
-				nv = maxf(old + amount * w, minf(old, -MASS_UNIT * 0.5))
+				# kopanie konczy sie tuz pod zerem i zaczyna od MASS_UNIT, zeby gleboki teren od razu dawal mase
+				var dbase := minf(old, MASS_UNIT) if old > 0.0 else old
+				nv = maxf(dbase + amount * w, minf(old, -MASS_UNIT * 0.5))
 				if nv >= old:
 					continue
 				# masa = ubytek dodatniej czesci gestosci (do MASS_UNIT na probke)
@@ -469,11 +545,17 @@ func apply_brush(world_center: Vector2, radius: float, amount: float, max_mat: i
 					st["mass"] = float(st["mass"]) + got
 					var mats: Dictionary = st["mats"]
 					mats[mat] = float(mats.get(mat, 0.0)) + got
+					if has_cells:
+						cells_arr.append([wpos, 0])
 				if old > 0.0 and nv <= 0.0:
 					flipped += 1
 			else:
+				if old >= MASS_UNIT - 0.05:
+					if has_cells:
+						cells_arr.append([wpos, 2])
 				# lepienie dociaga probke najwyzej do MASS_UNIT: material nie idzie w to, co juz jest pelne
-				nv = minf(old + amount * w, maxf(old, MASS_UNIT))
+				var base := maxf(old, -MASS_UNIT * 0.5) if old < 0.0 else old
+				nv = minf(base + amount * w, maxf(old, MASS_UNIT))
 				var cost := (clampf(nv, 0.0, MASS_UNIT) - clampf(old, 0.0, MASS_UNIT)) / MASS_UNIT
 				if cost > left:
 					nv = clampf(old, 0.0, MASS_UNIT) + left * MASS_UNIT
@@ -482,10 +564,15 @@ func apply_brush(world_center: Vector2, radius: float, amount: float, max_mat: i
 					continue
 				st["mass"] = float(st["mass"]) + cost
 				st["changed"] = int(st.get("changed", 0)) + 1
+				if has_cells:
+					cells_arr.append([wpos, 0])
 				if old <= 0.0:
-					_mat[id] = pile_mat
+					if not dry_run:
+						_mat[id] = pile_mat
 					if nv > 0.0:
 						flipped -= 1
+			if dry_run:
+				continue
 			_dens[id] = nv
 			_mark_dirty(i, j)
 			edits[id] = _dens[id]
@@ -502,6 +589,26 @@ func _mark_dirty(i: int, j: int) -> void:
 		for bj in [int(floor(float(j - 1) / BLOCK)), int(floor(float(j) / BLOCK))]:
 			if bi >= 0 and bi < BX and bj >= 0 and bj < BY:
 				_dirty[Vector2i(bi, bj)] = true
+
+
+## Czy w kole lepienia jest choc jedna probka poza exclude, ktora nie jest jeszcze pelna.
+func has_pile_room(world_center: Vector2, radius: float, exclude: Rect2 = Rect2()) -> bool:
+	if stage < 2:
+		return false
+	var lc := world_center - position
+	var i_from := maxi(0, int(floorf((lc.x - radius) / CELL)))
+	var i_to := mini(NX, int(ceilf((lc.x + radius) / CELL)))
+	var j_from := maxi(1, int(floorf((lc.y - radius) / CELL)))
+	var j_to := mini(NY - 1, int(ceilf((lc.y + radius) / CELL)))
+	for i in range(i_from, i_to + 1):
+		for j in range(j_from, j_to + 1):
+			if _cpos(i, j).distance_to(lc) > radius:
+				continue
+			if exclude.has_area() and exclude.has_point(_cpos(i, j) + position):
+				continue
+			if _dens[_idx(i, j)] < MASS_UNIT - 0.05:
+				return true
+	return false
 
 
 ## Przebudowuje tylko bloki zmienione pedzlem. Zwraca liczbe przebudowanych blokow.
@@ -615,6 +722,19 @@ func _add_entity(scene_path: String, pos: Vector2) -> Node2D:
 	return n
 
 
+## Pilnuje, aby wylot zrodla trafil w komorke powietrza (suma 4 rogow <= 0.0).
+func _ensure_air_outlet(local_pos: Vector2) -> Vector2:
+	var p := local_pos
+	for _k in 3:
+		var i := clampi(floori(p.x / CELL), 0, NX - 1)
+		var j := clampi(floori(p.y / CELL), 1, NY - 1)
+		var sum := _dens[_idx(i, j)] + _dens[_idx(i + 1, j)] + _dens[_idx(i, j + 1)] + _dens[_idx(i + 1, j + 1)]
+		if sum <= 0.0:
+			break
+		p.y -= CELL
+	return p
+
+
 ## Kamien rosy: niezniszczalny ziarno kwarcu na dnie jaskini, z ktorego bez konca saczy sie woda
 ## (kondensat). Rzadki i gleboko (Tuning.world.spring_chance / spring_min_y). Wbijany w probki przed siatka.
 func _place_spring() -> void:
@@ -647,7 +767,59 @@ func _place_spring() -> void:
 					_dens[id] = d
 				if dist <= rad + 3.0 and _dens[id] > -6.0:
 					_mat[id] = WorldGen.MAT_QUARTZ
-		springs["q%d" % cx] = position + center + Vector2(0.0, -rad - 4.0)
+		springs["q%d" % cx] = position + _ensure_air_outlet(center + Vector2(0.0, -rad - 4.0))
+		return
+
+
+## Zrodlo na powierzchni: mniejsze ziarno kwarcu na zboczu, z ktorego woda wyplywa i splywa w dol.
+func _place_surface_spring() -> void:
+	var W: WorldTuning = Tuning.world
+	var r := RandomNumberGenerator.new()
+	r.seed = WorldGen.hash2(cx, gen.world_seed, 8821)
+	if r.randf() > W.surface_spring_chance:
+		return
+	for _a in 16:
+		var lx := r.randf_range(36.0, CHUNK_W - 36.0)
+		var wx := position.x + lx
+		if gen.spawn_overhang_pos != Vector2.INF and absf(wx - gen.spawn_overhang_pos.x) < 75.0:
+			continue
+		var near_passage := false
+		for p in gen.passages_in_chunk(cx):
+			if absf(wx - float(p["x_top"])) < 36.0:
+				near_passage = true
+				break
+		if near_passage:
+			continue
+		var fy := gen.floor_below(wx, gen.surface(wx) - 24.0)
+		if fy <= 20.0 or fy > WorldGen.THICKET_END_Y:
+			continue
+		var center := Vector2(lx, fy + 2.0)
+		var rad := 7.0
+		for i in range(NX + 1):
+			for j in range(NY + 1):
+				var dist := _cpos(i, j).distance_to(center)
+				if dist > rad + 8.0:
+					continue
+				var d := (rad - dist) * 2.0
+				var id := _idx(i, j)
+				if d > _dens[id]:
+					_dens[id] = d
+				if dist <= rad + 2.5 and _dens[id] > -6.0:
+					_mat[id] = WorldGen.MAT_QUARTZ
+		var key := "qs%d" % cx
+		var side := 1.0 if gen.surface(wx + 16.0) > gen.surface(wx - 16.0) else -1.0
+		var ox := center.x + side * (rad + 4.0)
+		var outlet_local := center + Vector2(0.0, -rad - 4.0)
+		var sy := center.y - rad - 8.0
+		while sy < center.y + 40.0 and density_bilinear(Vector2(ox, sy)) <= 0.0:
+			sy += 2.0
+		if sy < center.y + 40.0:
+			var cand := Vector2(ox, sy - 4.0)
+			if density_bilinear(cand) < 0.0:
+				outlet_local = cand
+		surface_springs[key] = position + _ensure_air_outlet(outlet_local)
+		surface_spring_stones[key] = position + center
+		surface_spring_sides[key] = side
 		return
 
 
@@ -655,7 +827,9 @@ func _register_springs() -> void:
 	if not WaterSim.is_attached():
 		return
 	for k in springs:
-		WaterSim.add_spring(k, springs[k], Tuning.world.spring_rate, Tuning.world.spring_head)
+		WaterSim.add_spring(k, springs[k], Tuning.world.spring_rate, Tuning.world.spring_head, true)
+	for k in surface_springs:
+		WaterSim.add_spring(k, surface_springs[k], Tuning.world.surface_spring_rate, Tuning.world.surface_spring_head, true)
 
 
 func _seed_water(key: String, world_poly: PackedVector2Array) -> void:
@@ -674,6 +848,17 @@ func _build_entities() -> void:
 		stone.name = "SpringStone"
 		stone.position = (springs[k] as Vector2) - position
 		add_child(stone)
+	for k in surface_springs:
+		var sstone := SpringStone.new()
+		sstone.name = "SurfaceSpringStone"
+		var outlet: Vector2 = surface_springs[k]
+		sstone.position = outlet - position
+		sstone.stone_r = 7.0
+		if surface_spring_stones.has(k):
+			sstone.stone_offset = (surface_spring_stones[k] as Vector2) - outlet
+		if surface_spring_sides.has(k):
+			sstone.flow_side = float(surface_spring_sides[k])
+		add_child(sstone)
 	_entities = Node2D.new()
 	_entities.name = "Entities"
 	add_child(_entities)

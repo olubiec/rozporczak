@@ -76,12 +76,20 @@ func _process(_delta: float) -> void:
 	if WaterSim.version == _seen_version:
 		return
 	_seen_version = WaterSim.version
-	_prev_img.set_data(_cols, _rows, false, Image.FORMAT_RGBA8, _bytes)
-	_prev_tex.update(_prev_img)
+	# Ping-pong tekstur: poprzedni krok to dawny biezacy (tylko 1 upload na GPU zamiast 2)
+	var tmp_img := _prev_img
+	var tmp_tex := _prev_tex
+	_prev_img = _img
+	_prev_tex = _tex
+	_img = tmp_img
+	_tex = tmp_tex
 	WaterSim.write_render_bytes(_bytes, WaterSim.render_dirty_from, WaterSim.render_dirty_to)
 	WaterSim.render_dirty_to = WaterSim.render_dirty_from
 	_img.set_data(_cols, _rows, false, Image.FORMAT_RGBA8, _bytes)
 	_tex.update(_img)
+	texture = _tex
+	sm.set_shader_parameter(&"cells", _tex)
+	sm.set_shader_parameter(&"cells_prev", _prev_tex)
 
 
 func _update_rain() -> void:

@@ -6,7 +6,7 @@ extends MossCrossSection
 const MOSS_WORLD_SHADER := "res://assets/shaders/organic_moss_world.gdshader"
 const LOAD_RADIUS := 3
 const UNLOAD_RADIUS := 6
-const FRAME_BUDGET_USEC := 7000
+const FRAME_BUDGET_USEC := 4500
 
 ## Ustawiane przed przeladowaniem sceny (F5/F6). 0 = losowy.
 static var pending_seed: int = 0
@@ -260,7 +260,7 @@ func _process(delta: float) -> void:
 ## Systemy nie wolaja tego wprost: pedzel gracza (Brush.gd) pilnuje zasad SPEC §2.
 ## stats (opcjonalny Dictionary): wynik {"mass": jednostki, "mats": {material: jednostki}} dla kopania
 ## albo zuzyta masa dla lepienia. budget: najwiecej masy na to pociagniecie (udzwig / zapas).
-func apply_brush(world_pos: Vector2, radius: float, amount: float, max_mat: int, exclude: Rect2 = Rect2(), stats: Variant = null, pile_mat: int = WorldGen.MAT_SOFT, budget: float = INF) -> int:
+func apply_brush(world_pos: Vector2, radius: float, amount: float, max_mat: int, exclude: Rect2 = Rect2(), stats: Variant = null, pile_mat: int = WorldGen.MAT_SOFT, budget: float = INF, dry_run: bool = false) -> int:
 	var flipped := 0
 	var st: Dictionary = stats if stats is Dictionary else {}
 	var c0 := floori((world_pos.x - radius) / TerrainChunk.CHUNK_W)
@@ -268,7 +268,9 @@ func apply_brush(world_pos: Vector2, radius: float, amount: float, max_mat: int,
 	for c in range(c0, c1 + 1):
 		var ch: TerrainChunk = chunks.get(c)
 		if ch != null:
-			flipped += ch.apply_brush(world_pos, radius, amount, max_mat, exclude, st, pile_mat, budget)
+			flipped += ch.apply_brush(world_pos, radius, amount, max_mat, exclude, st, pile_mat, budget, dry_run)
+	if dry_run:
+		return flipped
 	for c in range(c0, c1 + 1):
 		var ch: TerrainChunk = chunks.get(c)
 		if ch != null:
@@ -276,6 +278,17 @@ func apply_brush(world_pos: Vector2, radius: float, amount: float, max_mat: int,
 	if flipped != 0 or float(st.get("mass", 0.0)) > 0.0:
 		WaterSim.on_terrain_changed(Rect2(world_pos - Vector2(radius, radius), Vector2(radius, radius) * 2.0))
 	return flipped
+
+
+## Czy w kole lepienia w ktorymkolwiek nachodzacym chunku jest wolna pojemnosc (probka < MASS_UNIT).
+func has_pile_room(world_pos: Vector2, radius: float, exclude: Rect2 = Rect2()) -> bool:
+	var c0 := floori((world_pos.x - radius) / TerrainChunk.CHUNK_W)
+	var c1 := floori((world_pos.x + radius) / TerrainChunk.CHUNK_W)
+	for c in range(c0, c1 + 1):
+		var ch: TerrainChunk = chunks.get(c)
+		if ch != null and ch.has_pile_room(world_pos, radius, exclude):
+			return true
+	return false
 
 
 # --------------------------------------------------------------------------------------

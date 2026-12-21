@@ -18,8 +18,9 @@ uniform float detail_strength : hint_range(0.0, 1.0) = 1.0;
 
 varying vec2 v_world_pos;
 varying float v_edge_depth;
-varying float v_felt;   // COLOR.g: filc ryzoidow
-varying float v_quartz; // COLOR.b: kwarc
+varying float v_felt;      // COLOR.g: filc ryzoidow
+varying float v_quartz;    // COLOR.b: kwarc
+varying float v_soft_kind; // COLOR.a: 1.0 mech, 0.5 gestwina, 0.0 torf
 
 
 
@@ -388,6 +389,7 @@ void vertex() {
 	v_edge_depth = COLOR.r;
 	v_felt = COLOR.g;
 	v_quartz = COLOR.b;
+	v_soft_kind = COLOR.a;
 }
 
 void fragment() {
@@ -407,6 +409,15 @@ void fragment() {
 		bm = 4;
 	} else if (by_depth && v_felt + mj > 0.5) {
 		bm = 2;
+	} else if (by_depth) {
+		float sk = v_soft_kind + mj * 0.6;
+		if (sk > 0.75) {
+			bm = 0;
+		} else if (sk > 0.25) {
+			bm = 1;
+		} else {
+			bm = 3;
+		}
 	}
 	if (bm == 4) {
 		col = mat_quartz_rock(ww * 0.6 + wp * 0.4, seed, k);

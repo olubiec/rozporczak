@@ -27,10 +27,14 @@ extends Resource
 @export var spring_chance: float = 0.45
 @export var spring_min_y: float = 400.0
 ## Wydajnosc zrodla w komorkach wody na minute i cisnienie (ile komorek ponad wylot podnosi wode).
-@export var spring_rate: float = 40.0
+@export var spring_rate: float = 95.0
 @export var spring_head: int = 14
 ## Winda: predkosc unoszenia w zalanym szybie nad zrodlem (px/s).
-@export var spring_lift_speed: float = 36.0
+@export var spring_lift_speed: float = 26.0
+## Zrodla na powierzchni (woda splywa w dol, a po zabudowaniu tworzy winde).
+@export var surface_spring_chance: float = 0.35
+@export var surface_spring_rate: float = 60.0
+@export var surface_spring_head: int = 10
 
 @export_group("Tuns (SPEC §10)")
 @export var tun1_water_cells: float = 3.0

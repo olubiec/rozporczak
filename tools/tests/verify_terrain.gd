@@ -37,8 +37,8 @@ func _run() -> void:
 	_assert(gen.density(WorldGen.X_MIN + 4.0, 300.0, gen.surface(WorldGen.X_MIN + 4.0)) > 0.0, "Left edge wall is solid")
 	_assert(gen.material_at(WorldGen.X_MAX - 4.0, 300.0, gen.surface(WorldGen.X_MAX - 4.0)) == WorldGen.MAT_QUARTZ, "Edge wall is quartz")
 
-	# 2. materialy: wszystkie trzy wystepuja, miekki przy powierzchni
-	var counts := [0, 0, 0]
+	# 2. materialy: wszystkie wystepuja, miekki przy powierzchni
+	var counts := [0, 0, 0, 0, 0]
 	var surf_soft := 0
 	var surf_n := 0
 	for xi in range(-150, 150):
@@ -52,9 +52,11 @@ func _run() -> void:
 				if y - s < 20.0:
 					surf_n += 1
 					surf_soft += int(m != WorldGen.MAT_FELT)
-	var total := float(counts[0] + counts[1] + counts[2])
-	print("materials soft/felt/quartz = ", counts, " -> ", [counts[0] / total, counts[1] / total, counts[2] / total])
-	_assert(counts[0] / total > 0.4, "Soft terrain dominates")
+	var soft_total: int = int(counts[WorldGen.MAT_SOFT]) + int(counts[WorldGen.MAT_MOSS]) + int(counts[WorldGen.MAT_THICKET])
+	var total := float(soft_total + counts[WorldGen.MAT_FELT] + counts[WorldGen.MAT_QUARTZ])
+	print("materials soft(peat/moss/thicket)/felt/quartz = ", [soft_total, counts[1], counts[2]], " -> ", [soft_total / total, counts[1] / total, counts[2] / total])
+	_assert(soft_total / total > 0.4, "Soft terrain dominates")
+	_assert(counts[WorldGen.MAT_MOSS] > 0 and counts[WorldGen.MAT_THICKET] > 0 and counts[WorldGen.MAT_SOFT] > 0, "All three soft materials (moss/thicket/peat) exist")
 	_assert(counts[1] / total > 0.08 and counts[1] / total < 0.4, "Felt is common but not everywhere")
 	_assert(counts[2] / total > 0.03 and counts[2] / total < 0.25, "Quartz exists as skeleton")
 	_assert(surf_n > 0 and float(surf_soft) / surf_n > 0.97, "Near-surface terrain is never felt")
@@ -70,7 +72,7 @@ func _run() -> void:
 	# punkt w miekkim torfie (pod startem bywa filc)
 	for k in range(0, 200, 4):
 		var q2 := world.player.global_position + Vector2(float(k % 40) - 20.0, 18.0 + float(k / 40) * 8.0)
-		if world.material_at(q2) == WorldGen.MAT_SOFT and world.density_at(q2) > 4.0:
+		if WorldGen.is_soft_mat(world.material_at(q2)) and world.density_at(q2) > 4.0:
 			p = q2
 			break
 	var d0 := world.density_at(p)

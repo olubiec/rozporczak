@@ -23,30 +23,52 @@ signal pile_material_changed(mat: int)
 signal stroke_done(kind: StringName, pos: Vector2, mat: int, mass: float)
 
 const BODY_CENTER := Vector2(0.0, -5.0)
+const HEAD_OFFSET := Vector2(0.0, -5.0)
 ## Promien w probkach terenu: male kolo nie zawsze trafia probke siatki 8 px, wiec gestosc zmieniamy
 ## w kole troche wiekszym. Zasady (wsparcie, blokady) licza sie dla promienia z Tuning.
-const DENSITY_PAD := 3.0
-const DIG_AMOUNT := 40.0
-const PILE_AMOUNT := 40.0
+const DIG_DENSITY_PAD := 2.5
+const PILE_DENSITY_PAD := 3.0
+const DIG_AMOUNT := 12.0
+const PILE_AMOUNT := 22.0
 const MIN_STROKE_MASS := 0.02
-const PILE_MATERIALS: Array[int] = [WorldGen.MAT_SOFT, WorldGen.MAT_FELT]
+const PILE_MATERIALS: Array[int] = [WorldGen.MAT_MOSS, WorldGen.MAT_THICKET, WorldGen.MAT_SOFT, WorldGen.MAT_FELT]
+const RAY_STEP := 2.0
+const DIG_SURFACE_OFFSET := 1.5
+const PILE_SURFACE_OFFSET := 3.0
 
 var player: Player
 var felt_unlocked := false
 var carry_cap := 24.0
 var carry := {}
 var pile_mat := WorldGen.MAT_SOFT
-## Pozycja kursora w swiecie (po przycieciu do zasiegu).
+## Pozycja kursora kopania w swiecie (przycieta do zasiegu i pierwszej powierzchni terenu).
 var cursor := Vector2.ZERO
+## Pozycja kursora lepienia w swiecie (przed trafiona powierzchnia, nie w srodku sciany).
+var pile_cursor := Vector2.ZERO
+var surface_hit := false
+var surface_pos := Vector2.ZERO
+var surface_normal := Vector2.UP
+var aim_dir := Vector2.RIGHT
 var using_pad := false
 ## Stan dla kursora: ostatnia odmowa (szarzeje) i czas od ostatniego pociagniecia.
 var last_refusal: StringName = &""
 var refusal_time := 0.0
 var since_dig := 99.0
 var enabled := true
+## Cache statusow z dry-runu dla BrushCursor (odswiezany przy zmianie lub co 0.10 s).
+var dig_state: StringName = &"air"
+var pile_state: StringName = &"empty_hands"
 
 var _pad_dir := Vector2.RIGHT
+var _pad_dist := 24.0
 var _stroke_timer := 0.0
+var _plan_timer := 0.0
+var _last_plan_cursor := Vector2.INF
+var _last_plan_pile := Vector2.INF
+var _last_plan_player := Vector2.INF
+var _last_plan_mat := -1
+var _last_plan_mass := -1.0
+var _plan_dirty := true
 var _world: Node = null
 var _cursor_node: Node2D
 
@@ -81,7 +103,7 @@ func mass_of(mat: int) -> float:
 
 
 func is_full() -> bool:
-	return carry_mass() >= carry_cap - 0.01
+	return carry_mass() >= carry_cap - MIN_STROKE_MASS
 
 
 ## Nastepny material do lepienia, ktorego cos mamy (Tab / kolko / R3).
@@ -121,7 +143,26 @@ func _physics_process(delta: float) -> void:
 		return
 	since_dig += delta
 	refusal_time += delta
-	_update_cursor()
+	_update_cursor(delta)
+	if enabled:
+		_ensure_pile_mat()
+		_plan_timer -= delta
+		var mass := carry_mass()
+		var moved := cursor != _last_plan_cursor \
+			or pile_cursor != _last_plan_pile \
+			or player.global_position != _last_plan_player \
+			or pile_mat != _last_plan_mat \
+			or not is_equal_approx(mass, _last_plan_mass)
+		if _plan_dirty or moved or _plan_timer <= 0.0:
+			dig_state = _dig_plan(cursor, false)["status"]
+			pile_state = _pile_plan(pile_cursor, false)["status"]
+			_last_plan_cursor = cursor
+			_last_plan_pile = pile_cursor
+			_last_plan_player = player.global_position
+			_last_plan_mat = pile_mat
+			_last_plan_mass = mass
+			_plan_timer = 0.10
+			_plan_dirty = false
 	var can_act := enabled and _state_allows()
 	var dig := can_act and Input.is_action_pressed(&"brush_dig")
 	var pile := can_act and not dig and Input.is_action_pressed(&"brush_pile")
@@ -131,11 +172,12 @@ func _physics_process(delta: float) -> void:
 	_stroke_timer -= delta
 	if _stroke_timer > 0.0:
 		return
-	_stroke_timer = maxf(Tuning.feel.stroke_time, 1.0 / Tuning.feel.max_strokes_per_sec)
+	var cadence := Tuning.feel.dig_stroke_time if dig else Tuning.feel.pile_stroke_time
+	_stroke_timer = maxf(cadence, 1.0 / Tuning.feel.max_strokes_per_sec)
 	if dig:
 		dig_stroke(cursor)
 	else:
-		pile_stroke(cursor)
+		pile_stroke(pile_cursor)
 
 
 func _state_allows() -> bool:
@@ -145,67 +187,184 @@ func _state_allows() -> bool:
 	return n == &"Crawl" or n == &"Climb" or n == &"Swim"
 
 
-func _update_cursor() -> void:
+func _update_cursor(delta: float = 0.016) -> void:
 	var o := origin()
+	var raw_target := o
 	if using_pad:
-		# 8 kierunkow w stalej, malej odleglosci: z padem latwo trafic tuz obok siebie
+		# Plynne analogowe celowanie (360°), zasieg jak myszka: z martwa strefa, krzywa i wygładzeniem
 		var stick := Input.get_vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down")
-		if stick.length() > 0.35:
-			_pad_dir = Vector2.from_angle(snappedf(stick.angle(), PI / 4.0))
+		var mag := stick.length()
+		var dz := Tuning.feel.pad_aim_deadzone
+		if mag > dz:
+			var target_dir := stick / mag
+			var t := pow(clampf((mag - dz) / maxf(0.01, 1.0 - dz), 0.0, 1.0), Tuning.feel.pad_aim_curve)
+			var target_dist := lerpf(Tuning.feel.brush_min_reach, Tuning.feel.brush_reach_pad, t)
+			var alpha := 1.0 - exp(-Tuning.feel.pad_aim_smooth * delta)
+			var ang := lerp_angle(_pad_dir.angle(), target_dir.angle(), alpha)
+			_pad_dir = Vector2.from_angle(ang)
+			_pad_dist = lerpf(_pad_dist, target_dist, alpha)
 		elif absf(_pad_dir.x) > 0.01 and player.facing_left != (_pad_dir.x < 0.0):
 			_pad_dir.x = -_pad_dir.x
-		cursor = o + _pad_dir * Tuning.feel.brush_reach_pad
+		raw_target = o + _pad_dir * _pad_dist
+		aim_dir = _pad_dir
+	else:
+		var vp := player.get_viewport()
+		var target := player.get_global_mouse_position() if vp != null else o
+		var off := target - o
+		var reach := Tuning.feel.brush_reach
+		if off.length() > reach:
+			off = off.normalized() * reach
+		raw_target = o + off
+		if off.length_squared() > 0.25:
+			aim_dir = off.normalized()
+	_raycast_surface(o, raw_target)
+
+
+func _raycast_surface(o: Vector2, raw_target: Vector2) -> void:
+	var w := _world_node()
+	if w == null or o.distance_to(raw_target) < 0.5:
+		surface_hit = false
+		cursor = raw_target
+		pile_cursor = raw_target
 		return
-	var vp := player.get_viewport()
-	var target := player.get_global_mouse_position() if vp != null else o
-	var off := target - o
-	var reach := Tuning.feel.brush_reach
-	if off.length() > reach:
-		off = off.normalized() * reach
-	cursor = o + off
+	var sources: Array[Vector2] = []
+	for cand_src: Vector2 in [o, o + HEAD_OFFSET]:
+		if float(w.density_smooth(cand_src)) <= 0.0:
+			sources.append(cand_src)
+	if sources.is_empty():
+		sources.append(o)
+	var best_hit := Vector2.ZERO
+	var best_dir := Vector2.RIGHT
+	var best_d := INF
+	for src in sources:
+		var diff := raw_target - src
+		var dist := diff.length()
+		if dist < 0.5:
+			surface_hit = false
+			cursor = raw_target
+			pile_cursor = raw_target
+			return
+		var dir := diff / dist
+		var s := RAY_STEP
+		var found := false
+		var hit_pt := raw_target
+		while s <= dist:
+			var pt := src + dir * s
+			if float(w.density_smooth(pt)) > 0.0:
+				found = true
+				hit_pt = pt
+				break
+			s += RAY_STEP
+		if not found:
+			surface_hit = false
+			cursor = raw_target
+			pile_cursor = raw_target
+			return
+		var d_to_target := hit_pt.distance_to(raw_target)
+		if d_to_target < best_d:
+			best_d = d_to_target
+			best_hit = hit_pt
+			best_dir = dir
+	surface_hit = true
+	surface_pos = best_hit
+	var eps := 2.0
+	var gx := float(w.density_smooth(best_hit + Vector2(eps, 0.0))) - float(w.density_smooth(best_hit - Vector2(eps, 0.0)))
+	var gy := float(w.density_smooth(best_hit + Vector2(0.0, eps))) - float(w.density_smooth(best_hit - Vector2(0.0, eps)))
+	var grad := Vector2(-gx, -gy)
+	surface_normal = grad.normalized() if grad.length_squared() > 0.0001 else -best_dir
+	cursor = best_hit + best_dir * DIG_SURFACE_OFFSET
+	pile_cursor = best_hit + surface_normal * PILE_SURFACE_OFFSET
+	# Gdy gracz celuje w powierzchnie blisko ciala (ale nie prosto w swoj srodek),
+	# wypchnij podglad lepienia delikatnie na zewnatrz po normalnej, zeby latwiej budowac przy sobie.
+	var body := _pile_body_rect()
+	if o.distance_to(raw_target) >= 9.0 and body.has_point(pile_cursor):
+		for push: float in [2.0, 4.0, 6.0]:
+			var cand := pile_cursor + surface_normal * push
+			if not body.has_point(cand) and cand.distance_to(o) <= Tuning.feel.brush_reach + 2.0:
+				pile_cursor = cand
+				break
 
 
 # --------------------------------------------------------------------------------------
 # Pociagniecia (publiczne: testy i ewentualne skrypty samouczka)
 # --------------------------------------------------------------------------------------
 
-## Jedno pociagniecie kopania w punkcie. Zwraca true, gdy cos wykopano.
-func dig_stroke(pos: Vector2) -> bool:
+func _ensure_pile_mat() -> void:
+	if mass_of(pile_mat) >= MIN_STROKE_MASS:
+		return
+	for m in PILE_MATERIALS:
+		if mass_of(m) >= MIN_STROKE_MASS:
+			pile_mat = m
+			pile_material_changed.emit(pile_mat)
+			return
+
+
+## Symulacja (dry-run) pociagniecia kopania: jedno zrodlo prawdy dla kursora i dig_stroke.
+func _dig_plan(pos: Vector2, want_cells: bool = false) -> Dictionary:
 	var w := _world_node()
 	if w == null:
-		return false
+		return {"status": &"air", "amount": DIG_AMOUNT, "cells": []}
 	var r := Tuning.feel.brush_radius
 	var lock := StringName(w.lock_reason(pos, r, true))
 	if lock != &"":
-		return _refuse(pos, lock)
-	# co jest w kole (M3-E1)
+		return {"status": lock, "amount": DIG_AMOUNT, "cells": []}
+	var max_mat := WorldGen.MAT_FELT if felt_unlocked else WorldGen.MAT_SOFT
+	var st := {}
+	if want_cells:
+		st["cells"] = []
+	w.apply_brush(pos, r + DIG_DENSITY_PAD, -DIG_AMOUNT, max_mat, Rect2(), st, WorldGen.MAT_SOFT, INF, true)
+	var mats: Dictionary = st.get("mats", {})
 	var has_soft := false
-	var has_felt := false
-	var any := false
-	for o in _circle_points(r):
-		if w.density_smooth(pos + o) > 0.0:
-			any = true
-			var m: int = w.material_at(pos + o)
-			has_soft = has_soft or m == WorldGen.MAT_SOFT
-			has_felt = has_felt or m == WorldGen.MAT_FELT
-	if not any:
-		return false
-	if not has_soft and not has_felt:
-		return _refuse(pos, &"quartz")
-	if not has_soft and not felt_unlocked:
-		return _refuse(pos, &"felt_locked")
+	for m in mats:
+		if WorldGen.is_soft_mat(int(m)):
+			has_soft = true
+			break
+	var amount := DIG_AMOUNT
+	if not has_soft and float(st.get("mass", 0.0)) > 0.0:
+		amount = DIG_AMOUNT / Tuning.feel.felt_dig_slowdown
+		st = {}
+		if want_cells:
+			st["cells"] = []
+		w.apply_brush(pos, r + DIG_DENSITY_PAD, -amount, max_mat, Rect2(), st, WorldGen.MAT_SOFT, INF, true)
+	var cells: Array = st.get("cells", [])
+	var mass := float(st.get("mass", 0.0))
+	var blocked: Dictionary = st.get("blocked", {})
+	if mass < MIN_STROKE_MASS:
+		if blocked.has(WorldGen.MAT_FELT) and not felt_unlocked:
+			return {"status": &"felt_locked", "amount": amount, "cells": cells}
+		if not blocked.is_empty():
+			return {"status": &"quartz", "amount": amount, "cells": cells}
+		return {"status": &"air", "amount": amount, "cells": cells}
 	if is_full():
-		return _refuse(pos, &"full")
+		return {"status": &"full", "amount": amount, "cells": cells}
 	var cost := Tuning.economy.dig_cost_t
 	var eco := get_node_or_null(^"/root/Economy")
 	if eco != null and int(eco.get(&"belly_t")) < cost:
-		return _refuse(pos, &"belly_empty")
-	var amount := DIG_AMOUNT
-	if not has_soft:
-		amount /= Tuning.feel.felt_dig_slowdown
+		return {"status": &"belly_empty", "amount": amount, "cells": cells}
+	return {"status": &"", "amount": amount, "cells": cells}
+
+
+## Sprawdza, czy kopanie w `pos` jest dozwolone. Zwraca `&""` gdy OK albo kod odmowy.
+func dig_status(pos: Vector2) -> StringName:
+	return _dig_plan(pos, false)["status"]
+
+
+## Jedno pociagniecie kopania w punkcie. Zwraca true, gdy cos wykopano.
+func dig_stroke(pos: Vector2) -> bool:
+	var plan := _dig_plan(pos, false)
+	var status: StringName = plan["status"]
+	if status == &"air":
+		return false
+	if status != &"":
+		return _refuse(pos, status)
+	var w := _world_node()
+	var r := Tuning.feel.brush_radius
+	var cost := Tuning.economy.dig_cost_t
+	var eco := get_node_or_null(^"/root/Economy")
+	var amount := float(plan["amount"])
 	var max_mat := WorldGen.MAT_FELT if felt_unlocked else WorldGen.MAT_SOFT
 	var st := {}
-	w.apply_brush(pos, r + DENSITY_PAD, -amount, max_mat, Rect2(), st, WorldGen.MAT_SOFT, carry_cap - carry_mass())
+	w.apply_brush(pos, r + DIG_DENSITY_PAD, -amount, max_mat, Rect2(), st, WorldGen.MAT_SOFT, carry_cap - carry_mass())
 	var got := float(st.get("mass", 0.0))
 	if got < MIN_STROKE_MASS:
 		return false
@@ -220,10 +379,70 @@ func dig_stroke(pos: Vector2) -> bool:
 	if eco != null and eco.has_method(&"spend_belly_t"):
 		eco.call(&"spend_belly_t", cost)
 	since_dig = 0.0
+	_plan_dirty = true
 	carry_changed.emit(carry_mass(), carry_cap)
 	EventBus.brush_dug.emit(pos, main_mat, got)
 	stroke_done.emit(&"dig", pos, main_mat, got)
 	return true
+
+
+## Prostokat ciala uzywany do blokowania lepienia na sobie:
+## rozszerzony w bok i w gore o self_pile_margin, ale nie w dol pod stopy.
+func _pile_body_rect() -> Rect2:
+	var m := Tuning.feel.self_pile_margin
+	var r := player_rect()
+	return Rect2(r.position.x - m, r.position.y - m, r.size.x + m * 2.0, r.size.y + m)
+
+
+## Symulacja (dry-run) pociagniecia lepienia: jedno zrodlo prawdy dla kursora i pile_stroke.
+func _pile_plan(pos: Vector2, want_cells: bool = false) -> Dictionary:
+	var w := _world_node()
+	if w == null:
+		return {"status": &"no_room", "cells": []}
+	var has_any := false
+	for m in PILE_MATERIALS:
+		if mass_of(m) >= MIN_STROKE_MASS:
+			has_any = true
+			break
+	if not has_any:
+		return {"status": &"empty_hands", "cells": []}
+	var r := Tuning.feel.brush_radius
+	var lock := StringName(w.lock_reason(pos, r, false))
+	if lock != &"":
+		return {"status": lock, "cells": []}
+	# M2-E3: nie zamurujemy sami siebie
+	var body := _pile_body_rect()
+	var free_pts := 0
+	for o in _circle_points(r):
+		if not body.has_point(pos + o):
+			free_pts += 1
+	if free_pts == 0:
+		return {"status": &"self", "cells": []}
+	# M2-E9: grudka musi dotykac istniejacego materialu
+	var supported := false
+	for o in _circle_points(r + 12.0):
+		if w.density_smooth(pos + o) > 0.0:
+			supported = true
+			break
+	if not supported:
+		return {"status": &"no_support", "cells": []}
+	# M2-E4: woda musi miec dokad uciec
+	if not WaterSim.can_displace_at(pos):
+		return {"status": &"no_room", "cells": []}
+	var st := {}
+	if want_cells:
+		st["cells"] = []
+	w.apply_brush(pos, r + PILE_DENSITY_PAD, PILE_AMOUNT, WorldGen.MAT_SOFT, body, st, pile_mat, mass_of(pile_mat), true)
+	var cells: Array = st.get("cells", [])
+	if float(st.get("mass", 0.0)) < 0.001 and int(st.get("changed", 0)) == 0:
+		return {"status": &"no_room", "cells": cells}
+	return {"status": &"", "cells": cells}
+
+
+## Sprawdza, czy lepienie w `pos` jest dozwolone. Zwraca `&""` gdy OK albo kod odmowy.
+func pile_status(pos: Vector2) -> StringName:
+	_ensure_pile_mat()
+	return _pile_plan(pos, false)["status"]
 
 
 ## Jedno pociagniecie lepienia wybranym materialem. Zwraca true, gdy cos zalepiono.
@@ -232,39 +451,13 @@ func pile_stroke(pos: Vector2) -> bool:
 	if w == null:
 		return false
 	var r := Tuning.feel.brush_radius
-	if mass_of(pile_mat) < MIN_STROKE_MASS:
-		# wybranego materialu brak: wez inny, jesli jest
-		for m in PILE_MATERIALS:
-			if mass_of(m) >= MIN_STROKE_MASS:
-				pile_mat = m
-				pile_material_changed.emit(pile_mat)
-				break
-	if mass_of(pile_mat) < MIN_STROKE_MASS:
-		return _refuse(pos, &"empty_hands")
-	var lock := StringName(w.lock_reason(pos, r, false))
-	if lock != &"":
-		return _refuse(pos, lock)
-	# M2-E3: nie zamurujemy sami siebie
-	var body := player_rect().grow(Tuning.feel.self_pile_margin + DENSITY_PAD)
-	var free_pts := 0
-	for o in _circle_points(r):
-		if not body.has_point(pos + o):
-			free_pts += 1
-	if free_pts == 0:
-		return _refuse(pos, &"self")
-	# M2-E9: grudka musi dotykac istniejacego materialu
-	var supported := false
-	for o in _circle_points(r + 8.0):
-		if w.density_smooth(pos + o) > 0.0:
-			supported = true
-			break
-	if not supported:
-		return _refuse(pos, &"no_support")
-	# M2-E4: woda musi miec dokad uciec
-	if not WaterSim.can_displace_at(pos):
-		return _refuse(pos, &"no_room")
+	_ensure_pile_mat()
+	var status: StringName = _pile_plan(pos, false)["status"]
+	if status != &"":
+		return _refuse(pos, status)
+	var body := _pile_body_rect()
 	var st := {}
-	w.apply_brush(pos, r + DENSITY_PAD, PILE_AMOUNT, WorldGen.MAT_SOFT, body, st, pile_mat, mass_of(pile_mat))
+	w.apply_brush(pos, r + PILE_DENSITY_PAD, PILE_AMOUNT, WorldGen.MAT_SOFT, body, st, pile_mat, mass_of(pile_mat))
 	var used := float(st.get("mass", 0.0))
 	if used < 0.001 and int(st.get("changed", 0)) == 0:
 		# wszystko w kole juz pelne: nic nie zuzywamy
@@ -272,6 +465,7 @@ func pile_stroke(pos: Vector2) -> bool:
 	carry[pile_mat] = maxf(0.0, mass_of(pile_mat) - used)
 	if float(carry[pile_mat]) < 0.001:
 		carry.erase(pile_mat)
+	_plan_dirty = true
 	carry_changed.emit(carry_mass(), carry_cap)
 	EventBus.brush_piled.emit(pos, pile_mat, used)
 	stroke_done.emit(&"pile", pos, pile_mat, used)

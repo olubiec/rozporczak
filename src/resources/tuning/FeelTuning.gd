@@ -8,8 +8,8 @@ extends Resource
 @export var crawl_friction: float = 210.0
 @export var climb_speed: float = 18.0
 @export var climb_max_free_angle_deg: float = 62.0
-@export var swim_speed: float = 54.0
-@export var swim_open_speed: float = 22.0
+@export var swim_speed: float = 18.0
+@export var swim_open_speed: float = 12.0
 ## Plywanie zaczyna sie, gdy woda siega tyle px nad stopy (plytka woda = brodzenie).
 @export var swim_min_depth: float = 6.0
 @export var gravity: float = 280.0
@@ -26,21 +26,27 @@ extends Resource
 @export var unbury_radius: float = 24.0
 @export var surface_tension_delay: float = 0.28
 @export var water_exit_speed_mult: float = 0.3
-@export var current_max_ratio: float = 0.7
+@export var current_max_ratio: float = 0.55
 
 @export_group("Brush (SPEC §2–3)")
 ## Zasieg kursora myszy od srodka ciala.
-@export var brush_reach: float = 28.0
-## Pad: kursor stoi w stalej odleglosci w jednym z 8 kierunkow prawej galki (blisko siebie, latwo trafic).
-@export var brush_reach_pad: float = 14.0
-@export var brush_radius: float = 5.0
+@export var brush_reach: float = 36.0
+## Pad: plynny analogowy zasieg prawej galki (taki sam jak mysz).
+@export var brush_reach_pad: float = 36.0
+@export var brush_min_reach: float = 12.0
+@export var brush_radius: float = 4.5
 @export var stroke_time: float = 0.12
+@export var dig_stroke_time: float = 0.32
+@export var pile_stroke_time: float = 0.24
 @export var max_strokes_per_sec: float = 8.0
+@export var pad_aim_deadzone: float = 0.25
+@export var pad_aim_smooth: float = 9.0
+@export var pad_aim_curve: float = 1.6
 @export var lump_volume_ratio: float = 0.5
 @export var dig_move_mult: float = 0.3333
 ## Filc stawia opor: kopanie filcu jest tyle razy wolniejsze.
 @export var felt_dig_slowdown: float = 3.0
-@export var self_pile_margin: float = 2.0
+@export var self_pile_margin: float = 0.5
 @export var displace_water_radius: float = 32.0
 
 @export_group("Water (SPEC §4–5)")

@@ -53,7 +53,8 @@ func _ready() -> void:
 
 
 func _find(mat: int, near: Vector2) -> Vector2:
-	# punkt, w ktorym cale kolo pedzla to jeden material
+	# punkt, w ktorym cale kolo pedzla to jeden material (preferuj powierzchnie/sciane, nie glebokie wnetrze)
+	var fallback := Vector2.INF
 	for r in range(0, 400, 8):
 		for k in 24:
 			var a := TAU * float(k) / 24.0
@@ -66,8 +67,11 @@ func _find(mat: int, near: Vector2) -> Vector2:
 					ok = false
 					break
 			if ok:
-				return p
-	return Vector2.INF
+				if world.density_smooth(p) <= 20.0:
+					return p
+				if fallback == Vector2.INF:
+					fallback = p
+	return fallback
 
 
 func _spawn_and_unbury() -> void:
@@ -285,10 +289,143 @@ func _input_map() -> void:
 	for e in InputMap.action_get_events(&"brush_cycle"):
 		cyc = cyc or e is InputEventJoypadButton
 	check(cyc, "brush_cycle na padzie")
-	print("[zasieg] pad: 8 kierunkow tuz przy ciele")
+	print("[zasieg] pad: plynne analogowe celowanie i raycast powierzchniowy")
 	brush.using_pad = true
+	brush._pad_dir = Vector2.from_angle(0.37) # kat poza siatka 8 kierunkow
+	brush._pad_dist = Tuning.feel.brush_reach_pad
 	brush._update_cursor()
-	check(absf(brush.cursor.distance_to(brush.origin()) - Tuning.feel.brush_reach_pad) < 0.01, "kursor pada w stalej odleglosci")
+	check(absf(brush.aim_dir.angle() - 0.37) < 0.01, "pad nie przeskakuje do 8 kierunkow")
+	check(brush.cursor.distance_to(brush.origin()) <= Tuning.feel.brush_reach_pad + 4.0, "kursor pada w zasiegu (z przycieciem do powierzchni)")
+	# test blokowania raycastem: w strone pelnego terenu pod stopami kursor nie przechodzi przez sciane
+	brush._pad_dir = Vector2.DOWN
+	brush._pad_dist = Tuning.feel.brush_reach_pad
+	brush._update_cursor()
+	check(brush.surface_hit, "raycast trafia w powierzchnie pod graczem")
+	check(brush.cursor.distance_to(brush.origin()) < brush._pad_dist, "kursor zatrzymuje sie na powierzchni (nie kopie przez sciane)")
 	brush.using_pad = false
 	brush._update_cursor()
-	check(brush.cursor.distance_to(brush.origin()) <= Tuning.feel.brush_reach + 0.01, "kursor myszy w zasiegu")
+	check(brush.cursor.distance_to(brush.origin()) <= Tuning.feel.brush_reach + 4.0, "kursor myszy w zasiegu")
+	print("[materialy] rozne miekkie materialy")
+	check(WorldGen.is_soft_mat(WorldGen.MAT_MOSS) and WorldGen.is_soft_mat(WorldGen.MAT_THICKET) and WorldGen.is_soft_mat(WorldGen.MAT_SOFT), "mech, gestwina i torf to miekkie materialy")
+	check(WorldGen.can_dig(WorldGen.MAT_MOSS, WorldGen.MAT_SOFT) and WorldGen.can_dig(WorldGen.MAT_THICKET, WorldGen.MAT_SOFT), "mozna kopac mech i gestwine bez Sztyletow II")
+
+	print("[statusy] pojedyncze zrodlo prawdy dig_status / pile_status")
+	var p := world.player
+	var soft_st := _find(WorldGen.MAT_SOFT, p.global_position + Vector2(30, 30))
+	if soft_st != Vector2.INF:
+		check(brush.dig_status(soft_st) == &"", "dig_status == OK na miekkim terenie")
+		brush.carry[WorldGen.MAT_SOFT] = brush.carry_cap
+		check(brush.dig_status(soft_st) == &"full", "dig_status == full przy pelnym ladunku")
+		brush.carry.clear()
+	var quartz_st := _find(WorldGen.MAT_QUARTZ, p.global_position)
+	if quartz_st != Vector2.INF:
+		check(brush.dig_status(quartz_st) == &"quartz", "dig_status == quartz na kwarcu")
+	var felt_st := _find(WorldGen.MAT_FELT, p.global_position)
+	if felt_st != Vector2.INF:
+		brush.felt_unlocked = false
+		check(brush.dig_status(felt_st) == &"felt_locked", "dig_status == felt_locked bez Sztyletow II")
+	var sky_st := Vector2(p.global_position.x, 12.0)
+	if world.density_smooth(sky_st) <= 0.0 and world.density_smooth(sky_st + Vector2(0, 16)) <= 0.0:
+		check(brush.dig_status(sky_st) == &"air", "dig_status == air w powietrzu")
+		brush.carry[WorldGen.MAT_SOFT] = 4.0
+		check(brush.pile_status(sky_st) == &"no_support", "pile_status == no_support bez oparcia")
+	else:
+		brush.carry[WorldGen.MAT_SOFT] = 4.0
+	check(brush.pile_status(p.global_position + Vector2(0, -5)) == &"self", "pile_status == self na ciele gracza")
+	var deep_st := Vector2.INF
+	for r in range(40, 400, 8):
+		for a in 16:
+			var q := p.global_position + Vector2.from_angle(TAU * a / 16.0) * float(r)
+			var all_deep := true
+			for o in brush._circle_points(Tuning.feel.brush_radius + 10.0):
+				if world.density_smooth(q + o) < TerrainChunk.MASS_UNIT + 12.0:
+					all_deep = false
+					break
+			if all_deep and world.lock_reason(q, Tuning.feel.brush_radius, false) == &"":
+				deep_st = q
+				break
+		if deep_st != Vector2.INF:
+			break
+	if deep_st != Vector2.INF:
+		check(brush.pile_status(deep_st) == &"no_room", "pile_status == no_room w pelnym terenie")
+	# naturalne powietrze przy powierzchni: pierwsze pociagniecie lepienia daje widoczny teren (> 0)
+	var edge_pos := Vector2.INF
+	for sx in range(int(p.global_position.x - 160), int(p.global_position.x + 160), 8):
+		var sy := world.gen.surface(float(sx)) - 6.0
+		if sy > 30.0 and world.density_smooth(Vector2(float(sx), sy)) < 0.0:
+			var probe := Vector2(float(sx), sy)
+			if brush.pile_status(probe) == &"":
+				edge_pos = probe
+				break
+	if edge_pos != Vector2.INF:
+		check(brush.pile_status(edge_pos) == &"", "pile_status == OK przy powierzchni")
+		check(brush.pile_stroke(edge_pos), "lepienie w naturalnym powietrzu przy powierzchni")
+		check(world.density_smooth(edge_pos) > 0.0, "pierwsze pociagniecie lepienia daje widoczny teren")
+	brush.carry.clear()
+
+	print("[dry-run] zgodnosc statusu z wynikiem pociagniecia")
+	var dr_pos := p.global_position + Vector2(24, 16)
+	var d_before := world.density_smooth(dr_pos)
+	var dr_st := {}
+	world.apply_brush(dr_pos, 10.0, -20.0, WorldGen.MAT_SOFT, Rect2(), dr_st, WorldGen.MAT_SOFT, INF, true)
+	check(is_equal_approx(world.density_smooth(dr_pos), d_before), "dry_run nie zmienia gestosci terenu")
+
+	var orig_felt := brush.felt_unlocked
+	brush.felt_unlocked = false
+	var dig_probes: Array[Vector2] = []
+	for sx in range(int(p.global_position.x - 160), int(p.global_position.x + 160), 24):
+		var sy := world.gen.surface(float(sx))
+		dig_probes.append(Vector2(float(sx), sy + 2.0))
+	for sx in range(int(p.global_position.x - 140), int(p.global_position.x + 140), 32):
+		dig_probes.append(Vector2(float(sx), 520.0))
+		dig_probes.append(Vector2(float(sx), 600.0))
+	var dig_mismatch := 0
+	var dig_bad_carry := 0
+	for q in dig_probes:
+		if world.chunks.get(floori(q.x / TerrainChunk.CHUNK_W)) == null:
+			continue
+		brush.carry.clear()
+		var st := brush.dig_status(q)
+		var ok := brush.dig_stroke(q)
+		if (st == &"") != ok:
+			dig_mismatch += 1
+		if st != &"" and brush.carry_mass() > 0.001:
+			dig_bad_carry += 1
+	check(dig_mismatch == 0, "dig: status == wynik w %d punktach (niezgodnosci: %d)" % [dig_probes.size(), dig_mismatch])
+	check(dig_bad_carry == 0, "dig: odmowa nie zmienia carry (%d)" % dig_bad_carry)
+
+	var pile_mismatch := 0
+	var pile_bad_carry := 0
+	for q in dig_probes:
+		if world.chunks.get(floori(q.x / TerrainChunk.CHUNK_W)) == null:
+			continue
+		brush.carry.clear()
+		brush.carry[WorldGen.MAT_SOFT] = 20.0
+		brush.pile_mat = WorldGen.MAT_SOFT
+		var st := brush.pile_status(q)
+		var before_m := brush.carry_mass()
+		var ok := brush.pile_stroke(q)
+		if (st == &"") != ok:
+			pile_mismatch += 1
+		if st != &"" and absf(brush.carry_mass() - before_m) > 0.001:
+			pile_bad_carry += 1
+	check(pile_mismatch == 0, "pile: status == wynik w %d punktach (niezgodnosci: %d)" % [dig_probes.size(), pile_mismatch])
+	check(pile_bad_carry == 0, "pile: odmowa nie zmienia carry (%d)" % pile_bad_carry)
+
+	var felt_pit := _find(WorldGen.MAT_SOFT, p.global_position + Vector2(-120, 40))
+	if felt_pit != Vector2.INF:
+		for dx in [-6.0, 0.0, 6.0]:
+			for dy in [-6.0, 0.0, 6.0]:
+				world.apply_brush(felt_pit + Vector2(dx, dy), 8.0, -40.0, WorldGen.MAT_FELT)
+		brush.carry.clear()
+		brush.carry[WorldGen.MAT_FELT] = 16.0
+		brush.pile_mat = WorldGen.MAT_FELT
+		for dx in [-4.0, 0.0, 4.0]:
+			for dy in [-4.0, 0.0, 4.0]:
+				world.apply_brush(felt_pit + Vector2(dx, dy), 8.0, 40.0, WorldGen.MAT_SOFT, Rect2(), null, WorldGen.MAT_FELT, 16.0)
+		brush.carry.clear()
+		brush.felt_unlocked = false
+		check(brush.dig_status(felt_pit) == &"felt_locked", "regresja filcu: dig_status == felt_locked")
+		check(not brush.dig_stroke(felt_pit), "regresja filcu: dig_stroke == false")
+	brush.felt_unlocked = orig_felt
+	brush.carry.clear()

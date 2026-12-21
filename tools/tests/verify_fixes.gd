@@ -236,7 +236,7 @@ func _run_tests() -> void:
 			if chk == null or chk.stage < 2:
 				continue
 			if WaterSim.volume_at(w) > 0.9 and WaterSim.is_solid_cell(Vector2i(i, j + 1)) and WaterSim.is_solid_cell(Vector2i(i, j + 2)) \
-					and world.material_at(w + Vector2(0, 12)) == WorldGen.MAT_SOFT:
+					and WorldGen.is_soft_mat(world.material_at(w + Vector2(0, 12))):
 				pool_cell = Vector2i(i, j)
 				break
 		if pool_cell.x >= 0:
@@ -251,6 +251,63 @@ func _run_tests() -> void:
 			WaterSim.step()
 		var below_after := WaterSim.volume_in_rect(Rect2(wpos + Vector2(-12, 6), Vector2(24, 14)))
 		_assert(below_after > below_before + 0.3, "Dug hole under a generated pool fills with water (%.2f -> %.2f)" % [below_before, below_after])
+
+	# 2f. Zrodla: winda wylaczona dla lift=false, a wyloty powierzchniowe sa w powietrzu blisko terenu
+	var test_cell := Vector2i(-1, -1)
+	for j in range(10, WaterSim.rows - 4):
+		for i in range(4, WaterSim.cols - 4):
+			var ok_col := true
+			for dj in range(0, 4):
+				if WaterSim.is_solid_cell(Vector2i(i, j - dj)):
+					ok_col = false
+					break
+			if ok_col:
+				test_cell = Vector2i(i, j)
+				break
+		if test_cell.x >= 0:
+			break
+	if test_cell.x >= 0:
+		var sp_pos := WaterSim.cell_to_world(test_cell)
+		for dj in range(0, 4):
+			WaterSim.set_volume(Vector2i(test_cell.x, test_cell.y - dj), 1.0)
+		WaterSim.add_spring("test_nolift", sp_pos, 0.0, 4, false)
+		_assert(WaterSim.lift_at(sp_pos + Vector2(0, -16)) == 0.0, "Spring with lift=false gives zero lift")
+		WaterSim.add_spring("test_lift", sp_pos, 0.0, 4, true)
+		_assert(WaterSim.lift_at(sp_pos + Vector2(0, -16)) > 0.0, "Spring with lift=true gives positive lift in flooded column")
+
+	var surf_checked := 0
+	var surf_ok := 0
+	for c_idx in world.chunks:
+		var ch: TerrainChunk = world.chunks[c_idx]
+		for k in ch.surface_springs:
+			var out: Vector2 = ch.surface_springs[k]
+			surf_checked += 1
+			var is_air := not WaterSim.is_solid_cell(WaterSim.world_to_cell(out))
+			var near_ground := false
+			for dy in [4.0, 8.0, 12.0]:
+				if world.density_smooth(out + Vector2(0.0, dy)) > 0.0:
+					near_ground = true
+					break
+			if is_air and near_ground:
+				surf_ok += 1
+	if surf_checked > 0:
+		_assert(surf_ok == surf_checked, "Surface spring outlets are AIR and <= 12 px above terrain (%d/%d)" % [surf_ok, surf_checked])
+
+	# 2g. Walled spring shaft fills upwards >= 2 cells above outlet
+	WaterSim.attach_grid(12, 20, Vector2.ZERO, func(i: int, j: int) -> int:
+		if j == 18 or i == 3 or i == 7:
+			return WorldGen.MAT_QUARTZ
+		return WaterSim.AIR
+	)
+	var shaft_out := WaterSim.cell_to_world(Vector2i(5, 17))
+	WaterSim.add_spring("test_walled", shaft_out, 60.0, 10, true)
+	for _s in 200:
+		WaterSim.step()
+	var filled_above := 0
+	for dy in range(1, 5):
+		if WaterSim.volume_at(WaterSim.cell_to_world(Vector2i(5, 17 - dy))) >= 0.9:
+			filled_above += 1
+	_assert(filled_above >= 2, "Walled spring shaft fills >= 2 cells above outlet (%d filled)" % filled_above)
 
 	for node in world.find_children("*", "AudioStreamPlayer", true, false):
 		var ap := node as AudioStreamPlayer

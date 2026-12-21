@@ -26,8 +26,16 @@ const CHUNK_MAX := 5
 const X_MIN := CHUNK_MIN * 256.0
 const X_MAX := (CHUNK_MAX + 1) * 256.0
 const EDGE_WALL := 44.0
-## Materialy terenu (twardosc). Pedzel kopie tylko do swojego progu.
-enum { MAT_SOFT = 0, MAT_FELT = 1, MAT_QUARTZ = 2 }
+## Materialy terenu (twardosc i rodzaj). Pedzel kopie tylko do swojego progu.
+enum { MAT_SOFT = 0, MAT_FELT = 1, MAT_QUARTZ = 2, MAT_MOSS = 3, MAT_THICKET = 4 }
+
+
+static func is_soft_mat(m: int) -> bool:
+	return m == MAT_SOFT or m == MAT_MOSS or m == MAT_THICKET
+
+
+static func can_dig(mat: int, max_mat: int) -> bool:
+	return is_soft_mat(mat) or (mat == MAT_FELT and max_mat >= MAT_FELT)
 
 var world_seed: int = 1
 var spawn_overhang_pos: Vector2 = Vector2.INF
@@ -115,13 +123,22 @@ func material_at(x: float, y: float, s: float) -> int:
 	if y > 470.0 and _n_bould.get_noise_2d(x, y) > 0.47 and _n_cav.get_noise_2d(x * 0.37 + 900.0, y * 0.37) > -0.05:
 		return MAT_QUARTZ
 	if depth < 22.0:
-		return MAT_SOFT
+		return _soft_for_pos(x, y)
 	if spawn_overhang_pos != Vector2.INF and absf(x - spawn_overhang_pos.x) < 70.0 and depth < 90.0:
-		return MAT_SOFT
+		return _soft_for_pos(x, y)
 	var t := clampf((depth - 30.0) / 380.0, 0.0, 1.0)
 	var f := _n_felt.get_noise_2d(x * 0.8 + _n_felt_w.get_noise_2d(x, y) * 40.0, y * 1.3)
 	if f > lerpf(0.42, 0.08, t):
 		return MAT_FELT
+	return _soft_for_pos(x, y)
+
+
+func _soft_for_pos(x: float, y: float) -> int:
+	var bm := biome_at(x, y)
+	if bm == 0:
+		return MAT_MOSS
+	if bm == 1:
+		return MAT_THICKET
 	return MAT_SOFT
 
 

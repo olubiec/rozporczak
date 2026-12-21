@@ -11,6 +11,9 @@ const WET := Color(0.55, 0.85, 0.92, 0.85)
 const GLINT := Color(0.85, 0.97, 1.0, 1.0)
 const GLOW := Color(0.45, 0.85, 0.95, 0.12)
 
+var stone_offset := Vector2(0.0, STONE_R + 4.0)
+var stone_r := STONE_R
+var flow_side := 0.0
 var _t := 0.0
 
 
@@ -26,33 +29,46 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var c := Vector2(0.0, STONE_R + 4.0)   # srodek kamienia
+	var c := stone_offset
+	var sr := stone_r
 	# poswiata: cos tu jest (zwlaszcza w ciemnej jaskini)
 	var pulse := 0.5 + 0.5 * sin(_t * 1.7)
-	draw_circle(Vector2(0, 2), 10.0 + pulse * 2.0, Color(GLOW, GLOW.a * (0.7 + 0.3 * pulse)))
-	draw_circle(Vector2(0, 2), 5.0, Color(GLOW, GLOW.a * 1.6))
+	draw_circle(Vector2(0, 2), 9.0 + pulse * 1.5, Color(GLOW, GLOW.a * (0.7 + 0.3 * pulse)))
+	draw_circle(Vector2(0, 2), 4.5, Color(GLOW, GLOW.a * 1.5))
 	# mokry polysk na czubku kamienia
-	draw_arc(c, STONE_R - 1.0, PI * 1.18, PI * 1.82, 10, WET, 1.0)
-	draw_rect(Rect2(c + Vector2(-5, -STONE_R + 2), Vector2(2, 1)), GLINT)
-	# pekniecie od wylotu w dol
-	var pts := PackedVector2Array([Vector2(0, 3), Vector2(1, 6), Vector2(-1, 9), Vector2(1, 12), Vector2(0, 15)])
+	draw_arc(c, sr - 1.0, PI * 1.18, PI * 1.82, 10, WET, 1.0)
+	draw_rect(Rect2(c + Vector2(-sr * 0.55, -sr + 2.0), Vector2(2, 1)), GLINT)
+	# pekniecie od gory kamienia w dol
+	var top := c + Vector2(0.0, -sr + 1.0)
+	var pts := PackedVector2Array([top, top + Vector2(1, 3), top + Vector2(-1, 6), top + Vector2(1, 9), top + Vector2(0, minf(12.0, sr * 1.5))])
 	draw_polyline(pts, CRACK, 1.0)
-	draw_line(Vector2(1, 6), Vector2(4, 8), CRACK, 1.0)
-	draw_line(Vector2(-1, 9), Vector2(-4, 10), CRACK, 1.0)
+	draw_line(top + Vector2(1, 3), top + Vector2(3, 5), CRACK, 1.0)
+	draw_line(top + Vector2(-1, 6), top + Vector2(-3, 7), CRACK, 1.0)
 	# woda w peknieciu
-	draw_line(Vector2(0, 3), Vector2(1, 6), WET, 1.0)
+	draw_line(top, top + Vector2(1, 3), WET, 1.0)
+	# wzbieranie wody przy wylocie (2-3 pulsujace luki)
+	for k in 2:
+		var wt := fmod(_t * 0.9 + float(k) * 0.5, 1.0)
+		var wr := lerpf(1.5, 4.5, wt)
+		draw_arc(Vector2(0, 1.5), wr, PI * 1.1, PI * 1.9, 6, Color(WET, (1.0 - wt) * 0.58), 1.0)
 	# babel na wylocie: rosnie i peka co ~1,4 s
 	var bt := fmod(_t, 1.4) / 1.4
-	var br := lerpf(0.5, 2.5, bt)
+	var br := lerpf(0.5, 2.2, bt)
 	if bt < 0.92:
-		draw_arc(Vector2(0, 3.0 - br), br, PI, TAU, 8, GLINT, 1.0)
+		draw_arc(Vector2(0, 2.5 - br), br, PI, TAU, 8, Color(GLINT, 0.85), 1.0)
 	else:
-		draw_rect(Rect2(Vector2(-3, -1), Vector2(1, 1)), GLINT)
-		draw_rect(Rect2(Vector2(2, -2), Vector2(1, 1)), GLINT)
-	# krople splywajace po bokach kamienia
-	for k in 2:
-		var side := -1.0 if k == 0 else 1.0
-		var ph := fmod(_t * 0.6 + float(k) * 0.5, 1.0)
-		var a := lerpf(PI * 1.5 + side * 0.25, PI * 1.5 + side * 1.35, ph)
-		var p := c + Vector2.from_angle(a) * (STONE_R + 0.5)
-		draw_rect(Rect2(p.round() - Vector2(0, 1), Vector2(1, 2)), WET)
+		draw_rect(Rect2(Vector2(-2, -1), Vector2(1, 1)), Color(GLINT, 0.7))
+		draw_rect(Rect2(Vector2(2, -1), Vector2(1, 1)), Color(GLINT, 0.7))
+	# krople splywajace po zboczu od wylotu (zrodlo powierzchniowe) albo po bokach kamienia
+	if flow_side != 0.0:
+		for k in 2:
+			var ph := fmod(_t * 0.85 + float(k) * 0.5, 1.0)
+			var p := Vector2(flow_side * (1.0 + ph * 6.0), 1.0 + ph * 3.0)
+			draw_rect(Rect2(p.round(), Vector2(1, 1)), Color(WET, (1.0 - ph * 0.5) * 0.8))
+	else:
+		for k in 2:
+			var side := -1.0 if k == 0 else 1.0
+			var ph := fmod(_t * 0.6 + float(k) * 0.5, 1.0)
+			var a := lerpf(PI * 1.5 + side * 0.25, PI * 1.5 + side * 1.35, ph)
+			var p := c + Vector2.from_angle(a) * (sr + 0.5)
+			draw_rect(Rect2(p.round() - Vector2(0, 1), Vector2(1, 2)), WET)

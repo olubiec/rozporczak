@@ -447,7 +447,15 @@ func set_dehydrated(active: bool) -> void:
 
 func trigger_pierce(duration: float = 0.32) -> void:
 	_pierce_timer = duration
-	_refresh_anim()
+	if body != null and body.sprite_frames != null and body.animation == &"pierce":
+		body.frame = 0
+		gut.frame = 0
+		ocellus.frame = 0
+		body.play(&"pierce")
+		gut.play(&"pierce")
+		ocellus.play(&"pierce")
+	else:
+		_refresh_anim()
 
 
 func set_water_grip(gripping: bool, _surface_pos: Vector2 = Vector2.ZERO, surface_normal: Vector2 = Vector2.UP) -> void:
@@ -867,6 +875,11 @@ func _apply_transform(delta: float) -> void:
 		rot += snappedf(_roll, TAU / 8.0)
 		origin = BARREL_CENTER
 		shear = 0.0
+	elif _mode == &"swim":
+		var swim_rot := snappedf(clampf(parent_rot, deg_to_rad(-48.0), deg_to_rad(48.0)), deg_to_rad(15.0))
+		rot = swim_rot - parent_rot
+		origin = BARREL_CENTER
+		_roll = 0.0
 	else:
 		_roll = 0.0
 	var xf := Transform2D(rot, sc, shear, Vector2.ZERO)

@@ -107,14 +107,19 @@ vec4 falling(vec2 c, vec2 f, float v, float t) {
 		else col.a *= 1.0 - smoothstep(w - 1.0 / cell_px, w, dx) * 0.5;
 		return col;
 	}
-	float lanes = v > 0.15 ? 2.0 : 1.0;
-	for (float k = 0.0; k < 2.0; k += 1.0) {
-		if (k >= lanes) break;
-		float lx = 0.3 + 0.4 * hash(vec2(c.x, k));
-		float speed = 2.6 + hash(vec2(c.x, k + 7.0));
-		float ph = fract(hash(vec2(c.x * 1.7, k + 3.0)) - (t * speed - wy) * 0.5);
-		if (ph < 0.25 && abs(f.x - lx) < 0.75 / cell_px) return drop_color;
+	if (v >= 0.06) {
+		float dx = abs(f.x - 0.5 - wob);
+		if (dx < 0.75 / cell_px) {
+			vec4 col = drop_color;
+			if (fract(wy * 0.35 - t * 2.2 + c.x * 0.13) < 0.16) col = mix(col, meniscus_color, 0.7);
+			return col;
+		}
+		return vec4(0.0);
 	}
+	float lx = 0.5;
+	float speed = 2.6 + hash(vec2(c.x, 7.0));
+	float ph = fract(hash(vec2(c.x * 1.7, 3.0)) - (t * speed - wy) * 0.5);
+	if (ph < 0.25 && abs(f.x - lx) < 0.75 / cell_px) return drop_color;
 	return vec4(0.0);
 }
 
@@ -156,8 +161,15 @@ vec4 shade(vec2 uv, vec2 ps, float t) {
 	vec2 dn = c + vec2(0.0, 1.0);
 	vec2 lf = c - vec2(1.0, 0.0);
 	vec2 rt = c + vec2(1.0, 0.0);
+	// Szybkie wyjscie dla pustych pikseli (pomija petle 3x3 film() dla wiekszosci ekranu)
+	if (s < 0.5 && v < 0.004) {
+		if (vol(ps, up) < 0.004 && vol(ps, dn) < 0.004 && vol(ps, lf) < 0.004 && vol(ps, rt) < 0.004) {
+			return vec4(0.0);
+		}
+	}
 	float va = vol(ps, up);
-	vec4 fl = film(ps, gp, t);
+	bool deep_interior = (s < 0.5 && v >= pool_min && sol(ps, dn) < 0.5 && va >= 0.85);
+	vec4 fl = deep_interior ? vec4(0.0) : film(ps, gp, t);
 	if (s > 0.5) {
 		// komorka skaly: dociagnij wode kaluz sasiadow pod teren (zakrywa szczeliny przy brzegu)
 		float vl = pool_cell(ps, lf) ? vol(ps, lf) : 0.0;
@@ -179,17 +191,17 @@ vec4 shade(vec2 uv, vec2 ps, float t) {
 		}
 		if (film_vol(ps, c) > 0.0) return fl;
 	}
-	bool water_above = va > 0.05 && (v >= 0.95 || va > 0.5);
+	bool water_above = sol(ps, up) < 0.5 && va >= 0.85 && v >= 0.92;
 	float fill = 1.0;
 	if (!water_above) {
 		// lustro z poziomow kolumn: miedzy kolumnami interpolacja (takze o wiersz w dol),
-		// wiec splyw po zboczu jest skosem, a nie schodkami
+		// wiec splyw po zboczu jest skosem, a nie schodkami; przy otwartym powietrzu z boku opada do 0
 		float lc = s > 0.5 ? v : level(ps, c);
 		if (lc < -8.0) return fl;
 		float ll = level(ps, lf);
 		float lr = level(ps, rt);
-		if (ll < -8.0) ll = max(lc, 0.0);
-		if (lr < -8.0) lr = max(lc, 0.0);
+		if (ll < -8.0) ll = (sol(ps, lf) < 0.5) ? 0.0 : max(lc, 0.0);
+		if (lr < -8.0) lr = (sol(ps, rt) < 0.5) ? 0.0 : max(lc, 0.0);
 		float h = f.x < 0.5 ? mix((ll + lc) * 0.5, lc, f.x * 2.0) : mix(lc, (lc + lr) * 0.5, (f.x - 0.5) * 2.0);
 		fill = min(h, 1.0) + sin(t * 2.3 + (c.x + f.x) * 2.1) * 0.025;
 		if (fill <= 0.0) return fl;

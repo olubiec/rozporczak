@@ -514,13 +514,42 @@ func detect_climbable_wall(input_x: float = 0.0) -> Dictionary:
 
 	if not mid_hit.is_empty():
 		var n: Vector2 = mid_hit["normal"]
-		if absf(n.x) > 0.45:
+		var min_nx := 0.78 if (is_on_floor() and not is_wall_climbing) else 0.65
+		if absf(n.x) > min_nx and n.y <= 0.25:
 			return {"hit": true, "normal": n, "crest": top_hit.is_empty()}
 	if is_on_wall():
 		var wn := get_wall_normal()
-		if absf(wn.x) > 0.45:
+		var min_wnx := 0.78 if (is_on_floor() and not is_wall_climbing) else 0.65
+		if absf(wn.x) > min_wnx and wn.y <= 0.25:
 			return {"hit": true, "normal": wn, "crest": top_hit.is_empty()}
 	return {"hit": false, "normal": Vector2.ZERO, "crest": false}
+
+
+## Dodatkowe pochylenie ciala w wodzie przy ciasnych przesmykach i szybach.
+func detect_swim_channel_tilt(move_dir: Vector2) -> float:
+	var space_state := get_world_2d().direct_space_state
+	var origin := global_position + Vector2(0.0, -5.0)
+	var facing_sign := -1.0 if facing_left else 1.0
+	var ray_len := 14.0
+	var fwd_q := PhysicsRayQueryParameters2D.create(origin, origin + Vector2(facing_sign * ray_len, 0.0), TERRAIN_WORLD_MASK, [get_rid()])
+	fwd_q.collide_with_areas = false
+	var back_q := PhysicsRayQueryParameters2D.create(origin, origin + Vector2(-facing_sign * ray_len, 0.0), TERRAIN_WORLD_MASK, [get_rid()])
+	back_q.collide_with_areas = false
+	var up_q := PhysicsRayQueryParameters2D.create(origin, origin + Vector2(0.0, -ray_len), TERRAIN_WORLD_MASK, [get_rid()])
+	up_q.collide_with_areas = false
+	var down_q := PhysicsRayQueryParameters2D.create(origin, origin + Vector2(0.0, ray_len), TERRAIN_WORLD_MASK, [get_rid()])
+	down_q.collide_with_areas = false
+	var fwd_hit := not space_state.intersect_ray(fwd_q).is_empty()
+	var back_hit := not space_state.intersect_ray(back_q).is_empty()
+	var up_hit := not space_state.intersect_ray(up_q).is_empty()
+	var down_hit := not space_state.intersect_ray(down_q).is_empty()
+	if fwd_hit and back_hit:
+		return clampf(move_dir.y, -1.0, 1.0) * deg_to_rad(22.0) * facing_sign
+	if fwd_hit and not up_hit and (down_hit or move_dir.y <= 0.1):
+		return -deg_to_rad(18.0) * facing_sign
+	if fwd_hit and not down_hit and (up_hit or move_dir.y >= -0.1):
+		return deg_to_rad(18.0) * facing_sign
+	return 0.0
 
 
 func detect_submerged_surface() -> Dictionary:
@@ -554,7 +583,10 @@ func is_in_water() -> bool:
 
 
 func get_water_surface_y() -> float:
-	var best_y := minf(100000.0, WaterSim.surface_y_at(global_position))
+	var sim_y := WaterSim.surface_y_at(global_position + Vector2(0.0, -4.0))
+	if not is_finite(sim_y):
+		sim_y = WaterSim.surface_y_at(global_position)
+	var best_y := minf(100000.0, sim_y)
 	if current_water_zones.is_empty():
 		return best_y
 	for zone in current_water_zones:
@@ -568,10 +600,16 @@ func get_water_surface_y() -> float:
 
 
 func get_water_surface_point_at(world_x: float) -> Vector2:
-	if current_water_zones.is_empty():
-		return Vector2(world_x, 100000.0)
 	var best_pt := Vector2(world_x, 100000.0)
 	var found := false
+	for dy in [-4.0, 0.0, 4.0]:
+		var sim_y := WaterSim.surface_y_at(Vector2(world_x, global_position.y + dy))
+		if is_finite(sim_y):
+			best_pt = Vector2(world_x, sim_y)
+			found = true
+			break
+	if current_water_zones.is_empty():
+		return best_pt
 	for zone in current_water_zones:
 		if not is_instance_valid(zone):
 			continue

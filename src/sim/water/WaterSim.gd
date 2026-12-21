@@ -40,10 +40,12 @@ var last_step_usec := 0
 var last_max_flow := 0.0
 
 var _v := PackedFloat32Array()
+var _nv := PackedFloat32Array()     # bufor roboczy kroku (bez alokacji co tyk)
 var _solid := PackedInt32Array()     # AIR albo material
 var _dens := PackedFloat32Array()    # gestosc terenu w lewym gornym rogu komorki (renderer: woda przy zboczu)
 var _wet := PackedByteArray()        # dni wilgoci pozostale (M5-E2)
-var _sampled := PackedByteArray()    # per chunk
+var _sampled := PackedByteArray()    # per kolumna (0 = niepobrudzone)
+var _row_active := PackedByteArray() # bufor aktywnych wierszy kroku (bez alokacji co tyk)
 var _cell_fn: Callable               # func(i, j) -> int (AIR / material)
 var _terrain: Node = null
 var _active_from := 0
@@ -94,6 +96,8 @@ func _setup(c: int, r: int, org: Vector2, cell_fn: Callable) -> void:
 	_cell_fn = cell_fn
 	_v = PackedFloat32Array()
 	_v.resize(cols * rows)
+	_nv = PackedFloat32Array()
+	_nv.resize(cols * rows)
 	_solid = PackedInt32Array()
 	_solid.resize(cols * rows)
 	_solid.fill(AIR)
@@ -103,7 +107,9 @@ func _setup(c: int, r: int, org: Vector2, cell_fn: Callable) -> void:
 	_wet = PackedByteArray()
 	_wet.resize(cols * rows)
 	_sampled = PackedByteArray()
-	_sampled.resize(ceili(float(cols) / CHUNK_COLS))
+	_sampled.resize(cols)
+	_row_active = PackedByteArray()
+	_row_active.resize(rows)
 	_sources.clear()
 	_seeded.clear()
 	_springs.clear()
@@ -142,10 +148,18 @@ func _terrain_cell(i: int, j: int) -> int:
 
 
 func _ensure_sampled(col_from: int, col_to: int) -> void:
-	for ch in range(maxi(0, col_from / CHUNK_COLS), mini(_sampled.size(), ceili(float(col_to) / CHUNK_COLS))):
-		if _sampled[ch] == 0:
-			_sampled[ch] = 1
-			_resample(ch * CHUNK_COLS, mini(cols, (ch + 1) * CHUNK_COLS), 0, rows)
+	var a := maxi(0, col_from)
+	var b := mini(cols, col_to)
+	var i := a
+	while i < b:
+		if _sampled[i] == 0:
+			var run_start := i
+			while i < b and _sampled[i] == 0:
+				_sampled[i] = 1
+				i += 1
+			_resample(run_start, i, 0, rows)
+		else:
+			i += 1
 
 
 func _resample(i0: int, i1: int, j0: int, j1: int) -> void:
@@ -194,11 +208,19 @@ func _physics_process(delta: float) -> void:
 	if _terrain != null and not is_instance_valid(_terrain):
 		detach()
 		return
-	# dociagaj probkowanie reszty swiata po kawalku, zeby deszcz i sen nie zacinaly gry
-	for ch in _sampled.size():
-		if _sampled[ch] == 0:
-			_ensure_sampled(ch * CHUNK_COLS, (ch + 1) * CHUNK_COLS)
+	# dociagaj probkowanie reszty swiata po kawalku (max 4 kolumny na klatke), zeby nie zacinalo
+	var budget_cols := 4
+	for i in cols:
+		if budget_cols <= 0:
 			break
+		if _sampled[i] == 0:
+			var run_start := i
+			var run_end := i
+			while run_end < cols and _sampled[run_end] == 0 and budget_cols > 0:
+				_sampled[run_end] = 1
+				run_end += 1
+				budget_cols -= 1
+			_resample(run_start, run_end, 0, rows)
 	var dt := 1.0 / float(Tuning.feel.water_hz)
 	_acc = minf(_acc + delta, dt * 3.0)
 	while _acc >= dt:
@@ -238,49 +260,65 @@ func step(from_col: int = -1, to_col: int = -1) -> void:
 	var cover_need := F.cover_cells_no_evap
 	var moist_min := F.moist_min_volume
 	var wet_days := F.moist_decay_days
-	var nv := _v.duplicate()
-	_fx.fill(0.0)
-	_fy.fill(0.0)
-	var maxflow := 0.0
 	var c := cols
-	for j in rows:
+	var r := rows
+	var v := _v
+	var nv := _nv
+	var solid := _solid
+	var wet := _wet
+	var fx := _fx
+	var fy := _fy
+	var row_active := _row_active
+	row_active.fill(0)
+	for j in r:
+		var row0 := j * c
+		for i in range(a, b):
+			var id0 := row0 + i
+			nv[id0] = v[id0]
+			fx[id0] = 0.0
+			fy[id0] = 0.0
+	var maxflow := 0.0
+	for j in r:
 		var row := j * c
+		var has_water := false
 		for i in range(a, b):
 			var id := row + i
-			var m := _v[id]
+			var m := v[id]
 			if m <= 0.0:
 				continue
+			has_water = true
 			if m >= moist_min:
-				_wet[id] = wet_days
+				wet[id] = wet_days
 			var rem := m
 			# 1. w dol (najwyzej 1 komorka na krok: M4-E5)
-			if j + 1 < rows and _solid[id + c] == AIR:
-				var below := _v[id + c]
+			if j + 1 < r and solid[id + c] == AIR:
+				var below := v[id + c]
 				var f := clampf(_stable(rem + below) - below, 0.0, minf(1.0, rem))
 				if f > 0.0:
 					nv[id] -= f
 					nv[id + c] += f
-					_fy[id] += f
+					fy[id] += f
 					rem -= f
 					maxflow = maxf(maxflow, f)
+					row_active[j + 1] = 1
 			# 2. na boki (do side_max roznicy; roznica < min_side nie plynie: M4-E4)
 			if rem > 0.0:
 				var fl := 0.0
 				var fr := 0.0
 				# sasiad nad przepascia (powietrze pod nim): resztki splywaja w calosci,
 				# bez progu min_side, zeby zbocza nie zostawaly w schodkach cienkich warstw
-				var on_bed := j + 1 >= rows or _solid[id + c] != AIR or _v[id + c] >= 0.99
-				if i - 1 >= a and _solid[id - 1] == AIR:
-					var d := rem - _v[id - 1]
+				var on_bed := j + 1 >= r or solid[id + c] != AIR or v[id + c] >= 0.99
+				if i - 1 >= a and solid[id - 1] == AIR:
+					var d := rem - v[id - 1]
 					if d >= min_side:
 						fl = d * side_max
-					elif on_bed and d > 0.0 and rem < min_side * 3.0 and j + 1 < rows and _solid[id - 1 + c] == AIR and _v[id - 1 + c] < 0.99:
+					elif on_bed and d > 0.0 and rem < min_side * 3.0 and j + 1 < r and solid[id - 1 + c] == AIR and v[id - 1 + c] < 0.99:
 						fl = rem
-				if i + 1 < b and _solid[id + 1] == AIR:
-					var d2 := rem - _v[id + 1]
+				if i + 1 < b and solid[id + 1] == AIR:
+					var d2 := rem - v[id + 1]
 					if d2 >= min_side:
 						fr = d2 * side_max
-					elif on_bed and d2 > 0.0 and rem < min_side * 3.0 and j + 1 < rows and _solid[id + 1 + c] == AIR and _v[id + 1 + c] < 0.99:
+					elif on_bed and d2 > 0.0 and rem < min_side * 3.0 and j + 1 < r and solid[id + 1 + c] == AIR and v[id + 1 + c] < 0.99:
 						fr = rem
 				var tot := fl + fr
 				if tot > rem:
@@ -292,49 +330,60 @@ func step(from_col: int = -1, to_col: int = -1) -> void:
 				if fr > 0.0:
 					nv[id] -= fr
 					nv[id + 1] += fr
-				_fx[id] += fr - fl
+				fx[id] += fr - fl
 				rem -= fl + fr
 				maxflow = maxf(maxflow, maxf(fl, fr))
 			# 3. nadcisnienie w gore (naczynia polaczone)
-			if rem > 1.0 and j > 0 and _solid[id - c] == AIR:
-				var fu := rem - _stable(rem + _v[id - c])
+			if rem > 1.0 and j > 0 and solid[id - c] == AIR:
+				var fu := rem - _stable(rem + v[id - c])
 				if fu > DAMP_FLOW:
 					fu *= 0.5
 				fu = clampf(fu, 0.0, minf(1.0, rem))
 				if fu > 0.0:
 					nv[id] -= fu
 					nv[id - c] += fu
-					_fy[id] -= fu
+					fy[id] -= fu
 					rem -= fu
 					maxflow = maxf(maxflow, fu)
-			# 4. wsiakanie w miekki torf (filc i kwarc nie biora)
+					row_active[j - 1] = 1
+			# 4. wsiakanie w miekki torf/mech/gestwine (filc i kwarc nie biora)
 			if rem > 0.0 and seep > 0.0:
 				var edges := 0
-				if j + 1 < rows and _solid[id + c] == WorldGen.MAT_SOFT:
-					edges += 1
-				if j > 0 and _solid[id - c] == WorldGen.MAT_SOFT:
-					edges += 1
-				if i > 0 and _solid[id - 1] == WorldGen.MAT_SOFT:
-					edges += 1
-				if i + 1 < c and _solid[id + 1] == WorldGen.MAT_SOFT:
-					edges += 1
+				if j + 1 < r:
+					var sm := solid[id + c]
+					if sm == 0 or sm == 3 or sm == 4:
+						edges += 1
+				if j > 0:
+					var sm := solid[id - c]
+					if sm == 0 or sm == 3 or sm == 4:
+						edges += 1
+				if i > 0:
+					var sm := solid[id - 1]
+					if sm == 0 or sm == 3 or sm == 4:
+						edges += 1
+				if i + 1 < c:
+					var sm := solid[id + 1]
+					if sm == 0 or sm == 3 or sm == 4:
+						edges += 1
 				if edges > 0:
 					var loss := minf(rem, seep * edges)
 					nv[id] -= loss
 					rem -= loss
 					seeped_total += loss
 			# 5. parowanie z powierzchni pod golym niebem (przykrycie >= cover_need: zero)
-			if rem > 0.0 and evap > 0.0 and (j == 0 or (_solid[id - c] == AIR and _v[id - c] <= 0.0)):
+			if rem > 0.0 and evap > 0.0 and (j == 0 or (solid[id - c] == AIR and v[id - c] <= 0.0)):
 				var cover := 0
 				var k := j - 1
 				while k >= 0 and cover < cover_need:
-					if _solid[k * c + i] != AIR:
+					if solid[k * c + i] != AIR:
 						cover += 1
 					k -= 1
 				if cover < cover_need:
 					var loss2 := minf(rem, evap)
 					nv[id] -= loss2
 					evaporated_total += loss2
+		if has_water:
+			row_active[j] = 1
 	# zrodla (M4-E8)
 	for s in _sources:
 		var sid: int = s.id
@@ -343,26 +392,38 @@ func step(from_col: int = -1, to_col: int = -1) -> void:
 			var add := minf(float(s.rate) * dt / 60.0, 1.0 - nv[sid])
 			nv[sid] += add
 			added_total += add
+			row_active[sid / c] = 1
 	# kamienie rosy: woda wychodzi bez konca, ale tylko do wysokosci cisnienia (head) nad wylotem.
 	# Pelny slup nad wylotem rosnie w gore (winda w zalanym szybie), poza nim splywa jak kazda woda.
 	for key in _springs:
 		var sp: Dictionary = _springs[key]
 		var sid2: int = int(sp.id)
 		var sc2 := sid2 % c
-		if sc2 < a or sc2 >= b or _solid[sid2] != AIR:
+		if sc2 < a or sc2 >= b or solid[sid2] != AIR:
 			continue
 		var top := sid2
 		var lim := maxi(sid2 - int(sp.head) * c, sc2)
-		while top - c >= lim and nv[top] >= 0.98 and _solid[top - c] == AIR:
+		while top - c >= lim and nv[top] >= 0.95 and solid[top - c] == AIR:
 			top -= c
+		var want := float(sp.rate) * dt / 60.0
 		if nv[top] < 1.0:
-			var add2 := minf(float(sp.rate) * dt / 60.0, 1.0 - nv[top])
+			var add2 := minf(want, 1.0 - nv[top])
 			nv[top] += add2
 			added_total += add2
-			_fy[top] -= add2
+			fy[top] -= add2
+			row_active[top / c] = 1
+			var rem_add := want - add2
+			if rem_add > 0.0 and top - c >= lim and solid[top - c] == AIR and nv[top - c] < 1.0:
+				var add_up := minf(rem_add, 1.0 - nv[top - c])
+				nv[top - c] += add_up
+				added_total += add_up
+				fy[top - c] -= add_up
+				row_active[(top - c) / c] = 1
 	# 6. lustro: polaczony odcinek gornej warstwy lezacy na dnie (skala albo pelna woda) ma jeden
 	# poziom. Bez tego rozjazd < min_side zostaje jako ukosna tafla. Objetosc sie nie zmienia.
-	for j in rows:
+	for j in r:
+		if row_active[j] == 0:
+			continue
 		var row2 := j * c
 		var run_start := -1
 		var run_sum := 0.0
@@ -371,9 +432,9 @@ func step(from_col: int = -1, to_col: int = -1) -> void:
 			if i < b:
 				var id2 := row2 + i
 				var w := nv[id2]
-				if _solid[id2] == AIR and w > 0.0 and w < 1.0 \
-						and (j + 1 >= rows or _solid[id2 + c] != AIR or nv[id2 + c] >= 0.99) \
-						and (j == 0 or _solid[id2 - c] != AIR or nv[id2 - c] < 0.005):
+				if solid[id2] == AIR and w > 0.0 and w < 1.0 \
+						and (j + 1 >= r or solid[id2 + c] != AIR or nv[id2 + c] >= 0.99) \
+						and (j == 0 or solid[id2 - c] != AIR or nv[id2 - c] < 0.005):
 					ok = true
 					if run_start < 0:
 						run_start = i
@@ -386,7 +447,13 @@ func step(from_col: int = -1, to_col: int = -1) -> void:
 					for k in range(run_start, i):
 						nv[row2 + k] = avg
 				run_start = -1
-	_v = nv
+	for j in r:
+		if row_active[j] == 0:
+			continue
+		var row3 := j * c
+		for i in range(a, b):
+			var id3 := row3 + i
+			v[id3] = nv[id3]
 	last_max_flow = maxflow
 	last_step_usec = Time.get_ticks_usec() - t0
 	_mark_render(a, b)
@@ -405,7 +472,7 @@ func settle(max_ms: float = -1.0) -> int:
 	var t0 := Time.get_ticks_msec()
 	var n := 0
 	# limit: settle_steps_per_chunk na kazdy chunk swiata, ale nie dluzej niz budzet czasu
-	var cap := F.settle_steps_per_chunk * maxi(1, _sampled.size())
+	var cap := F.settle_steps_per_chunk * maxi(1, ceili(float(cols) / CHUNK_COLS))
 	while n < cap:
 		step(0, cols)
 		n += 1
@@ -639,13 +706,13 @@ func seed_water(key: String, world_poly: PackedVector2Array) -> float:
 
 ## Kamien rosy (zrodlo z generatora, SPEC §4): wylot w komorce p, wydajnosc w komorkach/min,
 ## cisnienie head w komorkach. Kazdy klucz raz (zapis pamieta zrodla).
-func add_spring(key: String, p: Vector2, rate: float, head: int) -> bool:
+func add_spring(key: String, p: Vector2, rate: float, head: int, lift: bool = true) -> bool:
 	if cols == 0 or _springs.has(key):
 		return false
 	var id := _id(world_to_cell(p))
 	if id < 0:
 		return false
-	_springs[key] = {"id": id, "rate": rate, "head": head}
+	_springs[key] = {"id": id, "rate": rate, "head": head, "lift": lift}
 	return true
 
 
@@ -682,6 +749,8 @@ func lift_at(p: Vector2) -> float:
 	var c0 := world_to_cell(p)
 	for key in _springs:
 		var sp: Dictionary = _springs[key]
+		if not bool(sp.get("lift", true)):
+			continue
 		var sid: int = int(sp.id)
 		var si := sid % cols
 		var sj := sid / cols
@@ -828,7 +897,7 @@ func deserialize(d: Dictionary) -> bool:
 	var sps: Dictionary = d.get("springs", {})
 	for k in sps:
 		var sp: Dictionary = sps[k]
-		_springs[str(k)] = {"id": int(sp.id), "rate": float(sp.rate), "head": int(sp.head)}
+		_springs[str(k)] = {"id": int(sp.id), "rate": float(sp.rate), "head": int(sp.head), "lift": bool(sp.get("lift", true))}
 	seeped_total = float(d.seeped)
 	evaporated_total = float(d.evaporated)
 	added_total = float(d.added)
