@@ -71,6 +71,7 @@ var _wet_sheen: float = 0.0
 ## Pedzel (C-02): kopanie i lepienie, ladunek (masa) na grzbiecie.
 var brush: Brush
 var _land_lock: float = 0.0
+var _tick_start_pos: Vector2 = Vector2.ZERO
 var _last_safe_pos: Vector2 = Vector2.INF
 var _safe_timer: float = 0.0
 var _path_timer: float = 0.0
@@ -116,6 +117,8 @@ func _ready() -> void:
 		GameState.set_active_shelter(spawn_position)
 	if rig != null:
 		rig.setup(self)
+		if surface_tension_film != null:
+			surface_tension_film.outline_source = rig
 	_setup_audio()
 	water_detector.area_entered.connect(_on_water_area_entered)
 	water_detector.area_exited.connect(_on_water_area_exited)
@@ -152,7 +155,17 @@ func _process(delta: float) -> void:
 		rig.set_water_tint(is_in_water(), get_water_surface_y(), _wet_sheen)
 
 
+## Przesuniecie miedzy pozycja z fizyki a tym, co widac (interpolacja fizyki). Node2D nie udostepnia
+## interpolowanej transformacji, a film wody i okruchy musza trafiac w narysowane cialo.
+func visual_lag() -> Vector2:
+	var d := _tick_start_pos - global_position
+	if d.length_squared() > 1024.0:
+		return Vector2.ZERO # teleport
+	return d * (1.0 - Engine.get_physics_interpolation_fraction())
+
+
 func _physics_process(delta: float) -> void:
+	_tick_start_pos = global_position
 	if surface_tension_timer > 0.0:
 		surface_tension_timer = maxf(0.0, surface_tension_timer - delta)
 	_land_lock = maxf(0.0, _land_lock - delta)
@@ -323,6 +336,11 @@ func _probe_ground_y(offset_x: float) -> Dictionary:
 	var space_state := get_world_2d().direct_space_state
 	var from := global_position + Vector2(offset_x, TERRAIN_PROBE_TOP_Y)
 	var to := global_position + Vector2(offset_x, TERRAIN_PROBE_BOTTOM_Y)
+	# strome zbocze: poczatek promienia jest juz w materiale, a promien trafilby w cos pod spodem
+	# i odwrocil pochylenie. Podloze jest wtedy co najmniej na wysokosci startu.
+	var w := _terrain_world()
+	if w != null and offset_x != 0.0 and float(w.density_smooth(from)) > 0.0:
+		return {"position": from}
 	var query := PhysicsRayQueryParameters2D.create(from, to, TERRAIN_WORLD_MASK, [get_rid()])
 	query.collide_with_areas = false
 	query.collide_with_bodies = true
@@ -532,21 +550,21 @@ func detect_reach_wall(input_x: float = 0.0) -> Dictionary:
 	var space := get_world_2d().direct_space_state
 	var first := signf(input_x) if absf(input_x) > 0.1 else (-1.0 if facing_left else 1.0)
 	var base := global_position + Vector2(0.0, -5.0)
-	var h := 4.0
-	while h <= Tuning.feel.climb_reach:
-		var from := base + Vector2(0.0, -h)
-		var up_q := PhysicsRayQueryParameters2D.create(base, from + Vector2(0.0, -5.0), TERRAIN_WORLD_MASK, [get_rid()])
-		if not space.intersect_ray(up_q).is_empty():
-			break
-		for dir: float in [first, -first]:
+	# najpierw cala strona, w ktora gracz patrzy; druga dopiero, gdy tu nie ma chwytu
+	for dir: float in [first, -first]:
+		var h := 4.0
+		while h <= Tuning.feel.climb_reach:
+			var from := base + Vector2(0.0, -h)
+			var up_q := PhysicsRayQueryParameters2D.create(base, from + Vector2(0.0, -5.0), TERRAIN_WORLD_MASK, [get_rid()])
+			if not space.intersect_ray(up_q).is_empty():
+				break
 			var q := PhysicsRayQueryParameters2D.create(from, from + Vector2(dir * Tuning.feel.climb_reach_side, 0.0), TERRAIN_WORLD_MASK, [get_rid()])
 			var hit := space.intersect_ray(q)
-			if hit.is_empty():
-				continue
-			var n: Vector2 = hit["normal"]
-			if absf(n.x) > 0.65 and n.y <= 0.25:
-				return {"hit": true, "normal": n, "height": h}
-		h += 4.0
+			if not hit.is_empty():
+				var n: Vector2 = hit["normal"]
+				if absf(n.x) > 0.65 and n.y <= 0.25:
+					return {"hit": true, "normal": n, "height": h}
+			h += 4.0
 	return {"hit": false}
 
 
@@ -799,6 +817,11 @@ func update_hydration(delta: float, is_protected: bool = false) -> void:
 	var prev := hydration
 	if is_in_water():
 		hydration = minf(max_hydration, hydration + water_regen_rate * delta)
+	elif WaterSim.is_raining():
+		# deszcz moczy: pod golym niebem szybko, pod oslona wolniej (skapuje i paruje w siatce)
+		var F: FeelTuning = Tuning.feel
+		var rate := F.rain_hydration_open if WaterSim.is_open_to_sky(global_position + Vector2(0.0, -8.0)) else F.rain_hydration_covered
+		hydration = minf(max_hydration, hydration + rate * delta)
 	elif not is_protected:
 		var mult := WeatherManager.get_drying_multiplier() * get_exposure_drain_multiplier() * GameState.drying_multiplier()
 		hydration = maxf(0.0, hydration - air_drain_rate * mult * delta)

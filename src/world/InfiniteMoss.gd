@@ -415,6 +415,10 @@ func _stream_chunks(pc: int) -> void:
 		best.advance()
 
 
+func _apply_ground_dryness(d: float) -> void:
+	terrain_material.set_shader_parameter(&"dryness", d)
+
+
 func _follow_camera() -> void:
 	var px := player.global_position.x
 	if light_shafts != null:

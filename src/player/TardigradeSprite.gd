@@ -167,6 +167,10 @@ func _ready() -> void:
 		s.offset = Vector2(-FRAME_SIZE * 0.5, -FEET_Y)
 		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		s.material = _water_tint_mat if (s == body or s == gut) else null
+	# polysk po wyjsciu z wody tylko na obrysie ciala: na brzuchu dawal jasna kreske w poprzek
+	if _water_tint_mat != null:
+		var gut_mat := _water_tint_mat.duplicate() as ShaderMaterial
+		gut.material = gut_mat
 	_gut_base_pos = gut.position
 	_ocellus_base_pos = ocellus.position
 	gut.modulate = Color(1, 1, 1, 1)
@@ -175,6 +179,118 @@ func _ready() -> void:
 	_next_rear = randf_range(rear_up_delay.x, rear_up_delay.y)
 	_apply_anim(&"idle")
 	_setup_belly_orbs()
+	_body_image = (load(ATLAS_BODY) as Texture2D).get_image()
+	back_load = BackLoad.new()
+	back_load.name = "BackLoad"
+	back_load.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	pivot.add_child(back_load)
+	pivot.move_child(back_load, 0)
+
+
+# ---------------------------------------------------------------- obrys ciala (film wody, ladunek)
+
+var back_load: BackLoad = null
+var _body_image: Image = null
+var _profile_cache := {}
+
+
+## Obrys biezacej klatki: dla kazdej z 32 kolumn Vector2(gora, dol) w ukladzie sprite'a (bez odbicia).
+## Pusta kolumna: x > y.
+func _frame_profile() -> PackedVector2Array:
+	var tex := body.sprite_frames.get_frame_texture(body.animation, body.frame) as AtlasTexture if body.sprite_frames != null else null
+	if tex == null or _body_image == null:
+		return PackedVector2Array()
+	var key := tex.region
+	if _profile_cache.has(key):
+		return _profile_cache[key]
+	var out := PackedVector2Array()
+	var r := Rect2i(tex.region)
+	for x in FRAME_SIZE:
+		var top := 999.0
+		var bot := -999.0
+		for y in FRAME_SIZE:
+			if _body_image.get_pixel(r.position.x + x, r.position.y + y).a > 0.3:
+				top = minf(top, float(y) - FEET_Y)
+				bot = float(y) + 1.0 - FEET_Y
+		out.append(Vector2(top, bot))
+	_profile_cache[key] = out
+	return out
+
+
+## Y grzbietu nad kolumna x w ukladzie VisualPivot (srednia z 3 kolumn).
+func back_y(x: float) -> float:
+	var prof := _frame_profile()
+	if prof.is_empty():
+		return -17.0
+	var sum := 0.0
+	var n := 0
+	for dx in [-1, 0, 1]:
+		var c := _column(x + float(dx))
+		if c >= 0 and prof[c].x <= prof[c].y:
+			sum += prof[c].x
+			n += 1
+	return sum / float(n) if n > 0 else -10.0
+
+
+func _column(x: float) -> int:
+	var c := floori(x + FRAME_SIZE * 0.5)
+	if _flip:
+		c = FRAME_SIZE - 1 - c
+	return c if c >= 0 and c < FRAME_SIZE else -1
+
+
+## Obrys ciala z ladunkiem w swiecie: {x0, top, bot} na calych kolumnach pikseli.
+## Uwzglednia obrot (plywanie) i interpolacje fizyki, wiec pokrywa sie z tym, co widac.
+func world_outline() -> Dictionary:
+	var prof := _frame_profile()
+	if prof.is_empty():
+		return {}
+	var xf := visual_transform()
+	var x0 := floori(xf.origin.x) - 26
+	var top := PackedFloat32Array()
+	var bot := PackedFloat32Array()
+	top.resize(52)
+	bot.resize(52)
+	top.fill(INF)
+	bot.fill(-INF)
+	for c in FRAME_SIZE:
+		if prof[c].x > prof[c].y:
+			continue
+		var lx := float(c) + 0.5 - FRAME_SIZE * 0.5
+		if _flip:
+			lx = -lx
+		var load_top := back_load.top_at(lx) if back_load != null else INF
+		var a := xf * Vector2(lx, minf(prof[c].x, load_top))
+		var b := xf * Vector2(lx, prof[c].y)
+		for p: Vector2 in [a, b]:
+			for dx in [-0.5, 0.5]:
+				var i := floori(p.x + dx) - x0
+				if i >= 0 and i < 52:
+					top[i] = minf(top[i], p.y)
+					bot[i] = maxf(bot[i], p.y)
+	return {"x0": x0, "top": top, "bot": bot}
+
+
+## Transformacja VisualPivot tak, jak jest narysowana w tej klatce.
+func visual_transform() -> Transform2D:
+	var xf := pivot.global_transform
+	if _player is Player:
+		xf.origin += (_player as Player).visual_lag()
+	return xf
+
+
+func set_load(cols: Array[Color], is_full: bool) -> void:
+	if back_load != null:
+		back_load.colors = cols
+		back_load.full = is_full
+
+
+func _update_back_load(delta: float) -> void:
+	if back_load == null:
+		return
+	# przy zwijaniu bryly od razu chowaja sie pod oskorek
+	back_load.show_amount = 1.0 - smoothstep(0.0, 0.22, maxf(_curl, _curl_target))
+	back_load.update_load(back_y, -1.0 if _flip else 1.0, _gut_lag.x, delta)
 
 
 # ---------------------------------------------------------------- brzuch: widoczne kesy
@@ -235,7 +351,7 @@ func _update_belly_orbs(delta: float) -> void:
 	if _belly_orbs == null:
 		return
 	var b := _gut_bounds()
-	var hidden := b.size.x < 4.0 or _curl > 0.35 or _mode == &"dehydrated"
+	var hidden := b.size.x < 4.0 or _curl > 0.1 or _mode == &"dehydrated"
 	_belly_orbs.visible = not hidden and not _belly_orbs.colors.is_empty()
 	if not _belly_orbs.visible:
 		return
@@ -418,6 +534,9 @@ func set_water_tint(in_water: bool, surface_y: float, wet_sheen: float) -> void:
 	_water_tint_mat.set_shader_parameter(&"in_water", in_water)
 	_water_tint_mat.set_shader_parameter(&"water_surface_y", surface_y)
 	_water_tint_mat.set_shader_parameter(&"wet_sheen", clampf(wet_sheen, 0.0, 1.0))
+	var gm := gut.material as ShaderMaterial
+	gm.set_shader_parameter(&"in_water", in_water)
+	gm.set_shader_parameter(&"water_surface_y", surface_y)
 
 
 func set_curl_target(target: float) -> void:
@@ -461,7 +580,7 @@ func trigger_pierce(duration: float = 0.32) -> void:
 func set_water_grip(gripping: bool, _surface_pos: Vector2 = Vector2.ZERO, surface_normal: Vector2 = Vector2.UP) -> void:
 	_grip_tilt = 0.0
 	if gripping:
-		_grip_tilt = clampf(surface_normal.angle() + PI * 0.5, -0.6, 0.6)
+		_grip_tilt = clampf(wrapf(surface_normal.angle() + PI * 0.5, -PI, PI), -0.6, 0.6)
 
 
 ## Velocity in px/s of a fall that just ended; squashes proportionally.
@@ -742,6 +861,7 @@ func _process(delta: float) -> void:
 	_update_ocellus_modulate()
 	_update_belly_orbs(delta)
 	_apply_transform(delta)
+	_update_back_load(delta)
 
 
 func _update_curl(delta: float) -> void:

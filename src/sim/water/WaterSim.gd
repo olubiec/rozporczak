@@ -650,6 +650,17 @@ func is_raining() -> bool:
 	return _rain_left > 0.0
 
 
+## Czy nad punktem nie ma terenu az do gory swiata (tam padaja krople).
+func is_open_to_sky(p: Vector2) -> bool:
+	var c := world_to_cell(p)
+	if cols == 0 or c.x < 0 or c.x >= cols:
+		return false
+	for j in range(mini(c.y, rows - 1), -1, -1):
+		if _solid[j * cols + c.x] != AIR:
+			return false
+	return true
+
+
 func _rain_columns(volume: float) -> void:
 	for i in cols:
 		var top := -1

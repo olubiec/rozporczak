@@ -25,6 +25,7 @@ func _run() -> void:
 	for sd in ([1, 123, 777] if not OS.get_cmdline_user_args().has("climb") else []):
 		_static(sd)
 	await _climb(123)
+	await _rain()
 	print("=== VerifyNet: %d passed, %d failed ===" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -98,6 +99,10 @@ func _climb(sd: int) -> void:
 	Engine.max_physics_steps_per_frame = 64
 	var p := w.player
 	var ups: Array[float] = []
+	# przechyl: pod gore przod ciala ma byc wyzej niz tyl (licza sie pomylki dluzsze niz 0,2 s)
+	var tilt_frames := 0
+	var tilt_wrong := 0
+	var tilt_run := 0
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	var chunk := floori(p.global_position.x / 256.0)
@@ -131,6 +136,11 @@ func _climb(sd: int) -> void:
 			await get_tree().physics_frame
 			p.hydration = p.max_hydration
 			best = minf(best, p.global_position.y)
+			if p.velocity.y < -4.0 and p.state_machine.get_state_name() == &"Crawl":
+				tilt_frames += 1
+				var nose_down := p.visual_root.rotation * (-1.0 if p.facing_left else 1.0) > deg_to_rad(8.0)
+				tilt_run = tilt_run + 1 if nose_down else 0
+				tilt_wrong += int(tilt_run > 12)
 		for a in [&"move_up", &"move_left", &"move_right"]:
 			Input.action_release(a)
 		ups.append(y0 - best)
@@ -141,4 +151,29 @@ func _climb(sd: int) -> void:
 	for u in ups:
 		ok += int(u >= 40.0)
 	print("wspinaczka 8 s: ", ups.map(func(v): return int(v)))
+	print("przechyl pod gore: %d zlych klatek z %d" % [tilt_wrong, tilt_frames])
+	_assert(tilt_wrong <= tilt_frames / 100, "pod gore cialo pochyla sie w strone zbocza (%d zlych z %d)" % [tilt_wrong, tilt_frames])
 	_assert(ok >= PLACES / 2, "%d/%d losowych miejsc: prosty bot wspina sie o >= 40 px w 8 s" % [ok, PLACES])
+
+
+## Deszcz nawadnia na ladzie (bez kaluzy), a bez deszczu na ladzie wilgoc spada.
+func _rain() -> void:
+	WaterSim.attach_grid(12, 12, Vector2.ZERO, func(_i: int, j: int) -> int: return WorldGen.MAT_SOFT if j == 11 else WaterSim.AIR)
+	var p := Player.new()
+	p.state_machine = null
+	p.max_hydration = 100.0
+	p.global_position = Vector2(48, 60)
+	p.hydration = 50.0
+	p.update_hydration(1.0)
+	_assert(p.hydration < 50.0, "na ladzie bez deszczu wilgoc spada (%.1f)" % p.hydration)
+	WaterSim.add_rain(0.5, 5.0)
+	p.hydration = 50.0
+	p.update_hydration(1.0)
+	_assert(not p.is_in_water() and is_equal_approx(p.hydration, 50.0 + Tuning.feel.rain_hydration_open), "deszcz nawadnia bez stania w wodzie (%.1f)" % p.hydration)
+	WaterSim.attach_grid(12, 12, Vector2.ZERO, func(_i: int, j: int) -> int: return WorldGen.MAT_SOFT if j == 11 or j == 2 else WaterSim.AIR)
+	WaterSim.add_rain(0.5, 5.0)
+	p.hydration = 50.0
+	p.update_hydration(1.0)
+	_assert(is_equal_approx(p.hydration, 50.0 + Tuning.feel.rain_hydration_covered), "pod oslona deszcz nawadnia wolniej (%.1f)" % p.hydration)
+	p.free()
+	WaterSim.detach()

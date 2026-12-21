@@ -9,8 +9,8 @@ enum { CROWN = 0, THICKET = 1, FELT = 2, SUBSTRATE = 3, QUARTZ = 4 }
 ## Tony jak w rampach shadera: ciemny, sredni, jasny, szczyt.
 const PAL := {
 	CROWN: ["17503f", "2b8a55", "6cc455", "d2f07a"],
-	THICKET: ["481c48", "86305f", "cb6078", "ffb9a8"],
-	FELT: ["3b1019", "6e1f24", "a23d32", "d9745a"],
+	THICKET: ["42204f", "7a3a72", "b8688f", "f2c0c8"],
+	FELT: ["45190f", "82351a", "c0582a", "eb9a58"],
 	SUBSTRATE: ["252848", "474a74", "7e7dab", "cac8ea"],
 	QUARTZ: ["57768f", "98bbcb", "d6ecf1", "ffffff"],
 }

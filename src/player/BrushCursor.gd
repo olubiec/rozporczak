@@ -2,7 +2,7 @@ extends Node2D
 ## Kursor pedzla, ladunek na grzbiecie i animacja pociagniec. Proceduralnie do czasu sprajtow AG-12.
 ##  - przy trafieniu w powierzchnie: nawias/luk styczny do sciany (zdzieranie cienkich warstw),
 ##    osobny znacznik miejsca lepienia przed powierzchnia,
-##  - tobolek na grzbiecie: tyle kulek, ile masy (1 kulka = carry_cap / LOAD_DOTS), kolory wg materialow,
+##  - liczba i kolory bryl na grzbiecie (1 bryla = carry_cap / LOAD_DOTS); rysuje je BackLoad,
 ##  - kopanie: obrot ku celowi, ugryzienie (pierce + squash), iskry/krechy zdzierania, okruchy na grzbiet,
 ##  - lepienie: obrot ku celowi, przysiad + pierce, okruchy z grzbietu do celu i kreg uderzenia.
 
@@ -11,11 +11,11 @@ const COL_DIG_OK := Color(0.93, 0.88, 0.70, 0.78)
 const COL_BLOCKED := Color(0.88, 0.42, 0.38, 0.75)
 const COL_REFUSED := Color(0.55, 0.55, 0.55, 0.45)
 const MAT_COLORS := {
-	0: Color("7a5534"), # MAT_SOFT (torf)
-	1: Color("b85a2a"), # MAT_FELT (filc ryzoidow)
-	2: Color("9a948a"), # MAT_QUARTZ (kwarc)
-	3: Color("5da844"), # MAT_MOSS (mech)
-	4: Color("8c8634"), # MAT_THICKET (gestwina)
+	0: Color("8f7aa0"), # MAT_SOFT (Podloze: humus / indygo)
+	1: Color("c8642c"), # MAT_FELT (filc ryzoidow: rdza)
+	2: Color("a8cbd8"), # MAT_QUARTZ (kwarc)
+	3: Color("6cc455"), # MAT_MOSS (Korona)
+	4: Color("b85a86"), # MAT_THICKET (Gestwina: sliwka)
 }
 const LOAD_DOTS := 8
 const CRUMB_TIME := 0.30
@@ -23,17 +23,6 @@ const FX_TIME := 0.24
 const REFUSE_TIME := 0.18
 const SPARK_TIME := 0.28
 const KNOCK_TIME := 0.16
-const BARREL_CENTER := Vector2(0.0, -6.5)
-const BUNDLE_SLOTS: Array[Vector2] = [
-	Vector2(-1.4, -3.1),
-	Vector2(1.4, -3.1),
-	Vector2(-3.8, -2.1),
-	Vector2(3.8, -2.1),
-	Vector2(0.0, -5.0),
-	Vector2(-2.4, -4.5),
-	Vector2(2.4, -4.5),
-	Vector2(0.0, -6.8),
-]
 const QUARTZ_CHIP_COLORS: Array[Color] = [
 	Color("c8c4bc"),
 	Color("9a948a"),
@@ -50,8 +39,6 @@ var _crumbs: Array[Dictionary] = []   # {from, to, t, col, arc}
 var _fx: Array[Dictionary] = []       # {kind, pos, normal, t, col}
 var _sparks: Array[Dictionary] = []   # {pos, vel, t, col, size}
 var _refuse_t := 0.0
-var _refuse_reason: StringName = &""
-var _pulse_t := 0.0
 var _rng := RandomNumberGenerator.new()
 
 var _last_cursor := Vector2.INF
@@ -67,6 +54,7 @@ var _last_dig_stat: StringName = &""
 var _last_pile_stat: StringName = &""
 var _last_mass := -1.0
 var _last_enabled := false
+var _load_mat := -1
 
 
 func _ready() -> void:
@@ -79,29 +67,36 @@ func _ready() -> void:
 	EventBus.brush_refused.connect(_on_refused)
 
 
-func _body_frame() -> Dictionary:
-	var p := brush.player
-	var vr: Node2D = p.get(&"visual_root") as Node2D
-	var vis_off := vr.position if vr != null else Vector2.ZERO
-	var rot := clampf(vr.rotation, deg_to_rad(-48.0), deg_to_rad(48.0)) if vr != null else 0.0
-	var is_left := bool(p.get(&"facing_left"))
-	var rig = p.get(&"rig")
-	var curl := 0.0
-	if rig != null and rig.has_method(&"get_curl_amount"):
-		curl = float(rig.call(&"get_curl_amount"))
-	return {
-		"center": p.global_position + vis_off + BARREL_CENTER,
-		"rot": rot,
-		"facing_sign": 1.0 if is_left else -1.0,
-		"curl": curl,
-	}
+## Bryly na grzbiecie rysuje BackLoad w rigu; tu tylko liczymy, ile ich jest i jakich.
+func _sync_load() -> void:
+	var rig := brush.player.get(&"rig") as TardigradeSprite
+	if rig == null:
+		return
+	var unit := brush.carry_cap / float(LOAD_DOTS)
+	var dots: Array[Color] = []
+	for m in Brush.PILE_MATERIALS:
+		for _k in int(roundf(brush.mass_of(m) / unit)):
+			dots.append(MAT_COLORS.get(m, MAT_COLORS[0]))
+	if dots.is_empty() and brush.carry_mass() > 0.05:
+		dots.append(MAT_COLORS.get(brush.pile_mat, MAT_COLORS[0]))
+	rig.set_load(dots, brush.is_full())
+
+
+func _back_point() -> Vector2:
+	var rig := brush.player.get(&"rig") as TardigradeSprite
+	if rig == null or rig.back_load == null:
+		return brush.player.global_position + Vector2(0, -17)
+	return rig.visual_transform() * rig.back_load.center()
 
 
 func _on_refused(pos: Vector2, reason: StringName) -> void:
 	if brush == null or not brush.enabled:
 		return
 	_refuse_t = REFUSE_TIME
-	_refuse_reason = reason
+	if reason == &"full":
+		var rig := brush.player.get(&"rig") as TardigradeSprite
+		if rig != null and rig.back_load != null:
+			rig.back_load.blink = 0.4
 	if reason == &"quartz" or reason == &"felt_locked":
 		var palette: Array[Color] = FELT_CHIP_COLORS if reason == &"felt_locked" else QUARTZ_CHIP_COLORS
 		var n := brush.surface_normal if brush.surface_hit else -brush.aim_dir
@@ -131,8 +126,7 @@ func _on_refused(pos: Vector2, reason: StringName) -> void:
 func _on_stroke(kind: StringName, pos: Vector2, mat: int, mass: float) -> void:
 	var col: Color = MAT_COLORS.get(mat, MAT_COLORS[0])
 	var n := clampi(int(ceilf(mass * 3.0)), 2, 5)
-	var frame := _body_frame()
-	var back: Vector2 = (frame["center"] as Vector2) + Vector2(0.0, -3.5).rotated(float(frame["rot"]))
+	var back := _back_point()
 	var aim := pos - brush.origin()
 	if absf(aim.x) > 3.0:
 		brush.player.set_facing_vector(aim)
@@ -165,10 +159,7 @@ func _on_stroke(kind: StringName, pos: Vector2, mat: int, mass: float) -> void:
 
 
 func _process(delta: float) -> void:
-	var is_full := brush != null and brush.is_full()
-	if is_full:
-		_pulse_t += delta
-	var animating := is_full or not _crumbs.is_empty() or not _fx.is_empty() or not _sparks.is_empty() or _refuse_t > 0.0
+	var animating := not _crumbs.is_empty() or not _fx.is_empty() or not _sparks.is_empty() or _refuse_t > 0.0
 	if _refuse_t > 0.0:
 		_refuse_t = maxf(0.0, _refuse_t - delta)
 	for k in range(_crumbs.size() - 1, -1, -1):
@@ -225,6 +216,9 @@ func _process(delta: float) -> void:
 	_last_pile_mat = brush.pile_mat
 	_last_dig_stat = dig_stat
 	_last_pile_stat = pile_stat
+	if not is_equal_approx(mass, _last_mass) or brush.pile_mat != _load_mat:
+		_load_mat = brush.pile_mat
+		_sync_load()
 	_last_mass = mass
 	_last_enabled = brush.enabled
 	queue_redraw()
@@ -280,40 +274,6 @@ func _draw() -> void:
 			_draw_dashed_ring(cp, r, Color(COL_BLOCKED, 0.60), 1.0)
 		elif not brush.surface_hit:
 			_draw_dashed_ring(cp, r, Color(COL_REFUSED, 0.28), 1.0)
-	# tobolek: kulki dopasowane do grzbietu i obrotu niesporczaka
-	var unit := brush.carry_cap / float(LOAD_DOTS)
-	var dots: Array[Color] = []
-	for m in Brush.PILE_MATERIALS:
-		var n := int(roundf(brush.mass_of(m) / unit))
-		for _k in n:
-			dots.append(MAT_COLORS.get(m, MAT_COLORS[0]))
-	if dots.is_empty() and brush.carry_mass() > 0.05:
-		dots.append(MAT_COLORS[0])
-	var frame := _body_frame()
-	var center: Vector2 = frame["center"]
-	var rot: float = float(frame["rot"])
-	var facing_sign: float = float(frame["facing_sign"])
-	var curl: float = float(frame["curl"])
-	var rear_shift := facing_sign * 0.8 * (1.0 - curl)
-	var x_comp := lerpf(1.0, 0.72, curl)
-	for k in mini(dots.size(), BUNDLE_SLOTS.size()):
-		var slot := BUNDLE_SLOTS[k]
-		var local_pt := Vector2(slot.x * x_comp + rear_shift, slot.y)
-		var q := center + local_pt.rotated(rot)
-		q = Vector2(roundf(q.x), roundf(q.y))
-		draw_circle(q, 1.85, Color(0.08, 0.06, 0.04, 0.9))
-		draw_circle(q, 1.35, dots[k])
-		draw_rect(Rect2(q + Vector2(-1.0, -1.0), Vector2(1.0, 1.0)), dots[k].lightened(0.35))
-	if brush.is_full():
-		var pulse := 0.5 + 0.5 * sin(_pulse_t * 4.5)
-		var arc_col := Color(0.98, 0.78, 0.42, lerpf(0.35, 0.92, pulse))
-		var arc_w := 1.2
-		if _refuse_t > 0.0 and _refuse_reason == &"full":
-			var blink := lerpf(0.45, 1.0, absf(sin((REFUSE_TIME - _refuse_t) * 34.0)))
-			arc_col = Color(1.0, 0.88, 0.55, blink)
-			arc_w = 1.6
-		var arc_center := center + Vector2(facing_sign * 0.8, -4.2).rotated(rot)
-		draw_arc(arc_center, 6.2, PI * 1.12 + rot, PI * 1.88 + rot, 8, arc_col, arc_w)
 	# odpryski odbicia (kwarc / zablokowany filc) w stylu pixel-art
 	for spk in _sparks:
 		var st := clampf(float(spk["t"]) / SPARK_TIME, 0.0, 1.0)

@@ -53,7 +53,8 @@ func physics_update(delta: float) -> void:
 			player.velocity.y = lerpf(player.velocity.y, target_vy, 1.0 - exp(-12.0 * delta))
 			player.velocity.x = wall_dir_x * 16.0
 		player.soft_move_and_slide()
-		var wall_tilt := clampf(wall_n.angle() + PI * 0.5, deg_to_rad(-55.0), deg_to_rad(55.0))
+		# glowa zawsze do sciany: przy lekkim przewisie sam kat normalnej przeskakiwal na druga strone
+		var wall_tilt := -wall_dir_x * clampf(absf(wrapf(wall_n.angle() + PI * 0.5, -PI, PI)), 0.0, deg_to_rad(55.0))
 		player.update_slope_tilt(delta, wall_tilt, 12.0)
 		player.play_directional_anim(&"climb")
 		if player.rig != null:

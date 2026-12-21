@@ -143,7 +143,7 @@ func physics_update(delta: float) -> void:
 	var channel_pitch := player.detect_swim_channel_tilt(swim_dir)
 	var grip_pitch := 0.0
 	if gripping and input_vec.length_squared() < 0.04:
-		grip_pitch = clampf(player.water_grip_normal.angle() + PI * 0.5, deg_to_rad(-30.0), deg_to_rad(30.0)) * 0.5
+		grip_pitch = clampf(wrapf(player.water_grip_normal.angle() + PI * 0.5, -PI, PI), deg_to_rad(-30.0), deg_to_rad(30.0)) * 0.5
 	var pitch := clampf(vel_pitch + channel_pitch + grip_pitch, deg_to_rad(-48.0), deg_to_rad(48.0))
 	player.update_slope_tilt(delta, pitch, 9.0)
 	player.relax_terrain_conform(delta)

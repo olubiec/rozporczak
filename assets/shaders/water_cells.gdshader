@@ -5,7 +5,7 @@ shader_type canvas_item;
 //  - kaluza: woda na wodzie albo gleboka (>= pool_min): prostokat z gladkim lustrem,
 //  - film: plytka woda lezaca na terenie: warstwa o grubosci objetosci, przylega do zbocza
 //    (odleglosc od powierzchni terenu z gestosci), wiec splyw po skosie nie robi schodkow,
-//  - spadanie: krople albo gladka struzka.
+//  - spadanie: ciagla struga (bez osobnych kropel po bokach).
 // cells_prev + blend: przejscie miedzy krokami symulacji (20 Hz), zeby woda plynela, a nie skakala.
 
 uniform vec4 shallow_color : source_color = vec4(0.247, 0.592, 0.651, 0.62);
@@ -15,6 +15,8 @@ uniform vec4 drop_color : source_color = vec4(0.62, 0.86, 0.90, 0.85);
 uniform float cell_px = 8.0;
 uniform float film_min = 0.06;
 uniform float pool_min = 0.75;
+// slabsze strugi (resztki rozbryzgow) nie sa rysowane
+uniform float stream_min = 0.09;
 uniform sampler2D cells : filter_nearest, repeat_disable;
 uniform sampler2D cells_prev : filter_nearest, repeat_disable;
 uniform float blend = 1.0;
@@ -91,36 +93,71 @@ float level(vec2 ps, vec2 c) {
 	return -9.0;
 }
 
-// woda spadajaca: krople (malo wody) albo struzka (duzo), ciagla miedzy komorkami
-vec4 falling(vec2 c, vec2 f, float v, float t) {
+// czy woda w komorce ma na czym lezec: teren albo pelna komorka pod spodem
+bool rests(vec2 ps, vec2 c) {
+	vec2 d = c + vec2(0.0, 1.0);
+	return sol(ps, d) > 0.5 || vol(ps, d) >= 0.9;
+}
+
+// sila strugi w kolumnie: najwieksza objetosc w oknie pionowym. Symulacja spuszcza wode paczkami,
+// wiec pojedyncza komorka raz jest pelna, raz pusta; okno sklada paczki w ciagly strumien.
+float strand(vec2 ps, vec2 c) {
+	if (sol(ps, c) > 0.5) return 0.0;
+	float m = vol(ps, c);
+	vec2 u = c;
+	float k = 1.0;
+	for (int i = 0; i < 3; i++) {
+		u.y -= 1.0;
+		k -= 0.2;
+		if (sol(ps, u) > 0.5) break;
+		m = max(m, vol(ps, u) * k);
+	}
+	vec2 d = c + vec2(0.0, 1.0);
+	if (sol(ps, d) < 0.5 && !rests(ps, d)) m = max(m, vol(ps, d) * 0.8);
+	return m;
+}
+
+// kolumna obok mocniejszej strugi oddaje jej wode (bez luznych kropel po bokach);
+// szeroka masa wody (>= wide) spada jako calosc
+const float WIDE = 0.45;
+float stream(vec2 ps, vec2 c, float s, float l, float r) {
+	if (s < stream_min) return 0.0;
+	if (s < WIDE && (l > s * 1.02 || r >= s * 0.98)) return 0.0;
+	return min(s + (min(l, WIDE) + min(r, WIDE)) * 0.4, 1.6);
+}
+float stream_at(vec2 ps, vec2 c) {
+	return stream(ps, c, strand(ps, c), strand(ps, c - vec2(1.0, 0.0)), strand(ps, c + vec2(1.0, 0.0)));
+}
+
+float half_width(float s) {
+	return s <= 0.0 ? 0.0 : clamp(sqrt(s) * 0.36, 0.10, 0.46);
+}
+
+// woda spadajaca: jedna gladka struga na kolumne, szerokosc plynnie zmienia sie miedzy wierszami
+vec4 falling(vec2 ps, vec2 c, vec2 f, float t) {
+	float s = strand(ps, c);
+	float l = strand(ps, c - vec2(1.0, 0.0));
+	float r = strand(ps, c + vec2(1.0, 0.0));
+	float w0 = half_width(stream(ps, c, s, l, r));
+	if (w0 <= 0.0) return vec4(0.0);
+	vec2 n = c + vec2(0.0, f.y < 0.5 ? -1.0 : 1.0);
+	float wn = sol(ps, n) > 0.5 || (f.y > 0.5 && rests(ps, n)) ? w0 : half_width(stream_at(ps, n));
+	float k = abs(f.y - 0.5) * 2.0;
+	// koniec strugi w powietrzu zweza sie, zamiast urywac sie prosto
+	float w = wn > 0.0 ? mix(w0, (w0 + wn) * 0.5, k) : w0 * sqrt(max(0.0, 1.0 - k));
 	float wy = c.y + f.y;
-	float wob = sin(t * 5.0 + wy * 0.9 + c.x * 3.1) * 0.08;
-	if (v > 0.35) {
-		float w = clamp(sqrt(v) * 0.32, 0.12, 0.42);
-		float dx = abs(f.x - 0.5 - wob);
-		if (dx > w) return vec4(0.0);
-		vec4 col = mix(shallow_color, drop_color, 0.45);
-		// lustro strugi: jasna krawedz od strony swiatla i przesuwajace sie odblaski w dol
-		float sx = f.x - 0.5 - wob;
-		if (sx < 0.0 && dx > w - 1.0 / cell_px) col = meniscus_color;
-		else if (fract(wy * 0.35 - t * 2.2 + c.x * 0.13) < 0.12 && dx < w * 0.5) col = mix(col, meniscus_color, 0.7);
-		else col.a *= 1.0 - smoothstep(w - 1.0 / cell_px, w, dx) * 0.5;
-		return col;
+	float sx = f.x - 0.5 - sin(t * 3.0 + wy * 0.5 + c.x * 3.1) * 0.05;
+	bool open_l = !(s >= WIDE && l >= WIDE);
+	bool open_r = !(s >= WIDE && r >= WIDE);
+	if (sx < 0.0 ? (open_l && -sx > w) : (open_r && sx > w)) return vec4(0.0);
+	vec4 col = mix(shallow_color, drop_color, 0.35);
+	if (w > 0.2) {
+		if (open_l && sx < 0.0 && -sx > w - 1.0 / cell_px) return mix(col, meniscus_color, 0.75);
+		// plynace pasma swiatla wewnatrz strugi
+		float band = sin(wy * 1.3 - t * 9.0 + sx * 6.0 + c.x);
+		if (band > 0.55 && abs(sx) < w * 0.6) col = mix(col, meniscus_color, 0.28);
 	}
-	if (v >= 0.06) {
-		float dx = abs(f.x - 0.5 - wob);
-		if (dx < 0.75 / cell_px) {
-			vec4 col = drop_color;
-			if (fract(wy * 0.35 - t * 2.2 + c.x * 0.13) < 0.16) col = mix(col, meniscus_color, 0.7);
-			return col;
-		}
-		return vec4(0.0);
-	}
-	float lx = 0.5;
-	float speed = 2.6 + hash(vec2(c.x, 7.0));
-	float ph = fract(hash(vec2(c.x * 1.7, 3.0)) - (t * speed - wy) * 0.5);
-	if (ph < 0.25 && abs(f.x - lx) < 0.75 / cell_px) return drop_color;
-	return vec4(0.0);
+	return col;
 }
 
 // film: warstwa przy terenie, grubosc z objetosci komorek filmu w sasiedztwie 3x3
@@ -163,35 +200,42 @@ vec4 shade(vec2 uv, vec2 ps, float t) {
 	vec2 rt = c + vec2(1.0, 0.0);
 	// Szybkie wyjscie dla pustych pikseli (pomija petle 3x3 film() dla wiekszosci ekranu)
 	if (s < 0.5 && v < 0.004) {
-		if (vol(ps, up) < 0.004 && vol(ps, dn) < 0.004 && vol(ps, lf) < 0.004 && vol(ps, rt) < 0.004) {
+		if (vol(ps, up) < 0.004 && vol(ps, dn) < 0.004 && vol(ps, lf) < 0.004 && vol(ps, rt) < 0.004
+			&& strand(ps, c) < stream_min) {
 			return vec4(0.0);
 		}
 	}
 	float va = vol(ps, up);
 	bool deep_interior = (s < 0.5 && v >= pool_min && sol(ps, dn) < 0.5 && va >= 0.85);
 	vec4 fl = deep_interior ? vec4(0.0) : film(ps, gp, t);
+	bool covered = false;
 	if (s > 0.5) {
 		// komorka skaly: dociagnij wode kaluz sasiadow pod teren (zakrywa szczeliny przy brzegu)
 		float vl = pool_cell(ps, lf) ? vol(ps, lf) : 0.0;
 		float vr = pool_cell(ps, rt) ? vol(ps, rt) : 0.0;
 		v = max(vl, vr);
 		if (va > 0.9 && sol(ps, up) < 0.5) v = 1.0;
+		// nad sasiadem stoi woda: to srodek kaluzy, nie lustro (inaczej kreska przy scianie w kazdym wierszu)
+		vec2 src = vl >= vr ? lf : rt;
+		vec2 su = src - vec2(0.0, 1.0);
+		covered = v >= 0.9 && sol(ps, su) < 0.5 && vol(ps, su) >= film_min;
 		va = 0.0;
 		if (v < film_min) return fl;
 	} else {
-		bool fall = va < 0.05 && sol(ps, dn) < 0.5 && vol(ps, dn) < 0.95 && v < 0.95;
-		if (fall) {
-			if (v < 0.004) return fl;
-			vec4 fc = falling(c, f, v, t);
+		// nic pod spodem: to spada, nigdy nie jest lustrem (inaczej w powietrzu wisialy kreski)
+		if (!rests(ps, c)) {
+			vec4 fc = falling(ps, c, f, t);
 			return fc.a > 0.0 ? fc : fl;
 		}
-		if (va > 0.004 && va < 0.95 && v < film_min && sol(ps, up) < 0.5) {
-			vec4 fc = falling(c, f, va, t);
-			return fc.a > 0.0 ? fc : fl;
+		// struga dochodzi do lustra albo do podloza
+		if (v < 0.9 && va > 0.004 && sol(ps, up) < 0.5) {
+			vec4 fc = falling(ps, c, f, t);
+			if (fc.a > 0.0 && f.y < 1.0 - v) return fc;
 		}
 		if (film_vol(ps, c) > 0.0) return fl;
 	}
-	bool water_above = sol(ps, up) < 0.5 && va >= 0.85 && v >= 0.92;
+	// kazda woda stojaca na pelnej komorce ja przykrywa: jedno lustro na kolumne, bez kresek w srodku
+	bool water_above = covered || sol(ps, up) < 0.5 && va >= film_min && v >= 0.9;
 	float fill = 1.0;
 	if (!water_above) {
 		// lustro z poziomow kolumn: miedzy kolumnami interpolacja (takze o wiersz w dol),

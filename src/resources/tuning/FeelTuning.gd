@@ -54,6 +54,9 @@ extends Resource
 @export var displace_water_radius: float = 32.0
 
 @export_group("Water (SPEC §4–5)")
+## Nawodnienie z deszczu na sekunde: pod golym niebem i pod oslona (woda daje 25/s).
+@export var rain_hydration_open: float = 14.0
+@export var rain_hydration_covered: float = 6.0
 @export var water_cell: int = 8
 @export var water_hz: float = 20.0
 @export var water_side_flow_max: float = 0.25

@@ -22,6 +22,11 @@ extends Resource
 @export var forced_weather: Dictionary = {1: &"rain", 2: &"dew"}
 @export var max_days_without_rain: int = 2
 
+@export_group("Climate look")
+## Ile sekund trwa pelne wyschniecie i pelne nasiakniecie mchu (wyglad, nie mechanika).
+@export var dry_out_s: float = 40.0
+@export var soak_s: float = 14.0
+
 @export_group("Springs (SPEC §4)")
 ## Szansa na kamien rosy (zrodlo) w chunku i najplytsza glebokosc (y swiata).
 @export var spring_chance: float = 0.45

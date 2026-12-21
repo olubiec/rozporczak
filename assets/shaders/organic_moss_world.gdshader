@@ -8,6 +8,8 @@ shader_type canvas_item;
 
 uniform float seed_offset = 0.0;
 // 1 = teren gry, 0 = nitki w tle (przygaszone, bez blony)
+// 0 = mokro, 1 = susza; mech schnie platami, od gory i od krawedzi
+uniform float dryness : hint_range(0.0, 1.0) = 0.0;
 uniform float detail_strength : hint_range(0.0, 1.0) = 1.0;
 
 const float DEPTH_PX = 17.0;
@@ -120,7 +122,7 @@ float tissue_vesicle(vec2 p, float s) {
 	return length(r + vec2(0.0, 1.2)) < rad * 0.45 ? 0.36 : 0.56;
 }
 
-// skrecone wlokna z przegrodami
+// skrecone wlokna (bez poprzecznych przegrod: wygladaly jak cegly)
 float tissue_fiber(vec2 p, float s) {
 	float w = (vnoise(p * 0.018 + s) - 0.5) * 34.0 + (vnoise(p * 0.05 + s + 7.0) - 0.5) * 9.0;
 	float u = p.y * 0.8 + p.x * 0.42 + w;
@@ -133,7 +135,6 @@ float tissue_fiber(vec2 p, float s) {
 	float h2 = hash21(vec2(floor(u2 / 9.0), s + 5.0));
 	if (h2 > 0.55 && f2 < 0.34 && vnoise(p * 0.03 + s + 20.0) > 0.42) return f2 < 0.12 ? 0.92 : (f2 < 0.23 ? 0.66 : 0.12);
 	if (f < 0.2) return 0.06;
-	if (mod(p.x + h * 40.0, 19.0) < 1.0) return 0.14;
 	return f < 0.45 ? 0.45 + 0.35 * h : 0.22 + 0.2 * h;
 }
 
@@ -177,15 +178,16 @@ vec3 hx(int c) {
 
 // 5 tonow na rodzaj tkanki; dither tylko na granicy tonow
 vec3 ramp(int pal, float t, vec2 wp) {
-	int c[40] = int[40](
+	int c[45] = int[45](
 		0x0b2622, 0x17503f, 0x2b8a55, 0x6cc455, 0xd2f07a,  // 0 Korona: chlorofil
 		0x0d2a30, 0x1b5458, 0x3a8d84, 0x86cfa6, 0xe0fdd0,  // 1 Korona: szklista mieta
-		0x1c0e24, 0x481c48, 0x86305f, 0xcb6078, 0xffb9a8,  // 2 Gestwina: czerwien torfowca
+		0x1a1028, 0x42204f, 0x7a3a72, 0xb8688f, 0xf2c0c8,  // 2 Gestwina: sliwka
 		0x171c1a, 0x35442c, 0x657a3c, 0xa3b45c, 0xe4ecaa,  // 3 Gestwina: oliwka
 		0x0f1122, 0x252848, 0x474a74, 0x7e7dab, 0xcac8ea,  // 4 Podloze: indygo
 		0x140e16, 0x35242f, 0x614349, 0x966f68, 0xdcb9a4,  // 5 Podloze: humus
-		0x16080d, 0x3b1019, 0x6e1f24, 0xa23d32, 0xd9745a,  // 6 filc ryzoidow
-		0x1c2c40, 0x40607c, 0x6f96ac, 0xb4d3de, 0xf2fbff); // 7 kwarc
+		0x1a0b08, 0x45190f, 0x82351a, 0xc0582a, 0xeb9a58,  // 6 filc ryzoidow: rdza = twarde
+		0x1c2c40, 0x40607c, 0x6f96ac, 0xb4d3de, 0xf2fbff,  // 7 kwarc
+		0x231a1a, 0x54422f, 0x8f744a, 0xc6a96c, 0xf0dfa8); // 8 wyschniety mech: sloma
 	float x = clamp(t, 0.0, 1.0) * 4.0;
 	float f = fract(x);
 	int i = int(floor(x)) + ((f > 0.5 + (bayer4(wp) - 0.5) * 0.22) ? 1 : 0);
@@ -227,28 +229,25 @@ void fragment() {
 	vec2 rr;
 	vec3 reg = cells(ww + (vec2(vnoise(wp * 0.012 + seed + 5.0), vnoise(wp * 0.012 + seed + 9.0)) - 0.5) * 70.0, vec2(92.0, 70.0), seed + 51.0, rr);
 	float pick = reg.z;
-	float hue = hash21(vec2(floor(pick * 977.0), seed));
 
-	int pal;
-	int kind;
 	bool quartz = v_data.b + mj > 0.5;
 	bool felt = !quartz && v_data.g + mj > 0.5;
-	if (quartz) {
-		pal = 7; kind = -1;
-	} else if (felt) {
-		pal = 6; kind = 3;
-	} else {
-		float sk = v_data.a + mj * 0.6;
-		if (sk > 0.75) {
-			pal = hue < 0.62 ? 0 : 1;
-			kind = pick < 0.42 ? 0 : (pick < 0.72 ? 1 : 2);
-		} else if (sk > 0.25) {
-			pal = hue < 0.66 ? 2 : 3;
-			kind = pick < 0.34 ? 1 : (pick < 0.6 ? 4 : (pick < 0.82 ? 2 : 3));
-		} else {
-			pal = hue < 0.5 ? 4 : 5;
-			kind = pick < 0.45 ? 5 : (pick < 0.75 ? 4 : 2);
-		}
+	// strefa 1 = Korona, 0.5 = Gestwina, 0 = Podloze; plynnie, na szerokim pasie (WorldGen.biome_at)
+	float zy = wp.y + 30.0 * sin(wp.x * 0.0113 + 1.7) + 16.0 * sin(wp.x * 0.0371 + 0.4) + 12.0 * sin(wp.x * 0.0097 + wp.y * 0.021);
+	zy += (vnoise(wp * 0.021 + seed + 3.0) - 0.5) * 70.0;
+	float zone = 1.0 - 0.5 * smoothstep(175.0, 295.0, zy) - 0.5 * smoothstep(425.0, 545.0, zy);
+	// material przyniesiony z innej strefy zachowuje swoj kolor
+	if (abs(v_data.a - zone) > 0.55) zone = v_data.a;
+	int kind = -1;
+	float cut = 1.0; // odleglosc od progu strefy: tkanki wygasaja zamiast urywac sie linia
+	if (felt) {
+		kind = 3;
+	} else if (!quartz) {
+		float zk = zone + (pick - 0.5) * 0.3;
+		cut = min(abs(zk - 0.75), abs(zk - 0.25));
+		if (zk > 0.75) kind = pick < 0.42 ? 0 : (pick < 0.72 ? 1 : 2);
+		else if (zk > 0.25) kind = pick < 0.34 ? 1 : (pick < 0.6 ? 4 : (pick < 0.82 ? 2 : 3));
+		else kind = pick < 0.45 ? 5 : (pick < 0.75 ? 4 : 2);
 	}
 
 	float t;
@@ -256,8 +255,8 @@ void fragment() {
 		t = mineral(wp, seed);
 	} else {
 		t = tissue(kind, ww, seed + floor(pick * 50.0));
-		// szew miedzy tkankami: cienka ciemna blona
-		if (reg.y < 0.8 && !felt) t = 0.12;
+		// tkanki przechodza jedna w druga przez przygaszony pas, bez czarnej linii
+		if (!felt) t = mix(0.3, t, smoothstep(0.0, 5.0, reg.y) * smoothstep(0.0, 0.05, cut));
 	}
 
 	// bryla: od gory swiatlo wchodzi w tkanke, od spodu cien; rdzen gasnie
@@ -275,7 +274,31 @@ void fragment() {
 		t = up > 0.35 ? 0.3 : 0.1; // ciemna linia pod blona odcina ja od komorek
 	}
 
-	vec3 col = ramp(pal, t, wp);
-	if (detail_strength < 0.5) col = mix(ramp(pal, t * 0.5, wp), vec3(0.09, 0.2, 0.2), 0.62);
+	vec3 col;
+	if (quartz) {
+		col = ramp(7, t, wp);
+	} else if (felt) {
+		col = ramp(6, t, wp);
+	} else {
+		// barwa: platy obu odmian strefy i sasiednie strefy mieszaja sie plynnie w kilku stopniach
+		float dth = (bayer4(wp) - 0.5) * 0.12;
+		float hue = vnoise(wp * 0.011 + seed) * 0.7 + vnoise(wp * 0.043 + seed + 17.0) * 0.3;
+		hue = floor(smoothstep(0.38, 0.66, hue) * 6.0 + 0.5 + dth * 3.0) / 6.0;
+		float pn = vnoise(wp * 0.055 + seed + 23.0);
+		bool upper = zone > 0.5;
+		float f = upper ? (zone - 0.5) * 2.0 : zone * 2.0;
+		f = floor(smoothstep(pn * 0.6, pn * 0.6 + 0.4, f) * 6.0 + 0.5 + dth * 3.0) / 6.0;
+		vec3 mid = mix(ramp(2, t, wp), ramp(3, t, wp), hue);
+		vec3 other = upper ? mix(ramp(0, t, wp), ramp(1, t, wp), hue) : mix(ramp(4, t, wp), ramp(5, t, wp), hue);
+		col = upper ? mix(mid, other, f) : mix(other, mid, f);
+		// wysychanie: platami, najpierw gora kepki i brzegi pasm; glebia zostaje wilgotna
+		if (dryness > 0.001) {
+			float hold = wp.y / 760.0 * 0.75 + vnoise(wp * 0.018 + seed + 41.0) * 0.4 + min(d, 12.0) * 0.015;
+			float dry = smoothstep(0.0, 0.7, dryness * 1.35 - hold);
+			dry = floor(dry * 6.0 + 0.5 + dth * 3.0) / 6.0;
+			col = mix(col, ramp(8, t, wp), dry * 0.7);
+		}
+	}
+	if (detail_strength < 0.5) col = mix(col * 0.55, vec3(0.09, 0.2, 0.2), 0.62);
 	COLOR = vec4(col, 1.0);
 }

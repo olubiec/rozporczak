@@ -19,7 +19,6 @@ const CANOPY_DROUGHT_MOD := Color(0.95, 0.75, 0.48, 1.0)
 
 var _sense_timer: float = 0.0
 var _sense_target: Vector2 = Vector2.ZERO
-var _light_tween: Tween = null
 
 @onready var player: Player = $Gameplay/Player
 @onready var canvas_modulate: CanvasModulate = $CanvasModulate
@@ -29,22 +28,30 @@ var _light_tween: Tween = null
 @onready var light_shafts: CanvasItem = get_node_or_null("LightShafts")
 @onready var grade_rect: CanvasItem = get_node_or_null("AtmosphereLayer/AmbientVignette")
 
-# Swiatlo i grading wg pogody: [kolor smug, sila smug, susza w gradingu]
-const SHAFTS_BY_PHASE := {
-	0: [Color("ffe6a0"), 0.16, 0.0],   # wilgotno: miekkie, zlotawe smugi
-	1: [Color("ffd27a"), 0.22, 0.35],  # przesychanie: cieplej, ostrzej
-	2: [Color("ffb84a"), 0.30, 0.8],   # susza: twarde, bursztynowe slonce
-}
+# Klimat jest plynny: [wilgotno, przesycha, susza] dla suchosci 0, 0.5 i 1.
+const STRATA_MODS := [
+	[CANOPY_HUMID_MOD, CANOPY_DRYING_MOD, CANOPY_DROUGHT_MOD],
+	[THICKET_HUMID_MOD, THICKET_DRYING_MOD, THICKET_DROUGHT_MOD],
+	[SUBSTRATE_HUMID_MOD, SUBSTRATE_DRYING_MOD, SUBSTRATE_DROUGHT_MOD],
+]
+const SHAFT_COLORS := [Color("ffe6a0"), Color("ffd27a"), Color("ffb84a")]
+const SHAFT_STRENGTH := [0.16, 0.21, 0.27]
+## Ile suchosci trafia na caly ekran. Reszte pokazuje sam mech (organic_moss_world: dryness).
+const GRADE_DRYNESS := 0.45
+
+## 0 = mokro, 1 = pelna susza. Zmienia sie powoli za pogoda.
+var dryness: float = 0.0
+var _climate_fast: float = 0.0
 
 
 func _ready() -> void:
-	EventBus.weather_phase_changed.connect(_on_weather_changed)
-	EventBus.strata_changed.connect(_on_strata_changed)
+	# przeskok czasu odbywa sie pod zaslona, wiec mech moze nasiaknac szybciej
+	EventBus.timelapse_finished.connect(func(_b, _p): _climate_fast = 4.0)
 	EventBus.shelter_sense_triggered.connect(_on_shelter_sense_triggered)
 	_configure_camera_limits()
 	_setup_audio()
 	_update_strata_from_player(true)
-	_apply_lighting(true)
+	_update_climate(0.0)
 	if sense_arrow != null:
 		sense_arrow.visible = false
 
@@ -62,6 +69,7 @@ func _process(delta: float) -> void:
 	_update_strata_from_player(false)
 	_update_sense_arrow(delta)
 	_update_wind_volume(delta)
+	_update_climate(delta)
 
 
 func _configure_camera_limits() -> void:
@@ -94,14 +102,6 @@ func _update_strata_from_player(force_emit: bool) -> void:
 		GameState.set_strata(target_strata)
 
 
-func _on_weather_changed(_phase: int) -> void:
-	_apply_lighting(false)
-
-
-func _on_strata_changed(_strata_name: StringName) -> void:
-	_apply_lighting(false)
-
-
 func _on_shelter_sense_triggered(target_position: Vector2) -> void:
 	_sense_target = target_position
 	_sense_timer = 3.0
@@ -126,57 +126,50 @@ func _update_sense_arrow(delta: float) -> void:
 	sense_arrow.modulate.a = clampf(_sense_timer / 0.8, 0.25, 1.0)
 
 
-func _apply_lighting(instant: bool) -> void:
+## Docelowa suchosc z fazy i jej postepu: mech zaczyna schnac pod koniec wilgotnej fazy
+## i dochodzi do suszy stopniowo, bez skoku na granicy faz.
+func _dryness_target() -> float:
+	var t := WeatherManager.get_phase_progress()
+	match WeatherManager.current_phase:
+		WeatherManager.WeatherPhase.DRYING_WARNING:
+			return lerpf(0.15, 0.6, t)
+		WeatherManager.WeatherPhase.DROUGHT:
+			return lerpf(0.6, 1.0, minf(1.0, t * 1.6))
+	return 0.15 * smoothstep(0.6, 1.0, t)
+
+
+func _update_climate(delta: float) -> void:
+	_climate_fast = maxf(0.0, _climate_fast - delta)
+	var target := _dryness_target()
+	var secs := Tuning.world.dry_out_s if target > dryness else Tuning.world.soak_s
+	if _climate_fast > 0.0:
+		secs = minf(secs, 2.5)
+	dryness = move_toward(dryness, target, delta / maxf(0.1, secs))
 	if canvas_modulate == null:
 		return
-	var target := THICKET_HUMID_MOD
-	match GameState.current_strata:
-		&"canopy":
-			match WeatherManager.current_phase:
-				WeatherManager.WeatherPhase.HUMID:
-					target = CANOPY_HUMID_MOD
-				WeatherManager.WeatherPhase.DRYING_WARNING:
-					target = CANOPY_DRYING_MOD
-				WeatherManager.WeatherPhase.DROUGHT:
-					target = CANOPY_DROUGHT_MOD
-		&"substrate":
-			match WeatherManager.current_phase:
-				WeatherManager.WeatherPhase.HUMID:
-					target = SUBSTRATE_HUMID_MOD
-				WeatherManager.WeatherPhase.DRYING_WARNING:
-					target = SUBSTRATE_DRYING_MOD
-				WeatherManager.WeatherPhase.DROUGHT:
-					target = SUBSTRATE_DROUGHT_MOD
-		_:
-			match WeatherManager.current_phase:
-				WeatherManager.WeatherPhase.HUMID:
-					target = THICKET_HUMID_MOD
-				WeatherManager.WeatherPhase.DRYING_WARNING:
-					target = THICKET_DRYING_MOD
-				WeatherManager.WeatherPhase.DROUGHT:
-					target = THICKET_DROUGHT_MOD
-
-	var sh: Array = SHAFTS_BY_PHASE.get(int(WeatherManager.current_phase), SHAFTS_BY_PHASE[0])
+	# strefy przechodza w siebie na ok. 120 px glebokosci
+	var y := player.global_position.y if player != null else 400.0
+	var to_thicket := smoothstep(CANOPY_Y_THRESHOLD - 60.0, CANOPY_Y_THRESHOLD + 60.0, y)
+	var to_substrate := smoothstep(SUBSTRATE_Y_THRESHOLD - 60.0, SUBSTRATE_Y_THRESHOLD + 60.0, y)
+	var c: Color = _key3(STRATA_MODS[0]).lerp(_key3(STRATA_MODS[1]), to_thicket).lerp(_key3(STRATA_MODS[2]), to_substrate)
+	canvas_modulate.color = c
 	var shaft_mat := light_shafts.material as ShaderMaterial if light_shafts != null else null
+	if shaft_mat != null:
+		shaft_mat.set_shader_parameter(&"ray_color", _key3(SHAFT_COLORS))
+		shaft_mat.set_shader_parameter(&"strength", _key3(SHAFT_STRENGTH))
 	var grade_mat := grade_rect.material as ShaderMaterial if grade_rect != null else null
+	if grade_mat != null:
+		grade_mat.set_shader_parameter(&"dryness", dryness * GRADE_DRYNESS)
+	_apply_ground_dryness(dryness)
 
-	if _light_tween != null and _light_tween.is_valid():
-		_light_tween.kill()
-	if instant:
-		canvas_modulate.color = target
-		if shaft_mat != null:
-			shaft_mat.set_shader_parameter(&"ray_color", sh[0])
-			shaft_mat.set_shader_parameter(&"strength", sh[1])
-		if grade_mat != null:
-			grade_mat.set_shader_parameter(&"dryness", sh[2])
-	else:
-		_light_tween = create_tween().set_parallel(true)
-		_light_tween.tween_property(canvas_modulate, "color", target, 0.8)
-		if shaft_mat != null:
-			_light_tween.tween_property(shaft_mat, "shader_parameter/ray_color", sh[0], 1.6)
-			_light_tween.tween_property(shaft_mat, "shader_parameter/strength", sh[1], 1.6)
-		if grade_mat != null:
-			_light_tween.tween_property(grade_mat, "shader_parameter/dryness", sh[2], 2.4)
+
+## Wartosc miedzy trzema kluczami dla biezacej suchosci.
+func _key3(k: Array) -> Variant:
+	return lerp(k[0], k[1], dryness * 2.0) if dryness < 0.5 else lerp(k[1], k[2], dryness * 2.0 - 1.0)
+
+
+func _apply_ground_dryness(_d: float) -> void:
+	pass
 
 
 func _setup_audio() -> void:

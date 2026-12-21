@@ -22,12 +22,13 @@ void fragment() {
 	}
 	vec3 rgb = tex.rgb;
 	if (in_water && v_world_pos.y >= water_surface_y) {
-		rgb = mix(rgb, rgb * vec3(0.68, 0.92, 1.02) + vec3(0.03, 0.09, 0.12), 0.55);
+		// ten sam ton co film nad lustrem (SurfaceTensionFilm.BODY_TINT)
+		rgb = mix(rgb, vec3(0.247, 0.592, 0.651), 0.34);
 	}
 	if (wet_sheen > 0.01) {
 		float above_a = texture(TEXTURE, UV + vec2(0.0, -TEXTURE_PIXEL_SIZE.y)).a;
 		if (above_a < 0.1) {
-			rgb = mix(rgb, vec3(0.737, 0.933, 0.949), clamp(wet_sheen, 0.0, 1.0) * 0.65);
+			rgb = mix(rgb, vec3(0.737, 0.933, 0.949), clamp(wet_sheen, 0.0, 1.0) * 0.45);
 		}
 	}
 	COLOR = vec4(rgb, tex.a);
