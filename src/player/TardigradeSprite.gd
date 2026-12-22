@@ -20,7 +20,7 @@ const CENTER_Y := -5.0       # srodek kapsuly gracza wzgledem jego pozycji
 const HIP: Array[float] = [-9.5, -3.0, 4.0, 9.0]
 const FOOT: Array[float] = [-11.5, -1.5, 5.5, 10.5]
 ## Fala od tylu do przodu: ostatnia para staje i dopiero wtedy rusza trzecia, po 1/3 cyklu druga i pierwsza.
-const PHASE: Array[float] = [-0.56, 0.0, -0.333, -0.667]
+const PHASE: Array[float] = [-0.63, 0.0, -0.333, -0.667]
 const LIFT := 2.4            # stopa w kroku wyraznie odrywa sie od ziemi (2 px)
 ## Biodro idzie troche za stopa, reszte bierze pochylenie nogi.
 const SLIDE := 1.4
@@ -30,9 +30,12 @@ const CALM_TURN := 0.14      # rad: o tyle podloze moze sie przechylic, zanim tu
 const FAR_SHIFT := 3.4       # dalsza para nog widoczna w przerwach miedzy blizszymi
 const FAR_FRONT := 1.6       # pierwsza dalsza noga blizej, inaczej sterczy przed pyskiem jak traba
 const FRONT_TUCK := 1.0      # pierwsza para w chodzie staje blizej brody
-const HIND_TUCK := 4.0       # ostatnia para nie wlecze sie za cialem
+## Ostatnia para jest narysowana do tylu i tak pracuje: stopa zostaje za biodrem, nigdy nie wchodzi pod brzuch.
+const HIND_TUCK := 1.7
+const HIND_LIFT := 1.5       # krotki krok, wiec i nizszy
+const HIND_AHEAD := 2.2      # px: stopa dalej przed biodrem robi krok poza kolejnoscia
 ## Czesc cyklu, przez ktora stopa stoi. Ostatnia para stoi krocej, wiec cialo nie zostawia jej za soba.
-const DUTY: Array[float] = [0.44, 0.57, 0.57, 0.57]
+const DUTY: Array[float] = [0.34, 0.57, 0.57, 0.57]
 const CYCLE := 13.0          # px drogi na pelny cykl krokow
 const SNAP := 0.65           # px: tyle musi uciec srodek, zeby rysunek przeskoczyl o piksel
 const SETTLE := 0.9          # px: mniejszych zmian podloza obrys nie powtarza
@@ -729,7 +732,7 @@ func _reachable(l: Leg, fs: float, hip: Vector2) -> float:
 	var inward := -_drawn_face if l.k >= 2 else _drawn_face
 	var best := 0.0
 	var least := INF
-	for o: float in [0.0, 1.5, -1.5, 3.0]:
+	for o: float in ([0.0, -1.5, 1.0] if l.k == 0 else [0.0, 1.5, -1.5, 3.0]):
 		var s := fs + o * inward
 		var over := (_path.at(s) + _path.normal_at(s) * FOOT_H).distance_to(hip) - _leg_reach(l) + 1.0
 		if over <= 0.0:
@@ -774,7 +777,7 @@ func _pose_legs(delta: float) -> void:
 			var off := (l.pos - rest).length()
 			if l.swing < 0.0:
 				var go := in_swing and not l.was_swing and spd > 2.0
-				go = go or off > SLIP_LIMIT
+				go = go or off > SLIP_LIMIT or (l.k == 0 and spd > 2.0 and (l.pos - _origin - hip).dot(fwd) > HIND_AHEAD)
 				# para rusza razem; noga, ktora przestala siegac, robi krok zamiast sunac nad ziemia
 				go = go or (spd > 2.0 and off > 1.5 and ((pair.swing >= 0.0 and pair.swing < 0.2) or (l.fits and gap > 1.0)))
 				# po zatrzymaniu nogi po kolei wracaja pod cialo
@@ -794,10 +797,15 @@ func _pose_legs(delta: float) -> void:
 				var ahead := CYCLE * DUTY[l.k] * 0.5 * clampf(v / 8.0, 0.0, 1.0) * signf(_speed if _debug == &"" else _drawn_face)
 				var ts := fs + ahead + l.pick
 				var to := _path.at(ts) + _path.normal_at(ts) * FOOT_H
+				if l.k == 0: # na zgieciu podloza punkt chwytu ucieka pod brzuch: noga staje blizej zadu
+					var under := (to - _origin - hip).dot(fwd) - HIND_AHEAD + 0.8
+					if under > 0.0:
+						ts -= minf(under, 5.0) * _drawn_face
+						to = _path.at(ts) + _path.normal_at(ts) * FOOT_H
 				var q := minf(l.swing, 1.0)
 				# najpierw w gore, potem do przodu, na koncu w dol: stopa nie szoruje po ziemi
 				var up_by := smoothstep(-0.05, 0.2, q) - smoothstep(0.75, 1.0, q)
-				l.pos = l.from.lerp(to, smoothstep(0.0, 0.95, q)) + _path.normal_at(ts) * LIFT * up_by
+				l.pos = l.from.lerp(to, smoothstep(0.0, 0.95, q)) + _path.normal_at(ts) * (HIND_LIFT if l.k == 0 else LIFT) * up_by
 				if l.swing >= 1.0:
 					l.pos = to
 					l.fits = to.distance_to(hip + _origin) < _leg_reach(l) + 0.5

@@ -73,7 +73,7 @@ Zostało na później: wolniejszy krok na błocie, pancerny i drapieżny niespor
 ## Tułów pracuje z nogami
 
 - **Noga w kroku jest niesiona przez ciało.** Wcześniej ciało odjeżdżało jej jeszcze na początku kroku, więc zostawała za zadem.
-- **Ostatnia para stoi krócej** (44% cyklu zamiast 57%) i bliżej tułowia. Staje, zanim ruszy trzecia para, więc stopy się nie zlewają.
+- **Ostatnia para pracuje za zadem**, jak na dawnych klatkach: stopa zostaje za biodrem, krok jest krótki i niski (`HIND_TUCK` 1,7, `HIND_LIFT` 1,5, stoi 34% cyklu). Przy `HIND_TUCK` 4 noga zawijała się pod brzuch (42% klatek chodu na płaskim ze stopą przed biodrem, teraz 0%). Na zgięciu podłoża stopa staje najdalej 2,2 px przed biodrem (`HIND_AHEAD`).
 - **Skóra stoi.** Próba przesuwania fałd za nogą (`push`) dawała migotanie całego tułowia, więc została usunięta.
 - **Tułów kołysze się powoli.** Raz na dwa cykle kroków osiada o 1 px zad, potem barki z głową (`sway`, `FLOW_LOW`). Środek stoi.
 - **Krok jest dłuższy i wolniejszy** (`CYCLE` 13 px zamiast 10,6), a po zmianie obrysu tułów stoi co najmniej 0,14 s (`SHAPE_HOLD`).
