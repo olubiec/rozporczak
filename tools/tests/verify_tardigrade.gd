@@ -111,8 +111,8 @@ func _run() -> void:
 	_box(Rect2(200, -20, 70, 24))                           # polka w powietrzu
 	_box(Rect2(150, 80, 200, 20))
 	_box(Rect2(400, 80, 200, 20))                           # sciany zaczynajace sie nad glowa
-	_box(Rect2(440, 10, 20, 48))
-	_box(Rect2(508, 10, 20, 48))
+	_box(Rect2(452, 14, 20, 48))
+	_box(Rect2(496, 14, 20, 48))
 	p = (load("res://src/player/Player.tscn") as PackedScene).instantiate()
 	add_child(p)
 	WaterSim.detach()

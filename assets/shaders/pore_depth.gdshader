@@ -66,22 +66,31 @@ void fragment() {
 	float s = mod(seed_offset, 97.0);
 	float n = vnoise(wp * 0.011 + s);
 	vec3 f = fog(wp.y, n);
-	float b = bayer4(wp) - 0.5;
-	// najdalej: rozmyte swiatlo w 4 stopniach
-	float glow = vnoise((wp - cam * 0.85) * 0.013 + s + 2.0);
-	vec3 col = f * (0.62 + 0.38 * floor(glow * 4.0 + b * 0.5 + 0.5) / 4.0);
-	vec2 p3 = floor(wp - cam * 0.72);
-	float d3 = net(p3, vec2(44.0, 36.0), 3.4, s + 71.0);
-	if (d3 < 0.0) col = f * (d3 > -1.0 ? 0.60 : 0.50);
-	vec2 p2 = floor(wp - cam * 0.5);
-	float d2 = net(p2, vec2(70.0, 58.0), 6.0, s + 37.0);
-	if (d2 < 0.0) col = f * (d2 > -1.1 ? 0.52 : 0.34);
+	vec3 col;
+	// od przodu do tylu: najblizsza warstwa zaslania dalsze i pozwala pominac reszte Voronoi 3x3
 	vec2 p1 = floor(wp - cam * 0.24);
 	float d1 = net(p1, vec2(118.0, 92.0), 9.5, s + 13.0);
 	if (d1 < 0.0) {
 		col = f * (d1 > -1.1 ? 0.36 : 0.17);
 		// slad komorek w najblizszej warstwie
 		if (d1 < -3.0 && net(p1, vec2(12.0, 9.0), 0.5, s + 5.0) < 0.0) col = f * 0.24;
+	} else {
+		vec2 p2 = floor(wp - cam * 0.5);
+		float d2 = net(p2, vec2(70.0, 58.0), 6.0, s + 37.0);
+		if (d2 < 0.0) {
+			col = f * (d2 > -1.1 ? 0.52 : 0.34);
+		} else {
+			vec2 p3 = floor(wp - cam * 0.72);
+			float d3 = net(p3, vec2(44.0, 36.0), 3.4, s + 71.0);
+			if (d3 < 0.0) {
+				col = f * (d3 > -1.0 ? 0.60 : 0.50);
+			} else {
+				float b = bayer4(wp) - 0.5;
+				// najdalej: rozmyte swiatlo w 4 stopniach
+				float glow = vnoise((wp - cam * 0.85) * 0.013 + s + 2.0);
+				col = f * (0.62 + 0.38 * floor(glow * 4.0 + b * 0.5 + 0.5) / 4.0);
+			}
+		}
 	}
 	COLOR = vec4(col, 1.0);
 }

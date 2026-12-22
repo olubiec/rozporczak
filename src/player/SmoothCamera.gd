@@ -91,7 +91,9 @@ func _snap(at: float, want: float, step: float) -> float:
 	if step * off > 0.0 and absf(off) > 0.3 and absf(step) <= absf(off) + 0.7:
 		at += step
 		off = want - at
-	return roundf(want) if absf(off) >= SNAP_ALONE else at
+	if absf(off) >= SNAP_ALONE:
+		return at + signf(off) if absf(off) < 2.5 else roundf(want)
+	return at
 
 
 func _anchor_now() -> Vector2:

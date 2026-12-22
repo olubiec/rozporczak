@@ -829,16 +829,35 @@ func is_solid_cell(c: Vector2i) -> bool:
 
 
 ## Y lustra wody nad punktem p (INF, gdy p nie jest w wodzie).
+func _col_surface_y(cx: int, start_j: int) -> float:
+	if cx < 0 or cx >= cols or start_j < 0 or start_j >= rows:
+		return INF
+	var j := start_j
+	if _solid[j * cols + cx] != AIR or _v[j * cols + cx] < 0.05:
+		return INF
+	while j > 0 and _v[j * cols + cx] >= 0.90 and _solid[(j - 1) * cols + cx] == AIR and _v[(j - 1) * cols + cx] >= 0.05:
+		j -= 1
+	var top := _v[j * cols + cx]
+	return origin.y + (float(j) + 1.0 - clampf(top, 0.0, 1.0)) * cell
+
+
 func surface_y_at(p: Vector2) -> float:
 	var c := world_to_cell(p)
-	var id := _id(c)
-	if id < 0 or _v[id] < 0.05:
+	var y0 := _col_surface_y(c.x, c.y)
+	if not is_finite(y0):
 		return INF
-	var j := c.y
-	while j > 0 and _v[(j - 1) * cols + c.x] >= 0.05:
-		j -= 1
-	var top := _v[j * cols + c.x]
-	return origin.y + (float(j) + 1.0 - clampf(top, 0.0, 1.0)) * cell
+	var fx := (p.x - origin.x) / cell - float(c.x)
+	var nx := c.x - 1 if fx < 0.5 else c.x + 1
+	var t := (0.5 - fx) if fx < 0.5 else (fx - 0.5)
+	if nx >= 0 and nx < cols:
+		var yn := _col_surface_y(nx, c.y)
+		if not is_finite(yn):
+			yn = _col_surface_y(nx, c.y + 1)
+		if not is_finite(yn):
+			yn = _col_surface_y(nx, c.y - 1)
+		if is_finite(yn) and absf(yn - y0) <= cell * 1.1:
+			return lerpf(y0, yn, t)
+	return y0
 
 
 func is_submerged(p: Vector2) -> bool:

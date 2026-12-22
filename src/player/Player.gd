@@ -60,6 +60,9 @@ var reach_hold: Vector2 = Vector2.ZERO
 var reach_normal: Vector2 = Vector2.UP
 var _reach_time: float = 0.0
 var _reach_block: float = 0.0
+var _last_reach_side: float = 0.0
+var _reach_side_lock: float = 0.0
+var _crevice_switch_cd: float = 0.0
 ## Chwyt utrzymany na czas nakluwania.
 var cling_hold: bool = false
 var _surface := SurfacePath.new()
@@ -181,6 +184,8 @@ func _physics_process(delta: float) -> void:
 		surface_tension_timer = maxf(0.0, surface_tension_timer - delta)
 	_land_lock = maxf(0.0, _land_lock - delta)
 	_reach_block = maxf(0.0, _reach_block - delta)
+	_reach_side_lock = maxf(0.0, _reach_side_lock - delta)
+	_crevice_switch_cd = maxf(0.0, _crevice_switch_cd - delta)
 	state_machine.process_physics(delta)
 	_update_tilt(delta)
 	_update_safety(delta)
@@ -544,8 +549,16 @@ func detect_reach_wall(input_x: float = 0.0) -> Dictionary:
 	var space := get_world_2d().direct_space_state
 	var first := signf(input_x) if absf(input_x) > 0.1 else (-1.0 if facing_left else 1.0)
 	var base := global_position + Vector2(0.0, -5.0)
-	# z klawiszem w bok tylko ta strona; bez niego najpierw ta, w ktora gracz patrzy, potem druga
-	for dir: float in ([first] if absf(input_x) > 0.1 else [first, -first]):
+	var sides: Array[float]
+	if absf(input_x) > 0.1:
+		sides = [first]
+	elif _reach_side_lock > 0.0 and _last_reach_side != 0.0:
+		sides = [_last_reach_side]
+	else:
+		sides = [first, -first]
+	var max_dist := maxf(Tuning.feel.climb_reach, Tuning.feel.climb_reach_side) + 2.0
+	# z klawiszem w bok tylko ta strona; bez niego najpierw ta, w ktora gracz patrzy (lub zablokowana strona), potem druga
+	for dir: float in sides:
 		var h := 4.0
 		while h <= Tuning.feel.climb_reach:
 			var from := base + Vector2(0.0, -h)
@@ -556,7 +569,7 @@ func detect_reach_wall(input_x: float = 0.0) -> Dictionary:
 			var hit := space.intersect_ray(q)
 			if not hit.is_empty():
 				var n: Vector2 = hit["normal"]
-				if absf(n.x) > 0.65 and n.y <= 0.25:
+				if absf(n.x) > 0.65 and n.y <= 0.25 and base.distance_to(hit["position"]) <= max_dist:
 					return {"hit": true, "normal": n, "height": h, "point": hit["position"]}
 			h += 4.0
 	return {"hit": false}
@@ -570,10 +583,20 @@ func start_reach(hold: Vector2, n: Vector2) -> void:
 	reach_hold = hold
 	reach_normal = n
 	_reach_time = 0.0
+	_last_reach_side = -signf(n.x)
+	_reach_side_lock = 0.6
 
 
 func can_reach() -> bool:
 	return _reach_block <= 0.0
+
+
+func can_switch_crevice_wall() -> bool:
+	return _crevice_switch_cd <= 0.0
+
+
+func mark_crevice_switch() -> void:
+	_crevice_switch_cd = 0.28
 
 
 ## Podciaga cialo do chwytu. Zwraca false, gdy sie skonczylo: chwyt (is_wall_climbing) albo rezygnacja.
@@ -588,10 +611,12 @@ func reach_step(delta: float) -> bool:
 		is_stretching = false
 		start_cling(reach_normal, dir)
 		return false
-	if _reach_time > F.reach_give_up:
+	var max_reach := maxf(F.climb_reach, F.climb_reach_side) + 4.0
+	if _reach_time > F.reach_give_up or center.distance_to(reach_hold) > max_reach:
 		is_stretching = false
 		is_wall_climbing = false
 		_reach_block = F.reach_retry_delay
+		_reach_side_lock = F.reach_retry_delay
 		return false
 	set_facing_vector(Vector2(dir, 0.0))
 	var spd := climb_speed * get_speed_multiplier() * F.reach_speed_mult
@@ -660,8 +685,8 @@ func detect_submerged_surface() -> Dictionary:
 
 ## W wodzie = woda siega swim_min_depth nad stopy. Plytka, splywajaca woda to brodzenie (Crawl),
 ## a nie plywanie, ktore szarpie przy kazdym ubytku warstwy.
-func is_in_water() -> bool:
-	return not current_water_zones.is_empty() or WaterSim.is_submerged(global_position - Vector2(0.0, Tuning.feel.swim_min_depth))
+func is_in_water(hysteresis: float = 0.0) -> bool:
+	return not current_water_zones.is_empty() or WaterSim.is_submerged(global_position - Vector2(0.0, maxf(0.5, Tuning.feel.swim_min_depth - hysteresis)))
 
 
 func get_water_surface_y() -> float:

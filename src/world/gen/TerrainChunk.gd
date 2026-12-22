@@ -568,6 +568,31 @@ func apply_brush(world_center: Vector2, radius: float, amount: float, max_mat: i
 				tamped.erase(id)
 			elif _dens[id] <= 0.0:
 				tamped[id] = TAMPED_BIT
+	if amount < 0.0 and not dry_run:
+		var ci0 := maxi(1, i_from - 1)
+		var ci1 := mini(NX - 1, i_to + 1)
+		var cj0 := maxi(1, j_from - 1)
+		var cj1 := mini(NY - 1, j_to + 1)
+		var sliver_r := radius + CELL * 0.5
+		for i in range(ci0, ci1 + 1):
+			for j in range(cj0, cj1 + 1):
+				var id := _idx(i, j)
+				var cur := _dens[id]
+				if cur <= 0.0 or not WorldGen.can_dig(_mat[id], max_mat):
+					continue
+				var is_sliver := _cpos(i, j).distance_to(lc) <= sliver_r and cur < 0.25 * MASS_UNIT
+				var is_isolated := (
+					_dens[_idx(i - 1, j)] <= 0.0
+					and _dens[_idx(i + 1, j)] <= 0.0
+					and _dens[_idx(i, j - 1)] <= 0.0
+					and _dens[_idx(i, j + 1)] <= 0.0
+				)
+				if is_sliver or is_isolated:
+					_dens[id] = -MASS_UNIT * 0.35
+					_mark_dirty(i, j)
+					edits[id] = _dens[id]
+					tamped[id] = TAMPED_BIT
+					flipped += 1
 	return flipped
 
 

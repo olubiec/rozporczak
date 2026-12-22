@@ -7,8 +7,8 @@ extends Node2D
 ##  - Pulling clear: the skin wraps the whole body and trails a narrowing neck down to the water.
 ## Drawn as whole pixel columns, so it stays on the 320x180 grid.
 
-const FILL_COLOR := Color(0.247, 0.592, 0.651, 0.58) # #3F97A6
-const EDGE_COLOR := Color(0.737, 0.933, 0.949, 0.95) # #BCEEF2
+const FILL_COLOR := Color(0.247, 0.592, 0.651, 0.62) # #3F97A6 = water_cells shallow_color
+const EDGE_COLOR := Color(0.737, 0.933, 0.949, 0.95) # #BCEEF2 = water_cells meniscus_color
 
 ## Udzial koloru wody na samym ciele (ten sam ton ma cialo pod lustrem: tardigrade_body.gdshader).
 const BODY_TINT := 0.34
@@ -41,9 +41,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	var target_alpha := 0.0
-	if active:
-		target_alpha = 1.0 if is_stretching_exit else clampf(tension, 0.0, 1.0)
+	var target_alpha := 1.0 if active else 0.0
 	var rate := 14.0 if active else 12.0
 	_vis_alpha = lerpf(_vis_alpha, target_alpha, 1.0 - exp(-rate * delta))
 	if active:
@@ -56,7 +54,7 @@ func _process(delta: float) -> void:
 			_smooth_right_y = r_y
 			_has_smooth = true
 		else:
-			var k := 1.0 - exp(-18.0 * delta)
+			var k := 1.0 - exp(-28.0 * delta)
 			_smooth_anchor_y = lerpf(_smooth_anchor_y, a_y, k)
 			_smooth_left_y = lerpf(_smooth_left_y, l_y, k)
 			_smooth_right_y = lerpf(_smooth_right_y, r_y, k)
@@ -115,14 +113,18 @@ func _draw() -> void:
 	var n := body_top.size()
 	var a := smoothstep(0.0, 0.35, _vis_alpha)
 
-	# lustro pod filmem: miedzy zmierzonymi punktami po lewej i prawej
+	# lustro pod filmem: czysta, plynna linia miedzy wygladzonymi punktami po lewej i prawej
 	var water := PackedFloat32Array()
 	water.resize(n)
 	var lx := water_left_world.x if water_left_world.is_finite() else anchor_world.x - 14.0
 	var rx := water_right_world.x if water_right_world.is_finite() else anchor_world.x + 14.0
-	for i in n:
-		var u := clampf((float(x0 + i) - lx) / maxf(1.0, rx - lx), 0.0, 1.0)
-		water[i] = lerpf(_smooth_left_y, _smooth_right_y, u) if not is_stretching_exit else _smooth_anchor_y
+	if is_stretching_exit:
+		for i in n:
+			water[i] = _smooth_anchor_y
+	else:
+		for i in n:
+			var u := clampf((float(x0 + i) - lx) / maxf(1.0, rx - lx), 0.0, 1.0)
+			water[i] = lerpf(_smooth_left_y, _smooth_right_y, u)
 
 	# plaszcz: obrys ciala poszerzony o COAT px w kazda strone
 	var top := PackedFloat32Array()
@@ -141,11 +143,11 @@ func _draw() -> void:
 
 	for i in n:
 		top[i] = minf(top[i], water[i])
-	# napiecie powierzchniowe wypelnia wklesle katy: lustro lagodnie wspina sie na boki
-	for _pass in 10:
+	# napiecie powierzchniowe wypelnia wklesle katy: woda gladko rozciaga sie nad cialem z obu stron
+	for _pass in 14:
 		var prev := top.duplicate()
 		for i in range(1, n - 1):
-			top[i] = minf(prev[i], (prev[i - 1] + prev[i + 1]) * 0.5 + 0.12)
+			top[i] = minf(prev[i], (prev[i - 1] + prev[i + 1]) * 0.5 + 0.10)
 	for i in range(1, n - 1):
 		var y0 := roundf(top[i])
 		var y1 := roundf(water[i])
@@ -153,7 +155,8 @@ func _draw() -> void:
 			continue
 		var x := float(x0 + i)
 		var by := clampf(roundf(body_top[i]), y0, y1) if is_finite(body_top[i]) else y1
-		_col(x, y0, by, Color(FILL_COLOR, FILL_COLOR.a * a))
+		# 1 px zakladki pod lustrem poza cialem, zeby nigdy nie bylo szpary miedzy kopula a woda
+		_col(x, y0, by if is_finite(body_top[i]) else by + 1.0, Color(FILL_COLOR, FILL_COLOR.a * a))
 		_col(x, by, y1, Color(FILL_COLOR, BODY_TINT * a))
 		# krawedz schodzi po schodku do nizszego sasiada, wiec linia jest ciagla
 		var side := minf(maxf(roundf(top[i - 1]), roundf(top[i + 1])), y1)

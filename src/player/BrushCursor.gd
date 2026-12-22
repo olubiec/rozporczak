@@ -69,6 +69,7 @@ func _ready() -> void:
 	_rng.randomize()
 	if brush != null:
 		brush.stroke_done.connect(_on_stroke)
+		brush.carry_changed.connect(func(_m: float, _c: float) -> void: _sync_load())
 	EventBus.brush_refused.connect(_on_refused)
 
 
@@ -77,13 +78,52 @@ func _sync_load() -> void:
 	var rig := brush.player.get(&"rig") as TardigradeSprite
 	if rig == null:
 		return
+	var total_mass := brush.carry_mass()
+	if total_mass < Brush.MIN_STROKE_MASS:
+		rig.set_load([], false)
+		return
 	var unit := brush.carry_cap / float(LOAD_DOTS)
-	var dots: Array[Color] = []
+	var total_dots := clampi(int(roundf(total_mass / unit)), 1, LOAD_DOTS)
+	var active_mats: Array[int] = []
 	for m in Brush.PILE_MATERIALS:
-		for _k in int(roundf(brush.mass_of(m) / unit)):
-			dots.append(MAT_COLORS.get(m, MAT_COLORS[0]))
-	if dots.is_empty() and brush.carry_mass() > 0.05:
-		dots.append(MAT_COLORS.get(brush.pile_mat, MAT_COLORS[0]))
+		if brush.mass_of(m) >= Brush.MIN_STROKE_MASS:
+			active_mats.append(m)
+	if active_mats.is_empty():
+		rig.set_load([MAT_COLORS.get(brush.pile_mat, MAT_COLORS[0])], brush.is_full())
+		return
+	var counts := {}
+	var exact := {}
+	var assigned := 0
+	if total_dots >= active_mats.size():
+		for m in active_mats:
+			var e := (brush.mass_of(m) / total_mass) * float(total_dots)
+			exact[m] = e
+			counts[m] = 1
+			assigned += 1
+	else:
+		var sorted := active_mats.duplicate()
+		sorted.sort_custom(func(a: int, b: int) -> bool: return brush.mass_of(a) > brush.mass_of(b))
+		for m in active_mats:
+			exact[m] = (brush.mass_of(m) / total_mass) * float(total_dots)
+			counts[m] = 0
+		for i in total_dots:
+			counts[sorted[i]] = 1
+			assigned += 1
+	while assigned < total_dots:
+		var best_m := active_mats[0]
+		var best_rem := -INF
+		for m in active_mats:
+			var rem := float(exact[m]) - float(counts[m])
+			if rem > best_rem:
+				best_rem = rem
+				best_m = m
+		counts[best_m] = int(counts[best_m]) + 1
+		assigned += 1
+	var dots: Array[Color] = []
+	for m in active_mats:
+		var col: Color = MAT_COLORS.get(m, MAT_COLORS[0])
+		for _k in int(counts[m]):
+			dots.append(col)
 	rig.set_load(dots, brush.is_full())
 
 

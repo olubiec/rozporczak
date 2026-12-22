@@ -8,6 +8,7 @@ const ROW_X: Array[float] = [-7.0, -3.5, 0.0, 3.5, 7.0]
 const TOP_X: Array[float] = [-3.6, -0.1, 3.4]
 const R := 2.1
 const SINK := 0.8
+const SLOT_SHADE: Array[float] = [-0.07, 0.05, -0.04, 0.08, -0.06, 0.04, -0.05, 0.07]
 
 ## Kolory bryl od spodu do gory (kolejnosc = kolejnosc ukladania).
 var colors: Array[Color] = []
@@ -61,7 +62,10 @@ func _draw() -> void:
 	for k in range(mini(_spots.size(), colors.size()) - 1, -1, -1):
 		var p := _spots[k].round() + Vector2(0.5, 0.5)
 		var c := colors[k]
-		draw_circle(p, r + 0.7, c.darkened(0.72).lerp(Color("ffd27a"), glow))
+		if k < SLOT_SHADE.size():
+			var sh := SLOT_SHADE[k]
+			c = c.lightened(sh) if sh > 0.0 else c.darkened(-sh)
+		draw_circle(p, r + 0.7, c.darkened(0.72).lerp(Color("ffd27a"), glow * 0.55))
 		draw_circle(p, r, c.darkened(0.28))
 		draw_circle(p + Vector2(-0.4, -0.5), r * 0.68, c)
 		draw_rect(Rect2(p.floor() + Vector2(-1, -2 if r > 2.0 else -1), Vector2(1, 1)), c.lightened(0.55))

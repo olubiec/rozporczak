@@ -51,14 +51,39 @@ func _draw() -> void:
 		var wt := fmod(_t * 0.9 + float(k) * 0.5, 1.0)
 		var wr := lerpf(1.5, 4.5, wt)
 		draw_arc(Vector2(0, 1.5), wr, PI * 1.1, PI * 1.9, 6, Color(WET, (1.0 - wt) * 0.58), 1.0)
-	# babel na wylocie: rosnie i peka co ~1,4 s
-	var bt := fmod(_t, 1.4) / 1.4
-	var br := lerpf(0.5, 2.2, bt)
-	if bt < 0.92:
-		draw_arc(Vector2(0, 2.5 - br), br, PI, TAU, 8, Color(GLINT, 0.85), 1.0)
-	else:
-		draw_rect(Rect2(Vector2(-2, -1), Vector2(1, 1)), Color(GLINT, 0.7))
-		draw_rect(Rect2(Vector2(2, -1), Vector2(1, 1)), Color(GLINT, 0.7))
+	# bable w wodzie: tylko gdy wylot jest przykryty woda, rosna od szczeliny do lustra i tam pekaja
+	if WaterSim.is_attached():
+		var surf_y := WaterSim.surface_y_at(global_position)
+		if not is_finite(surf_y):
+			surf_y = WaterSim.surface_y_at(global_position + Vector2(0.0, 4.0))
+		if is_finite(surf_y):
+			var local_surf := surf_y - global_position.y
+			if local_surf < 1.5:
+				var y_start := 1.5
+				var y_end := maxf(local_surf + 0.5, -18.0)
+				if y_start - y_end >= 2.0:
+					for k in 3:
+						var period := 1.3 + float(k) * 0.35
+						var ph := fmod(_t / period + float(k) * 0.37, 1.0)
+						var base_x := float(k - 1) * 1.2
+						if ph < 0.88:
+							var u := ph / 0.88
+							var by := lerpf(y_start, y_end, u)
+							if by <= local_surf:
+								continue
+							var bx := base_x + sin(_t * 3.5 + float(k) * 2.1 + u * 4.0) * 1.4
+							var br := 1.0 if k == 0 else (1.4 if u > 0.35 else 1.0)
+							var bp := Vector2(bx, by).round() + Vector2(0.5, 0.5)
+							draw_circle(bp, br, Color(0.25, 0.62, 0.70, 0.42))
+							draw_arc(bp, br, 0.0, TAU, 8, Color(0.74, 0.93, 0.95, 0.82), 1.0)
+							draw_rect(Rect2(bp.floor() + Vector2(-1, -1), Vector2(1, 1)), Color(0.92, 0.99, 1.0, 0.95))
+						elif ph < 0.98:
+							var bx_end := roundf(base_x + sin(_t * 3.5 + float(k) * 2.1 + 4.0) * 1.4)
+							var pop_y := roundf(local_surf)
+							var pop_col := Color(0.85, 0.97, 1.0, 0.75)
+							draw_rect(Rect2(Vector2(bx_end - 1.0, pop_y), Vector2(1, 1)), pop_col)
+							draw_rect(Rect2(Vector2(bx_end + 1.0, pop_y), Vector2(1, 1)), pop_col)
+							draw_rect(Rect2(Vector2(bx_end, pop_y - 1.0), Vector2(1, 1)), pop_col)
 	# krople splywajace po zboczu od wylotu (zrodlo powierzchniowe) albo po bokach kamienia
 	if flow_side != 0.0:
 		for k in 2:

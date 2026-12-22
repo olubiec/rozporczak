@@ -101,6 +101,7 @@ var _hang := 0.0             # 0..1: rozciagniety miedzy podlozem a chwytem nad 
 var _t := 0.0
 var _phase := 0.0            # faza chodu 0..1
 var _paddle := 0.0
+var _paddle_rate := 1.0
 var _breath := 0.0           # faza kolysania tulowia, 2 razy wolniejsza od krokow
 var _shape_t := 0.0
 var _flow := 0.0            # 0 stoi, 1 idzie: sila fali tulowia
@@ -476,7 +477,8 @@ func _update_gait(delta: float, moved: Vector2) -> void:
 		rate = 3.6
 	elif _player != null:
 		rate = clampf(_player.velocity.length() / 9.0, 0.7, 2.6)
-	_paddle = fposmod(_paddle + delta * rate, 1.0)
+	_paddle_rate = lerpf(_paddle_rate, rate, 1.0 - exp(-8.0 * delta))
+	_paddle = fposmod(_paddle + delta * _paddle_rate, 1.0)
 
 
 func _bump(x: float) -> float:
