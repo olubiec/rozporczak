@@ -30,7 +30,7 @@ func _run() -> void:
 			(c as CanvasLayer).visible = false
 	var p := w.player
 	var log_ := FileAccess.open(dir_out + "/log_%s.csv" % args[2].replace(",", "_"), FileAccess.WRITE)
-	log_.store_line("place,frame,kind,anim,speed,over,swinging,jerk,turn,lag")
+	log_.store_line("place,frame,kind,anim,speed,over,swinging,jerk,turn,lag,sx,sy,cx,cy,shape,legs")
 	for n: int in want:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 100 + n
@@ -99,13 +99,19 @@ func _run() -> void:
 				for q in p.rig._path.pts:
 					row.append(q - p.global_position)
 				print("D|%d|%d|%s|%s|%s" % [n, i, str(row), str(b.spine), str(b.legs)])
-			log_.store_line("%d,%d,%s,%s,%.1f,%d,%d,%.2f,%.1f,%.1f" % [n, i, kind, p.rig.current_anim(), p.velocity.length(), over, swinging, jerk,
-				rad_to_deg(absf(angle_difference(prev_a, a))), p.rig._lag])
+			# to, co widac: miejsce ciala na ekranie, kamera i zaokraglony ksztalt osi
+			var shown := (get_viewport().get_canvas_transform() * p.rig._canvas).round()
+			var cam := p.smooth_camera.global_position
+			var shape := PackedVector2Array()
+			for q in b.spine:
+				shape.append(q.round())
+			log_.store_line("%d,%d,%s,%s,%.1f,%d,%d,%.2f,%.1f,%.1f,%d,%d,%d,%d,%d,%d" % [n, i, kind, p.rig.current_anim(), p.velocity.length(), over, swinging, jerk,
+				rad_to_deg(absf(angle_difference(prev_a, a))), p.rig._lag,
+				shown.x, shown.y, cam.x, cam.y, hash(shape), hash(b.legs)])
 			prev_a = a
 			if save and i % 2 == 0:
 				var im := get_viewport().get_texture().get_image()
-				var sp := get_viewport().get_canvas_transform() * p.global_position
-				var r := Rect2i((Vector2i(sp) - CROP / 2 - Vector2i(0, 5)).clamp(Vector2i.ZERO, Vector2i(320, 180) - CROP), CROP)
+				var r := Rect2i((Vector2i(320, 180) - CROP) / 2 + Vector2i(0, 5), CROP) # staly kadr: ruch kamery jak w grze
 				var g := im.get_region(r)
 				g.convert(Image.FORMAT_RGB8)
 				g.save_png("%s/%d_%04d.png" % [dir_out, n, i / 2])

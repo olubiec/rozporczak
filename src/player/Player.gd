@@ -164,6 +164,11 @@ func visual_lag() -> Vector2:
 	return d * (1.0 - Engine.get_physics_interpolation_fraction())
 
 
+## Piksel, na ktorym narysowany jest niesporczak (dla kamery).
+func draw_anchor() -> Vector2:
+	return rig.draw_anchor() if rig != null and rig.is_node_ready() else global_position.round()
+
+
 func _physics_process(delta: float) -> void:
 	_tick_start_pos = global_position
 	if surface_tension_timer > 0.0:
@@ -356,8 +361,6 @@ func cling_step(delta: float, want: Vector2) -> bool:
 	if n.y < -F.cling_exit_ny and (_cling_travel == 0.0 or _surface.normal_at(_cling_travel * 7.0).y < -F.cling_exit_ny):
 		return false
 	var spd := climb_speed * get_speed_multiplier() * (F.ceiling_speed_mult if n.y > 0.5 else 1.0)
-	if rig != null:
-		spd *= rig.get_gait_speed_factor() # podciaga sie krok po kroku
 	var goal := center
 	var target := Vector2.ZERO
 	if _cling_travel != 0.0:

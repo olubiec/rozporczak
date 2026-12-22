@@ -3,7 +3,7 @@ extends Camera2D
 ## Pixel-snapped smooth camera with slower vertical tracking and a small Y deadzone
 ## to eliminate 1-px jitter on uneven moss slopes.
 
-const SNAP_HYSTERESIS: float = 0.62
+const SNAP_ALONE: float = 1.2 # px: tyle kamera moze zostac, zanim przeskoczy bez gracza
 
 @export var follow_speed_x: float = 6.0
 @export var follow_speed_y: float = 3.8
@@ -16,6 +16,7 @@ var _prev_target_pos: Vector2 = Vector2.ZERO
 var _curr_target_pos: Vector2 = Vector2.ZERO
 var _smooth_pos: Vector2 = Vector2.ZERO
 var _snapped_pos: Vector2 = Vector2.ZERO
+var _anchor: Vector2 = Vector2.ZERO
 
 
 var _shake_amp: float = 0.0
@@ -72,16 +73,29 @@ func _process(delta: float) -> void:
 		_smooth_pos.y = lerpf(_smooth_pos.y, target_y, wy)
 
 	_smooth_pos = _clamp_to_limits(_smooth_pos)
-	if absf(_smooth_pos.x - _snapped_pos.x) >= SNAP_HYSTERESIS:
-		_snapped_pos.x = roundf(_smooth_pos.x)
-	if absf(_smooth_pos.y - _snapped_pos.y) >= SNAP_HYSTERESIS:
-		_snapped_pos.y = roundf(_smooth_pos.y)
+	var anchor := _anchor_now()
+	var step := anchor - _anchor
+	_anchor = anchor
+	_snapped_pos = Vector2(_snap(_snapped_pos.x, _smooth_pos.x, step.x), _snap(_snapped_pos.y, _smooth_pos.y, step.y))
 	var shake_off := Vector2.ZERO
 	if _shake_left > 0.0 and Settings.screen_shake:
 		_shake_left = maxf(0.0, _shake_left - dt)
 		var k := _shake_amp * (_shake_left / maxf(0.001, _shake_total))
 		shake_off = Vector2(randf_range(-k, k), randf_range(-k, k))
 	global_position = _snapped_pos + shake_off.round()
+
+
+## Kamera przeskakuje o piksel w tej samej klatce co rysunek gracza. Inaczej postac drga na ekranie w te i z powrotem.
+func _snap(at: float, want: float, step: float) -> float:
+	var off := want - at
+	if step * off > 0.0 and absf(off) > 0.3 and absf(step) <= absf(off) + 0.7:
+		at += step
+		off = want - at
+	return roundf(want) if absf(off) >= SNAP_ALONE else at
+
+
+func _anchor_now() -> Vector2:
+	return _target.draw_anchor() if _target.has_method(&"draw_anchor") else _target.global_position.round()
 
 
 func sync_to_target() -> void:
@@ -93,6 +107,7 @@ func sync_to_target() -> void:
 	_curr_target_pos = _target.global_position
 	_smooth_pos = _clamp_to_limits(_curr_target_pos + target_offset)
 	_snapped_pos = _smooth_pos.round()
+	_anchor = _anchor_now()
 	global_position = _snapped_pos
 	reset_smoothing()
 

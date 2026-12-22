@@ -45,9 +45,15 @@ Kod: `src/player/SurfacePath.gd`, `TardigradeSprite.gd`, `TardigradeBody.gd`, `a
 | Na pochyłej ścianie „w górę + w bok” puszczało i łapało na przemian | z klawiszem w górę nigdy nie puszcza |
 | Ciało łamało się w dolinach i rogach | oś ciała ma granicę zgięcia (`_smooth_axis`, `_limit_bend`) |
 | Zwrot i zmiana podłoża w jednej klatce | ciało kurczy się przy zwrocie, a na rogu obraca się stopniowo |
-| Równe sunięcie po ścianie | podciąga się krok po kroku (`climb_ripple`), brzuch bliżej ściany |
+| Równe sunięcie po ścianie | równe tempo zostaje, brzuch bliżej ściany (falowanie prędkości wyglądało jak drżenie) |
 
-**Chód wrócił do rysowanego pierwowzoru** (gracz: nowy był chaotyczny). Z niego są: kolejność nóg (trzecia para, druga, pierwsza), sztywne nogi przesuwane razem ze stopą, uniesienie o 1 px, spokojny tułów z trzema przysiadami o 1 px na cykl. Dalsza noga idzie razem z bliższą. Z nowego szkieletu zostają stopy bez poślizgu i trzymanie się każdego podłoża. Drobnych nierówności tułów nie powtarza (`CALM_BEND`, `CALM_TURN`).
+**Chód wrócił do rysowanego pierwowzoru** (gracz: nowy był chaotyczny). Z niego są: kolejność nóg (trzecia para, druga, pierwsza), sztywne nogi przesuwane razem ze stopą, uniesienie o 1 px, spokojny tułów. Dalsza noga idzie razem z bliższą. Z nowego szkieletu zostaje trzymanie się każdego podłoża. Drobnych nierówności tułów nie powtarza (`CALM_BEND`, `CALM_TURN`).
+
+**Bez drżenia** (gracz: „nerwowo, drży wszystko, nogi niezależne od ciała”):
+- kamera przeskakuje o piksel w tej samej klatce co postać; wcześniej postać drgała na ekranie ponad 20 razy na sekundę,
+- prędkość chodu jest równa, tułów osiada o 1 px raz na cykl, a nie trzy razy,
+- obrys zmienia się dopiero, gdy podłoże odejdzie o `SETTLE` px,
+- krok jest wolniejszy (`CYCLE` 13 px, ok. 1,7 na sekundę), biodro siedzi w ciele (`SLIDE` 1 px), a stojąca stopa jedzie z ciałem o `CREEP` drogi. To świadomy, lekki poślizg w chodzie; po zatrzymaniu stopy stoją.
 
 Liczby: `Tuning.feel` (`reach_*`) i stałe na górze `TardigradeSprite.gd`. Nagranie i pomiary: `tools/dev/RecordTardigrade.tscn`.
 

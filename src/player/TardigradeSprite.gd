@@ -22,17 +22,21 @@ const FOOT: Array[float] = [-11.5, -1.5, 5.5, 10.5]
 ## Kolejnosc z rysowanego chodu: trzecia para, 1/3 cyklu pozniej druga, 2/3 pierwsza; ostatnia po 4/9.
 const PHASE: Array[float] = [-0.444, 0.0, -0.333, -0.667]
 const LIFT := 1.4            # stopa w kroku unosi sie o 1 px
-## O tyle px noga przesuwa sie sztywno razem ze stopa (tyl, przod); dopiero reszte bierze pochylenie.
-const SLIDE: Array[Vector2] = [Vector2(-1.0, 3.5), Vector2(-3.5, 3.5), Vector2(-3.5, 3.5), Vector2(-3.5, 1.0)]
+## Biodro siedzi w ciele: noga przesuwa sie sztywno najwyzej o tyle px, reszte bierze pochylenie.
+const SLIDE := 1.0
 const CALM_BEND := 1.5       # mniejszych zgiec podloza tulow nie powtarza
-const CALM_TURN := 0.09      # rad: o tyle podloze moze sie przechylic, zanim tulow sie ruszy
+const CALM_TURN := 0.14      # rad: o tyle podloze moze sie przechylic, zanim tulow sie ruszy
 const FAR_SHIFT := 3.4       # dalsza para nog widoczna w przerwach miedzy blizszymi
 const FAR_FRONT := 1.6       # pierwsza dalsza noga blizej, inaczej sterczy przed pyskiem jak traba
 const FRONT_TUCK := 1.0      # pierwsza para w chodzie staje blizej brody
-const HIND_TUCK := 1.0       # ostatnia para nie wlecze sie za cialem
-const DUTY := 0.70
-const CYCLE := 9.0           # px drogi na pelny cykl krokow
-const STRIDE := CYCLE * DUTY
+const HIND_TUCK := 1.6       # ostatnia para nie wlecze sie za cialem
+const DUTY := 0.62
+const CYCLE := 13.0          # px drogi na pelny cykl krokow
+## Stojaca stopa jedzie z cialem o ten ulamek drogi: noga trzyma sie tulowia, a krok jest dlugi i spokojny.
+const CREEP := 0.6
+const STRIDE := CYCLE * DUTY * (1.0 - CREEP)
+const SNAP := 0.65           # px: tyle musi uciec srodek, zeby rysunek przeskoczyl o piksel
+const SETTLE := 0.9          # px: mniejszych zmian podloza obrys nie powtarza
 const FOOT_H := 1.4
 const SLIP_LIMIT := 6.5      # dalej noga nie siega: krok poza kolejnoscia
 const TURN_TIME := 0.30
@@ -49,10 +53,6 @@ const MODES: Array[StringName] = [
 @export_group("Behaviour")
 ## Po tylu sekundach bezruchu staje na tylnych nogach i weszy.
 @export var rear_up_delay: Vector2 = Vector2(5.0, 11.0)
-## Predkosc chodu faluje o ten ulamek w rytm trzech pchniec na cykl.
-@export var gait_ripple: float = 0.25
-## To samo pod gore, na scianie i pod sufitem: tam kazde pchniecie bardziej widac.
-@export var climb_ripple: float = 0.30
 @export var fall_speed: float = 45.0
 @export var fall_delay: float = 0.12
 
@@ -93,6 +93,7 @@ var _hang := 0.0             # 0..1: rozciagniety miedzy podlozem a chwytem nad 
 var _t := 0.0
 var _phase := 0.0            # faza chodu 0..1
 var _paddle := 0.0
+var _step := 0.0             # droga po podlozu w tej klatce, px
 var _speed := 0.0            # wygladzona predkosc wzdluz podloza
 var _sq := 0.0               # sprezystosc: ladowanie, mlaski pedzla
 var _sq_v := 0.0
@@ -103,6 +104,7 @@ var _last_center := Vector2.INF
 var _origin := Vector2.ZERO  # srodek ciala w swiecie, ulamkowy
 var _canvas := Vector2.ZERO  # ten sam punkt na siatce pikseli
 var _spine := PackedVector2Array()  # wzgledem _origin
+var _shape := PackedVector2Array()  # to samo, ale trzymane do wyraznej zmiany podloza
 var _curl_shown := 0.0        # zwiniecie i stanie deba takze z podgladu w panelu
 var _rear_shown := 0.0
 var _legs: Array[Leg] = []
@@ -136,6 +138,7 @@ func _ready() -> void:
 		_legs.append(l)
 	_next_rear = randf_range(rear_up_delay.x, rear_up_delay.y)
 	_spine.resize(TardigradeBody.N)
+	_shape.resize(TardigradeBody.N)
 	EventBus.inventory_updated.connect(func(_i: Variant) -> void: _refresh_belly_orbs(true))
 	_refresh_belly_orbs(false)
 	snap_to_player()
@@ -293,13 +296,6 @@ func add_roll(distance: float) -> void:
 	_roll += distance / 6.5
 
 
-## Mnoznik predkosci chodu (srednio 1): szczyt tuz po postawieniu stopy.
-func get_gait_speed_factor() -> float:
-	if _mode != &"crawl":
-		return 1.0
-	return 1.0 + lerpf(gait_ripple, climb_ripple, _steep) * cos(TAU * 3.0 * (_phase - 0.05))
-
-
 ## Normalna podloza pod srodkiem ciala; w powietrzu i w wodzie wynika z pochylenia gracza.
 func surface_normal() -> Vector2:
 	if _path.hit:
@@ -348,7 +344,18 @@ func _locate() -> void:
 		_origin = global_position + Vector2(0.0, -RIDE)
 	else:
 		_origin = _player.global_position + _player.visual_lag() + Vector2(0.0, CENTER_Y)
-	_canvas = _origin.round()
+	# rysunek przeskakuje o piksel dopiero po wyraznym przesunieciu, wiec nie drga na granicy pikseli
+	var off := _origin - _canvas
+	if absf(off.x) > SNAP:
+		_canvas.x = roundf(_origin.x)
+	if absf(off.y) > SNAP:
+		_canvas.y = roundf(_origin.y)
+
+
+## Piksel, na ktorym stoi rysunek w tej klatce. Kamera przeskakuje razem z nim.
+func draw_anchor() -> Vector2:
+	_locate()
+	return _canvas
 
 
 ## Polozenie srodka ciala na luku podloza w tej klatce (miedzy taktami fizyki).
@@ -373,7 +380,7 @@ func _process(delta: float) -> void:
 	_update_timers(delta)
 	_update_springs(delta, moved)
 	_update_gait(delta, moved)
-	_pose_spine(1.0 - exp(-22.0 * delta))
+	_pose_spine(1.0 - exp(-12.0 * delta))
 	_pose_legs(delta)
 	_flush()
 	back_load.show_amount = 1.0 - smoothstep(0.0, 0.22, maxf(_curl, _curl_target))
@@ -435,7 +442,8 @@ func _play_oneshot(anim_name: StringName) -> void:
 func _update_springs(delta: float, moved: Vector2) -> void:
 	_sq_v += (-140.0 * _sq - 14.0 * _sq_v) * delta
 	_sq = clampf(_sq + _sq_v * delta, -0.10, 0.10)
-	var v := moved.dot(SurfacePath.tangent(surface_normal())) / maxf(delta, 0.001)
+	_step = moved.dot(SurfacePath.tangent(surface_normal()))
+	var v := _step / maxf(delta, 0.001)
 	var prev := _speed
 	_speed = lerpf(_speed, v, 1.0 - exp(-14.0 * delta))
 	_lag_v += clampf(-(_speed - prev) * _drawn_face * 0.5, -6.0, 6.0) + (-65.0 * _lag - 10.0 * _lag_v) * delta
@@ -501,7 +509,7 @@ func _pose_spine(follow: float) -> void:
 				var s := s0 + t * length * stretch * _drawn_face
 				var c := Vector2.ZERO
 				var n := Vector2.ZERO
-				for o: float in [-4.5, -1.5, 1.5, 4.5]:
+				for o: float in [-7.5, -2.5, 2.5, 7.5]:
 					c += _path.at(s + o)
 					n += _path.normal_at(s + o)
 				n = n.normalized() if n.length_squared() > 0.01 else _path.normal_at(s)
@@ -547,17 +555,28 @@ func _pose_spine(follow: float) -> void:
 	for i in TardigradeBody.N:
 		var step := (target[i] - _spine[i]) * follow
 		_spine[i] += step if follow >= 1.0 else step.limit_length(cap)
-		body.spine[i] = _spine[i]
+	_settle(follow >= 1.0 or anim != &"crawl" and anim != &"idle")
 	if curl < 0.6:
 		_limit_bend(body.spine, length)
-	# trzy przysiady o 1 px na cykl, w rytm stawianych nog
-	if moving > 0.3 and _anchored() and int(_phase * 9.0) % 3 == 1:
+	# tulow lekko osiada raz na cykl, razem z dluga faza podparcia
+	if moving > 0.3 and _anchored() and _phase > 0.25 and _phase < 0.62:
 		var down := -body.up_at(0.5)
 		for i in TardigradeBody.N:
 			body.spine[i] += down
 	body.side = _drawn_face
 	body.mat.set_shader_parameter(&"stylet", 3.4 * _bump(pierce))
 	body.mat.set_shader_parameter(&"dry", _dry)
+
+
+## Obrys nie mieni sie na kazdej grudce: stoi, az podloze odejdzie o SETTLE px, i wtedy zmienia sie raz.
+func _settle(now: bool) -> void:
+	var far := 0.0
+	for i in TardigradeBody.N:
+		far = maxf(far, _shape[i].distance_to(_spine[i]))
+	if now or far > SETTLE:
+		_shape = _spine.duplicate()
+	for i in TardigradeBody.N:
+		body.spine[i] = _shape[i]
 
 
 ## Linia odsunieta od wkleslego podloza zaweza sie w petle, a skora na niej peka.
@@ -727,7 +746,7 @@ func _pose_legs(delta: float) -> void:
 			l.was_swing = in_swing
 			var v := 22.0 if _debug == &"crawl" else spd
 			if l.swing >= 0.0:
-				l.swing += delta * maxf(v / ((1.0 - DUTY) * CYCLE), 6.5)
+				l.swing += delta * maxf(v / ((1.0 - DUTY) * CYCLE), 3.5)
 				var ahead := STRIDE * 0.5 * clampf(v / 8.0, 0.0, 1.0) * signf(_speed if _debug == &"" else _drawn_face)
 				if l.k == 3:
 					ahead -= (FRONT_TUCK + (0.8 if l.far else 0.0)) * _drawn_face * clampf(v / 8.0, 0.0, 1.0)
@@ -743,7 +762,11 @@ func _pose_legs(delta: float) -> void:
 					if not l.far and v > 4.0 and _player != null:
 						_player.on_footstep()
 			elif _debug == &"crawl":
-				l.pos -= SurfacePath.tangent(_path.normal_at(0.0)) * _drawn_face * v * delta
+				l.pos -= SurfacePath.tangent(_path.normal_at(0.0)) * _drawn_face * v * (1.0 - CREEP) * delta
+			elif spd > 2.0:
+				var ps := _path.nearest(l.pos)
+				l.pos += SurfacePath.tangent(_path.normal_at(ps)) * _step * CREEP
+				l.pos = l.pos.lerp(_path.at(ps + _step * CREEP) + _path.normal_at(ps) * FOOT_H, 1.0 - exp(-8.0 * delta))
 			foot = l.pos - _origin
 			if rear > 0.0 and l.k >= 2:
 				# przednie nogi szukaja w powietrzu
@@ -775,7 +798,7 @@ func _pose_legs(delta: float) -> void:
 		foot = hip.lerp(foot, hide)
 		var rest := TardigradeBody.LEG_REST[l.k]
 		var slide := (foot - hip).dot(fwd) - (rest.z - rest.x)
-		hip += fwd * clampf(slide, SLIDE[l.k].x, SLIDE[l.k].y) * hide
+		hip += fwd * clampf(slide, -SLIDE, SLIDE) * hide
 		body.legs[i] = Vector4(hip.x, hip.y, foot.x, foot.y)
 		# pochylenie nogi bierze na siebie rysunek, dopiero duzy skret obraca cala noge
 		var lean := atan2((foot - hip).dot(fwd), maxf((foot - hip).dot(-up), 0.1)) - atan2(rest.z - rest.x, rest.w - rest.y)

@@ -85,11 +85,7 @@ func physics_update(delta: float) -> void:
 		player.set_facing_vector(Vector2(axis_x, 0.0))
 		# reversing: brake first (soft turn), then ease up to speed
 		var response := player.crawl_brake if player.velocity.x * axis_x < -1.0 else player.crawl_response
-		var ripple := player.rig.get_gait_speed_factor() if player.rig != null else 1.0
-		# once up to speed, follow the ripple closely (a slow response would smooth it away)
-		if absf(player.velocity.x) > 0.6 * max_spd and player.velocity.x * axis_x > 0.0:
-			response = maxf(response, 24.0)
-		player.approach_speed_x(axis_x * max_spd * ripple, response, delta)
+		player.approach_speed_x(axis_x * max_spd, response, delta)
 	else:
 		player.approach_speed_x(0.0, player.crawl_brake, delta)
 	# the gait follows the actual speed, not the key press (no moonwalking)
