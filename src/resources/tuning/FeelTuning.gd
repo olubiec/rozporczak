@@ -12,6 +12,10 @@ extends Resource
 @export var climb_reach: float = 34.0
 ## Jak daleko w bok siega przy tym do sciany (px).
 @export var climb_reach_side: float = 24.0
+## Pod sufitem niesporczak idzie wolniej (mnoznik predkosci wspinaczki).
+@export var ceiling_speed_mult: float = 0.8
+## Chwyt pazurami przechodzi w zwykly chod, gdy podloze jest prawie poziome (-normal.y wieksze niz to).
+@export var cling_exit_ny: float = 0.8
 @export var swim_speed: float = 18.0
 @export var swim_open_speed: float = 12.0
 ## Plywanie zaczyna sie, gdy woda siega tyle px nad stopy (plytka woda = brodzenie).

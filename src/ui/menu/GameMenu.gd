@@ -5,7 +5,7 @@ extends CanvasLayer
 ## Sterowanie: strzalki / WSAD / krzyzak, zatwierdz [E]/[Enter]/A, wstecz [Q]/[Esc]/B.
 
 const KIT := "res://assets/sprites/ui/kit/"
-const ATLAS := "res://assets/sprites/player/tardigrade_32.png"
+const ATLAS := "res://assets/sprites/player/tardigrade_sheet.png"
 const GOLD := Color("ffd77a")
 const DIM := Color("a58a68")
 const PAD := 8.0  # zapas plotna w teksturach okien (build_ui_kit.py: P)
@@ -301,7 +301,7 @@ func _bear(at: Vector2) -> AnimatedSprite2D:
 	for i in 8:
 		var a := AtlasTexture.new()
 		a.atlas = load(ATLAS)
-		a.region = Rect2(i * 32, 0, 32, 32)
+		a.region = Rect2(i * 40, 0, 40, 32)
 		sf.add_frame(&"default", a)
 	var s := AnimatedSprite2D.new()
 	s.sprite_frames = sf

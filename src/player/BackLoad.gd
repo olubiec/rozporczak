@@ -1,13 +1,13 @@
 class_name BackLoad
 extends Node2D
-## Ladunek na grzbiecie: bryly leza w dwoch rzedach na linii plecow biezacej klatki animacji.
+## Ladunek na grzbiecie: bryly leza w dwoch rzedach na linii plecow, takze gdy cialo wisi na scianie.
 ## Wezel siedzi w VisualPivot ZA cialem, wiec dolny brzeg bryl zaslania futerko i ladunek jedzie z cialem.
 
 const SLOTS := 8
 const ROW_X: Array[float] = [-7.0, -3.5, 0.0, 3.5, 7.0]
 const TOP_X: Array[float] = [-3.6, -0.1, 3.4]
 const R := 2.1
-const SINK := 1.6
+const SINK := 0.8
 
 ## Kolory bryl od spodu do gory (kolejnosc = kolejnosc ukladania).
 var colors: Array[Color] = []
@@ -18,8 +18,8 @@ var _spots: PackedVector2Array = []
 var _t := 0.0
 
 
-## back(x) -> y grzbietu w ukladzie pivota; facing = 1 w prawo, -1 w lewo; lag = bezwladnosc w px.
-func update_load(back: Callable, facing: float, lag: float, delta: float) -> void:
+## back(x) -> [punkt grzbietu, kierunek od ciala] w ukladzie pivota; x = px od srodka ciala do przodu.
+func update_load(back: Callable, lag: float, delta: float) -> void:
 	_t += delta
 	blink = maxf(0.0, blink - delta)
 	visible = show_amount > 0.02 and not colors.is_empty()
@@ -29,12 +29,11 @@ func update_load(back: Callable, facing: float, lag: float, delta: float) -> voi
 	for k in mini(colors.size(), SLOTS):
 		if k < ROW_X.size():
 			# od srodka na boki, zeby maly ladunek lezal na szczycie plecow
-			var x: float = ROW_X[[2, 1, 3, 0, 4][k]] - 1.0
-			_spots.append(Vector2(x * facing, float(back.call(x * facing)) - R + SINK))
+			var b: Array = back.call(ROW_X[[2, 1, 3, 0, 4][k]] - 1.0)
+			_spots.append(b[0] + b[1] * (R - SINK))
 		else:
-			var x: float = TOP_X[[1, 2, 0][k - ROW_X.size()]] - 1.0
-			var y := minf(float(back.call((x - 1.8) * facing)), float(back.call((x + 1.8) * facing)))
-			_spots.append(Vector2(x * facing + lag, y - R * 2.0 - 0.2))
+			var b: Array = back.call(TOP_X[[1, 2, 0][k - ROW_X.size()]] - 1.0 + lag)
+			_spots.append(b[0] + b[1] * (R * 2.6 - SINK))
 	queue_redraw()
 
 
@@ -43,14 +42,13 @@ func center() -> Vector2:
 	return _spots[_spots.size() - 1] if not _spots.is_empty() else Vector2(0, -19)
 
 
-## Najwyzszy punkt ladunku nad kolumna x (INF, gdy nic tam nie lezy). Film wody owija tez bryly.
-func top_at(x: float) -> float:
-	var y := INF
+## Kola bryl (x, y, promien). Film wody owija tez ladunek.
+func discs() -> PackedVector3Array:
+	var out := PackedVector3Array()
 	if visible:
 		for s in _spots:
-			if absf(s.x - x) <= R + 0.5:
-				y = minf(y, s.y - R)
-	return y
+			out.append(Vector3(s.x, s.y, R))
+	return out
 
 
 func _draw() -> void:

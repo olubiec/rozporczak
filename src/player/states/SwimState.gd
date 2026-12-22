@@ -11,6 +11,7 @@ var _drift_time: float = 0.0
 
 func enter(_msg: Dictionary = {}) -> void:
 	_exit_timer = -1.0
+	player.cling_hold = false
 	_exit_anchor = player.global_position
 	_last_surface_y = player.get_water_surface_y()
 	_last_water_left = Vector2.INF
@@ -35,7 +36,6 @@ func exit() -> void:
 	player.is_water_gripping = false
 	player.set_surface_tension_film(false, Vector2.ZERO, 0.0)
 	if player.rig != null:
-		player.rig.set_water_grip(false)
 		player.rig.modulate = Color.WHITE
 
 
@@ -98,8 +98,6 @@ func physics_update(delta: float) -> void:
 	if gripping:
 		player.water_grip_point = grip["position"]
 		player.water_grip_normal = grip["normal"]
-	if player.rig != null:
-		player.rig.set_water_grip(gripping, player.water_grip_point, player.water_grip_normal)
 
 	var base_spd := player.swim_grip_speed if gripping else player.swim_open_speed
 	var accel := player.swim_grip_accel if gripping else player.swim_open_accel
@@ -146,8 +144,6 @@ func physics_update(delta: float) -> void:
 		grip_pitch = clampf(wrapf(player.water_grip_normal.angle() + PI * 0.5, -PI, PI), deg_to_rad(-30.0), deg_to_rad(30.0)) * 0.5
 	var pitch := clampf(vel_pitch + channel_pitch + grip_pitch, deg_to_rad(-48.0), deg_to_rad(48.0))
 	player.update_slope_tilt(delta, pitch, 9.0)
-	player.relax_terrain_conform(delta)
-	player.update_fluid_wave(0.7, delta)
 
 	player.play_directional_anim(&"swim")
 	player.move_and_slide()

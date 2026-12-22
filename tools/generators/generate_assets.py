@@ -89,7 +89,7 @@ def put_px(img: Image.Image, x: int, y: int, col: tuple[int, int, int, int]) -> 
 
 
 def generate_player_sprites() -> None:
-    """Only the blob shadow; the tardigrade atlas comes from build_tardigrade_atlas.py."""
+    """Only the blob shadow; the tardigrade is drawn by assets/shaders/tardigrade_body.gdshader."""
     shadow = Image.new("RGBA", (16, 8), (0, 0, 0, 0))
     draw = ImageDraw.Draw(shadow)
     draw.ellipse((1, 1, 14, 6), fill=hex_rgba("#24160E", 125))
@@ -738,4 +738,4 @@ def generate_audio() -> None:
 if __name__ == "__main__":
     generate_props_and_ui()
     generate_audio()
-    print("Generated tileset, props, UI assets, and WAV audio (player atlas: build_tardigrade_atlas.py).")
+    print("Generated tileset, props, UI assets, and WAV audio (player sheet: BakeTardigradeSheet.tscn).")

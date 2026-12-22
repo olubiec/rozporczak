@@ -51,66 +51,22 @@ func _run_tests() -> void:
 	var rig: TardigradeSprite = player.rig
 	_assert(rig != null, "Player rig exists")
 
-	# 2a. Check pure pixel-art viewport mode, no shader on sprites, and all 25 anims across 3 layers
+	# 2a. Rysunek w pelnych pikselach: tekstury bez filtra, shader ciala bez wygladzania, tryby panelu testowego
 	_assert(str(ProjectSettings.get_setting("display/window/stretch/mode")) == "viewport", "Stretch mode is pure pixel-art viewport")
-	var expected_anims := [
-		[&"idle", 8],
-		[&"crawl", 9],
-		[&"swim", 6],
-		[&"pierce", 6],
-		[&"curl_in", 6],
-		[&"tun_idle", 2],
-		[&"dehydrated", 3],
-		[&"rear_up", 6],
-		[&"turn", 3],
-		[&"reach", 3],
-		[&"rehydrate", 6],
-		[&"fall", 4],
-		[&"crawl_arch", 9],
-		[&"idle_arch", 4],
-		[&"crawl_dip", 9],
-		[&"idle_dip", 4],
-		[&"crawl_up_gentle", 9],
-		[&"idle_up_gentle", 4],
-		[&"crawl_up", 9],
-		[&"idle_up", 4],
-		[&"crawl_up_steep", 9],
-		[&"idle_up_steep", 4],
-		[&"crawl_down_gentle", 9],
-		[&"idle_down_gentle", 4],
-		[&"crawl_down", 9],
-		[&"idle_down", 4],
-		[&"crawl_down_steep", 9],
-		[&"idle_down_steep", 4],
-		[&"tun_roll", 8],
-	]
-	for layer_info in [["body", rig.body], ["gut", rig.gut], ["ocellus", rig.ocellus]]:
-		var lname: String = str(layer_info[0])
-		var spr: AnimatedSprite2D = layer_info[1]
-		if lname == "ocellus":
-			_assert(spr.material == null, "ocellus has no shader material (pure pixel art)")
-		else:
-			var sm := spr.material as ShaderMaterial
-			_assert(
-				sm != null and sm.shader != null and sm.shader.resource_path.ends_with("tardigrade_water_tint.gdshader"),
-				"%s uses pure color-only tardigrade_water_tint.gdshader" % lname
-			)
-		var sf: SpriteFrames = spr.sprite_frames
-		for spec in expected_anims:
-			var aname: StringName = spec[0]
-			var expected_n: int = int(spec[1])
-			_assert(
-				sf != null and sf.has_animation(aname) and sf.get_frame_count(aname) == expected_n,
-				"%s has %s (%d frames)" % [lname, String(aname), expected_n]
-			)
-
-	# 2a-bis-water: Check tardigrade_water_tint.gdshader source has zero UV deformation & compiles cleanly
-	var tint_shader := load("res://assets/shaders/tardigrade_water_tint.gdshader") as Shader
-	_assert(tint_shader != null and tint_shader.code.length() > 40, "tardigrade_water_tint.gdshader loads and compiles cleanly")
-	_assert(
-		tint_shader != null and tint_shader.code.find("UV +=") == -1 and tint_shader.code.find("UV -=") == -1 and tint_shader.code.find("VERTEX +=") == -1,
-		"tardigrade_water_tint.gdshader has zero UV/vertex deformation"
-	)
+	var body_mat := rig.body.material as ShaderMaterial
+	_assert(body_mat != null and body_mat.shader.resource_path.ends_with("tardigrade_body.gdshader"), "Body uses tardigrade_body.gdshader")
+	_assert(body_mat.shader.code.find("floor(UV * SIZE)") != -1, "Body shader works on whole pixels")
+	for mode: StringName in TardigradeSprite.MODES:
+		rig.debug_play(mode)
+		for _i in 6:
+			rig._process(0.05)
+		var finite := true
+		for q in rig.body.spine:
+			finite = finite and q.is_finite() and q.length() < 32.0
+		for l in rig.body.legs:
+			finite = finite and Vector2(l.z, l.w).is_finite() and absf(l.z) < 32.0 and absf(l.w) < 32.0
+		_assert(rig.current_anim() == mode and finite, "Pose '%s' is valid and fits the 64 px canvas" % mode)
+	rig.debug_play(&"")
 
 	# 2a-bis-cam: Check SmoothCamera pixel snapping and project snap_2d_transforms_to_pixel
 	_assert(bool(ProjectSettings.get_setting("rendering/2d/snap/snap_2d_transforms_to_pixel", false)), "snap_2d_transforms_to_pixel is enabled in project.godot")
@@ -126,90 +82,30 @@ func _run_tests() -> void:
 		)
 		player.reset_to_spawn()
 
-	# 2a-ter. Check pre-drawn slope pose transitions (axis-aligned, zero GPU rotation) & tun_roll
+	# 2a-ter. Rysunek stoi prosto na siatce pikseli takze na zboczu; beczulka toczy sie o wlasnych silach
 	rig.snap_to_player()
-	rig.set_anim_state(&"crawl_side")
-	rig.body.set_frame_and_progress(5, 0.25)
-	rig.gut.set_frame_and_progress(5, 0.25)
-	rig.ocellus.set_frame_and_progress(5, 0.25)
-	player.update_slope_tilt(1.0, deg_to_rad(10.0), 20.0)
-	rig._slope_cooldown = 0.0
-	rig._update_slope_pose()
-	rig._apply_transform(0.016)
-	_assert(rig.body.animation == &"crawl_down_gentle", "Gentle downhill +10 deg selects pre-drawn crawl_down_gentle")
-	_assert(
-		rig.body.frame == 5 and rig.gut.frame == 5 and rig.ocellus.frame == 5,
-		"Slope transition preserves frame=5 across body/gut/ocellus"
-	)
-	_assert(absf(rig.pivot.global_rotation) < 0.01, "VisualPivot stays strictly axis-aligned (0 deg) on slopes")
 	player.update_slope_tilt(1.0, deg_to_rad(24.0), 20.0)
-	rig._slope_cooldown = 0.0
-	rig._update_slope_pose()
-	_assert(rig.body.animation == &"crawl_down", "Medium downhill +24 deg selects pre-drawn crawl_down")
-	player.update_slope_tilt(1.0, deg_to_rad(-10.0), 20.0)
-	rig._slope_cooldown = 0.0
-	rig._update_slope_pose()
-	_assert(rig.body.animation == &"crawl_up_gentle", "Gentle uphill -10 deg selects pre-drawn crawl_up_gentle")
-	player.update_slope_tilt(1.0, deg_to_rad(-24.0), 20.0)
-	rig._slope_cooldown = 0.0
-	rig._update_slope_pose()
-	_assert(rig.body.animation == &"crawl_up", "Medium uphill -24 deg selects pre-drawn crawl_up")
-	player.update_slope_tilt(1.0, deg_to_rad(-40.0), 20.0)
-	rig._slope_cooldown = 0.0
-	rig._update_slope_pose()
-	_assert(rig.body.animation == &"crawl_up_steep", "Steep uphill -40 deg selects pre-drawn crawl_up_steep")
+	rig._process(0.016)
+	_assert(absf(wrapf(rig.pivot.global_rotation, -PI, PI)) < 0.01, "VisualPivot stays axis-aligned on slopes")
 	player.update_slope_tilt(1.0, 0.0, 20.0)
-	rig._slope_cooldown = 0.0
-	rig._update_slope_pose()
-	rig._slope_cooldown = 0.0
-	rig._update_slope_pose()
-	_assert(rig.body.animation == &"crawl", "Flat 0 deg returns to flat crawl")
-	rig._curl = 1.0
 	rig.set_curl_target(1.0)
+	rig._curl = 1.0
+	rig._process(0.016)
+	var axis0 := rig.body.spine[12] - rig.body.spine[0]
 	rig.add_roll(10.0)
-	rig._apply_transform(0.016)
-	_assert(
-		rig.body.animation == &"tun_idle" and absf(rig.pivot.rotation) > 0.1,
-		"Rolling Tun restores original 8-step rotation about BARREL_CENTER on tun_idle"
-	)
+	rig._process(0.016)
+	_assert(rig.current_anim() == &"tun_idle" and absf(axis0.angle_to(rig.body.spine[12] - rig.body.spine[0])) > 0.5, "Rolling Tun turns the barrel around its centre")
 	rig.set_curl_target(0.0)
 	rig._curl = 0.0
-
-	# 2a-bis. Check flat / arch / dip hysteresis, 0.35 s hold cooldown, and 3-layer frame sync
 	rig.snap_to_player()
-	rig.set_anim_state(&"crawl_side")
-	rig.body.set_frame_and_progress(4, 0.35)
-	rig.gut.set_frame_and_progress(4, 0.35)
-	rig.ocellus.set_frame_and_progress(4, 0.35)
-	rig.set_terrain_conform(0.8, 0.0, 0.0, 0.0)
-	_assert(rig.body.animation == &"crawl", "Mild bump spine_bend=0.8 stays flat crawl")
-	rig.set_terrain_conform(1.5, 0.0, 0.0, 0.0)
-	_assert(rig.body.animation == &"crawl_arch", "spine_bend=1.5 enters crawl_arch")
-	_assert(
-		rig.body.frame == 4 and rig.gut.frame == 4 and rig.ocellus.frame == 4,
-		"Entering crawl_arch preserves frame=4 synchronously across body/gut/ocellus"
-	)
-	rig.set_terrain_conform(0.0, 0.0, 0.0, 0.0)
-	_assert(rig.body.animation == &"crawl_arch", "Immediate drop to 0.0 holds crawl_arch during 0.35s cooldown")
-	rig._conform_cooldown = maxf(0.0, rig._conform_cooldown - 0.40)
-	rig._update_conform_pose()
-	_assert(rig.body.animation == &"crawl", "After 0.40s cooldown elapsed, returns to flat crawl")
-	rig._conform_cooldown = maxf(0.0, rig._conform_cooldown - 0.40)
-	rig.set_terrain_conform(-1.5, 0.0, 0.0, 0.0)
-	_assert(rig.body.animation == &"crawl_dip", "spine_bend=-1.5 enters crawl_dip")
-	rig.snap_to_player()
-	rig.set_anim_state(&"idle_side")
 
-	# 2b. Check ocellus color & alpha
-	GameState.set_strata(&"canopy")
-	rig._update_ocellus_modulate()
-	_assert(is_equal_approx(rig.ocellus.modulate.a, 0.90), "Ocellus alpha in canopy == 0.90")
-	GameState.set_strata(&"thicket")
-	rig._update_ocellus_modulate()
-	_assert(is_equal_approx(rig.ocellus.modulate.a, 0.72), "Ocellus alpha in thicket == 0.72")
-	GameState.set_strata(&"substrate")
-	rig._update_ocellus_modulate()
-	_assert(is_equal_approx(rig.ocellus.modulate.a, 0.50), "Ocellus alpha in substrate == 0.50")
+	# 2b. Oko: widoczne w kazdej strefie, najwyrazniej w Koronie
+	var eyes := []
+	for zone: StringName in [&"canopy", &"thicket", &"substrate"]:
+		GameState.set_strata(zone)
+		rig._process(0.016)
+		eyes.append(float(body_mat.get_shader_parameter(&"eye")))
+	_assert(eyes[0] > eyes[1] and eyes[1] > eyes[2] and eyes[2] > 0.5, "Eye is visible in every zone, brightest light = darkest eye")
 
 	# 2c. Deszcz po timelapsie idzie do WaterSim (jedna fizyka wody, bez starej powodzi)
 	var spawned := world.try_spawn_rain_flood(player)

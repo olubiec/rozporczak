@@ -85,9 +85,9 @@ POL_S=["  kk  "," kwyk ","kyyyok"," kook ","  kk  "]
 ALG={'k':'062420','a':'1E9C7A','l':'5CF0B4','w':'F0FFF4','d':'11604F'}
 ALGAE=["     kkk        ","    klwak  kk   "," kk kaadk klwk  ","klwkkkddkkkaadk ","kaaakklwakkddkkk","kaddkkaaadkklwak"," kddkkaddkdkkadk","  kkkkkkkkkkkkk "]
 ALG_S=["  kkk   "," klwakk ","kkaadlwk","klkkkaak"," kkkkkk "]
-hero=Image.open(REPO+'/assets/sprites/player/tardigrade_32.png').convert('RGBA')
+hero=Image.open(REPO+'/assets/sprites/player/tardigrade_sheet.png').convert('RGBA')
 def put_hero(c,x,y,flip=False,ang=0):
-    f=hero.crop((0,0,32,32)); a=np.asarray(f)
+    f=hero.crop((4,1,36,33)); a=np.asarray(f)
     if flip:f=f.transpose(0)
     if ang:f=f.rotate(ang,0)
     a=np.asarray(f); ys=np.where((a[...,3]>99).any(1))[0].max()

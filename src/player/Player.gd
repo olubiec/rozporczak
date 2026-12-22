@@ -38,12 +38,7 @@ extends CharacterBody2D
 @export var dehydrated_threshold: float = 25.0
 @export var dehydrated_speed_multiplier: float = 0.60
 
-const TERRAIN_PROBE_OFFSET_X: float = 10.0
-const TERRAIN_PROBE_TOP_Y: float = -10.0
-const TERRAIN_PROBE_BOTTOM_Y: float = 14.0
 const TERRAIN_WORLD_MASK: int = 1
-const TERRAIN_BEND_LIMIT: float = 1.5
-const TERRAIN_DROOP_MAX: float = 2.2
 
 var hydration: float = 100.0
 var facing_vec: Vector2 = Vector2.RIGHT
@@ -56,17 +51,19 @@ var current_interactables: Array[Area2D] = []
 var surface_tension_timer: float = 0.0
 var is_water_gripping: bool = false
 var is_wall_climbing: bool = false
+## Normalna powierzchni, ktorej trzymaja sie pazury (sciana, sufit); wazna, gdy is_wall_climbing.
+var cling_normal: Vector2 = Vector2.UP
+## Siegniecie w powietrzu do chwytu nad glowa.
+var is_stretching: bool = false
+## Chwyt utrzymany na czas nakluwania.
+var cling_hold: bool = false
+var _surface := SurfacePath.new()
+var _cling_travel: float = 0.0
+var _cling_stuck: float = 0.0
 var water_grip_normal: Vector2 = Vector2.UP
 var water_grip_point: Vector2 = Vector2.ZERO
-var smoothed_floor_normal: Vector2 = Vector2.UP
 var _was_on_floor: bool = true
 var _raw_slope_tilt: float = 0.0
-var _visual_y_offset: float = 0.0
-var _spine_bend: float = 0.0
-var _front_droop: float = 0.0
-var _rear_droop: float = 0.0
-var _belly_settle: float = 0.0
-var _fluid_wave: float = 0.0
 var _wet_sheen: float = 0.0
 ## Pedzel (C-02): kopanie i lepienie, ladunek (masa) na grzbiecie.
 var brush: Brush
@@ -147,8 +144,6 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	state_machine.process_frame(delta)
-	if visual_root != null:
-		visual_root.position = Vector2(0.0, _visual_y_offset)
 	if not is_in_water() and _wet_sheen > 0.0:
 		_wet_sheen = maxf(0.0, _wet_sheen - delta / 1.5)
 	if rig != null:
@@ -170,7 +165,7 @@ func _physics_process(delta: float) -> void:
 		surface_tension_timer = maxf(0.0, surface_tension_timer - delta)
 	_land_lock = maxf(0.0, _land_lock - delta)
 	state_machine.process_physics(delta)
-	_update_terrain_and_fluid(delta)
+	_update_tilt(delta)
 	_update_safety(delta)
 
 
@@ -293,7 +288,7 @@ func apply_gravity(delta: float) -> void:
 	velocity.y = minf(max_fall_speed, velocity.y + gravity * delta)
 
 
-## move_and_slide + soft landing squash + smoothed floor normal for the tilt.
+## move_and_slide + soft landing squash.
 func soft_move_and_slide() -> void:
 	var fall_speed := velocity.y
 	move_and_slide()
@@ -315,171 +310,95 @@ func approach_speed_x(target: float, response: float, delta: float) -> void:
 		velocity.x = target
 
 
-## 3-point terrain conformation and fluid-wave blending driven per physics tick.
-func _update_terrain_and_fluid(delta: float) -> void:
+## Pochylenie ciala: kat podloza pod nim (ziemia, sciana, sufit). Plywanie i toczenie licza je same.
+func _update_tilt(delta: float) -> void:
 	var state_name := state_machine.get_state_name()
-	if state_name == &"Crawl" and is_wall_climbing:
-		relax_terrain_conform(delta)
-		update_fluid_wave(0.0, delta)
+	if state_name != &"Crawl" and state_name != &"Curling" and state_name != &"Pierce":
 		return
-	if state_name == &"Crawl" or state_name == &"Curling":
-		_update_terrain_conform(delta)
-	elif state_name == &"Swim":
-		# SwimState drives relax_terrain_conform() and update_fluid_wave(1.0, delta).
+	if is_stretching or rig == null:
 		return
+	if rig.has_surface() and (is_on_floor() or is_wall_climbing):
+		var n := rig.surface_normal()
+		update_slope_tilt(delta, n.angle() + PI * 0.5, 12.0)
 	else:
-		relax_terrain_conform(delta)
-		update_fluid_wave(0.0, delta)
-
-
-func _probe_ground_y(offset_x: float) -> Dictionary:
-	var space_state := get_world_2d().direct_space_state
-	var from := global_position + Vector2(offset_x, TERRAIN_PROBE_TOP_Y)
-	var to := global_position + Vector2(offset_x, TERRAIN_PROBE_BOTTOM_Y)
-	# strome zbocze: poczatek promienia jest juz w materiale, a promien trafilby w cos pod spodem
-	# i odwrocil pochylenie. Podloze jest wtedy co najmniej na wysokosci startu.
-	var w := _terrain_world()
-	if w != null and offset_x != 0.0 and float(w.density_smooth(from)) > 0.0:
-		return {"position": from}
-	var query := PhysicsRayQueryParameters2D.create(from, to, TERRAIN_WORLD_MASK, [get_rid()])
-	query.collide_with_areas = false
-	query.collide_with_bodies = true
-	return space_state.intersect_ray(query)
-
-
-func _update_terrain_conform(delta: float) -> void:
-	var facing_dir := -1.0 if facing_left else 1.0
-	var hit_rear := _probe_ground_y(-TERRAIN_PROBE_OFFSET_X * facing_dir)
-	var hit_mid := _probe_ground_y(0.0)
-	var hit_front := _probe_ground_y(TERRAIN_PROBE_OFFSET_X * facing_dir)
-
-	var has_rear := not hit_rear.is_empty()
-	var has_mid := not hit_mid.is_empty()
-	var has_front := not hit_front.is_empty()
-
-	if is_on_floor() and (has_rear or has_mid or has_front):
-		var y_rear: float = float((hit_rear["position"] as Vector2).y) if has_rear else 0.0
-		var y_mid: float = float((hit_mid["position"] as Vector2).y) if has_mid else 0.0
-		var y_front: float = float((hit_front["position"] as Vector2).y) if has_front else 0.0
-
-		var target_tilt := 0.0
-		var target_bend := 0.0
-		var target_front_droop := 0.0
-		var target_rear_droop := 0.0
-
-		if has_rear and has_mid and has_front:
-			# +Y is down, +rotation is clockwise: facing_dir * (y_front - y_rear) / 16
-			# gives positive slope when terrain descends to the right regardless of facing.
-			target_tilt = atan(facing_dir * (y_front - y_rear) / (2.0 * TERRAIN_PROBE_OFFSET_X))
-			# Convex bump: y_mid < 0.5*(y_rear+y_front) -> spine_bend > 0 (ends bend down).
-			# Concave dip: y_mid > 0.5*(y_rear+y_front) -> spine_bend < 0 (belly drops in).
-			target_bend = clampf((0.5 * (y_rear + y_front) - y_mid) * 0.42, -TERRAIN_BEND_LIMIT, TERRAIN_BEND_LIMIT)
-			var excess_front := (y_front - y_mid) - maxf(0.0, y_mid - y_rear)
-			var excess_rear := (y_rear - y_mid) - maxf(0.0, y_mid - y_front)
-			target_front_droop = clampf((excess_front - 1.0) * 1.0, 0.0, TERRAIN_DROOP_MAX)
-			target_rear_droop = clampf((excess_rear - 1.0) * 1.0, 0.0, TERRAIN_DROOP_MAX)
-		elif has_rear and has_mid:
-			target_tilt = atan(facing_dir * (y_mid - y_rear) / TERRAIN_PROBE_OFFSET_X)
-			target_front_droop = TERRAIN_DROOP_MAX
-			target_rear_droop = clampf((y_rear - y_mid - 1.0) * 1.0, 0.0, TERRAIN_DROOP_MAX)
-		elif has_front and has_mid:
-			target_tilt = atan(facing_dir * (y_front - y_mid) / TERRAIN_PROBE_OFFSET_X)
-			target_rear_droop = TERRAIN_DROOP_MAX
-			target_front_droop = clampf((y_front - y_mid - 1.0) * 1.0, 0.0, TERRAIN_DROOP_MAX)
-		elif has_rear and has_front:
-			target_tilt = atan(facing_dir * (y_front - y_rear) / (2.0 * TERRAIN_PROBE_OFFSET_X))
-			target_bend = -1.2
-		elif has_mid:
-			target_bend = TERRAIN_BEND_LIMIT * 0.75
-			target_front_droop = TERRAIN_DROOP_MAX * 0.75
-			target_rear_droop = TERRAIN_DROOP_MAX * 0.75
-		elif has_front:
-			target_rear_droop = TERRAIN_DROOP_MAX
-		elif has_rear:
-			target_front_droop = TERRAIN_DROOP_MAX
-
-		var speed_ratio := absf(velocity.x) / maxf(1.0, crawl_speed * 0.6)
-		var target_settle := clampf(1.0 - speed_ratio, 0.0, 1.0)
-
-		var open_factor := 1.0 - (clampf(rig.get_curl_amount(), 0.0, 1.0) if rig != null else 0.0)
-		target_tilt *= open_factor
-		target_bend *= open_factor
-		target_front_droop *= open_factor
-		target_rear_droop *= open_factor
-		target_settle *= open_factor
-
-		update_slope_tilt(delta, target_tilt, 10.0)
-		var bend_w := 1.0 - exp(-7.0 * delta)
-		_spine_bend = lerpf(_spine_bend, target_bend, bend_w)
-		_front_droop = lerpf(_front_droop, target_front_droop, bend_w)
-		_rear_droop = lerpf(_rear_droop, target_rear_droop, bend_w)
-		var settle_rate := 5.5 if target_settle > _belly_settle else 10.0
-		_belly_settle = lerpf(_belly_settle, target_settle, 1.0 - exp(-settle_rate * delta))
-		var target_y_off := 0.0
-		if has_mid:
-			target_y_off = clampf(y_mid - global_position.y, -0.5, 1.5) * open_factor
-		_visual_y_offset = lerpf(_visual_y_offset, target_y_off, 1.0 - exp(-10.0 * delta))
-		_apply_terrain_conform()
-		update_fluid_wave(0.0, delta, 10.0)
-	else:
-		var open_factor := 1.0 - (clampf(rig.get_curl_amount(), 0.0, 1.0) if rig != null else 0.0)
 		update_slope_tilt(delta, 0.0, 7.0)
-		_visual_y_offset = lerpf(_visual_y_offset, 0.0, 1.0 - exp(-10.0 * delta))
-		relax_terrain_conform(delta, 8.0)
-		update_fluid_wave(0.45 * open_factor, delta, 6.0)
 
 
-func _apply_terrain_conform() -> void:
-	if rig != null and rig.has_method(&"set_terrain_conform"):
-		rig.call(&"set_terrain_conform", _spine_bend, _front_droop, _rear_droop, _belly_settle)
-	if shadow_sprite != null:
-		shadow_sprite.scale = Vector2(
-			lerpf(1.0, 1.12, _belly_settle),
-			lerpf(1.0, 0.88, _belly_settle)
-		)
-		shadow_sprite.position.y = lerpf(0.0, 0.5, _belly_settle)
+## Chwyt pazurami: ruch po dowolnej powierzchni, takze do gory nogami.
+## want: wejscie gracza. Zwraca false, gdy chwyt sie skonczyl (ziemia, puszczenie, brak podloza).
+func cling_step(delta: float, want: Vector2) -> bool:
+	var F: FeelTuning = Tuning.feel
+	var center := global_position + Vector2(0.0, -5.0)
+	if not _surface.trace(get_world_2d().direct_space_state, [get_rid()], center, cling_normal):
+		return false
+	var n := _surface.normal_at(0.0)
+	var held := cling_normal
+	cling_normal = n
+	var t := SurfacePath.tangent(n)
+	var along := want.dot(t)
+	# puszczenie: w dol pod sufitem, w bok od sciany
+	if want.length() > 0.5 and absf(along) < 0.45 and want.dot(n) > 0.6:
+		return false
+	if absf(along) > 0.35:
+		_cling_travel = signf(along)
+	elif want.length() < 0.3:
+		_cling_travel = 0.0 # bez klawiszy wisi
+	# przytrzymany klawisz prowadzi dalej w tym samym kierunku: przez kat, pod sufit, za krawedz
+	if n.y < -F.cling_exit_ny and (_cling_travel == 0.0 or _surface.normal_at(_cling_travel * 7.0).y < -F.cling_exit_ny):
+		return false
+	var spd := climb_speed * get_speed_multiplier() * (F.ceiling_speed_mult if n.y > 0.5 else 1.0)
+	var goal := center
+	var target := Vector2.ZERO
+	if _cling_travel != 0.0:
+		var q := _surface.normal_at(_cling_travel * 4.0)
+		goal = _surface.at(_cling_travel * 4.0) + q * _cling_support(q)
+		if _cling_stuck > 0.12:
+			# kapsula zaczepila o wypuklosc: odsun sie od podloza i celuj dalej
+			var far := _surface.normal_at(_cling_travel * 9.0)
+			goal = _surface.at(_cling_travel * 9.0) + far * (_cling_support(far) + 1.0) + n * 3.0
+		elif (goal - center).dot(t * _cling_travel) < 1.2:
+			# kat wklesly: cialo stoi, a chwyt przechodzi po luku na nastepna sciane
+			var next := _surface.normal_at(_cling_travel * 10.0)
+			var turn := held.angle_to(next)
+			cling_normal = held.rotated(clampf(turn, -1.0, 1.0) * minf(1.0, spd * delta / 9.0 / maxf(0.05, minf(absf(turn), 1.0))))
+			goal = _surface.at(_cling_travel * 10.0) + next * _cling_support(next)
+		target = (goal - center).normalized() * spd
+		set_facing_vector(t * _cling_travel)
+	else:
+		goal = _surface.at(0.0) + n * _cling_support(n)
+		target = ((goal - center) * 8.0).limit_length(spd)
+	velocity = velocity.lerp(target, 1.0 - exp(-14.0 * delta))
+	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	var before := global_position
+	move_and_slide()
+	var blocked := _cling_travel != 0.0 and global_position.distance_to(before) < spd * delta * 0.25
+	_cling_stuck = minf(0.4, _cling_stuck + delta) if blocked else maxf(0.0, _cling_stuck - delta * 0.5)
+	motion_mode = CharacterBody2D.MOTION_MODE_GROUNDED
+	_was_on_floor = true
+	return true
 
 
-func relax_terrain_conform(delta: float, rate: float = 8.0) -> void:
-	var w := clampf(rate * delta, 0.0, 1.0)
-	_spine_bend = lerpf(_spine_bend, 0.0, w)
-	_front_droop = lerpf(_front_droop, 0.0, w)
-	_rear_droop = lerpf(_rear_droop, 0.0, w)
-	_belly_settle = lerpf(_belly_settle, 0.0, w)
-	if absf(_spine_bend) < 0.005:
-		_spine_bend = 0.0
-	if _front_droop < 0.005:
-		_front_droop = 0.0
-	if _rear_droop < 0.005:
-		_rear_droop = 0.0
-	if _belly_settle < 0.005:
-		_belly_settle = 0.0
-	_apply_terrain_conform()
+## Odleglosc srodka kapsuly od powierzchni o normalnej n (kapsula lezy poziomo).
+func _cling_support(n: Vector2) -> float:
+	return 5.2 + 1.25 * absf(n.x)
 
 
-func update_fluid_wave(target: float, delta: float, rate: float = 8.0) -> void:
-	var clamped := clampf(target, 0.0, 0.7)
-	_fluid_wave = lerpf(_fluid_wave, clamped, clampf(rate * delta, 0.0, 1.0))
-	if absf(_fluid_wave - clamped) < 0.005:
-		_fluid_wave = clamped
-	if rig != null and rig.has_method(&"set_fluid_wave"):
-		rig.call(&"set_fluid_wave", _fluid_wave)
+func start_cling(n: Vector2, travel: float = 0.0) -> void:
+	is_wall_climbing = true
+	cling_normal = n
+	_cling_travel = travel
+	_cling_stuck = 0.0
 
 
-func _reset_terrain_and_fluid() -> void:
-	_spine_bend = 0.0
-	_front_droop = 0.0
-	_rear_droop = 0.0
-	_belly_settle = 0.0
-	_fluid_wave = 0.0
-	_apply_terrain_conform()
-	if rig != null and rig.has_method(&"set_fluid_wave"):
-		rig.call(&"set_fluid_wave", 0.0)
-
-
-## Legacy helper retained for compatibility; delegates to 3-point terrain conformation.
-func update_floor_tilt(delta: float) -> void:
-	_update_terrain_conform(delta)
+## Zejscie za krawedz: grunt konczy sie przed pyskiem, a sciana pod nia jest w zasiegu pazurow.
+func can_climb_down_edge() -> bool:
+	if not is_on_floor():
+		return false
+	var center := global_position + Vector2(0.0, -5.0)
+	if not _surface.trace(get_world_2d().direct_space_state, [get_rid()], center, Vector2.UP):
+		return false
+	var dir := -1.0 if facing_left else 1.0
+	return _surface.normal_at(dir * 11.0).dot(Vector2(dir, 0.0)) > 0.6
 
 
 ## TUN: swap the 16x11 crawling capsule for an ~11x11 circle that can roll.
@@ -490,9 +409,9 @@ func set_tun_shape(enabled: bool) -> void:
 	tun_shape.set_deferred(&"disabled", not enabled)
 
 
-## Called by TardigradeSprite on crawl footfalls (frames 0 and 3).
+## Wola TardigradeSprite, gdy blizsza noga staje na podlozu.
 func on_footstep() -> void:
-	if crawl_sfx.stream != null and is_on_floor():
+	if crawl_sfx.stream != null and (is_on_floor() or is_wall_climbing):
 		crawl_sfx.pitch_scale = randf_range(0.92, 1.08)
 		crawl_sfx.play()
 
@@ -500,9 +419,9 @@ func on_footstep() -> void:
 func update_slope_tilt(delta: float, target_angle: float, weight: float = 10.0) -> void:
 	if visual_root == null:
 		return
-	var clamped := clampf(target_angle, deg_to_rad(-55.0), deg_to_rad(55.0))
+	var wrapped := wrapf(target_angle, -PI, PI)
 	var alpha := 1.0 - exp(-weight * delta)
-	_raw_slope_tilt = lerp_angle(_raw_slope_tilt, clamped, alpha)
+	_raw_slope_tilt = wrapf(lerp_angle(_raw_slope_tilt, wrapped, alpha), -PI, PI)
 	visual_root.rotation = _raw_slope_tilt
 
 
@@ -692,7 +611,7 @@ func set_surface_tension_film(
 	water_right: Vector2 = Vector2.INF
 ) -> void:
 	if surface_tension_film != null:
-		var body_pos := global_position + Vector2(0.0, _visual_y_offset)
+		var body_pos := global_position
 		var body_rot := visual_root.rotation if visual_root != null else 0.0
 		surface_tension_film.update_film(
 			active,
@@ -767,7 +686,7 @@ func set_facing_vector(dir: Vector2) -> void:
 		return
 	facing_vec = dir.normalized()
 	facing_cardinal = &"side"
-	if absf(facing_vec.x) > 0.05:
+	if absf(facing_vec.x) > (0.4 if is_wall_climbing else 0.05):
 		facing_left = facing_vec.x < 0.0
 	if rig != null:
 		rig.set_facing(facing_vec)
@@ -847,23 +766,21 @@ func reset_to_shelter() -> void:
 	surface_tension_timer = 0.0
 	is_water_gripping = false
 	is_wall_climbing = false
+	is_stretching = false
+	cling_hold = false
 	_raw_slope_tilt = 0.0
-	_visual_y_offset = 0.0
 	_wet_sheen = 0.0
 	set_surface_tension_film(false, Vector2.ZERO, 0.0)
 	if visual_root != null:
 		visual_root.rotation = 0.0
 		visual_root.position = Vector2.ZERO
 	if rig != null:
-		rig.set_water_grip(false)
 		rig.set_curl_target(0.0)
 		rig.set_dehydrated(false)
 		rig.modulate = Color.WHITE
 		rig.set_water_tint(false, 100000.0, 0.0)
 		rig.snap_to_player()
 	set_tun_shape(false)
-	smoothed_floor_normal = Vector2.UP
-	_reset_terrain_and_fluid()
 	reset_physics_interpolation()
 	if smooth_camera != null:
 		smooth_camera.sync_to_target()
@@ -880,23 +797,21 @@ func reset_to_spawn() -> void:
 	surface_tension_timer = 0.0
 	is_water_gripping = false
 	is_wall_climbing = false
+	is_stretching = false
+	cling_hold = false
 	_raw_slope_tilt = 0.0
-	_visual_y_offset = 0.0
 	_wet_sheen = 0.0
 	set_surface_tension_film(false, Vector2.ZERO, 0.0)
 	if visual_root != null:
 		visual_root.rotation = 0.0
 		visual_root.position = Vector2.ZERO
 	if rig != null:
-		rig.set_water_grip(false)
 		rig.set_curl_target(0.0)
 		rig.set_dehydrated(false)
 		rig.modulate = Color.WHITE
 		rig.set_water_tint(false, 100000.0, 0.0)
 		rig.snap_to_player()
 	set_tun_shape(false)
-	smoothed_floor_normal = Vector2.UP
-	_reset_terrain_and_fluid()
 	reset_physics_interpolation()
 	if smooth_camera != null:
 		smooth_camera.sync_to_target()
@@ -980,11 +895,11 @@ func _play_molt_fx(trait_id: StringName, level: int) -> void:
 func _spawn_peeling_skin() -> void:
 	var ghost := Sprite2D.new()
 	var at := AtlasTexture.new()
-	at.atlas = load("res://assets/sprites/player/tardigrade_32.png")
-	at.region = Rect2(0, 0, 32, 32)
+	at.atlas = load("res://assets/sprites/player/tardigrade_sheet.png")
+	at.region = Rect2(0, 0, 40, 32)
 	ghost.texture = at
 	ghost.centered = false
-	ghost.offset = Vector2(-16, -25)
+	ghost.offset = Vector2(-20, -26)
 	ghost.flip_h = facing_left
 	ghost.self_modulate = Color(1.8, 1.7, 1.5, 0.7)
 	ghost.global_position = global_position

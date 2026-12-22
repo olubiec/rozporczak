@@ -18,7 +18,7 @@ Przytulna gra 2D (side-view, `320x180`) w mikroskali: niesporczak w skończonej,
 ## Struktura repozytorium
 ```text
 ├── assets/
-│   ├── aseprite_src/   # Źródła Aseprite (tardigrade_32.aseprite, microscope_layers.aseprite)
+│   ├── aseprite_src/   # Źródła Aseprite (tardigrade_32.aseprite = stary wygląd, microscope_layers.aseprite)
 │   ├── audio/          # Ambience i SFX (.wav)
 │   ├── fonts/          # Font pikselowy 8px
 │   ├── shaders/        # Shadery terenu, wody, atmosfery, winiety i postaci
@@ -54,6 +54,9 @@ Przytulna gra 2D (side-view, `320x180`) w mikroskali: niesporczak w skończonej,
 | Akcja | Klawisz | Opis |
 | :--- | :--- | :--- |
 | Pełzanie / Chód w wodzie | `A` / `D` (+ `W` / `S` w wodzie) | Powolne pełzanie po korzeniach i stokach; w wodzie ruch w 360° |
+| Wspinaczka | przytrzymaj `W` przy ścianie | Idzie po ścianie, przez kąt i dalej **do góry nogami**. Bez klawiszy wisi na pazurach |
+| Puszczenie chwytu | `S` pod sufitem, klawisz od ściany na ścianie | Spada na nogi |
+| Zejście za krawędź | `S` na krawędzi | Schodzi po boku gałązki |
 | Interakcja | `E` | Zbieranie zasobów, menu norki (linienie), grządka |
 | Sztylety (pierce) | `F` lub `LPM` | Wysunięcie sztyletów gębowych |
 | Zwijanie w beczułkę | Przytrzymanie `Space` lub `Shift` | Przejście w kryptobiozę (`TUN`) przed suszą |
@@ -70,8 +73,9 @@ Przytulna gra 2D (side-view, `320x180`) w mikroskali: niesporczak w skończonej,
   godot --headless --path . res://tools/tests/VerifyFixes.tscn
   godot --headless --path . res://tools/tests/VerifyCoreLoop.tscn
   godot --headless --path . res://tools/tests/VerifyMenu.tscn
+  godot --headless --path . res://tools/tests/VerifyTardigrade.tscn
   ```
-- **Regeneracja atlasu niesporczaka:**
+- **Arkusz niesporczaka do menu i norki** (postać gracza rysuje na żywo `assets/shaders/tardigrade_body.gdshader`):
   ```bash
-  python tools/generators/build_tardigrade_atlas.py
+  godot --path . res://tools/generators/BakeTardigradeSheet.tscn
   ```

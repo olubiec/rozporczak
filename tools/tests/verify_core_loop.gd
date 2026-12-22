@@ -37,7 +37,7 @@ func _run() -> void:
 	_assert(GameState.belly_capacity() == 3, "Belly starts with 3 slots")
 	_assert(GameState.eat(&"algae") and GameState.eat(&"algae") and GameState.eat(&"pollen"), "Eating fills belly slots")
 	_assert(GameState.is_belly_full() and not GameState.eat(&"algae"), "Full belly refuses more food")
-	_assert(player.rig._belly_orbs != null and player.rig._belly_orbs.colors.size() == 3, "Belly orbs are visible inside the sprite")
+	_assert(player.rig._orbs != null and player.rig._orbs.colors.size() == 3, "Belly orbs are visible inside the sprite")
 
 	# 2. pelny brzuch odbija kes w swiecie
 	var algae1: ResourceNode = world.get_node("Gameplay/Algae1")

@@ -1,7 +1,7 @@
 class_name SurfaceTensionFilm
 extends Node2D
 ## Draws the capillary water film draping completely over the emerging tardigrade:
-##  - The shape comes from the outline of the current animation frame (plus the load on the back),
+##  - The shape comes from the outline of the current body pose (plus the load on the back),
 ##    so the skin always covers the whole body, whatever the pose, slope or swim angle.
 ##  - Partially out of water: the skin joins the surface with concave fillets on both sides.
 ##  - Pulling clear: the skin wraps the whole body and trails a narrowing neck down to the water.
@@ -10,7 +10,7 @@ extends Node2D
 const FILL_COLOR := Color(0.247, 0.592, 0.651, 0.58) # #3F97A6
 const EDGE_COLOR := Color(0.737, 0.933, 0.949, 0.95) # #BCEEF2
 
-## Udzial koloru wody na samym ciele (ten sam ton ma cialo pod lustrem: tardigrade_water_tint).
+## Udzial koloru wody na samym ciele (ten sam ton ma cialo pod lustrem: tardigrade_body.gdshader).
 const BODY_TINT := 0.34
 ## Grubosc plaszcza wody wokol ciala w px.
 const COAT := 2

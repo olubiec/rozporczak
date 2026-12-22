@@ -138,7 +138,8 @@ func _climb(sd: int) -> void:
 			best = minf(best, p.global_position.y)
 			if p.velocity.y < -4.0 and p.state_machine.get_state_name() == &"Crawl":
 				tilt_frames += 1
-				var nose_down := p.visual_root.rotation * (-1.0 if p.facing_left else 1.0) > deg_to_rad(8.0)
+				# spine: 0 ogon, 12 pysk
+				var nose_down := p.rig.body.spine[12].y > p.rig.body.spine[0].y + 3.0
 				tilt_run = tilt_run + 1 if nose_down else 0
 				tilt_wrong += int(tilt_run > 12)
 		for a in [&"move_up", &"move_left", &"move_right"]:

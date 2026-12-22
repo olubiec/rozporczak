@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b3m44veprucy6"
-path="res://.godot/imported/tardigrade_base32.png-db40f465429715611d82ecd5ffcf66e4.ctex"
+uid="uid://basb5m7c6n73h"
+path="res://.godot/imported/tardigrade_sheet.png-623f3534658de4fdeb63f9f23fd50dfe.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tools/generators/tardigrade_base32.png"
-dest_files=["res://.godot/imported/tardigrade_base32.png-db40f465429715611d82ecd5ffcf66e4.ctex"]
+source_file="res://assets/sprites/player/tardigrade_sheet.png"
+dest_files=["res://.godot/imported/tardigrade_sheet.png-623f3534658de4fdeb63f9f23fd50dfe.ctex"]
 
 [params]
 

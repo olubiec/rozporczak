@@ -1,0 +1,89 @@
+class_name TardigradeBody
+extends Node2D
+## Rysunek niesporczaka: podaje os ciala i nogi do shadera, ktory liczy kazdy piksel (tardigrade_body.gdshader).
+## Wezel stoi zawsze na pelnym pikselu i nigdy sie nie obraca.
+
+const SHADER := "res://assets/shaders/tardigrade_body.gdshader"
+const SIZE := 64.0
+const N := 13
+## Promienie jak w shaderze: grzbiet, brzuch, beczulka.
+const R_BACK := [4.3, 6.9, 8.0, 7.7, 6.5, 4.3]
+const R_BELLY := [3.1, 3.7, 3.8, 3.7, 3.6, 3.3]
+const R_TUN := [4.6, 5.9, 6.4, 6.4, 5.9, 4.6]
+
+var spine := PackedVector2Array()
+## biodro.xy, stopa.xy; 0-3 dalsza strona, 4-7 blizsza, w kazdej czworce od tylu do przodu.
+var legs := PackedVector4Array()
+var leg_dir := PackedVector4Array()
+var side := 1.0
+var puff := 1.0
+var tun := 0.0
+var mat: ShaderMaterial
+
+
+func _init() -> void:
+	mat = ShaderMaterial.new()
+	mat.shader = load(SHADER) as Shader
+	material = mat
+	spine.resize(N)
+	legs.resize(8)
+	leg_dir.resize(8)
+
+
+func _draw() -> void:
+	draw_texture_rect(_white(), Rect2(-SIZE * 0.5, -SIZE * 0.5, SIZE, SIZE), false)
+
+
+static var _tex: ImageTexture
+
+static func _white() -> Texture2D:
+	if _tex == null:
+		var im := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+		im.fill(Color.WHITE)
+		_tex = ImageTexture.create_from_image(im)
+	return _tex
+
+
+func flush() -> void:
+	mat.set_shader_parameter(&"spine", spine)
+	mat.set_shader_parameter(&"legs", legs)
+	mat.set_shader_parameter(&"leg_dir", leg_dir)
+	mat.set_shader_parameter(&"side", side)
+	mat.set_shader_parameter(&"puff", puff)
+	mat.set_shader_parameter(&"tun", tun)
+
+
+func axis_at(u: float) -> Vector2:
+	var x := clampf(u, 0.0, 1.0) * float(N - 1)
+	var i := mini(int(x), N - 2)
+	return spine[i].lerp(spine[i + 1], x - float(i))
+
+
+## Kierunek grzbietu w punkcie u.
+func up_at(u: float) -> Vector2:
+	var i := clampi(int(u * float(N - 1)), 1, N - 2)
+	var d := (spine[i + 1] - spine[i - 1]).normalized()
+	return Vector2(d.y, -d.x) * side
+
+
+func radius(u: float, back: bool) -> float:
+	var x := clampf(u, 0.0, 1.0) * 5.0
+	var i := mini(int(x), 4)
+	var tab: Array = R_BACK if back else R_BELLY
+	var r := lerpf(tab[i], tab[i + 1], x - float(i)) * puff
+	return lerpf(r, lerpf(R_TUN[i], R_TUN[i + 1], x - float(i)), tun)
+
+
+## Kola przyblizajace obrys (x, y, promien): film wody i kursor.
+func discs() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for k in 17:
+		var u := float(k) / 16.0
+		var rb := radius(u, true)
+		var rv := radius(u, false)
+		var c := axis_at(u) + up_at(u) * (rb - rv) * 0.5
+		out.append(Vector3(c.x, c.y, (rb + rv) * 0.5 + 0.8))
+	for k in range(4, 8):
+		if leg_dir[k].z > 0.3:
+			out.append(Vector3(legs[k].z, legs[k].w, 1.6))
+	return out

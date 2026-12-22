@@ -8,6 +8,7 @@ var _hit_targets: Array[Node] = []
 
 func enter(_msg: Dictionary = {}) -> void:
 	_timer = 0.32
+	player.is_wall_climbing = player.cling_hold
 	_hit_applied = false
 	_hit_targets.clear()
 	player.velocity.x *= 0.25
@@ -21,11 +22,14 @@ func enter(_msg: Dictionary = {}) -> void:
 
 func exit() -> void:
 	player.pierce_hitbox.monitoring = false
+	player.is_wall_climbing = false
 
 
 func physics_update(delta: float) -> void:
 	player.velocity.x = move_toward(player.velocity.x, 0.0, 400.0 * delta)
-	if not player.is_in_water():
+	if player.cling_hold:
+		player.velocity = Vector2.ZERO # pazury trzymaja sciane
+	elif not player.is_in_water():
 		player.apply_gravity(delta)
 	player.move_and_slide()
 	player.update_hydration(delta, false)

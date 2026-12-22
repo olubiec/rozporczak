@@ -1,6 +1,31 @@
 # Niesporczak 2.0: koncept zmiany ruchu i wyglądu
 
-**Status: propozycja, niewdrożona.** Rysunki to szkice z `tools/generators/tardigrade_concept.py`, a nie gotowa grafika. Dane chodu i pozy: [`reference/NIESPORCZAK_REFERENCJE.md`](reference/NIESPORCZAK_REFERENCJE.md).
+**Status: wdrożone (C-14), wariant A „Miś mchowy”, z chodzeniem do góry nogami i okiem.** Czeka na ocenę gracza. Dane chodu i pozy: [`reference/NIESPORCZAK_REFERENCJE.md`](reference/NIESPORCZAK_REFERENCJE.md).
+
+![W grze](concept/niesporczak_w_grze.gif)
+
+## 0. Co powstało
+
+| Cecha | Przed | Po |
+|---|---|---|
+| Poślizg stojącej stopy: ziemia / ściana | 41% / 61% | **0% / 0%** (test: < 0,02 px na takt) |
+| Ciało na pionowej ścianie | najwyżej 40° | równolegle, błąd < 10° |
+| Sufit, krawędź, kąt | nie było | jest |
+| Widoczne nogi | 8 | 8, dalsze w przerwach między bliższymi |
+
+![Stary i nowy](concept/niesporczak_stary_nowy.png)
+
+*Po lewej stary, po prawej nowy.*
+
+Różnice względem szkiców niżej: grzbiet jest wyższy, a cieniowanie i linie fałd pochodzą ze starego rysunku, bo szkice były zbyt płaskie. Nogi są dłuższe niż w naturze (ok. 15% ciała zamiast 8%), żeby było je widać. Części nie są osobnymi rysunkami: całe ciało liczy jeden shader.
+
+Kod: `src/player/SurfacePath.gd`, `TardigradeSprite.gd`, `TardigradeBody.gd`, `assets/shaders/tardigrade_body.gdshader`. Test: `VerifyTardigrade`. Podgląd: `tools/dev/TardigradePoses.tscn`, `tools/dev/TardigradeShots.tscn`.
+
+Zostało na później: wolniejszy krok na błocie, młode, pancerny i drapieżny niesporczak, stan bez tlenu.
+
+---
+
+*Dalej jest koncept sprzed wdrożenia.*
 
 ## 1. Wniosek
 

@@ -3,8 +3,8 @@ extends Node2D
 ## Zycie norki: zrzucone wylinki z jajami i drepczace maluchy.
 ## Wszystko jest pochodna GameState (eggs, colony, instar), wiec norka "rosnie" na oczach gracza.
 
-const ATLAS := "res://assets/sprites/player/tardigrade_32.png"
-const FRAME := 32
+const ATLAS := "res://assets/sprites/player/tardigrade_sheet.png"
+const FRAME := Vector2(40, 32)
 const CRAWL_ROW := 1
 const CRAWL_FRAMES := 9
 const IDLE_ROW := 0
@@ -39,14 +39,14 @@ func _rebuild() -> void:
 func _frame_tex(row: int, col: int) -> AtlasTexture:
 	var at := AtlasTexture.new()
 	at.atlas = _atlas
-	at.region = Rect2(col * FRAME, row * FRAME, FRAME, FRAME)
+	at.region = Rect2(Vector2(col, row) * FRAME, FRAME)
 	return at
 
 
 func _add_baby(pop_in: bool) -> void:
 	var s := Sprite2D.new()
 	s.centered = false
-	s.offset = Vector2(-16, -25)
+	s.offset = Vector2(-20, -26)
 	s.scale = Vector2.ONE * randf_range(0.36, 0.44)
 	s.modulate = Color(1.05, 1.05, 0.92, 1.0)
 	s.texture = _frame_tex(IDLE_ROW, 0)
@@ -90,7 +90,7 @@ func _spawn_exuvia(animated: bool) -> void:
 		old.queue_free()
 	var s := Sprite2D.new()
 	s.centered = false
-	s.offset = Vector2(-16, -25)
+	s.offset = Vector2(-20, -26)
 	s.texture = _frame_tex(IDLE_ROW, 0)
 	s.self_modulate = Color(1.6, 1.5, 1.3, 0.32)
 	var slot := _exuviae.size()

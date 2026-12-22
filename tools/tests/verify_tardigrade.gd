@@ -1,0 +1,194 @@
+extends Node2D
+## Niesporczak 2.0 (C-14): stopy bez poslizgu, cialo rownolegle do podloza, sciana, sufit, krawedz,
+## puszczanie chwytu, beczulka, ladunek na grzbiecie. Teren: kwadratowa rama i klocek z fizyki.
+## Z argumentem -- <plik.png> zapisuje arkusz klatek (bez --headless).
+
+const HALF := 60.0           # wolne wnetrze ramy: 120 x 120 px
+var _fails := 0
+var _checks := 0
+var p: Player
+var _shots: Array[Image] = []
+var _out := ""
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _assert(ok: bool, what: String) -> void:
+	_checks += 1
+	if ok:
+		print("[PASS] ", what)
+	else:
+		_fails += 1
+		printerr("[FAIL] ", what)
+
+
+func _box(r: Rect2) -> void:
+	var b := StaticBody2D.new()
+	var c := CollisionShape2D.new()
+	var s := RectangleShape2D.new()
+	s.size = r.size
+	c.shape = s
+	c.position = r.get_center()
+	b.add_child(c)
+	var v := ColorRect.new()
+	v.position = r.position
+	v.size = r.size
+	v.color = Color("2e4a3a")
+	b.add_child(v)
+	add_child(b)
+
+
+func _press(acts: Array) -> void:
+	for a: StringName in [&"move_up", &"move_down", &"move_left", &"move_right"]:
+		if acts.has(a):
+			Input.action_press(a)
+		else:
+			Input.action_release(a)
+
+
+func _place(at: Vector2) -> void:
+	_press([])
+	p.global_position = at
+	p.velocity = Vector2.ZERO
+	p.is_wall_climbing = false
+	p.state_machine.transition_to(&"Crawl")
+	p.reset_physics_interpolation()
+	p.rig.snap_to_player()
+	for i in 30:
+		await get_tree().physics_frame
+
+
+## Idzie n taktow. Zwraca {slip: najwieksze przesuniecie stojacej stopy na takt, angle: sredni blad kata, dist}.
+func _walk(n: int, acts: Array, shot_every: int = 12) -> Dictionary:
+	_press(acts)
+	var slip := 0.0
+	var ang := 0.0
+	var cnt := 0
+	var dist := 0.0
+	var feet := {}
+	var gone := 0
+	for i in n:
+		var a := p.global_position
+		await get_tree().physics_frame
+		p.hydration = p.max_hydration
+		dist += p.global_position.distance_to(a)
+		for k in 8:
+			var l: TardigradeSprite.Leg = p.rig._legs[k]
+			if l.swing < 0.0 and feet.has(k) and p.rig._turn_t >= 1.0:
+				slip = maxf(slip, l.pos.distance_to(feet[k]))
+			if l.swing < 0.0 and p.rig._turn_t >= 1.0:
+				feet[k] = l.pos
+			else:
+				feet.erase(k)
+		if p.is_wall_climbing:
+			var body := p.rig.body
+			var dir := (body.spine[9] - body.spine[3]).normalized() * p.rig._drawn_face
+			ang += absf(rad_to_deg(dir.angle_to(SurfacePath.tangent(p.rig.surface_normal()))))
+			cnt += 1
+		else:
+			gone += 1
+		if _out != "" and i % shot_every == 0:
+			await RenderingServer.frame_post_draw
+			var im := get_viewport().get_texture().get_image()
+			var sp := get_viewport().get_canvas_transform() * p.global_position
+			var r := Rect2i((Vector2i(sp) - Vector2i(36, 35)).clamp(Vector2i.ZERO, Vector2i(320, 180) - Vector2i(72, 60)), Vector2i(72, 60))
+			var g := im.get_region(r)
+			g.convert(Image.FORMAT_RGB8)
+			_shots.append(g)
+	return {"slip": slip, "angle": ang / maxf(1.0, cnt), "dist": dist, "gone": gone}
+
+
+func _run() -> void:
+	if not OS.get_cmdline_user_args().is_empty():
+		_out = OS.get_cmdline_user_args()[0]
+	var t := 20.0
+	_box(Rect2(-HALF - t, HALF, HALF * 2 + t * 2, t))       # podloga
+	_box(Rect2(-HALF - t, -HALF - t, HALF * 2 + t * 2, t))  # sufit
+	_box(Rect2(-HALF - t, -HALF, t, HALF * 2))              # lewa
+	_box(Rect2(HALF, -HALF, t, HALF * 2))                   # prawa
+	_box(Rect2(200, -20, 70, 24))                           # polka w powietrzu
+	_box(Rect2(150, 80, 200, 20))
+	p = (load("res://src/player/Player.tscn") as PackedScene).instantiate()
+	add_child(p)
+	WaterSim.detach()
+	p.smooth_camera.limit_left = -10000
+	p.smooth_camera.limit_top = -10000
+	await get_tree().process_frame
+
+	# 1. ziemia
+	await _place(Vector2(-30, HALF))
+	var g := await _walk(110, [&"move_right"])
+	_assert(g.dist > 25.0, "ziemia: idzie (%.0f px)" % g.dist)
+	_assert(g.slip < 0.02, "ziemia: stojaca stopa nie rusza sie (%.3f px/takt)" % g.slip)
+	_assert(p.rig.back_load != null and p.rig._back_point(0.0)[0].y < -5.0, "na ziemi grzbiet jest u gory")
+
+	# 2. sciana, kat, sufit na samym klawiszu w gore
+	await _place(Vector2(HALF - 9.0, HALF))
+	var c := await _walk(260, [&"move_up"])
+	_assert(c.slip < 0.02, "sciana: stojaca stopa nie rusza sie (%.3f px/takt)" % c.slip)
+	_assert(c.angle < 10.0, "sciana: cialo rownolegle do podloza (blad %.1f st.)" % c.angle)
+	var top := await _walk(220, [&"move_up"])
+	_assert(p.is_wall_climbing and p.cling_normal.y > 0.8, "w gore przez kat: idzie do gory nogami (normalna %s)" % p.cling_normal)
+	_assert(top.angle < 10.0, "sufit: cialo rownolegle do podloza (blad %.1f st.)" % top.angle)
+	_assert(p.rig._back_point(0.0)[0].y > 5.0, "pod sufitem grzbiet i ladunek sa u dolu")
+
+	# 3. sufit: trzyma sie bez klawiszy, idzie w bok, puszcza na dol
+	await _place(Vector2(HALF - 9.0, HALF))
+	await _walk(480, [&"move_up"], 1000)
+	var before := p.global_position
+	await _walk(60, [], 1000)
+	_assert(p.is_wall_climbing and before.distance_to(p.global_position) < 4.0, "pod sufitem bez klawiszy wisi nieruchomo")
+	before = p.global_position
+	await _walk(60, [&"move_left"])
+	_assert(p.is_wall_climbing and p.global_position.x < before.x - 8.0, "pod sufitem idzie w lewo")
+	before = p.global_position
+	await _walk(60, [&"move_right"])
+	_assert(p.is_wall_climbing and p.global_position.x > before.x + 6.0, "pod sufitem zawraca w prawo")
+	await _walk(60, [&"move_down"])
+	_assert(p.is_on_floor() and absf(p.visual_root.rotation) < 0.3, "w dol: puszcza i laduje na nogach")
+
+	# 4. sciana: puszczenie w bok, zejscie do ziemi
+	await _place(Vector2(HALF - 9.0, HALF))
+	await _walk(150, [&"move_up"], 1000)
+	await _walk(20, [], 1000)
+	_assert(p.is_wall_climbing, "na scianie bez klawiszy trzyma sie pazurami")
+	before = p.global_position
+	await _walk(160, [&"move_down"])
+	_assert(p.global_position.y > before.y + 20.0, "na scianie w dol: schodzi")
+	_press([])
+	await _walk(40, [&"move_left"], 1000)
+	_assert(p.is_on_floor() and not p.is_wall_climbing, "z dolu sciany schodzi na ziemie")
+
+	# 5. zejscie za krawedz polki i obejscie jej od spodu
+	await _place(Vector2(262, -20))
+	p.set_facing_vector(Vector2.RIGHT)
+	var under := false
+	for i in 40:
+		# w dol az do rogu na dole polki, potem w lewo
+		await _walk(12, [&"move_down"] if p.global_position.y < 6.0 else [&"move_left"])
+		if p.is_wall_climbing and p.cling_normal.y > 0.8:
+			under = true
+			break
+	_assert(under, "krawedz: w dol schodzi po boku polki, potem w lewo idzie od spodu")
+
+	# 6. beczulka
+	await _place(Vector2(0, HALF))
+	p.rig.set_curl_target(1.0)
+	for i in 60:
+		p.rig._process(0.05)
+	_assert(p.rig.current_anim() == &"tun_idle" and p.rig.body.tun > 0.99, "beczulka zamknieta")
+	_assert(p.rig.body.spine[0].distance_to(p.rig.body.spine[12]) < 8.0, "beczulka krotsza niz cialo")
+	_assert(p.rig.body.leg_dir[5].z < 0.05, "nogi schowane")
+	p.rig.set_curl_target(0.0)
+
+	if _out != "":
+		var cols := 10
+		var s := Image.create(72 * cols, 60 * ceili(_shots.size() / float(cols)), false, Image.FORMAT_RGB8)
+		for k in _shots.size():
+			s.blit_rect(_shots[k], Rect2i(0, 0, 72, 60), Vector2i(k % cols * 72, k / cols * 60))
+		s.resize(s.get_width() * 2, s.get_height() * 2, Image.INTERPOLATE_NEAREST)
+		s.save_png(_out)
+	print("=== VerifyTardigrade: %d/%d passed ===" % [_checks - _fails, _checks])
+	get_tree().quit(1 if _fails > 0 else 0)

@@ -64,15 +64,18 @@ signal shelter_sense_triggered(target_position: Vector2)
 
 ---
 
-## 4. Scena gracza (`Player.tscn`) — czysty sprajt `32x32` zamiast wiotkiego riga
+## 4. Scena gracza (`Player.tscn`)
 
-Rezygnujemy z proceduralnego łańcucha segmentów Verlet. Zamiast tego bohater używa czystego, wyrazistego pixel-artu z Aseprite wspomaganego lekkim ruchem fizycznym w kodzie:
+Niesporczak nie ma klatek animacji. Poza wynika z podłoża i jest liczona co klatkę (ok. 0,5 ms):
+- `SurfacePath` obchodzi podłoże promieniami fizyki: ziemia, ściana, kąt, krawędź, spód gałązki.
+- `TardigradeSprite` układa na tej linii oś ciała i stawia 8 nóg. Stopa trzyma punkt świata do następnego kroku.
+- `TardigradeBody` podaje oś i nogi do shadera, który koloruje każdy piksel.
 
 ```text
-Player (CharacterBody2D, motion_mode = GROUNDED) [Player.gd]
-├── VisualPivot (Node2D)              # Obraca się płynnie (lerp) do kąta podłoża + obsługuje subtelny squash & stretch
-│   ├── AnimatedSprite2D              # Sprajty 32x32 px z assets/sprites/player/ (Nearest, zero rozmycia)
-│   └── GutTintSprite (Sprite2D)      # Osobna półprzezroczysta warstwa treści brzucha (alpha ~0.5, zsynchronizowana z flip_h)
+Player (CharacterBody2D) [Player.gd]
+├── VisualRoot (Node2D)               # kąt podłoża (kursor, pływanie)
+│   └── TardigradeSprite              # poza; VisualPivot cofa obrót i stoi na pełnym pikselu
+│       └── VisualPivot: BackLoad (minerały), Body (shader), BellyOrbs (kęsy)
 ├── CollisionShape2D (Capsule/Circle) # Zwarty hitbox (ok. 16x11 px), przełączany na mniejsze koło (11x11 px) w stanie TUN
 ├── WaterDetector (Area2D)            # Mask: Layer 3 (WaterZone)
 ├── WaterGripDetector (Area2D)        # Większy okrąg (~14 px promienia), Mask: Layer 1 (WorldSolid) — wykrywa chwyt pazurkami w wodzie
@@ -95,8 +98,7 @@ Player (CharacterBody2D, motion_mode = GROUNDED) [Player.gd]
 - **Pełzanie po krzywiznach (`CrawlState`):**
   - `floor_max_angle = deg_to_rad(62.0)`, `floor_snap_length = 6.0`, `floor_constant_speed = true`.
   - `crawl_speed = 22.0 px/s` (spokojne, przytulne tempo mikroskali).
-  - `VisualPivot.rotation` płynnie dąży (`lerp_angle`) do kąta `get_floor_normal().angle() + PI / 2.0` (ograniczonego do `±55°`), dzięki czemu sprajt naturalnie przylega do falujących korzeni i pagórków.
-  - Subtelny, sprężysty `squash & stretch` (`scale` w zakresie `0.95–1.05`) przy ruszaniu, hamowaniu i w trakcie `PierceState` / `CurlingState` — bez żadnej wiotkości.
+  - Chwyt pazurami (`Player.cling_step`): ruch wzdłuż dowolnej powierzchni, `cling_normal` to jej normalna. Kapsuła się nie obraca.
 - **Chodzenie w wodzie (`SwimState`):**
   - Gdy `WaterGripDetector` nie dotyka żadnej bryły `WorldSolid`: prędkość `swim_drift_speed = 22.0 px/s`, niskie przyspieszenie i miękki dryf (niezdarne wiosłowanie w otwartej toni).
   - Gdy `WaterGripDetector` wykrywa ścianę/korzeń w zasięgu łapek: prędkość `swim_grip_speed = 38.0 px/s`, wysokie przyspieszenie i pewna kontrola 360° (chwytanie roślin pazurkami).

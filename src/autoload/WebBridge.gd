@@ -38,7 +38,7 @@ func _process(delta: float) -> void:
 		"weather": WeatherManager.get_phase_label(),
 		"inv": GameState.inventory,
 		"gut": GameState.gut_color.to_html(true),
-		"anim": String(p.rig.body.animation) if p.rig != null else "",
+		"anim": String(p.rig.current_anim()) if p.rig != null else "",
 		"dbg": p.rig != null and p.rig.is_debug_anim(),
 		"fps": Engine.get_frames_per_second(),
 		"chunks": world.chunks.size(),

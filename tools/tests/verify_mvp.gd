@@ -62,19 +62,9 @@ func _run_tests() -> void:
 		"Player Camera2D has smoothing & strict map limits (0, 0, 1680, 760)"
 	)
 
-	# 2b. Sprite-based tardigrade visual (AnimatedSprite2D + GutTintSprite under VisualPivot)
-	var rig_node := player.rig
-	var body_spr := rig_node.get_node_or_null("VisualPivot/AnimatedSprite2D") as AnimatedSprite2D if rig_node != null else null
-	var gut_spr := rig_node.get_node_or_null("VisualPivot/GutTintSprite") as AnimatedSprite2D if rig_node != null else null
-	_assert(
-		body_spr != null and gut_spr != null and body_spr.sprite_frames != null
-		and body_spr.sprite_frames.has_animation(&"crawl") and body_spr.sprite_frames.has_animation(&"tun_idle")
-		and body_spr.sprite_frames.get_frame_count(&"curl_in") == 6 and body_spr.sprite_frames.get_frame_count(&"crawl") == 9
-		and body_spr.sprite_frames.get_frame_count(&"idle") == 8 and body_spr.sprite_frames.get_frame_count(&"dehydrated") == 3
-		and body_spr.sprite_frames.get_frame_count(&"swim") == 6 and body_spr.sprite_frames.get_frame_count(&"pierce") == 6
-		and body_spr.sprite_frames.has_animation(&"rehydrate") and body_spr.sprite_frames.has_animation(&"fall"),
-		"Player uses TardigradeSprite atlas v2 (idle 8, crawl 9, swim 6, pierce 6, curl_in 6, tun_idle 2, dehydrated 3, rehydrate, fall)"
-	)
+	# 2b. Niesporczak 2.0: cialo z osi i 8 nog w jednym shaderze (szczegoly: VerifyTardigrade)
+	var body_node := player.rig.get_node_or_null("VisualPivot/Body") as TardigradeBody if player.rig != null else null
+	_assert(body_node != null and body_node.legs.size() == 8 and body_node.spine.size() == TardigradeBody.N, "Player is drawn by TardigradeBody with 8 legs")
 
 	# 2c. 5-Layer Cross-Section, OrganicMass, WaterZone polygons, Restrained Bloom & Zero Human Structures
 	var back_par := world.get_node_or_null("BackParallax") as Parallax2D
@@ -271,10 +261,10 @@ func _run_tests() -> void:
 	player.state_machine.transition_to(&"Pierce")
 	for _i in range(10):
 		await get_tree().physics_frame
-	_assert(player.rig != null and player.rig._pierce_timer > 0.0, "PierceState telescopes head forward and activates pulsing pharynx")
+	_assert(player.rig != null and player.rig._pierce_t > 0.0, "PierceState telescopes head forward and activates pulsing pharynx")
 	for _i in range(15):
 		await get_tree().physics_frame
-	_assert(algae1.is_collected and GameState.get_item_count(&"algae") >= 1 and player.rig != null and player.rig.gut.modulate.a > 0.01, "Pierce harvests Algae1, updates inventory and TardigradeSprite gut tint")
+	_assert(algae1.is_collected and GameState.get_item_count(&"algae") >= 1 and player.rig != null and player.rig.get_gut_color().a > 0.01, "Pierce harvests Algae1, updates inventory and TardigradeSprite gut tint")
 
 	var barrier: SoftBarrier = world.get_node("Gameplay/ShortcutBarrier")
 	player.global_position = barrier.global_position + Vector2(-18, -1)
