@@ -47,6 +47,8 @@ Kod: `src/player/SurfacePath.gd`, `TardigradeSprite.gd`, `TardigradeBody.gd`, `a
 | Zwrot i zmiana podłoża w jednej klatce | ciało kurczy się przy zwrocie, a na rogu obraca się stopniowo |
 | Równe sunięcie po ścianie | podciąga się krok po kroku (`climb_ripple`), brzuch bliżej ściany |
 
+**Chód wrócił do rysowanego pierwowzoru** (gracz: nowy był chaotyczny). Z niego są: kolejność nóg (trzecia para, druga, pierwsza), sztywne nogi przesuwane razem ze stopą, uniesienie o 1 px, spokojny tułów z trzema przysiadami o 1 px na cykl. Dalsza noga idzie razem z bliższą. Z nowego szkieletu zostają stopy bez poślizgu i trzymanie się każdego podłoża. Drobnych nierówności tułów nie powtarza (`CALM_BEND`, `CALM_TURN`).
+
 Liczby: `Tuning.feel` (`reach_*`) i stałe na górze `TardigradeSprite.gd`. Nagranie i pomiary: `tools/dev/RecordTardigrade.tscn`.
 
 Zostało na później: wolniejszy krok na błocie, pancerny i drapieżny niesporczak, stan bez tlenu.

@@ -3,7 +3,7 @@ extends Node2D
 ## Niesporczak 2.0: poza liczona z podloza, a nie z gotowych klatek (docs/TARDIGRADE_UPDATE.md).
 ##  - os ciala uklada sie na SurfacePath: ziemia, zbocze, sciana, krawedz, spod galezi,
 ##  - kazda z 8 nog chwyta punkt podloza i trzyma go, az cialo przejdzie dalej (zero poslizgu),
-##  - fale krokow od tylu do przodu, trzy pchniecia na cykl (NIESPORCZAK_REFERENCJE.md),
+##  - chod z pierwszej, rysowanej wersji: spokojny tulow, sztywne nogi, fala od tylu do przodu,
 ##  - zwrot przez zgiecie, siegniecie, nakluwanie, wybudzanie i beczulka z tych samych czesci.
 ## Rysuje TardigradeBody: pelne piksele, bez obrotow karty graficznej.
 ## Bez gracza (menu, wypalanie arkusza) stoi na prostej linii na wysokosci wezla.
@@ -19,13 +19,19 @@ const HUG := 1.0             # na scianie i pod sufitem brzuch blizej podloza
 const CENTER_Y := -5.0       # srodek kapsuly gracza wzgledem jego pozycji
 const HIP: Array[float] = [-9.5, -3.0, 4.0, 9.0]
 const FOOT: Array[float] = [-11.5, -1.5, 5.5, 10.5]
-const PHASE: Array[float] = [0.33, 0.0, 0.33, 0.69]
+## Kolejnosc z rysowanego chodu: trzecia para, 1/3 cyklu pozniej druga, 2/3 pierwsza; ostatnia po 4/9.
+const PHASE: Array[float] = [-0.444, 0.0, -0.333, -0.667]
+const LIFT := 1.4            # stopa w kroku unosi sie o 1 px
+## O tyle px noga przesuwa sie sztywno razem ze stopa (tyl, przod); dopiero reszte bierze pochylenie.
+const SLIDE: Array[Vector2] = [Vector2(-1.0, 3.5), Vector2(-3.5, 3.5), Vector2(-3.5, 3.5), Vector2(-3.5, 1.0)]
+const CALM_BEND := 1.5       # mniejszych zgiec podloza tulow nie powtarza
+const CALM_TURN := 0.09      # rad: o tyle podloze moze sie przechylic, zanim tulow sie ruszy
 const FAR_SHIFT := 3.4       # dalsza para nog widoczna w przerwach miedzy blizszymi
 const FAR_FRONT := 1.6       # pierwsza dalsza noga blizej, inaczej sterczy przed pyskiem jak traba
-const FRONT_TUCK := 1.6      # pierwsza para w chodzie staje blizej brody
-const HIND_TUCK := 1.2       # ostatnia para nie wlecze sie za cialem
-const DUTY := 0.72
-const CYCLE := 10.0          # px drogi na pelny cykl krokow
+const FRONT_TUCK := 1.0      # pierwsza para w chodzie staje blizej brody
+const HIND_TUCK := 1.0       # ostatnia para nie wlecze sie za cialem
+const DUTY := 0.70
+const CYCLE := 9.0           # px drogi na pelny cykl krokow
 const STRIDE := CYCLE * DUTY
 const FOOT_H := 1.4
 const SLIP_LIMIT := 6.5      # dalej noga nie siega: krok poza kolejnoscia
@@ -46,7 +52,7 @@ const MODES: Array[StringName] = [
 ## Predkosc chodu faluje o ten ulamek w rytm trzech pchniec na cykl.
 @export var gait_ripple: float = 0.25
 ## To samo pod gore, na scianie i pod sufitem: tam kazde pchniecie bardziej widac.
-@export var climb_ripple: float = 0.42
+@export var climb_ripple: float = 0.30
 @export var fall_speed: float = 45.0
 @export var fall_delay: float = 0.12
 
@@ -80,6 +86,8 @@ var _falling := false
 var _turn_t := 1.0
 var _drawn_face := 1.0
 var _roll := 0.0
+var _held := 0.0             # kat tulowia, utrzymywany do wyraznej zmiany podloza
+var _turning := false
 var _steep := 0.0            # 0 ziemia, 1 sciana i sufit
 var _hang := 0.0             # 0..1: rozciagniety miedzy podlozem a chwytem nad glowa
 var _t := 0.0
@@ -468,10 +476,11 @@ func _pose_spine(follow: float) -> void:
 	_curl_shown = curl
 	_rear_shown = smoothstep(0.0, 0.25, rear) - smoothstep(0.72, 1.0, rear) if rear >= 0.0 else 0.0
 	var wake := _shot(&"rehydrate", 1.1, _oneshot_t, _oneshot == &"rehydrate")
-	var moving := clampf(absf(_speed) / 10.0, 0.0, 1.0) if anim == &"crawl" else 0.0
+	var moving := 0.0
+	if anim == &"crawl":
+		moving = 1.0 if _debug == &"crawl" else clampf(absf(_speed) / 10.0, 0.0, 1.0)
 	var swim := anim == &"swim" or anim == &"fall"
-	# trzy pchniecia na cykl: cialo na przemian krotsze i dluzsze
-	var length := LEN * (1.0 + 0.030 * moving * cos(TAU * 3.0 * _phase))
+	var length := LEN
 	length *= 1.0 - _sq * 0.9
 	length *= 1.0 - TURN_FOLD * _bump(turn)
 	length *= 1.0 + 0.16 * _hang
@@ -496,10 +505,8 @@ func _pose_spine(follow: float) -> void:
 					c += _path.at(s + o)
 					n += _path.normal_at(s + o)
 				n = n.normalized() if n.length_squared() > 0.01 else _path.normal_at(s)
-				# w chodzie przez cialo idzie fala od ogona, a glowa lekko kolysze
-				var lift := ride + 0.45 * moving * sin(TAU * (_phase - t * 0.9))
+				var lift := ride
 				var fr := maxf(0.0, t - 0.05) / 0.45
-				lift += fr * 0.5 * moving * sin(TAU * _phase)
 				lift += pow(t + 0.5, 1.5) * 5.5 * _rear_shown * (1.0 + 0.12 * sin(_t * 9.0))
 				lift -= fr * fr * 2.6 * _reach
 				lift -= fr * 1.6 * _bump(pierce)
@@ -509,6 +516,8 @@ func _pose_spine(follow: float) -> void:
 				l += target[i].distance_to(target[i - 1])
 			stretch = clampf(stretch * length / maxf(1.0, l), 0.6, 1.5)
 		_smooth_axis(target)
+		if curl < 0.1:
+			_hold_angle(target)
 		_straighten(target, length)
 	else:
 		var n := surface_normal_free()
@@ -541,6 +550,11 @@ func _pose_spine(follow: float) -> void:
 		body.spine[i] = _spine[i]
 	if curl < 0.6:
 		_limit_bend(body.spine, length)
+	# trzy przysiady o 1 px na cykl, w rytm stawianych nog
+	if moving > 0.3 and _anchored() and int(_phase * 9.0) % 3 == 1:
+		var down := -body.up_at(0.5)
+		for i in TardigradeBody.N:
+			body.spine[i] += down
 	body.side = _drawn_face
 	body.mat.set_shader_parameter(&"stylet", 3.4 * _bump(pierce))
 	body.mat.set_shader_parameter(&"dry", _dry)
@@ -554,9 +568,27 @@ func _smooth_axis(p: PackedVector2Array) -> void:
 		var b := _basis(i)
 		for k in 4:
 			c[k] += p[i] * b[k]
+	for k in [2, 3]:
+		c[k] *= maxf(0.0, 1.0 - CALM_BEND / maxf(0.001, c[k].length()))
 	for i in TardigradeBody.N:
 		var b := _basis(i)
 		p[i] = c[0] * b[0] + c[1] * b[1] + c[2] * b[2] + c[3] * b[3]
+
+
+## Drobne nierownosci nie kolysza tulowiem: kat zmienia sie dopiero, gdy podloze wyraznie sie przechyli.
+func _hold_angle(p: PackedVector2Array) -> void:
+	var a := (p[12] - p[0]).angle()
+	var off := angle_difference(_held, a)
+	if absf(off) > 0.6 or _turn_t < 1.0:
+		_held = a
+		_turning = false
+		return
+	_turning = absf(off) > (0.02 if _turning else CALM_TURN)
+	if _turning:
+		_held += off * (1.0 - exp(-10.0 * get_process_delta_time()))
+	var mid := p[6]
+	for i in TardigradeBody.N:
+		p[i] = mid + (p[i] - mid).rotated(_held - a)
 
 
 ## Wielomiany ortonormalne na 13 rownych punktach osi (dyskretne Legendre'a).
@@ -675,7 +707,8 @@ func _pose_legs(delta: float) -> void:
 		if _reaching():
 			foot = _reach_foot(l, hip, up, fwd, delta)
 		elif grip and _path.pts.size() > 2:
-			var ph := fposmod(_phase + PHASE[l.k] + (0.5 if l.far else 0.0), 1.0)
+			# dalsza noga idzie razem z blizsza: para nigdy sie nie krzyzuje
+			var ph := fposmod(_phase + PHASE[l.k], 1.0)
 			var in_swing := ph >= DUTY
 			var fs := _foot_s(l)
 			var rest := _path.at(fs) + _path.normal_at(fs) * FOOT_H
@@ -703,7 +736,7 @@ func _pose_legs(delta: float) -> void:
 				var ts := fs + ahead
 				var to := _path.at(ts) + _path.normal_at(ts) * FOOT_H
 				var q := minf(l.swing, 1.0)
-				l.pos = l.from.lerp(to, q * q * (3.0 - 2.0 * q)) + _path.normal_at(ts) * 2.3 * sin(PI * q)
+				l.pos = l.from.lerp(to, q * q * (3.0 - 2.0 * q)) + _path.normal_at(ts) * LIFT * sin(PI * q)
 				if l.swing >= 1.0:
 					l.pos = to
 					l.swing = -1.0
@@ -740,9 +773,11 @@ func _pose_legs(delta: float) -> void:
 		if l.far:
 			foot += up * 0.9
 		foot = hip.lerp(foot, hide)
+		var rest := TardigradeBody.LEG_REST[l.k]
+		var slide := (foot - hip).dot(fwd) - (rest.z - rest.x)
+		hip += fwd * clampf(slide, SLIDE[l.k].x, SLIDE[l.k].y) * hide
 		body.legs[i] = Vector4(hip.x, hip.y, foot.x, foot.y)
 		# pochylenie nogi bierze na siebie rysunek, dopiero duzy skret obraca cala noge
-		var rest := TardigradeBody.LEG_REST[l.k]
 		var lean := atan2((foot - hip).dot(fwd), maxf((foot - hip).dot(-up), 0.1)) - atan2(rest.z - rest.x, rest.w - rest.y)
 		var turn_by := signf(lean) * maxf(0.0, absf(lean) - 0.75)
 		var toe := fwd * cos(turn_by) + up * sin(turn_by)

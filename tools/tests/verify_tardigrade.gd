@@ -221,7 +221,29 @@ func _run() -> void:
 				bend = maxf(bend, absf((sp[k] - sp[k - 1]).angle_to(sp[k + 1] - sp[k])))
 	_assert(bend < 0.4, "cialo nie lamie sie w rogu (najwieksze zgiecie %.2f rad)" % bend)
 
-	# 8. beczulka
+	# 8. fala krokow idzie od tylu do przodu: trzecia para, druga, pierwsza; dalsza noga razem z blizsza
+	await _place(Vector2(170, 80))
+	_press([&"move_right"])
+	for i in 50:
+		await get_tree().physics_frame
+	var order: Array[int] = []
+	var was := {}
+	var apart := 0
+	for i in 200:
+		await get_tree().process_frame
+		for k in [1, 2, 3]:
+			var on: bool = p.rig._legs[4 + k].swing >= 0.0
+			if on and not was.get(k, true):
+				order.append(k)
+			was[k] = on
+			apart += int(on != (p.rig._legs[k].swing >= 0.0))
+	var good := order.size() >= 5
+	for i in range(1, order.size()):
+		good = good and order[i] == order[i - 1] % 3 + 1
+	_assert(good, "fala krokow od tylu do przodu (%s)" % str(order))
+	_assert(apart <= 6, "pary nog ida razem (%d klatek osobno)" % apart)
+
+	# 9. beczulka
 	await _place(Vector2(0, HALF))
 	p.rig.set_curl_target(1.0)
 	for i in 60:
