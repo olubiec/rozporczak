@@ -19,24 +19,28 @@ const HUG := 1.0             # na scianie i pod sufitem brzuch blizej podloza
 const CENTER_Y := -5.0       # srodek kapsuly gracza wzgledem jego pozycji
 const HIP: Array[float] = [-9.5, -3.0, 4.0, 9.0]
 const FOOT: Array[float] = [-11.5, -1.5, 5.5, 10.5]
-## Kolejnosc z rysowanego chodu: trzecia para, 1/3 cyklu pozniej druga, 2/3 pierwsza; ostatnia po 4/9.
-const PHASE: Array[float] = [-0.444, 0.0, -0.333, -0.667]
+## Fala od tylu do przodu: ostatnia para staje i dopiero wtedy rusza trzecia, po 1/3 cyklu druga i pierwsza.
+const PHASE: Array[float] = [-0.56, 0.0, -0.333, -0.667]
 const LIFT := 2.4            # stopa w kroku wyraznie odrywa sie od ziemi (2 px)
-## Biodro siedzi w ciele: noga przesuwa sie sztywno najwyzej o tyle px, reszte bierze pochylenie.
-const SLIDE := 1.0
+## Biodro idzie za stopa razem ze skora nad nia (tulow pracuje z nogami), reszte bierze pochylenie nogi.
+const SLIDE := 1.4
+const SLIDE_PART := 0.4
 const CALM_BEND := 1.5       # mniejszych zgiec podloza tulow nie powtarza
 const CALM_TURN := 0.14      # rad: o tyle podloze moze sie przechylic, zanim tulow sie ruszy
 const FAR_SHIFT := 3.4       # dalsza para nog widoczna w przerwach miedzy blizszymi
 const FAR_FRONT := 1.6       # pierwsza dalsza noga blizej, inaczej sterczy przed pyskiem jak traba
 const FRONT_TUCK := 1.0      # pierwsza para w chodzie staje blizej brody
-const HIND_TUCK := 3.8       # ostatnia para nie wlecze sie za cialem
-const DUTY := 0.57
+const HIND_TUCK := 3.6       # ostatnia para nie wlecze sie za cialem
+## Czesc cyklu, przez ktora stopa stoi. Ostatnia para stoi krocej, wiec cialo nie zostawia jej za soba.
+const DUTY: Array[float] = [0.44, 0.57, 0.57, 0.57]
 const CYCLE := 10.6          # px drogi na pelny cykl krokow
-## Stojaca stopa nie jedzie z cialem: cala droga podparcia to krok, jak w rysowanym chodzie (6 px, 0,48 s).
-const STRIDE := CYCLE * DUTY
 const SNAP := 0.65           # px: tyle musi uciec srodek, zeby rysunek przeskoczyl o piksel
 const SETTLE := 0.9          # px: mniejszych zmian podloza obrys nie powtarza
 const FOOT_H := 1.4
+const HOLD_LEN := 7.5         # przy siegnieciu tylna noga puszcza podloze, zanim sie rozciagnie
+## Kiedy w cyklu (od, do) zad, srodek i barki osiadaja o 1 px. Srodek nigdy nie jest nizej od sasiadow,
+## inaczej na grzbiecie robi sie wciecie.
+const FLOW_LOW: Array[Vector2] = [Vector2(0.04, 0.62), Vector2(0.24, 0.62), Vector2(0.24, 0.86)]
 const SLIP_LIMIT := 4.4      # stopa dalej od swojego miejsca: krok poza kolejnoscia, noga sie nie ciagnie
 const TURN_TIME := 0.30
 const TURN_FOLD := 0.46       # o tyle krotsze jest cialo w polowie zwrotu (widac je wtedy od przodu)
@@ -92,6 +96,8 @@ var _hang := 0.0             # 0..1: rozciagniety miedzy podlozem a chwytem nad 
 var _t := 0.0
 var _phase := 0.0            # faza chodu 0..1
 var _paddle := 0.0
+var _flow := 0.0            # 0 stoi, 1 idzie: sila fali tulowia
+var _moved := Vector2.ZERO    # przesuniecie ciala w tej klatce
 var _speed := 0.0            # wygladzona predkosc wzdluz podloza
 var _sq := 0.0               # sprezystosc: ladowanie, mlaski pedzla
 var _sq_v := 0.0
@@ -377,6 +383,7 @@ func _process(delta: float) -> void:
 				l.swing = -1.0
 	var moved := _origin - _last_center
 	_last_center = _origin
+	_moved = moved
 	_update_timers(delta)
 	_update_springs(delta, moved)
 	_update_gait(delta, moved)
@@ -557,11 +564,10 @@ func _pose_spine(follow: float) -> void:
 	_settle(follow >= 1.0 or anim != &"crawl" and anim != &"idle")
 	if curl < 0.6:
 		_limit_bend(body.spine, length)
-	# tulow lekko osiada raz na cykl, razem z dluga faza podparcia
-	if moving > 0.3 and _anchored() and _phase > 0.25 and _phase < 0.62:
-		var down := -body.up_at(0.5)
-		for i in TardigradeBody.N:
-			body.spine[i] += down
+	# miekki tulow: zad osiada, gdy ostatnia para idzie, potem srodek, na koncu barki z glowa
+	_flow = move_toward(_flow, moving if _anchored() and curl < 0.1 else 0.0, get_process_delta_time() * 5.0)
+	for k in 3:
+		body.sway[k] = -1.0 if _flow > 0.4 and _phase > FLOW_LOW[k].x and _phase < FLOW_LOW[k].y else 0.0
 	body.side = _drawn_face
 	body.mat.set_shader_parameter(&"stylet", 3.4 * _bump(pierce))
 	body.mat.set_shader_parameter(&"dry", _dry)
@@ -683,7 +689,7 @@ func _reach_foot(l: Leg, hip: Vector2, up: Vector2, fwd: Vector2, delta: float) 
 	var want := hip - up * 4.6 - fwd * 2.4 # noga zwisa za cialem
 	if l.k < 2:
 		var held := l.pos - _origin
-		if held.distance_to(hip) < leg_len + 2.0 and (held - hip).dot(up) < 0.0:
+		if held.distance_to(hip) < HOLD_LEN and (held - hip).dot(up) < 0.0:
 			return held
 	else:
 		var wall := SurfacePath.tangent(_player.reach_normal) * _drawn_face
@@ -707,7 +713,7 @@ func _foot_s(l: Leg) -> float:
 
 
 func _leg_reach(l: Leg) -> float:
-	return 8.0 if l.k == 3 else 9.5
+	return 9.5 if l.k == 1 or l.k == 2 else 8.0
 
 
 ## Nad dolkiem noga nie wisi i nie sunie w powietrzu: staje obok, tam, gdzie siega. Szuka najpierw w strone tulowia.
@@ -747,7 +753,7 @@ func _pose_legs(delta: float) -> void:
 		elif grip and _path.pts.size() > 2:
 			# dalsza noga idzie razem z blizsza: para nigdy sie nie krzyzuje
 			var ph := fposmod(_phase + PHASE[l.k], 1.0)
-			var in_swing := ph >= DUTY
+			var in_swing := ph >= DUTY[l.k]
 			var fs := _foot_s(l)
 			var v := 22.0 if _debug == &"crawl" else spd
 			if l.k == 3:
@@ -774,14 +780,16 @@ func _pose_legs(delta: float) -> void:
 					stepping += 1
 			l.was_swing = in_swing
 			if l.swing >= 0.0:
-				l.swing += delta * maxf(v / ((1.0 - DUTY) * CYCLE), 3.5)
-				var ahead := STRIDE * 0.5 * clampf(v / 8.0, 0.0, 1.0) * signf(_speed if _debug == &"" else _drawn_face)
+				l.swing += delta * maxf(v / ((1.0 - DUTY[l.k]) * CYCLE), 3.5)
+				l.from += _moved # noga w kroku jest juz niesiona przez cialo, nie zostaje za nim
+				# stojaca stopa nie jedzie z cialem: cala droga podparcia to krok
+				var ahead := CYCLE * DUTY[l.k] * 0.5 * clampf(v / 8.0, 0.0, 1.0) * signf(_speed if _debug == &"" else _drawn_face)
 				var ts := fs + ahead + l.pick
 				var to := _path.at(ts) + _path.normal_at(ts) * FOOT_H
 				var q := minf(l.swing, 1.0)
 				# najpierw w gore, potem do przodu, na koncu w dol: stopa nie szoruje po ziemi
-				var up_by := smoothstep(0.0, 0.25, q) - smoothstep(0.75, 1.0, q)
-				l.pos = l.from.lerp(to, smoothstep(0.08, 0.92, q)) + _path.normal_at(ts) * LIFT * up_by
+				var up_by := smoothstep(-0.05, 0.2, q) - smoothstep(0.75, 1.0, q)
+				l.pos = l.from.lerp(to, smoothstep(0.0, 0.95, q)) + _path.normal_at(ts) * LIFT * up_by
 				if l.swing >= 1.0:
 					l.pos = to
 					l.fits = to.distance_to(hip + _origin) < _leg_reach(l) + 0.5
@@ -821,7 +829,10 @@ func _pose_legs(delta: float) -> void:
 		foot = hip.lerp(foot, hide)
 		var rest := TardigradeBody.LEG_REST[l.k]
 		var slide := (foot - hip).dot(fwd) - (rest.z - rest.x)
-		hip += fwd * clampf(slide, -SLIDE, SLIDE) * hide
+		slide = clampf(slide * SLIDE_PART, -SLIDE, SLIDE) * hide
+		hip += fwd * slide
+		if not l.far:
+			body.push[l.k] = lerpf(body.push[l.k], slide, 1.0 - exp(-25.0 * delta))
 		body.legs[i] = Vector4(hip.x, hip.y, foot.x, foot.y)
 		# pochylenie nogi bierze na siebie rysunek, dopiero duzy skret obraca cala noge
 		var lean := atan2((foot - hip).dot(fwd), maxf((foot - hip).dot(-up), 0.1)) - atan2(rest.z - rest.x, rest.w - rest.y)

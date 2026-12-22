@@ -18,6 +18,11 @@ var spine := PackedVector2Array()
 ## biodro.xy, stopa.xy; 0-3 dalsza strona, 4-7 blizsza, w kazdej czworce od tylu do przodu.
 var legs := PackedVector4Array()
 var leg_dir := PackedVector4Array()
+## O ile px skora nad kazda para nog idzie za krokiem (tyl -> przod).
+var push := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+## O ile calych px unosi sie w chodzie zad, srodek, barki z glowa. Granice leza na faldach skory.
+const SWAY_CUT := Vector2(8.5, 20.5)
+var sway := PackedFloat32Array([0.0, 0.0, 0.0])
 var side := 1.0
 var puff := 1.0
 var tun := 0.0
@@ -29,6 +34,7 @@ func _init() -> void:
 	mat.shader = load(SHADER) as Shader
 	material = mat
 	mat.set_shader_parameter(&"skin", load(SKIN))
+	mat.set_shader_parameter(&"sway_cut", SWAY_CUT)
 	mat.set_shader_parameter(&"leg_rest", PackedVector4Array(LEG_REST))
 	spine.resize(N)
 	legs.resize(8)
@@ -53,6 +59,8 @@ func flush() -> void:
 	mat.set_shader_parameter(&"spine", spine)
 	mat.set_shader_parameter(&"legs", legs)
 	mat.set_shader_parameter(&"leg_dir", leg_dir)
+	mat.set_shader_parameter(&"push", Vector4(push[0], push[1], push[2], push[3]))
+	mat.set_shader_parameter(&"sway", Vector3(sway[0], sway[1], sway[2]))
 	mat.set_shader_parameter(&"side", side)
 	mat.set_shader_parameter(&"puff", puff)
 	mat.set_shader_parameter(&"tun", tun)
@@ -61,7 +69,13 @@ func flush() -> void:
 func axis_at(u: float) -> Vector2:
 	var x := clampf(u, 0.0, 1.0) * float(N - 1)
 	var i := mini(int(x), N - 2)
-	return spine[i].lerp(spine[i + 1], x - float(i))
+	return spine[i].lerp(spine[i + 1], x - float(i)) + up_at(u) * _sway_at(u)
+
+
+## Ladunek, biodra i film wody ida za rysunkiem.
+func _sway_at(u: float) -> float:
+	var x := u * 21.0 + 4.5
+	return sway[0] if x < SWAY_CUT.x else sway[1] if x < SWAY_CUT.y else sway[2]
 
 
 ## Kierunek grzbietu w punkcie u.

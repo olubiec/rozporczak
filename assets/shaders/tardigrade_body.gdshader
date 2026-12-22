@@ -16,6 +16,9 @@ uniform vec2 spine[13];
 uniform vec4 legs[8];          // biodro.xy, stopa.xy; 0-3 dalsze, 4-7 blizsze (tyl -> przod)
 uniform vec4 leg_dir[8];       // przod nogi.xy, widocznosc, 0
 uniform vec4 leg_rest[4];      // biodro.xy, stopa.xy na rysunku
+uniform vec4 push = vec4(0.0); // przesuniecie skory nad parami nog w px (tyl -> przod)
+uniform vec3 sway = vec3(0.0); // uniesienie zadu, srodka i barkow z glowa w px
+uniform vec2 sway_cut = vec2(8.5, 20.5);
 uniform float side = 1.0;      // +1: grzbiet po lewej stronie kierunku ogon -> pysk (ekran, y w dol)
 uniform float puff = 1.0;      // grubosc ciala
 uniform float tun = 0.0;       // 0 cialo, 1 beczulka
@@ -42,6 +45,14 @@ int ink_at(vec2 q, int layer_i) {
 	}
 	ivec2 t = ivec2(floor(q * 8.0)) + ivec2(layer_i * 256, 0);
 	return int(texelFetch(skin, t, 0).r * 255.0 / 16.0 + 0.5);
+}
+
+// Skora nad noga idzie za krokiem o cale piksele, wiec rysunek zostaje czysty; glowa zostaje na miejscu.
+float knots(vec4 v, float tail, float head, float x) {
+	float o = mix(tail, v.x, clamp((x - 1.0) / 4.5, 0.0, 1.0));
+	o = mix(o, v.y, clamp((x - 5.5) / 6.5, 0.0, 1.0));
+	o = mix(o, v.z, clamp((x - 12.0) / 7.0, 0.0, 1.0));
+	return floor(mix(o, head, clamp((x - 19.0) / 3.0, 0.0, 1.0)) + 0.5);
 }
 
 // Piksel ekranu -> punkt rysunku tulowia. Miedzy wierzcholkami osi u rosnie rowno, za koncami idzie prosto.
@@ -84,6 +95,9 @@ vec2 torso_uv(vec2 p) {
 			best = vec2(AXIS.x + x - LEN * 0.5, AXIS.y - dot(p - m, vec2(dir.y, -dir.x)) * side / puff);
 		}
 	}
+	float x0 = best.x;
+	best.y += (x0 < sway_cut.x ? sway.x : x0 < sway_cut.y ? sway.y : sway.z) / puff;
+	best.x -= knots(push, push.x * 0.5, 0.0, x0);
 	return best;
 }
 
@@ -102,7 +116,7 @@ vec2 leg_uv(vec2 p, int i) {
 	float a = dot(q, fw);
 	float b = dot(q, dn);
 	float len = max(dot(d, dn), 1.5);
-	float t = clamp(b / len, 0.0, 1.0);
+	float t = clamp(b / max(len - 1.5, 1.0), 0.0, 1.0); // sama stopa sie nie pochyla, pazurki zostaja cale
 	float y = b < 0.0 ? b : b < len ? b * rd.y / len : rd.y + b - len;
 	return rest.xy + vec2(a - (dot(d, fw) - rd.x) * t, y);
 }

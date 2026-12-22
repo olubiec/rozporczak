@@ -70,6 +70,15 @@ Zostało na później: wolniejszy krok na błocie, pancerny i drapieżny niespor
 
 *Dalej jest koncept sprzed wdrożenia.*
 
+## Tułów pracuje z nogami
+
+- **Noga w kroku jest niesiona przez ciało.** Wcześniej ciało odjeżdżało jej jeszcze na początku kroku, więc zostawała za zadem.
+- **Ostatnia para stoi krócej** (44% cyklu zamiast 57%) i bliżej tułowia. Staje, zanim ruszy trzecia para, więc stopy się nie zlewają.
+- **Skóra idzie za krokiem.** Fałdy nad nogą przesuwają się o 1 px razem z biodrem (`push`).
+- **Tułów osiada falą.** Zad, środek i barki z głową schodzą po kolei o 1 px (`sway`, `FLOW_LOW`). Granice leżą na fałdach, a przesunięcia to całe piksele, więc obrys zostaje czysty.
+- **Pazurki się nie pochylają**, pochyla się tylko noga nad nimi.
+- **Przy sięganiu** tylna noga puszcza podłoże, zanim się rozciągnie (`HOLD_LEN`).
+
 ## 1. Wniosek
 
 Kolor, tempo i pomysł na postać są dobre. Wymiany wymaga **budowa ciała** (dziś bliżej jej do pancernika niż do niesporczaka) i **sposób animacji nóg** (stopy się ślizgają, a na ścianie wiszą w powietrzu).
