@@ -1,0 +1,92 @@
+# Niesporczak 2.0: koncept zmiany ruchu i wyglądu
+
+**Status: propozycja, niewdrożona.** Rysunki to szkice z `tools/generators/tardigrade_concept.py`, a nie gotowa grafika. Dane chodu i pozy: [`reference/NIESPORCZAK_REFERENCJE.md`](reference/NIESPORCZAK_REFERENCJE.md).
+
+## 1. Wniosek
+
+Kolor, tempo i pomysł na postać są dobre. Wymiany wymaga **budowa ciała** (dziś bliżej jej do pancernika niż do niesporczaka) i **sposób animacji nóg** (stopy się ślizgają, a na ścianie wiszą w powietrzu).
+
+![Ruch: teraz i propozycja](concept/niesporczak_ruch.gif)
+
+*Lewa strona: obecne klatki z atlasu, tempo i kąt według pomiaru z gry, scena odtworzona. Kreski na podłożu są co 8 px, więc widać po nich poślizg stóp.*
+
+## 2. Co jest dziś, a co w naturze
+
+Pomiar w grze: seed 123, 14 miejsc po 8 s, prosty bot.
+
+| Cecha | Dziś w grze | Natura | Ocena |
+|---|---|---|---|
+| Poślizg na ziemi | ciało 19,9 px/s, stopy 11,7 px/s: **41% za wolno** | stopa trzyma podłoże pazurami | do poprawy |
+| Poślizg na ścianie | ciało 19,1 px/s, stopy 7,4 px/s: **61% za wolno** | jw. | **błąd**: tempo nóg liczy się tylko z ruchu w poziomie |
+| Kąt ciała na pionie | najwyżej **40°**, ściany dotyka pysk | ciało równolegle do podłoża, chodzi też do góry nogami | do wymiany |
+| Długość widocznej nogi | ok. 20% ciała | ok. **8%**, krótkie stożki [1] | do wymiany |
+| Wysokość tułowia / długość | ok. 0,4 | ok. **0,34** [1] | spłaszczyć |
+| Głowa | opuszczona, schowana w garbie | tępy stożek skierowany do przodu [1] | do wymiany |
+| Segmenty | cienkie kreski na gładkiej bryle | wałeczki widoczne w obrysie, jasne fałdy [1] | do wymiany |
+| Wzór | jednolity bursztyn | czerwonobrązowe plamy w rzędach, „tygrys” [1][2] | dodać |
+| Kolejność nóg | fala od tyłu, co 1/3 cyklu | ta sama [3][4] | zostaje |
+| Tylna para nóg | skierowana w tył | w tył, głównie kotwica [3] | zostaje, wzmocnić |
+| Prędkość | 22 px/s, ok. 0,8 długości ciała/s | średnio 0,24–0,48 [3][4] | zostaje, prawdziwe tempo byłoby nudne |
+| Miękkie podłoże | tak samo jak twarde | ok. **2× wolniej**, czasem „galop” parami [3] | pomysł na grę |
+
+Przyczyna poślizgu na ziemi: klatki narysowano pod 16 px/s, a prędkość podniesiono później do 22 px/s.
+
+**Oko.** *Ramazzottius oberhaeuseri*, wzór naszego koloru, nie ma widocznych oczu [1][2]. Mają je inne gatunki, np. *Hypsibius*, od którego bierzemy chód. Zostawiamy 1 piksel, bo pokazuje kierunek i dodaje charakteru. To świadoma stylizacja.
+
+## 3. Nowy wygląd
+
+![Warianty](concept/niesporczak_warianty.png)
+
+- **A. Miś mchowy (polecany).** Te same kolory co dziś, więc postać dalej odcina się od chłodnego tła. Pięć wałeczków, krótkie nóżki z dwoma pazurkami, tygrysie plamy, mały okrągły pysk. Jelito widać przez skórę i nadal pokazuje, co zjadł.
+- **B. Szkiełko.** Przezroczyste ciało ma większość gatunków, ale szarość zlewa się z jasnymi krawędziami mchu i odbiera grze jej kolor. Dobre dla **młodych** (są bledsze [2]) i dla choroby.
+- **Pancerny i drapieżny** korzystają z tego samego szkieletu. To tani sposób na sąsiadów i wroga.
+
+## 4. Nowy ruch
+
+![Pozy](concept/niesporczak_pozy.png)
+
+1. **Stopa stoi, ciało płynie.** Każda noga chwyta punkt podłoża i trzyma go, aż ciało przejdzie dalej. Wtedy robi krok.
+2. **Ciało układa się na podłożu.** Na ścianie idzie pionowo, na krawędzi się przegina, pod gałązką wisi na pazurach.
+3. **Trzy pchnięcia na krok.** Ciało lekko się kurczy i wydłuża, jak dziś, ale widać to na wałeczkach.
+4. **Zwrot przez zgięcie** zamiast odbicia obrazka.
+5. **Beczułka z tych samych części.** Wałeczki zsuwają się, a nogi chowają. Tak wygląda to naprawdę: ciało skraca się do ok. 62%.
+6. **Pobudka:** najpierw nieskładne drgania nóg, potem chód.
+7. **Bez tlenu** (na później): odwrotność beczułki, czyli ciało spuchnięte i sztywne. Osobny znak zagrożenia, inny niż susza.
+
+Chodzenie po suficie zmienia rozgrywkę, bo daje nowe drogi. Najpierw sprawdzamy sam wygląd na ścianach, a sufit dopiero po teście.
+
+## 5. Jak to zbudować
+
+**5 wałeczków i 8 nóg jako małe rysunki, składane co klatkę w pełnych pikselach.** Pozycje wynikają wprost z podłoża.
+
+Wcześniejszy proceduralny model był wiotki i robakowaty, dlatego przeszliśmy na klatki (`ART_BIBLE.md` §1). Ten wariant omija tamte problemy:
+- nie ma sprężyn ani łańcucha, więc ciało nie faluje samo z siebie,
+- długość ciała jest stała,
+- każdy wałeczek to narysowany kształt z tej samej 6-kolorowej palety,
+- nic nie jest obracane przez kartę graficzną: części mają gotowe obroty.
+
+Trzeba przepiąć: film wody na ciele, minerały na grzbiecie, kulki w brzuchu, oko, cień i podgląd animacji w panelu testowym. Kolizja (16×11 px) zostaje, więc tunele i skoki się nie zmieniają. Rysunek jest dłuższy niż dziś (34 zamiast 28 px razem z tylną nogą) i niższy o 2 px. Trzeba sprawdzić, czy nie wchodzi w ściany ciasnych miejsc.
+
+## 6. Kolejność
+
+| Krok | Zakres | Gotowe, gdy | Ryzyko |
+|---|---|---|---|
+| **1. Lekki** | tempo nóg z prawdziwej drogi (także w pionie), kroki dopasowane do 22 px/s | poślizg na ziemi i ścianie ≤ 10% | małe, stary wygląd zostaje |
+| **2. Duży** | nowe ciało i nogi: chód, ściana, krawędź, zwrot, beczułka, jedzenie, woda | ciało równolegle do ściany (±10°), stopy stoją, woda i minerały pasują do ciała, wszystkie testy przechodzą | średnie: dużo rzeczy zależy od starego obrazka |
+| **3. Dodatki** | sufit, wolniejszy krok na błocie, młode, pancerny, drapieżny, stan bez tlenu | osobny test frajdy dla każdego | zależy od projektu gry |
+
+Polecam **krok 1 od razu, potem krok 2 w wariancie A**. Do końca kroku 2 stara postać powinna dać się włączyć w panelu testowym, żeby porównać je w ruchu.
+
+## 7. Do decyzji
+
+1. Wariant A, B czy obecny wygląd z poprawionymi nogami?
+2. Czy gracz ma chodzić po suficie?
+3. Czy zostaje oko?
+
+## Źródła
+
+1. M. Mach, Bärtierchen-Journal, *Ramazzottius* (zdjęcie żywego osobnika z profilu): https://www.baertierchen.de/wb_okt04.html. Proporcje zmierzone przez nas na tym zdjęciu, więc przybliżone. Zdjęcia są chronione, nie kopiujemy ich do repo.
+2. M. Mach, R. Schuster, *Ramazzottius oberhaeuseri*: https://baertierchen.de/wb_nov24.html
+3. Nirody i in. 2021, PNAS: https://pmc.ncbi.nlm.nih.gov/articles/PMC8536314/
+4. Anderson i in. 2024, PLOS ONE: https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0310738
+5. Film chodu z góry (B. Goldstein): https://en.wikipedia.org/wiki/Tardigrade
