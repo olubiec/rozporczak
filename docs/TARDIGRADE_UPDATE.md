@@ -29,7 +29,15 @@
 
 Kod: `src/player/SurfacePath.gd`, `TardigradeSprite.gd`, `TardigradeBody.gd`, `assets/shaders/tardigrade_body.gdshader`. Test: `VerifyTardigrade`. Podgląd: `tools/dev/TardigradePoses.tscn`, `tools/dev/TardigradeShots.tscn`.
 
-Zostało na później: wolniejszy krok na błocie, młode, pancerny i drapieżny niesporczak, stan bez tlenu.
+**Młode w norce:** osobny rysunek 18×12 (`tools/generators/build_tardigrade_baby.py`), bledsze od dorosłego, w brzuchu widać glony. Chodzą po podłożu, nie wchodzą na dach, zawracają przed ścianą i dziurą. Widać najwyżej 7. Kod: `src/world/BurrowColony.gd`.
+
+![Młode](concept/niesporczak_mlode.png)
+
+**Plamy na grzbiecie: do decyzji.** Pola na rysunku 32×32 (x, y): (13–14, 11–12), (18, 11–12), (19, 11), (8, 13–14), (5, 15–16), (12–13, 17), (18, 16–17). Kolor delikatny `#C16B2B`, mocny `#A64E22`.
+
+![Plamy](concept/niesporczak_plamy.png)
+
+Zostało na później: wolniejszy krok na błocie, pancerny i drapieżny niesporczak, stan bez tlenu.
 
 ---
 
