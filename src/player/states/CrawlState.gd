@@ -46,6 +46,15 @@ func physics_update(delta: float) -> void:
 		if player.is_stretching:
 			player.is_wall_climbing = false
 	var clinging := player.is_wall_climbing and not player.is_stretching
+	# waska szczelina: spada swobodnie, ale na dnie albo zaklinowany lapie sciane po stronie, w ktora idzie, i wychodzi
+	var turn := clinging and axis_x * player.cling_normal.x > 0.5
+	if axis_y < 0.25 and (turn or (not clinging and (player.is_on_floor() or player.is_wedged()))):
+		var gap := player.detect_crevice()
+		if not gap.is_empty():
+			var right := axis_x > 0.0 or (axis_x == 0.0 and not player.facing_left)
+			var n: Vector2 = gap.right if right else gap.left
+			player.start_cling(n, -signf(n.x))
+			clinging = true
 	if not clinging:
 		var wall := player.detect_climbable_wall(axis_x)
 		if hold_up and bool(wall.hit):

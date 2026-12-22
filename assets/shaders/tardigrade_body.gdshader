@@ -8,7 +8,7 @@ const int N = 13;
 const float SIZE = 64.0;
 const float LEN = 21.0;        // = TardigradeSprite.LEN
 const vec2 AXIS = vec2(15.0, 16.0); // srodek osi ciala na rysunku
-const float BELLY = 19.0;      // ponizej tego wiersza noga ma wlasny kontur
+const float BELLY = 17.2;      // ponizej tego wiersza noga ma wlasny kontur
 const vec3 INK = vec3(0.259, 0.118, 0.071);   // #421E12
 
 uniform sampler2D skin : filter_nearest, repeat_disable;
@@ -17,7 +17,7 @@ uniform vec4 legs[8];          // biodro.xy, stopa.xy; 0-3 dalsze, 4-7 blizsze (
 uniform vec4 leg_dir[8];       // przod nogi.xy, widocznosc, 0
 uniform vec4 leg_rest[4];      // biodro.xy, stopa.xy na rysunku
 uniform vec3 sway = vec3(0.0); // uniesienie zadu, srodka i barkow z glowa w px
-uniform vec2 sway_cut = vec2(8.5, 20.5);
+uniform vec2 sway_cut = vec2(7.5, 7.5);
 uniform float side = 1.0;      // +1: grzbiet po lewej stronie kierunku ogon -> pysk (ekran, y w dol)
 uniform float puff = 1.0;      // grubosc ciala
 uniform float tun = 0.0;       // 0 cialo, 1 beczulka
@@ -144,10 +144,10 @@ void leg_paint(vec2 p, int i, bool near, bool on_torso, inout bool far_fill, ino
 		far_fill = !near;
 		return;
 	}
+	bool under = y > BELLY; // na tulowiu tylko boki nogi, bez kreski nad biodrem
 	for (int e = 0; e < 4; e++) {
-		if (leg(p + E4[e], i, y) > 0 && (y > BELLY || !on_torso)) {
-			// noga za noga: miekszy cien zamiast kreski, zeby bylo widac wszystkie osiem
-			col = vec4(near && far_fill && y < 22.5 ? paint(2) : INK, 1.0);
+		if (leg(p + E4[e], i, y) > 0 && (under || !on_torso)) {
+			col = vec4(INK, 1.0);
 			return;
 		}
 	}

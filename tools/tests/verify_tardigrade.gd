@@ -271,6 +271,27 @@ func _run() -> void:
 	var still := await _walk(40, [], 1000)
 	_assert(still.slip < 0.001, "po zatrzymaniu stopy stoja (%.4f px/takt)" % still.slip)
 
+	# 9b. szczelina wezsza od ciala: przechodzi na druga strone, nie klinuje sie i nie skacze w kolko
+	_box(Rect2(900, 0, 80, 60))
+	_box(Rect2(994, 0, 80, 60))
+	_box(Rect2(900, 60, 174, 20))
+	for dir: float in [1.0, -1.0]:
+		await _place(Vector2(987 - dir * 40.0, 0))
+		_press([&"move_right"] if dir > 0.0 else [&"move_left"])
+		var deep := 0.0
+		var hop := 0.0
+		for i in 600:
+			var a := p.global_position
+			await get_tree().physics_frame
+			p.hydration = p.max_hydration
+			deep = maxf(deep, p.global_position.y)
+			hop = maxf(hop, a.y - p.global_position.y)
+			if (p.global_position.x - 987.0) * dir > 25.0:
+				break
+		_assert((p.global_position.x - 987.0) * dir > 25.0, "szczelina 14 px: wychodzi po drugiej stronie (x %.0f, y %.0f)" % [p.global_position.x, p.global_position.y])
+		_assert(deep > 40.0 and hop < 2.0, "szczelina: spada na dno i nie jest wyrzucany w gore (%.0f px, %.1f px/takt)" % [deep, hop])
+	_press([])
+
 	# 10. beczulka
 	await _place(Vector2(0, HALF))
 	p.rig.set_curl_target(1.0)

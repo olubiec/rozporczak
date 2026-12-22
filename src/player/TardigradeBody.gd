@@ -18,8 +18,8 @@ var spine := PackedVector2Array()
 ## biodro.xy, stopa.xy; 0-3 dalsza strona, 4-7 blizsza, w kazdej czworce od tylu do przodu.
 var legs := PackedVector4Array()
 var leg_dir := PackedVector4Array()
-## O ile calych px unosi sie w chodzie zad, srodek, barki z glowa. Granice leza na faldach skory.
-const SWAY_CUT := Vector2(8.5, 20.5)
+## O ile calych px unosi sie w chodzie zad, srodek, przod z glowa. Granice leza na faldach skory; glowa nigdy nie jest przecieta.
+const SWAY_CUT := Vector2(7.5, 7.5)
 var sway := PackedFloat32Array([0.0, 0.0, 0.0])
 var side := 1.0
 var puff := 1.0

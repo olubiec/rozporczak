@@ -64,7 +64,13 @@ var _reach_block: float = 0.0
 var cling_hold: bool = false
 var _surface := SurfacePath.new()
 var _cling_travel: float = 0.0
+var _cling_want: Vector2 = Vector2.ZERO # wejscie, przy ktorym wybrano kierunek wspinania
 var _cling_stuck: float = 0.0
+var _cling_mark: Vector2 = Vector2.INF # skad liczony jest postep wspinania
+var _cling_mark_t: float = 0.0
+var _cling_mark_want: Vector2 = Vector2.ZERO
+var _cling_rest: bool = false
+var _wedge_t: float = 0.0
 var water_grip_normal: Vector2 = Vector2.UP
 var water_grip_point: Vector2 = Vector2.ZERO
 var _was_on_floor: bool = true
@@ -203,7 +209,7 @@ func _terrain_world() -> Node:
 	return get_tree().get_first_node_in_group(&"terrain_world")
 
 
-## Czy cialo jest w materiale: 2 z 3 punktow osi ciala w gestosci > 0.
+## Czy cialo jest w materiale: srodek osi ciala i co najmniej jeden bok w gestosci > 0.
 func is_buried(at: Vector2 = Vector2.INF) -> bool:
 	var w := _terrain_world()
 	if w == null:
@@ -212,11 +218,10 @@ func is_buried(at: Vector2 = Vector2.INF) -> bool:
 	# przy chwycie cialo lezy wzdluz sciany, wiec punkty w poziomie wchodza w nia bez zasypania
 	if at == Vector2.INF and is_wall_climbing:
 		return float(w.density_smooth(p + Vector2(0, -5))) > 0.0
-	var n := 0
-	for o: Vector2 in [Vector2(0, -5), Vector2(-7, -5), Vector2(7, -5)]:
-		if float(w.density_smooth(p + o)) > 0.0:
-			n += 1
-	return n >= 2
+	# srodek wolny, a boki w materiale: waska szczelina, nie zasypanie (wyrzucanie w gore dawalo petle)
+	if float(w.density_smooth(p + Vector2(0, -5))) <= 0.0:
+		return false
+	return float(w.density_smooth(p + Vector2(-7, -5))) > 0.0 or float(w.density_smooth(p + Vector2(7, -5))) > 0.0
 
 
 func _is_free(p: Vector2) -> bool:
@@ -305,8 +310,11 @@ func apply_gravity(delta: float) -> void:
 ## move_and_slide + soft landing squash.
 func soft_move_and_slide() -> void:
 	var fall_speed := velocity.y
+	var from_y := global_position.y
 	move_and_slide()
 	var on_floor := is_on_floor()
+	var still := not on_floor and fall_speed > 10.0 and global_position.y - from_y < 0.05
+	_wedge_t = _wedge_t + get_physics_process_delta_time() if still else 0.0
 	if on_floor and not _was_on_floor:
 		if rig != null:
 			rig.notify_landed(fall_speed)
@@ -354,12 +362,20 @@ func cling_step(delta: float, want: Vector2) -> bool:
 	if want.y > -0.25 and want.length() > 0.5 and absf(along) < 0.45 and want.dot(n) > 0.6:
 		return false
 	if absf(along) > 0.35:
-		_cling_travel = signf(along)
+		# ten sam klawisz nie zawraca: pod nawisem "w gore i w bok" chodziloby tam i z powrotem
+		if _cling_travel == 0.0 or not want.is_equal_approx(_cling_want):
+			_cling_travel = signf(along)
+			_cling_want = want
 	elif want.length() < 0.3:
 		_cling_travel = 0.0 # bez klawiszy wisi
 	# przytrzymany klawisz prowadzi dalej w tym samym kierunku: przez kat, pod sufit, za krawedz
-	if n.y < -F.cling_exit_ny and (_cling_travel == 0.0 or _surface.normal_at(_cling_travel * 7.0).y < -F.cling_exit_ny):
+	if n.y < -F.cling_exit_ny and (_cling_travel == 0.0 or _surface.normal_at(_cling_travel * 7.0).y < -F.cling_exit_ny) and (_cling_travel == 0.0 or _ground_below()):
 		return false
+	if _cling_no_progress(delta, want):
+		# slepy kat: stoi spokojnie zamiast dreptac w miejscu, az gracz zmieni kierunek
+		cling_normal = held
+		velocity = Vector2.ZERO
+		return true
 	var spd := climb_speed * get_speed_multiplier() * (F.ceiling_speed_mult if n.y > 0.5 else 1.0)
 	var goal := center
 	var target := Vector2.ZERO
@@ -392,6 +408,29 @@ func cling_step(delta: float, want: Vector2) -> bool:
 	return true
 
 
+## Na krawedzi szczeliny chwyt trzyma, az cialo ma pod soba grunt, a nie tylko kant z boku.
+func _ground_below() -> bool:
+	var col := KinematicCollision2D.new()
+	return test_move(global_transform, Vector2(0.0, 3.0), col) and col.get_normal().y < -cos(floor_max_angle)
+
+
+## Klawisz trzymany, a cialo od cling_rest_time nie przeszlo cling_rest_dist px.
+func _cling_no_progress(delta: float, want: Vector2) -> bool:
+	if not want.is_equal_approx(_cling_mark_want) or _cling_mark == Vector2.INF or _cling_travel == 0.0:
+		_cling_mark_want = want
+		_cling_mark = global_position
+		_cling_mark_t = 0.0
+		_cling_rest = false
+	if _cling_rest:
+		return true
+	_cling_mark_t += delta
+	if _cling_mark_t >= Tuning.feel.cling_rest_time:
+		_cling_rest = global_position.distance_to(_cling_mark) < Tuning.feel.cling_rest_dist
+		_cling_mark = global_position
+		_cling_mark_t = 0.0
+	return _cling_rest
+
+
 ## Odleglosc srodka kapsuly od powierzchni o normalnej n (kapsula lezy poziomo).
 func _cling_support(n: Vector2) -> float:
 	return 5.2 + 1.25 * absf(n.x)
@@ -401,7 +440,10 @@ func start_cling(n: Vector2, travel: float = 0.0) -> void:
 	is_wall_climbing = true
 	cling_normal = n
 	_cling_travel = travel
+	_cling_want = Vector2.ZERO
 	_cling_stuck = 0.0
+	_cling_mark = Vector2.INF
+	_cling_rest = false
 
 
 ## Zejscie za krawedz: grunt konczy sie przed pyskiem, a sciana pod nia jest w zasiegu pazurow.
@@ -413,6 +455,25 @@ func can_climb_down_edge() -> bool:
 		return false
 	var dir := -1.0 if facing_left else 1.0
 	return _surface.normal_at(dir * 11.0).dot(Vector2(dir, 0.0)) > 0.6
+
+
+## Wisi zaklinowany: nie stoi na ziemi, a mimo to nie spada.
+func is_wedged() -> bool:
+	return _wedge_t >= Tuning.feel.wedge_time
+
+
+## Szczelina wezsza od ciala: sciany po obu stronach w zasiegu lap. Zwraca normalne {left, right} albo {}.
+func detect_crevice() -> Dictionary:
+	var center := global_position + Vector2(0.0, -5.0)
+	var side := Tuning.feel.crevice_width * 0.5
+	var space := get_world_2d().direct_space_state
+	var l := SurfacePath._ray(space, [get_rid()], center, center + Vector2.LEFT * side * 1.5)
+	var r := SurfacePath._ray(space, [get_rid()], center, center + Vector2.RIGHT * side * 1.5)
+	if l.is_empty() or r.is_empty() or r.position.x - l.position.x > side * 2.0:
+		return {}
+	if l.normal.x < 0.65 or r.normal.x > -0.65:
+		return {}
+	return {"left": l.normal, "right": r.normal}
 
 
 ## TUN: swap the 16x11 crawling capsule for an ~11x11 circle that can roll.

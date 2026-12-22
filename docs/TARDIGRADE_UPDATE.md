@@ -73,14 +73,27 @@ Zostało na później: wolniejszy krok na błocie, pancerny i drapieżny niespor
 ## Tułów pracuje z nogami
 
 - **Noga w kroku jest niesiona przez ciało.** Wcześniej ciało odjeżdżało jej jeszcze na początku kroku, więc zostawała za zadem.
-- **Ostatnia para pracuje za zadem**, jak na dawnych klatkach: stopa zostaje za biodrem, krok jest krótki i niski (`HIND_TUCK` 1,7, `HIND_LIFT` 1,5, stoi 34% cyklu). Przy `HIND_TUCK` 4 noga zawijała się pod brzuch (42% klatek chodu na płaskim ze stopą przed biodrem, teraz 0%). Na zgięciu podłoża stopa staje najdalej 2,2 px przed biodrem (`HIND_AHEAD`).
+- **Ostatnia para pracuje za zadem**, jak na dawnych klatkach: stopa zostaje za biodrem, krok jest krótki i niski (`HIND_TUCK` 1,7, `HIND_LIFT` 1,2, stoi 44% cyklu). Przy `HIND_TUCK` 4 noga zawijała się pod brzuch (42% klatek chodu na płaskim ze stopą przed biodrem, teraz 0%). Na zgięciu podłoża stopa staje najdalej 2,2 px przed biodrem (`HIND_AHEAD`).
 - **Skóra stoi.** Próba przesuwania fałd za nogą (`push`) dawała migotanie całego tułowia, więc została usunięta.
-- **Tułów kołysze się powoli.** Raz na dwa cykle kroków osiada o 1 px zad, potem barki z głową (`sway`, `FLOW_LOW`). Środek stoi.
-- **Krok jest dłuższy i wolniejszy** (`CYCLE` 13 px zamiast 10,6), a po zmianie obrysu tułów stoi co najmniej 0,14 s (`SHAPE_HOLD`).
+- **Tułów kołysze się powoli.** Raz na dwa cykle kroków osiada o 1 px zad, potem cały przód z głową (`sway`, `FLOW_LOW`). Cięcie leży za biodrem (`SWAY_CUT`), więc grzbiet nie ma ząbka, a głowa nigdy nie jest przecięta.
+- **Krok jest dłuższy i wolniejszy** (`CYCLE` 12 px zamiast 10,6), a po zmianie obrysu tułów stoi co najmniej 0,14 s (`SHAPE_HOLD`).
 - **Celownik pędzla** znika 1,5 s po ostatnim celowaniu, a pierścień odmowy nie rysuje się na niesporczaku.
 - **Pomiar na płaskim:** w tułowiu zmienia się 78 pikseli/s zamiast 529 (celownik wliczony w starą liczbę).
 - **Pazurki się nie pochylają**, pochyla się tylko noga nad nimi.
 - **Przy sięganiu** tylna noga puszcza podłoże, zanim się rozciągnie (`HOLD_LEN`).
+- **Głowa jak w pierwowzorze**, piksel w piksel, z okiem. W chodzie tułów stał w ułamku piksela, więc pysk się zniekształcał, a oko znikało. Teraz środek osi leży na pełnym pikselu (`_settle`).
+- **Nogi wyraźniejsze:** brzuch o 1 px wyżej, każda bliższa noga ma własny kontur także na tułowiu, stopa unosi się niżej (`LIFT` 1,7) i dłużej stoi (`DUTY` 61%).
+- **Rytm chodu jest celowy:** fala od tyłu do przodu, para po parze, tak chodzi prawdziwy niesporczak i tak było w pierwowzorze.
+
+## Szczeliny i pętle
+
+Pomiar: 384 próby po 6 s ze stałym klawiszem w 4 światach. Wcześniej 35 pętli, teraz 1 (sama się kończy).
+
+- **Wąska szczelina** była brana za zasypanie i gracz był wyrzucany w górę w kółko. Teraz zasypanie wymaga materiału w środku ciała (`is_buried`).
+- **Na dnie szczeliny albo zaklinowany** niesporczak łapie ścianę po stronie, w którą idzie, i wychodzi (`detect_crevice`, `crevice_width`, `wedge_time`). Z klawiszem w dół nie łapie.
+- **Na krawędzi** trzyma chwyt, aż ma pod sobą grunt (`_ground_below`).
+- **Pod nawisem** ten sam klawisz nie zawraca kierunku wspinania (`_cling_want`).
+- **Ślepy kąt:** po sekundzie bez postępu stoi spokojnie, aż gracz zmieni kierunek (`cling_rest_time`, `cling_rest_dist`).
 
 ## 1. Wniosek
 

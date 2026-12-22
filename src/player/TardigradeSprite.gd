@@ -20,8 +20,8 @@ const CENTER_Y := -5.0       # srodek kapsuly gracza wzgledem jego pozycji
 const HIP: Array[float] = [-9.5, -3.0, 4.0, 9.0]
 const FOOT: Array[float] = [-11.5, -1.5, 5.5, 10.5]
 ## Fala od tylu do przodu: ostatnia para staje i dopiero wtedy rusza trzecia, po 1/3 cyklu druga i pierwsza.
-const PHASE: Array[float] = [-0.63, 0.0, -0.333, -0.667]
-const LIFT := 2.4            # stopa w kroku wyraznie odrywa sie od ziemi (2 px)
+const PHASE: Array[float] = [-0.56, 0.0, -0.333, -0.667]
+const LIFT := 1.7            # stopa w kroku odrywa sie od ziemi, a noga zostaje dluga
 ## Biodro idzie troche za stopa, reszte bierze pochylenie nogi.
 const SLIDE := 1.4
 const SLIDE_PART := 0.4
@@ -29,14 +29,14 @@ const CALM_BEND := 1.5       # mniejszych zgiec podloza tulow nie powtarza
 const CALM_TURN := 0.14      # rad: o tyle podloze moze sie przechylic, zanim tulow sie ruszy
 const FAR_SHIFT := 3.4       # dalsza para nog widoczna w przerwach miedzy blizszymi
 const FAR_FRONT := 1.6       # pierwsza dalsza noga blizej, inaczej sterczy przed pyskiem jak traba
-const FRONT_TUCK := 1.0      # pierwsza para w chodzie staje blizej brody
+const FRONT_TUCK := 2.0      # pierwsza para w chodzie staje blizej brody
 ## Ostatnia para jest narysowana do tylu i tak pracuje: stopa zostaje za biodrem, nigdy nie wchodzi pod brzuch.
 const HIND_TUCK := 1.7
-const HIND_LIFT := 1.5       # krotki krok, wiec i nizszy
+const HIND_LIFT := 1.2       # krotki krok, wiec i nizszy
 const HIND_AHEAD := 2.2      # px: stopa dalej przed biodrem robi krok poza kolejnoscia
 ## Czesc cyklu, przez ktora stopa stoi. Ostatnia para stoi krocej, wiec cialo nie zostawia jej za soba.
-const DUTY: Array[float] = [0.34, 0.57, 0.57, 0.57]
-const CYCLE := 13.0          # px drogi na pelny cykl krokow
+const DUTY: Array[float] = [0.44, 0.61, 0.61, 0.61]
+const CYCLE := 12.0          # px drogi na pelny cykl krokow
 const SNAP := 0.65           # px: tyle musi uciec srodek, zeby rysunek przeskoczyl o piksel
 const SETTLE := 0.9          # px: mniejszych zmian podloza obrys nie powtarza
 const FOOT_H := 1.4
@@ -591,8 +591,10 @@ func _settle(now: bool) -> void:
 	if now or far > SHAPE_FAR or (far > SETTLE and _shape_t > SHAPE_HOLD):
 		_shape_t = 0.0
 		_shape = _spine.duplicate()
+	# srodek osi na pelnym pikselu: inaczej rysunek jest probkowany na krawedziach i pysk sie znieksztalca
+	var snap := _shape[6].round() - _shape[6]
 	for i in TardigradeBody.N:
-		body.spine[i] = _shape[i]
+		body.spine[i] = _shape[i] + snap
 
 
 ## Linia odsunieta od wkleslego podloza zaweza sie w petle, a skora na niej peka.

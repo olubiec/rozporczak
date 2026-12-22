@@ -17,6 +17,13 @@ extends Resource
 ## Po tylu sekundach bez chwytu odpuszcza, a po porazce tyle nie probuje znowu.
 @export var reach_give_up: float = 1.4
 @export var reach_retry_delay: float = 0.7
+## px: szczelina wezsza od tego nie klinuje, tylko daje chwyt po obu stronach.
+@export var crevice_width: float = 18.0
+## s: tyle bez spadania w powietrzu znaczy, ze cialo sie zaklinowalo.
+@export var wedge_time: float = 0.1
+## Wspinanie bez postepu (mniej niz dist px w czasie time): stoi, az gracz zmieni kierunek.
+@export var cling_rest_time: float = 1.0
+@export var cling_rest_dist: float = 4.0
 ## Pod sufitem niesporczak idzie wolniej (mnoznik predkosci wspinaczki).
 @export var ceiling_speed_mult: float = 0.8
 ## Chwyt pazurami przechodzi w zwykly chod, gdy podloze jest prawie poziome (-normal.y wieksze niz to).

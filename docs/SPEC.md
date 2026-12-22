@@ -67,7 +67,7 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
 **Przypadki brzegowe:**
 - **M1-E1:** spadek z dowolnej wysokości nie zabija i nie rani. Powyżej 120 px/s jest lądowanie z „pacnięciem” (feel) i blokada ruchu 0,15 s.
 - **M1-E2:** gracz w szczelinie węższej niż hitbox (10 px) nie utyka. Hitbox przy wciśnięciu kurczy się do 6 px wysokości, tak jak ściśnięcie miękkiego ciała, a ruch spada do 0,5×. Szczeliny < 6 px są nieprzechodnie.
-- **M1-E3:** zasypanie. Jeśli po przebudowie bloku gracz jest w środku materiału, wypychamy go do najbliższej wolnej komórki w promieniu 24 px. Jeśli takiej nie ma (praktycznie niemożliwe przez M2-E3), teleport do ostatniej bezpiecznej pozycji.
+- **M1-E3:** zasypanie. Jeśli po przebudowie bloku gracz jest w środku materiału (środek ciała i co najmniej jeden bok; same boki to szczelina), wypychamy go do najbliższej wolnej komórki w promieniu 24 px. Jeśli takiej nie ma (praktycznie niemożliwe przez M2-E3), teleport do ostatniej bezpiecznej pozycji.
 - **M1-E4:** przebudowa bloku (kolizja) pod stojącym graczem nie może dać jednej klatki „w powietrzu”. Gracz stoi na starej kolizji do końca klatki fizyki, nowa obowiązuje od następnej.
 - **M1-E5:** krawędź świata: ściana kwarcu, nieprzekopywalna. Kamera nie pokazuje nic poza x ∈ [−1536, 1536].
 - **M1-E6:** przejście ląd–woda nie może szarpać. Prędkość jest interpolowana przez 0,28 s (napięcie powierzchniowe), a po wyjściu z wody dostajemy 0,3× przez tę chwilę.
