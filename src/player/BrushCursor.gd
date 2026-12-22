@@ -23,6 +23,9 @@ const FX_TIME := 0.24
 const REFUSE_TIME := 0.18
 const SPARK_TIME := 0.28
 const KNOCK_TIME := 0.16
+const AIM_SHOW := 1.5        # s: tyle podglad widac po ostatnim ruchu celownika albo pociagnieciu
+const AIM_FADE := 0.3
+const BODY_CLEAR := 17.0     # px od srodka ciala: tu odmowa lepienia nie rysuje pierscienia na niesporczaku
 const QUARTZ_CHIP_COLORS: Array[Color] = [
 	Color("c8c4bc"),
 	Color("9a948a"),
@@ -55,6 +58,8 @@ var _last_pile_stat: StringName = &""
 var _last_mass := -1.0
 var _last_enabled := false
 var _load_mat := -1
+var _aim_t := 0.0            # s od ostatniego celowania
+var _aim_mouse := Vector2.INF
 
 
 func _ready() -> void:
@@ -181,6 +186,7 @@ func _process(delta: float) -> void:
 			_sparks.remove_at(k)
 	if brush == null or brush.player == null:
 		return
+	animating = _track_aim(delta) or animating
 	var digging := brush.since_dig < 0.15
 	var dig_stat := brush.dig_state
 	var pile_stat := brush.pile_state
@@ -224,6 +230,24 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+## Podglad widac tylko podczas celowania i pracy pedzlem; w samym marszu nie jezdzi po scianach i po ciele.
+## Zwraca true, gdy zmienia sie widocznosc.
+func _track_aim(delta: float) -> bool:
+	var was := _aim_alpha()
+	_aim_t += delta
+	var mouse := brush.player.get_viewport().get_mouse_position()
+	var stick := brush.using_pad and Input.get_vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down").length() > Tuning.feel.pad_aim_deadzone
+	if stick or (not brush.using_pad and mouse.distance_to(_aim_mouse) > 0.5) \
+			or Input.is_action_pressed(&"brush_dig") or Input.is_action_pressed(&"brush_pile"):
+		_aim_t = 0.0
+	_aim_mouse = mouse
+	return _aim_alpha() != was
+
+
+func _aim_alpha() -> float:
+	return 1.0 - clampf((_aim_t - AIM_SHOW) / AIM_FADE, 0.0, 1.0)
+
+
 func _draw_dashed_ring(center: Vector2, radius: float, col: Color, width: float = 1.0) -> void:
 	var segs := 6
 	var step := TAU / float(segs)
@@ -248,7 +272,8 @@ func _draw() -> void:
 		var n_sh := brush.surface_normal if brush.surface_hit else -brush.aim_dir
 		var phase := (REFUSE_TIME - _refuse_t) / REFUSE_TIME
 		shake = n_sh * (sin(phase * TAU * 2.0) * 1.5 * (1.0 - phase))
-	if brush.enabled:
+	var show := _aim_alpha()
+	if brush.enabled and show > 0.0:
 		# Subtelny podglad kopania: cienki nawias styczny do powierzchni
 		if brush.surface_hit:
 			var n := brush.surface_normal
@@ -258,6 +283,7 @@ func _draw() -> void:
 			var dig_ok := dig_stat == &""
 			var dig_blocked := dig_stat != &"" and dig_stat != &"air"
 			var d_col := COL_DIG_OK if dig_ok else (COL_BLOCKED if dig_blocked else COL_REFUSED)
+			d_col.a *= show
 			var p0 := sp - tang * half + n * 0.5
 			var p1 := sp + tang * half + n * 0.5
 			var t0 := p0 - n * 2.0
@@ -267,13 +293,16 @@ func _draw() -> void:
 			draw_line(p1, t1, d_col, 1.0)
 		# Subtelny podglad lepienia
 		var cp := brush.pile_cursor + shake
+		var on_body := cp.distance_to(brush.origin()) < BODY_CLEAR
 		if pile_stat == &"":
-			draw_circle(cp, r * 0.55, Color(pc, 0.28))
-			draw_arc(cp, r, 0.0, TAU, 16, Color(pc, 0.70), 1.0)
+			draw_circle(cp, r * 0.55, Color(pc, 0.28 * show))
+			draw_arc(cp, r, 0.0, TAU, 16, Color(pc, 0.70 * show), 1.0)
+		elif on_body:
+			pass
 		elif pile_stat != &"empty_hands":
-			_draw_dashed_ring(cp, r, Color(COL_BLOCKED, 0.60), 1.0)
+			_draw_dashed_ring(cp, r, Color(COL_BLOCKED, 0.60 * show), 1.0)
 		elif not brush.surface_hit:
-			_draw_dashed_ring(cp, r, Color(COL_REFUSED, 0.28), 1.0)
+			_draw_dashed_ring(cp, r, Color(COL_REFUSED, 0.28 * show), 1.0)
 	# odpryski odbicia (kwarc / zablokowany filc) w stylu pixel-art
 	for spk in _sparks:
 		var st := clampf(float(spk["t"]) / SPARK_TIME, 0.0, 1.0)

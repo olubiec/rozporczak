@@ -18,8 +18,6 @@ var spine := PackedVector2Array()
 ## biodro.xy, stopa.xy; 0-3 dalsza strona, 4-7 blizsza, w kazdej czworce od tylu do przodu.
 var legs := PackedVector4Array()
 var leg_dir := PackedVector4Array()
-## O ile px skora nad kazda para nog idzie za krokiem (tyl -> przod).
-var push := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 ## O ile calych px unosi sie w chodzie zad, srodek, barki z glowa. Granice leza na faldach skory.
 const SWAY_CUT := Vector2(8.5, 20.5)
 var sway := PackedFloat32Array([0.0, 0.0, 0.0])
@@ -59,7 +57,6 @@ func flush() -> void:
 	mat.set_shader_parameter(&"spine", spine)
 	mat.set_shader_parameter(&"legs", legs)
 	mat.set_shader_parameter(&"leg_dir", leg_dir)
-	mat.set_shader_parameter(&"push", Vector4(push[0], push[1], push[2], push[3]))
 	mat.set_shader_parameter(&"sway", Vector3(sway[0], sway[1], sway[2]))
 	mat.set_shader_parameter(&"side", side)
 	mat.set_shader_parameter(&"puff", puff)

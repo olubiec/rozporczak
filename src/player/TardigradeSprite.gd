@@ -22,7 +22,7 @@ const FOOT: Array[float] = [-11.5, -1.5, 5.5, 10.5]
 ## Fala od tylu do przodu: ostatnia para staje i dopiero wtedy rusza trzecia, po 1/3 cyklu druga i pierwsza.
 const PHASE: Array[float] = [-0.56, 0.0, -0.333, -0.667]
 const LIFT := 2.4            # stopa w kroku wyraznie odrywa sie od ziemi (2 px)
-## Biodro idzie za stopa razem ze skora nad nia (tulow pracuje z nogami), reszte bierze pochylenie nogi.
+## Biodro idzie troche za stopa, reszte bierze pochylenie nogi.
 const SLIDE := 1.4
 const SLIDE_PART := 0.4
 const CALM_BEND := 1.5       # mniejszych zgiec podloza tulow nie powtarza
@@ -30,17 +30,19 @@ const CALM_TURN := 0.14      # rad: o tyle podloze moze sie przechylic, zanim tu
 const FAR_SHIFT := 3.4       # dalsza para nog widoczna w przerwach miedzy blizszymi
 const FAR_FRONT := 1.6       # pierwsza dalsza noga blizej, inaczej sterczy przed pyskiem jak traba
 const FRONT_TUCK := 1.0      # pierwsza para w chodzie staje blizej brody
-const HIND_TUCK := 3.6       # ostatnia para nie wlecze sie za cialem
+const HIND_TUCK := 4.0       # ostatnia para nie wlecze sie za cialem
 ## Czesc cyklu, przez ktora stopa stoi. Ostatnia para stoi krocej, wiec cialo nie zostawia jej za soba.
 const DUTY: Array[float] = [0.44, 0.57, 0.57, 0.57]
-const CYCLE := 10.6          # px drogi na pelny cykl krokow
+const CYCLE := 13.0          # px drogi na pelny cykl krokow
 const SNAP := 0.65           # px: tyle musi uciec srodek, zeby rysunek przeskoczyl o piksel
 const SETTLE := 0.9          # px: mniejszych zmian podloza obrys nie powtarza
 const FOOT_H := 1.4
 const HOLD_LEN := 7.5         # przy siegnieciu tylna noga puszcza podloze, zanim sie rozciagnie
-## Kiedy w cyklu (od, do) zad, srodek i barki osiadaja o 1 px. Srodek nigdy nie jest nizej od sasiadow,
-## inaczej na grzbiecie robi sie wciecie.
-const FLOW_LOW: Array[Vector2] = [Vector2(0.04, 0.62), Vector2(0.24, 0.62), Vector2(0.24, 0.86)]
+## Tulow w chodzie: raz na dwa cykle krokow (ok. raz na sekunde) osiada zad, potem barki z glowa, o 1 px.
+## Srodek i skora stoja, wiec faldy nie migocza.
+const FLOW_LOW: Array[Vector2] = [Vector2(0.05, 0.45), Vector2.ZERO, Vector2(0.5, 0.9)]
+const SHAPE_HOLD := 0.14     # s: po zmianie obrysu tyle stoi, chyba ze podloze ucieklo daleko
+const SHAPE_FAR := 2.2
 const SLIP_LIMIT := 4.4      # stopa dalej od swojego miejsca: krok poza kolejnoscia, noga sie nie ciagnie
 const TURN_TIME := 0.30
 const TURN_FOLD := 0.46       # o tyle krotsze jest cialo w polowie zwrotu (widac je wtedy od przodu)
@@ -96,6 +98,8 @@ var _hang := 0.0             # 0..1: rozciagniety miedzy podlozem a chwytem nad 
 var _t := 0.0
 var _phase := 0.0            # faza chodu 0..1
 var _paddle := 0.0
+var _breath := 0.0           # faza kolysania tulowia, 2 razy wolniejsza od krokow
+var _shape_t := 0.0
 var _flow := 0.0            # 0 stoi, 1 idzie: sila fali tulowia
 var _moved := Vector2.ZERO    # przesuniecie ciala w tej klatce
 var _speed := 0.0            # wygladzona predkosc wzdluz podloza
@@ -458,10 +462,12 @@ func _update_springs(delta: float, moved: Vector2) -> void:
 
 func _update_gait(delta: float, moved: Vector2) -> void:
 	var anim := current_anim()
+	var before := _phase
 	if _debug == &"crawl":
 		_phase = fposmod(_phase + delta * 22.0 / CYCLE, 1.0)
 	elif _anchored():
 		_phase = fposmod(_phase + moved.dot(SurfacePath.tangent(surface_normal())) * _drawn_face / CYCLE, 1.0)
+	_breath = fposmod(_breath + (fposmod(_phase - before + 0.5, 1.0) - 0.5) * 0.5, 1.0)
 	var rate := 1.6
 	if anim == &"fall":
 		rate = 3.6
@@ -567,7 +573,7 @@ func _pose_spine(follow: float) -> void:
 	# miekki tulow: zad osiada, gdy ostatnia para idzie, potem srodek, na koncu barki z glowa
 	_flow = move_toward(_flow, moving if _anchored() and curl < 0.1 else 0.0, get_process_delta_time() * 5.0)
 	for k in 3:
-		body.sway[k] = -1.0 if _flow > 0.4 and _phase > FLOW_LOW[k].x and _phase < FLOW_LOW[k].y else 0.0
+		body.sway[k] = -1.0 if _flow > 0.4 and _breath > FLOW_LOW[k].x and _breath < FLOW_LOW[k].y else 0.0
 	body.side = _drawn_face
 	body.mat.set_shader_parameter(&"stylet", 3.4 * _bump(pierce))
 	body.mat.set_shader_parameter(&"dry", _dry)
@@ -578,7 +584,9 @@ func _settle(now: bool) -> void:
 	var far := 0.0
 	for i in TardigradeBody.N:
 		far = maxf(far, _shape[i].distance_to(_spine[i]))
-	if now or far > SETTLE:
+	_shape_t += get_process_delta_time()
+	if now or far > SHAPE_FAR or (far > SETTLE and _shape_t > SHAPE_HOLD):
+		_shape_t = 0.0
 		_shape = _spine.duplicate()
 	for i in TardigradeBody.N:
 		body.spine[i] = _shape[i]
@@ -831,8 +839,6 @@ func _pose_legs(delta: float) -> void:
 		var slide := (foot - hip).dot(fwd) - (rest.z - rest.x)
 		slide = clampf(slide * SLIDE_PART, -SLIDE, SLIDE) * hide
 		hip += fwd * slide
-		if not l.far:
-			body.push[l.k] = lerpf(body.push[l.k], slide, 1.0 - exp(-25.0 * delta))
 		body.legs[i] = Vector4(hip.x, hip.y, foot.x, foot.y)
 		# pochylenie nogi bierze na siebie rysunek, dopiero duzy skret obraca cala noge
 		var lean := atan2((foot - hip).dot(fwd), maxf((foot - hip).dot(-up), 0.1)) - atan2(rest.z - rest.x, rest.w - rest.y)

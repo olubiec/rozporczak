@@ -74,8 +74,11 @@ Zostało na później: wolniejszy krok na błocie, pancerny i drapieżny niespor
 
 - **Noga w kroku jest niesiona przez ciało.** Wcześniej ciało odjeżdżało jej jeszcze na początku kroku, więc zostawała za zadem.
 - **Ostatnia para stoi krócej** (44% cyklu zamiast 57%) i bliżej tułowia. Staje, zanim ruszy trzecia para, więc stopy się nie zlewają.
-- **Skóra idzie za krokiem.** Fałdy nad nogą przesuwają się o 1 px razem z biodrem (`push`).
-- **Tułów osiada falą.** Zad, środek i barki z głową schodzą po kolei o 1 px (`sway`, `FLOW_LOW`). Granice leżą na fałdach, a przesunięcia to całe piksele, więc obrys zostaje czysty.
+- **Skóra stoi.** Próba przesuwania fałd za nogą (`push`) dawała migotanie całego tułowia, więc została usunięta.
+- **Tułów kołysze się powoli.** Raz na dwa cykle kroków osiada o 1 px zad, potem barki z głową (`sway`, `FLOW_LOW`). Środek stoi.
+- **Krok jest dłuższy i wolniejszy** (`CYCLE` 13 px zamiast 10,6), a po zmianie obrysu tułów stoi co najmniej 0,14 s (`SHAPE_HOLD`).
+- **Celownik pędzla** znika 1,5 s po ostatnim celowaniu, a pierścień odmowy nie rysuje się na niesporczaku.
+- **Pomiar na płaskim:** w tułowiu zmienia się 78 pikseli/s zamiast 529 (celownik wliczony w starą liczbę).
 - **Pazurki się nie pochylają**, pochyla się tylko noga nad nimi.
 - **Przy sięganiu** tylna noga puszcza podłoże, zanim się rozciągnie (`HOLD_LEN`).
 
