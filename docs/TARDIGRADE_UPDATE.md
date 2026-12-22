@@ -53,7 +53,14 @@ Kod: `src/player/SurfacePath.gd`, `TardigradeSprite.gd`, `TardigradeBody.gd`, `a
 - kamera przeskakuje o piksel w tej samej klatce co postać; wcześniej postać drgała na ekranie ponad 20 razy na sekundę,
 - prędkość chodu jest równa, tułów osiada o 1 px raz na cykl, a nie trzy razy,
 - obrys zmienia się dopiero, gdy podłoże odejdzie o `SETTLE` px,
-- krok jest wolniejszy (`CYCLE` 13 px, ok. 1,7 na sekundę), biodro siedzi w ciele (`SLIDE` 1 px), a stojąca stopa jedzie z ciałem o `CREEP` drogi. To świadomy, lekki poślizg w chodzie; po zatrzymaniu stopy stoją.
+- biodro siedzi w ciele (`SLIDE` 1 px).
+
+**Nogi się nie ciągną** (gracz: „jakby nogi się ciągnęły”):
+- stojąca stopa znów nie rusza się z miejsca; próba z lekkim poślizgiem (`CREEP`) wyglądała jak suwanie i wypadła,
+- proporcje ze starego rysowanego chodu: 6 px podparcia, cykl ok. 0,48 s (`CYCLE` 10,6, `DUTY` 0,57),
+- noga najpierw się unosi (2 px, `LIFT`), potem idzie do przodu, na końcu staje,
+- ostatnia para stawia stopy bliżej tułowia (`HIND_TUCK`), więc nie zostaje z tyłu.
+- noga, która została za daleko (`SLIP_LIMIT`) albo przestała sięgać do ziemi, robi krok; nad dołkiem staje obok (`_reachable`), a para rusza razem.
 
 Liczby: `Tuning.feel` (`reach_*`) i stałe na górze `TardigradeSprite.gd`. Nagranie i pomiary: `tools/dev/RecordTardigrade.tscn`.
 

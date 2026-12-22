@@ -120,20 +120,6 @@ func normal_at(s: float) -> Vector2:
 	return n.normalized() if n.length_squared() > 1e-4 else nrm[i]
 
 
-## Miejsce na luku najblizsze punktowi p.
-func nearest(p: Vector2) -> float:
-	var best := INF
-	var s := 0.0
-	for i in pts.size() - 1:
-		var d := pts[i + 1] - pts[i]
-		var t := clampf((p - pts[i]).dot(d) / maxf(0.001, d.length_squared()), 0.0, 1.0)
-		var e := p.distance_squared_to(pts[i] + d * t)
-		if e < best:
-			best = e
-			s = lerpf(arc[i], arc[i + 1], t)
-	return s
-
-
 static func _ray(space: PhysicsDirectSpaceState2D, exclude: Array[RID], a: Vector2, b: Vector2) -> Dictionary:
 	var q := PhysicsRayQueryParameters2D.create(a, b, MASK, exclude)
 	q.collide_with_areas = false

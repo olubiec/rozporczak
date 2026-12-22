@@ -21,7 +21,7 @@ const HIP: Array[float] = [-9.5, -3.0, 4.0, 9.0]
 const FOOT: Array[float] = [-11.5, -1.5, 5.5, 10.5]
 ## Kolejnosc z rysowanego chodu: trzecia para, 1/3 cyklu pozniej druga, 2/3 pierwsza; ostatnia po 4/9.
 const PHASE: Array[float] = [-0.444, 0.0, -0.333, -0.667]
-const LIFT := 1.4            # stopa w kroku unosi sie o 1 px
+const LIFT := 2.4            # stopa w kroku wyraznie odrywa sie od ziemi (2 px)
 ## Biodro siedzi w ciele: noga przesuwa sie sztywno najwyzej o tyle px, reszte bierze pochylenie.
 const SLIDE := 1.0
 const CALM_BEND := 1.5       # mniejszych zgiec podloza tulow nie powtarza
@@ -29,16 +29,15 @@ const CALM_TURN := 0.14      # rad: o tyle podloze moze sie przechylic, zanim tu
 const FAR_SHIFT := 3.4       # dalsza para nog widoczna w przerwach miedzy blizszymi
 const FAR_FRONT := 1.6       # pierwsza dalsza noga blizej, inaczej sterczy przed pyskiem jak traba
 const FRONT_TUCK := 1.0      # pierwsza para w chodzie staje blizej brody
-const HIND_TUCK := 1.6       # ostatnia para nie wlecze sie za cialem
-const DUTY := 0.62
-const CYCLE := 13.0          # px drogi na pelny cykl krokow
-## Stojaca stopa jedzie z cialem o ten ulamek drogi: noga trzyma sie tulowia, a krok jest dlugi i spokojny.
-const CREEP := 0.6
-const STRIDE := CYCLE * DUTY * (1.0 - CREEP)
+const HIND_TUCK := 3.8       # ostatnia para nie wlecze sie za cialem
+const DUTY := 0.57
+const CYCLE := 10.6          # px drogi na pelny cykl krokow
+## Stojaca stopa nie jedzie z cialem: cala droga podparcia to krok, jak w rysowanym chodzie (6 px, 0,48 s).
+const STRIDE := CYCLE * DUTY
 const SNAP := 0.65           # px: tyle musi uciec srodek, zeby rysunek przeskoczyl o piksel
 const SETTLE := 0.9          # px: mniejszych zmian podloza obrys nie powtarza
 const FOOT_H := 1.4
-const SLIP_LIMIT := 6.5      # dalej noga nie siega: krok poza kolejnoscia
+const SLIP_LIMIT := 4.4      # stopa dalej od swojego miejsca: krok poza kolejnoscia, noga sie nie ciagnie
 const TURN_TIME := 0.30
 const TURN_FOLD := 0.46       # o tyle krotsze jest cialo w polowie zwrotu (widac je wtedy od przodu)
 const ONESHOTS := {&"rear_up": 1.9, &"rehydrate": 1.1}
@@ -93,7 +92,6 @@ var _hang := 0.0             # 0..1: rozciagniety miedzy podlozem a chwytem nad 
 var _t := 0.0
 var _phase := 0.0            # faza chodu 0..1
 var _paddle := 0.0
-var _step := 0.0             # droga po podlozu w tej klatce, px
 var _speed := 0.0            # wygladzona predkosc wzdluz podloza
 var _sq := 0.0               # sprezystosc: ladowanie, mlaski pedzla
 var _sq_v := 0.0
@@ -117,6 +115,8 @@ class Leg:
 	var from := Vector2.ZERO
 	var swing := -1.0        # -1 = stoi, 0..1 = w kroku
 	var was_swing := false
+	var fits := false        # po postawieniu noga siegala do ziemi
+	var pick := 0.0          # przesuniecie kroku na miejsce, do ktorego noga siega
 
 
 func _ready() -> void:
@@ -442,8 +442,7 @@ func _play_oneshot(anim_name: StringName) -> void:
 func _update_springs(delta: float, moved: Vector2) -> void:
 	_sq_v += (-140.0 * _sq - 14.0 * _sq_v) * delta
 	_sq = clampf(_sq + _sq_v * delta, -0.10, 0.10)
-	_step = moved.dot(SurfacePath.tangent(surface_normal()))
-	var v := _step / maxf(delta, 0.001)
+	var v := moved.dot(SurfacePath.tangent(surface_normal())) / maxf(delta, 0.001)
 	var prev := _speed
 	_speed = lerpf(_speed, v, 1.0 - exp(-14.0 * delta))
 	_lag_v += clampf(-(_speed - prev) * _drawn_face * 0.5, -6.0, 6.0) + (-65.0 * _lag - 10.0 * _lag_v) * delta
@@ -680,7 +679,7 @@ func _reaching() -> bool:
 ## Siegniecie: tylne nogi zostaja na podlozu, dopoki dosiegna, przednie lapia chwyt.
 func _reach_foot(l: Leg, hip: Vector2, up: Vector2, fwd: Vector2, delta: float) -> Vector2:
 	l.swing = -1.0
-	var leg_len := 7.5 if l.k == 3 else 9.5
+	var leg_len := _leg_reach(l)
 	var want := hip - up * 4.6 - fwd * 2.4 # noga zwisa za cialem
 	if l.k < 2:
 		var held := l.pos - _origin
@@ -707,6 +706,26 @@ func _foot_s(l: Leg) -> float:
 	return _s0() + (FOOT[l.k] + _far_shift(l)) * _drawn_face
 
 
+func _leg_reach(l: Leg) -> float:
+	return 8.0 if l.k == 3 else 9.5
+
+
+## Nad dolkiem noga nie wisi i nie sunie w powietrzu: staje obok, tam, gdzie siega. Szuka najpierw w strone tulowia.
+func _reachable(l: Leg, fs: float, hip: Vector2) -> float:
+	var inward := -_drawn_face if l.k >= 2 else _drawn_face
+	var best := 0.0
+	var least := INF
+	for o: float in [0.0, 1.5, -1.5, 3.0]:
+		var s := fs + o * inward
+		var over := (_path.at(s) + _path.normal_at(s) * FOOT_H).distance_to(hip) - _leg_reach(l) + 1.0
+		if over <= 0.0:
+			return o * inward
+		if over < least - 0.3:
+			least = over
+			best = o * inward
+	return best
+
+
 func _pose_legs(delta: float) -> void:
 	var anim := current_anim()
 	var grip := _anchored() and _curl_shown < 0.3 and anim != &"fall" and anim != &"swim"
@@ -730,11 +749,20 @@ func _pose_legs(delta: float) -> void:
 			var ph := fposmod(_phase + PHASE[l.k], 1.0)
 			var in_swing := ph >= DUTY
 			var fs := _foot_s(l)
+			var v := 22.0 if _debug == &"crawl" else spd
+			if l.k == 3:
+				fs -= (FRONT_TUCK + (0.8 if l.far else 0.0)) * _drawn_face * clampf(v / 8.0, 0.0, 1.0)
+			elif l.k == 0:
+				fs += HIND_TUCK * _drawn_face * clampf(v / 8.0, 0.0, 1.0)
 			var rest := _path.at(fs) + _path.normal_at(fs) * FOOT_H
+			var pair := _legs[(i + 4) % 8]
+			var gap := l.pos.distance_to(hip + _origin) - _leg_reach(l)
 			var off := (l.pos - rest).length()
 			if l.swing < 0.0:
 				var go := in_swing and not l.was_swing and spd > 2.0
 				go = go or off > SLIP_LIMIT
+				# para rusza razem; noga, ktora przestala siegac, robi krok zamiast sunac nad ziemia
+				go = go or (spd > 2.0 and off > 1.5 and ((pair.swing >= 0.0 and pair.swing < 0.2) or (l.fits and gap > 1.0)))
 				# po zatrzymaniu nogi po kolei wracaja pod cialo
 				go = go or (spd < 2.0 and off > 2.2 and stepping < 2)
 				if _debug == &"crawl":
@@ -742,31 +770,26 @@ func _pose_legs(delta: float) -> void:
 				if go:
 					l.swing = 0.0
 					l.from = l.pos
+					l.pick = _reachable(l, fs, hip + _origin)
 					stepping += 1
 			l.was_swing = in_swing
-			var v := 22.0 if _debug == &"crawl" else spd
 			if l.swing >= 0.0:
 				l.swing += delta * maxf(v / ((1.0 - DUTY) * CYCLE), 3.5)
 				var ahead := STRIDE * 0.5 * clampf(v / 8.0, 0.0, 1.0) * signf(_speed if _debug == &"" else _drawn_face)
-				if l.k == 3:
-					ahead -= (FRONT_TUCK + (0.8 if l.far else 0.0)) * _drawn_face * clampf(v / 8.0, 0.0, 1.0)
-				elif l.k == 0:
-					ahead += HIND_TUCK * _drawn_face * clampf(v / 8.0, 0.0, 1.0)
-				var ts := fs + ahead
+				var ts := fs + ahead + l.pick
 				var to := _path.at(ts) + _path.normal_at(ts) * FOOT_H
 				var q := minf(l.swing, 1.0)
-				l.pos = l.from.lerp(to, q * q * (3.0 - 2.0 * q)) + _path.normal_at(ts) * LIFT * sin(PI * q)
+				# najpierw w gore, potem do przodu, na koncu w dol: stopa nie szoruje po ziemi
+				var up_by := smoothstep(0.0, 0.25, q) - smoothstep(0.75, 1.0, q)
+				l.pos = l.from.lerp(to, smoothstep(0.08, 0.92, q)) + _path.normal_at(ts) * LIFT * up_by
 				if l.swing >= 1.0:
 					l.pos = to
+					l.fits = to.distance_to(hip + _origin) < _leg_reach(l) + 0.5
 					l.swing = -1.0
 					if not l.far and v > 4.0 and _player != null:
 						_player.on_footstep()
 			elif _debug == &"crawl":
-				l.pos -= SurfacePath.tangent(_path.normal_at(0.0)) * _drawn_face * v * (1.0 - CREEP) * delta
-			elif spd > 2.0:
-				var ps := _path.nearest(l.pos)
-				l.pos += SurfacePath.tangent(_path.normal_at(ps)) * _step * CREEP
-				l.pos = l.pos.lerp(_path.at(ps + _step * CREEP) + _path.normal_at(ps) * FOOT_H, 1.0 - exp(-8.0 * delta))
+				l.pos -= SurfacePath.tangent(_path.normal_at(0.0)) * _drawn_face * v * delta
 			foot = l.pos - _origin
 			if rear > 0.0 and l.k >= 2:
 				# przednie nogi szukaja w powietrzu
@@ -790,7 +813,7 @@ func _pose_legs(delta: float) -> void:
 		if below < 1.5:
 			foot -= up * (1.5 - below)
 		var d := foot - hip
-		var reach := 7.5 if l.k == 3 else 9.5
+		var reach := _leg_reach(l)
 		if d.length() > reach:
 			foot = hip + d.normalized() * reach
 		if l.far:

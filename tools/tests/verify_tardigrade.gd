@@ -124,13 +124,13 @@ func _run() -> void:
 	await _place(Vector2(-30, HALF))
 	var g := await _walk(110, [&"move_right"])
 	_assert(g.dist > 25.0, "ziemia: idzie (%.0f px)" % g.dist)
-	_assert(g.slip < 0.33, "ziemia: stojaca stopa zostaje za cialem (%.3f px/takt)" % g.slip)
+	_assert(g.slip < 0.02, "ziemia: stojaca stopa nie suwa sie (%.3f px/takt)" % g.slip)
 	_assert(p.rig.back_load != null and p.rig._back_point(0.0)[0].y < -5.0, "na ziemi grzbiet jest u gory")
 
 	# 2. sciana, kat, sufit na samym klawiszu w gore
 	await _place(Vector2(HALF - 9.0, HALF))
 	var c := await _walk(260, [&"move_up"])
-	_assert(c.slip < 0.45, "sciana: stojaca stopa zostaje za cialem (%.3f px/takt)" % c.slip)
+	_assert(c.slip < 0.02, "sciana: stojaca stopa nie suwa sie (%.3f px/takt)" % c.slip)
 	_assert(c.angle < 10.0, "sciana: cialo rownolegle do podloza (blad %.1f st.)" % c.angle)
 	var top := await _walk(220, [&"move_up"])
 	_assert(p.is_wall_climbing and p.cling_normal.y > 0.8, "w gore przez kat: idzie do gory nogami (normalna %s)" % p.cling_normal)
