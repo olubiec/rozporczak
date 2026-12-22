@@ -110,6 +110,9 @@ func _run() -> void:
 	_box(Rect2(HALF, -HALF, t, HALF * 2))                   # prawa
 	_box(Rect2(200, -20, 70, 24))                           # polka w powietrzu
 	_box(Rect2(150, 80, 200, 20))
+	_box(Rect2(400, 80, 200, 20))                           # sciany zaczynajace sie nad glowa
+	_box(Rect2(440, 10, 20, 48))
+	_box(Rect2(508, 10, 20, 48))
 	p = (load("res://src/player/Player.tscn") as PackedScene).instantiate()
 	add_child(p)
 	WaterSim.detach()
@@ -173,7 +176,52 @@ func _run() -> void:
 			break
 	_assert(under, "krawedz: w dol schodzi po boku polki, potem w lewo idzie od spodu")
 
-	# 6. beczulka
+	# 6. siegniecie do sciany nad glowa: jeden cel, bez skakania miedzy scianami i bez machania nogami
+	await _place(Vector2(484, 80))
+	p.set_facing_vector(Vector2.RIGHT)
+	_press([&"move_up"])
+	var flips := 0
+	var reached := false
+	var hind := 0
+	var jump := 0.0
+	var old_face := p.rig.face
+	var old_mid := Vector2.INF
+	for i in 150:
+		await get_tree().physics_frame
+		p.hydration = p.max_hydration
+		flips += int(p.rig.face != old_face)
+		old_face = p.rig.face
+		if p.is_stretching and not reached and p.rig._legs[4].pos.distance_to(Vector2(474, 78)) < 4.0:
+			hind += 1
+		reached = reached or (p.is_wall_climbing and not p.is_stretching)
+		if old_mid != Vector2.INF:
+			jump = maxf(jump, old_mid.distance_to(p.global_position))
+		old_mid = p.global_position
+	_assert(reached and p.is_wall_climbing, "siegniecie konczy sie chwytem sciany")
+	_assert(flips == 0, "siegniecie: ani jednego zbednego obrotu (%d)" % flips)
+	_assert(hind >= 8, "siegniecie: tylna noga zostaje na ziemi (%d taktow)" % hind)
+	_assert(jump < 1.5, "siegniecie: ruch bez przeskokow (%.2f px/takt)" % jump)
+	await _place(Vector2(484, 80))
+	p._reach_block = 0.0
+	_press([&"move_up", &"move_left"])
+	for i in 60:
+		await get_tree().physics_frame
+	_assert(p.is_wall_climbing and p.global_position.x < 484.0, "siegniecie w lewo idzie do lewej sciany")
+
+	# 7. dolina i rog: os ciala nigdy nie sklada sie w petle
+	var bend := 0.0
+	await _place(Vector2(HALF - 25.0, HALF))
+	for acts: Array in [[&"move_right"], [&"move_up"], [&"move_up", &"move_left"], [&"move_down"]]:
+		_press(acts)
+		for i in 90:
+			await get_tree().physics_frame
+			p.hydration = p.max_hydration
+			var sp := p.rig.body.spine
+			for k in range(1, 12):
+				bend = maxf(bend, absf((sp[k] - sp[k - 1]).angle_to(sp[k + 1] - sp[k])))
+	_assert(bend < 0.4, "cialo nie lamie sie w rogu (najwieksze zgiecie %.2f rad)" % bend)
+
+	# 8. beczulka
 	await _place(Vector2(0, HALF))
 	p.rig.set_curl_target(1.0)
 	for i in 60:

@@ -12,6 +12,11 @@ extends Resource
 @export var climb_reach: float = 34.0
 ## Jak daleko w bok siega przy tym do sciany (px).
 @export var climb_reach_side: float = 24.0
+## Podciaganie do dosiegnietego chwytu (mnoznik predkosci wspinaczki).
+@export var reach_speed_mult: float = 1.5
+## Po tylu sekundach bez chwytu odpuszcza, a po porazce tyle nie probuje znowu.
+@export var reach_give_up: float = 1.4
+@export var reach_retry_delay: float = 0.7
 ## Pod sufitem niesporczak idzie wolniej (mnoznik predkosci wspinaczki).
 @export var ceiling_speed_mult: float = 0.8
 ## Chwyt pazurami przechodzi w zwykly chod, gdy podloze jest prawie poziome (-normal.y wieksze niz to).

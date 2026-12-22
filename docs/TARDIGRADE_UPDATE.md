@@ -33,9 +33,21 @@ Kod: `src/player/SurfacePath.gd`, `TardigradeSprite.gd`, `TardigradeBody.gd`, `a
 
 ![Młode](concept/niesporczak_mlode.png)
 
-**Plamy na grzbiecie: do decyzji.** Pola na rysunku 32×32 (x, y): (13–14, 11–12), (18, 11–12), (19, 11), (8, 13–14), (5, 15–16), (12–13, 17), (18, 16–17). Kolor delikatny `#C16B2B`, mocny `#A64E22`.
+**Plamy na grzbiecie:** gracz wybrał wersję bez plam. Porównanie: [`concept/niesporczak_plamy.png`](concept/niesporczak_plamy.png).
 
-![Plamy](concept/niesporczak_plamy.png)
+**Poprawki ruchu (po pierwszym nagraniu):**
+
+| Było | Jest |
+|---|---|
+| Sięganie do ściany: ciało leci w górę, nogi machają w powietrzu | tylne nogi stoją na ziemi, ciało się wyciąga, przednie łapią chwyt |
+| Skakanie lewo-prawo między dwiema ścianami | cel wybrany raz; z klawiszem w bok tylko ta strona; po porażce 0,7 s przerwy |
+| Na stromej ścianie cofało gracza o 40 px w dół (fałszywe „zasypanie”) | przy chwycie liczy się tylko środek ciała |
+| Na pochyłej ścianie „w górę + w bok” puszczało i łapało na przemian | z klawiszem w górę nigdy nie puszcza |
+| Ciało łamało się w dolinach i rogach | oś ciała ma granicę zgięcia (`_smooth_axis`, `_limit_bend`) |
+| Zwrot i zmiana podłoża w jednej klatce | ciało kurczy się przy zwrocie, a na rogu obraca się stopniowo |
+| Równe sunięcie po ścianie | podciąga się krok po kroku (`climb_ripple`), brzuch bliżej ściany |
+
+Liczby: `Tuning.feel` (`reach_*`) i stałe na górze `TardigradeSprite.gd`. Nagranie i pomiary: `tools/dev/RecordTardigrade.tscn`.
 
 Zostało na później: wolniejszy krok na błocie, pancerny i drapieżny niesporczak, stan bez tlenu.
 

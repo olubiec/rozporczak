@@ -55,6 +55,11 @@ var is_wall_climbing: bool = false
 var cling_normal: Vector2 = Vector2.UP
 ## Siegniecie w powietrzu do chwytu nad glowa.
 var is_stretching: bool = false
+## Chwyt, do ktorego siega (swiat), i normalna sciany w tym miejscu; wazne, gdy is_stretching.
+var reach_hold: Vector2 = Vector2.ZERO
+var reach_normal: Vector2 = Vector2.UP
+var _reach_time: float = 0.0
+var _reach_block: float = 0.0
 ## Chwyt utrzymany na czas nakluwania.
 var cling_hold: bool = false
 var _surface := SurfacePath.new()
@@ -164,6 +169,7 @@ func _physics_process(delta: float) -> void:
 	if surface_tension_timer > 0.0:
 		surface_tension_timer = maxf(0.0, surface_tension_timer - delta)
 	_land_lock = maxf(0.0, _land_lock - delta)
+	_reach_block = maxf(0.0, _reach_block - delta)
 	state_machine.process_physics(delta)
 	_update_tilt(delta)
 	_update_safety(delta)
@@ -198,6 +204,9 @@ func is_buried(at: Vector2 = Vector2.INF) -> bool:
 	if w == null:
 		return false
 	var p := global_position if at == Vector2.INF else at
+	# przy chwycie cialo lezy wzdluz sciany, wiec punkty w poziomie wchodza w nia bez zasypania
+	if at == Vector2.INF and is_wall_climbing:
+		return float(w.density_smooth(p + Vector2(0, -5))) > 0.0
 	var n := 0
 	for o: Vector2 in [Vector2(0, -5), Vector2(-7, -5), Vector2(7, -5)]:
 		if float(w.density_smooth(p + o)) > 0.0:
@@ -336,8 +345,8 @@ func cling_step(delta: float, want: Vector2) -> bool:
 	cling_normal = n
 	var t := SurfacePath.tangent(n)
 	var along := want.dot(t)
-	# puszczenie: w dol pod sufitem, w bok od sciany
-	if want.length() > 0.5 and absf(along) < 0.45 and want.dot(n) > 0.6:
+	# puszczenie: w dol pod sufitem, w bok od sciany. Z klawiszem w gore nigdy, bo zaraz zlapalby znowu
+	if want.y > -0.25 and want.length() > 0.5 and absf(along) < 0.45 and want.dot(n) > 0.6:
 		return false
 	if absf(along) > 0.35:
 		_cling_travel = signf(along)
@@ -347,6 +356,8 @@ func cling_step(delta: float, want: Vector2) -> bool:
 	if n.y < -F.cling_exit_ny and (_cling_travel == 0.0 or _surface.normal_at(_cling_travel * 7.0).y < -F.cling_exit_ny):
 		return false
 	var spd := climb_speed * get_speed_multiplier() * (F.ceiling_speed_mult if n.y > 0.5 else 1.0)
+	if rig != null:
+		spd *= rig.get_gait_speed_factor() # podciaga sie krok po kroku
 	var goal := center
 	var target := Vector2.ZERO
 	if _cling_travel != 0.0:
@@ -363,11 +374,11 @@ func cling_step(delta: float, want: Vector2) -> bool:
 			cling_normal = held.rotated(clampf(turn, -1.0, 1.0) * minf(1.0, spd * delta / 9.0 / maxf(0.05, minf(absf(turn), 1.0))))
 			goal = _surface.at(_cling_travel * 10.0) + next * _cling_support(next)
 		target = (goal - center).normalized() * spd
-		set_facing_vector(t * _cling_travel)
+		set_facing_vector(t * _cling_travel, _cling_travel)
 	else:
 		goal = _surface.at(0.0) + n * _cling_support(n)
 		target = ((goal - center) * 8.0).limit_length(spd)
-	velocity = velocity.lerp(target, 1.0 - exp(-14.0 * delta))
+	velocity = velocity.lerp(target, 1.0 - exp(-24.0 * delta))
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	var before := global_position
 	move_and_slide()
@@ -464,13 +475,13 @@ func detect_climbable_wall(input_x: float = 0.0) -> Dictionary:
 
 ## Siegniecie: niesporczak staje na tylnych nogach i chwyta sciane, ktora zaczyna sie wyzej
 ## (rozwidlenie sieci). Zwraca najblizszy chwyt nad graczem w zasiegu Tuning.feel.climb_reach.
-## Szuka po stronie wejscia gracza, potem po drugiej; droga pionowa nad cialem musi byc wolna.
+## Droga pionowa nad cialem musi byc wolna.
 func detect_reach_wall(input_x: float = 0.0) -> Dictionary:
 	var space := get_world_2d().direct_space_state
 	var first := signf(input_x) if absf(input_x) > 0.1 else (-1.0 if facing_left else 1.0)
 	var base := global_position + Vector2(0.0, -5.0)
-	# najpierw cala strona, w ktora gracz patrzy; druga dopiero, gdy tu nie ma chwytu
-	for dir: float in [first, -first]:
+	# z klawiszem w bok tylko ta strona; bez niego najpierw ta, w ktora gracz patrzy, potem druga
+	for dir: float in ([first] if absf(input_x) > 0.1 else [first, -first]):
 		var h := 4.0
 		while h <= Tuning.feel.climb_reach:
 			var from := base + Vector2(0.0, -h)
@@ -482,9 +493,54 @@ func detect_reach_wall(input_x: float = 0.0) -> Dictionary:
 			if not hit.is_empty():
 				var n: Vector2 = hit["normal"]
 				if absf(n.x) > 0.65 and n.y <= 0.25:
-					return {"hit": true, "normal": n, "height": h}
+					return {"hit": true, "normal": n, "height": h, "point": hit["position"]}
 			h += 4.0
 	return {"hit": false}
+
+
+## Zaczyna siegac do znalezionego chwytu. Cel jest staly az do chwytu albo rezygnacji,
+## inaczej cialo skakaloby miedzy scianami po obu stronach.
+func start_reach(hold: Vector2, n: Vector2) -> void:
+	is_wall_climbing = true
+	is_stretching = true
+	reach_hold = hold
+	reach_normal = n
+	_reach_time = 0.0
+
+
+func can_reach() -> bool:
+	return _reach_block <= 0.0
+
+
+## Podciaga cialo do chwytu. Zwraca false, gdy sie skonczylo: chwyt (is_wall_climbing) albo rezygnacja.
+func reach_step(delta: float) -> bool:
+	var F: FeelTuning = Tuning.feel
+	_reach_time += delta
+	var center := global_position + Vector2(0.0, -5.0)
+	var goal := reach_hold + reach_normal * _cling_support(reach_normal)
+	var left := goal - center
+	var dir := -signf(reach_normal.x)
+	if left.length() < 1.5 or (absf(left.y) < 3.0 and center.distance_to(reach_hold) < 9.0):
+		is_stretching = false
+		start_cling(reach_normal, dir)
+		return false
+	if _reach_time > F.reach_give_up:
+		is_stretching = false
+		is_wall_climbing = false
+		_reach_block = F.reach_retry_delay
+		return false
+	set_facing_vector(Vector2(dir, 0.0))
+	var spd := climb_speed * get_speed_multiplier() * F.reach_speed_mult
+	velocity = velocity.lerp(left.normalized() * spd, 1.0 - exp(-10.0 * delta))
+	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	move_and_slide()
+	motion_mode = CharacterBody2D.MOTION_MODE_GROUNDED
+	_was_on_floor = true
+	# cialo staje w linii miedzy tylnymi nogami a chwytem
+	var line := reach_hold - center
+	var steep := clampf(atan2(-line.y, maxf(2.0, line.x * dir)), deg_to_rad(20.0), deg_to_rad(80.0))
+	update_slope_tilt(delta, -dir * steep, 9.0)
+	return true
 
 
 ## Dodatkowe pochylenie ciala w wodzie przy ciasnych przesmykach i szybach.
@@ -681,7 +737,8 @@ func is_edge_ahead(probe_ahead: float = 11.0, probe_depth: float = 10.0) -> bool
 	return get_world_2d().direct_space_state.intersect_ray(q).is_empty()
 
 
-func set_facing_vector(dir: Vector2) -> void:
+## along: znak ruchu wzdluz podloza, gdy znany (chwyt); 0 = rysunek liczy go sam z kierunku.
+func set_facing_vector(dir: Vector2, along: float = 0.0) -> void:
 	if dir.length_squared() < 0.002:
 		return
 	facing_vec = dir.normalized()
@@ -689,7 +746,10 @@ func set_facing_vector(dir: Vector2) -> void:
 	if absf(facing_vec.x) > (0.4 if is_wall_climbing else 0.05):
 		facing_left = facing_vec.x < 0.0
 	if rig != null:
-		rig.set_facing(facing_vec)
+		if along != 0.0:
+			rig.set_face(signf(along))
+		else:
+			rig.set_facing(facing_vec)
 	interaction_pivot.rotation = facing_vec.angle()
 
 

@@ -38,6 +38,13 @@ func physics_update(delta: float) -> void:
 	var axis_x := Input.get_axis(&"move_left", &"move_right")
 	var axis_y := Input.get_axis(&"move_up", &"move_down")
 	var hold_up := axis_y < -0.25
+	if player.is_stretching:
+		# puszczony klawisz albo kierunek przeciwny przerywa siegniecie
+		if hold_up and axis_x * player.reach_normal.x < 0.5 and player.reach_step(delta):
+			_after_reach(delta)
+			return
+		if player.is_stretching:
+			player.is_wall_climbing = false
 	var clinging := player.is_wall_climbing and not player.is_stretching
 	if not clinging:
 		var wall := player.detect_climbable_wall(axis_x)
@@ -63,10 +70,12 @@ func physics_update(delta: float) -> void:
 			return
 
 	# siegniecie do sciany nad rozwidleniem: z ziemi albo w trakcie wspinaczki
-	if hold_up and (player.is_on_floor() or player.is_wall_climbing):
+	if hold_up and player.can_reach() and (player.is_on_floor() or player.is_wall_climbing):
 		var reach := player.detect_reach_wall(axis_x)
 		if bool(reach.hit):
-			_stretch_up(delta, reach.normal)
+			player.start_reach(reach.point, reach.normal)
+			if player.reach_step(delta):
+				_after_reach(delta)
 			return
 
 	player.is_wall_climbing = false
@@ -102,19 +111,10 @@ func physics_update(delta: float) -> void:
 		state_machine.transition_to(&"Dehydrated")
 
 
-func _stretch_up(delta: float, wall_n: Vector2) -> void:
-	var dir := -signf(wall_n.x)
-	player.is_wall_climbing = true
-	player.is_stretching = true
-	player.set_facing_vector(Vector2(dir, 0.0))
-	var spd := player.climb_speed * player.get_speed_multiplier()
-	player.velocity.y = lerpf(player.velocity.y, -spd, 1.0 - exp(-12.0 * delta))
-	player.velocity.x = lerpf(player.velocity.x, dir * 13.0, 1.0 - exp(-12.0 * delta))
-	player.floor_snap_length = 0.0
-	player.soft_move_and_slide()
-	player.floor_snap_length = 6.0
-	player.update_slope_tilt(delta, -dir * deg_to_rad(50.0), 9.0)
+func _after_reach(delta: float) -> void:
 	player.play_directional_anim(&"climb")
+	if player.rig != null:
+		player.rig.set_edge_reach(false)
 	if player.shadow_sprite != null:
 		player.shadow_sprite.visible = false
 	player.update_hydration(delta, false)

@@ -118,7 +118,7 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - odetkanie Źródła;
   - koniec Wielkiej Suszy.
 - [ ] **C-13 Sen i przeskok** (etap 2): przejście zwijania i nocy, zasłonięcie `settle()`, pobudka. Ma trwać ≤ 3 s i dawać ulgę, nie ładowanie.
-- [~] **C-14 Niesporczak 2.0**: poprzedni rysunek na nowym szkielecie, 8 nóg bez poślizgu, ściany, sufit, krawędzie, osobny rysunek młodych. Plamy na grzbiecie do decyzji. Wdrożone, czeka na ocenę gracza. Opis: [`TARDIGRADE_UPDATE.md`](TARDIGRADE_UPDATE.md).
+- [~] **C-14 Niesporczak 2.0**: poprzedni rysunek na nowym szkielecie, 8 nóg bez poślizgu, ściany, sufit, krawędzie, osobny rysunek młodych. Bez plam (decyzja gracza). Płynny chód, zwrot i podciąganie do ściany. Wdrożone, czeka na ocenę gracza. Opis: [`TARDIGRADE_UPDATE.md`](TARDIGRADE_UPDATE.md).
 
 ---
 
