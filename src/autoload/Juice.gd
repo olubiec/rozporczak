@@ -18,6 +18,7 @@ func _ready() -> void:
 	for i in range(6):
 		var p := AudioStreamPlayer.new()
 		p.volume_db = -8.0
+		p.bus = &"Effects"
 		add_child(p)
 		_sfx_pool.append(p)
 	EventBus.float_text.connect(float_text)

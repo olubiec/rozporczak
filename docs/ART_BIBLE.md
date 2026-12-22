@@ -134,18 +134,18 @@ Wszystkie animacje eksportowane jako czyste PNG (`32x32 px` na klatkę, postać 
 
 ---
 
-## 5. Interfejs z żywej tkanki (skala `320x180`)
+## 5. Interfejs „Próchno” (skala `320x180`)
 
-Interfejs jest z tego samego materiału co świat: panel to komórka z rozświetloną błoną, pasek to sznur pęcherzyków, zaznaczenie to bursztyn (kolor niesporczaka). **Bez** drewna, mosiądzu, szkła i innych rzeczy w ludzkiej skali. HUD jest ultrakompaktowy: ponad 90% ekranu należy do mchu.
+Interfejs jest z drewna porośniętego mchem, widzianego z bliska przez niesporczaka: oderwane drzazgi, dziuple, słoje, krople żywicy, strzępki grzybni. **Bez** równych desek, gwoździ, mosiądzu i szkła. Zasady i uzasadnienie: [`UI_CONCEPT.md`](UI_CONCEPT.md). Ponad 90% ekranu należy do mchu.
 
-- **Zestaw:** `assets/sprites/ui/kit/` (generator `tools/generators/build_ui_kit.py`, arkusz `docs/concept/ui_kit.png`). PNG nie poprawiamy ręcznie, tylko w generatorze.
-- **Motyw Godota:** `assets/ui/moss_theme.tres` (generator `tools/generators/build_ui_theme.gd`). W nowym menu wystarczy ustawić `theme` na korzeniu. Odmiany (`theme_type_variation`): `PanelAlt`, `PanelDanger`, `PanelInset`, `SlotButton`.
-- **Podgląd i makiety menu:** `tools/dev/UiKit.tscn` (tytuł, pauza, opcje, sloty zapisu, legenda mapy).
-- **Czcionka:** `pixel_8px.fnt`, krem `#F5E6B8`, cień `#050E10`, wyróżnienie `#FFE08A`.
-- **Znaczenie barw:** morska zieleń = zwykły element, bursztyn = zaznaczenie, śliwka = panel poboczny, rdza = odmowa lub zagrożenie, szarość = niedostępne.
-- **Lewy górny róg:** pęcherzyk wilgoci (`24x28 px`) i procent pod spodem.
-- **Prawy górny róg:** pogoda: ikona, napis, sznur pęcherzyków gasnący do końca fazy.
-- **Lewy dolny róg:** brzuch, jedno miejsce = jeden pęcherzyk.
+- **Zestaw:** `assets/sprites/ui/kit/` (generator `tools/generators/build_ui_kit.py`, rysowanie drewna `ui_wood.py`, arkusz `docs/concept/ui_kit.png`). PNG nie poprawiamy ręcznie, tylko w generatorze.
+- **Motyw Godota:** `assets/ui/moss_theme.tres` (generator `tools/generators/build_ui_theme.gd`). Odmiany: `PanelAlt`, `PanelDanger`, `PanelInset`, `SlotButton`, `TabButton`. Duże okna mają własną teksturę `win_*` na wymiar.
+- **Mokre i suche:** elementy HUD mają bliźniaka `*_dry`; miesza je `ui_wood.gdshader` według `dryness` świata, więc drewno schnie razem z mchem.
+- **Menu gry:** `src/ui/menu/GameMenu.gd` (tytuł, pauza, opcje). Makiety slotów zapisu i mapy: `tools/dev/UiKit.tscn`. Zrzuty wszystkich ekranów: `tools/dev/UiShots.tscn`.
+- **Czcionka:** `pixel_8px.fnt`, krem `#F5E6B8`, cień `#0B0709`, nagłówek `#FFD77A`, przygaszony `#A58A68`.
+- **Znaczenie barw:** żywica (bursztyn) = wybrane albo zdobyte, jasna zieleń = można, szare drewno = niedostępne.
+- **Lewy górny róg:** pniak z wodą. **Prawy górny:** plaster gałązki, którego zewnętrzny słój gaśnie do końca fazy. **Lewy dolny:** gałązka brzucha, jedna dziupla = jeden kęs.
+- **Logo:** `logo.png`, MOSSBEAR z gałązek; „O” to plaster drewna z kroplą żywicy.
 
 ## 5a. Co znaczą kolory świata
 

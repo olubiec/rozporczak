@@ -158,7 +158,7 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - Test `verify_save.gd`: M14-E1…E4.
 - [ ] **AG-07 HUD** (SPEC §15)
   - `src/ui/HUD.*`: ikona pogody, pasek fazy, spiżarnia w domu, podpowiedzi, ikony odmów (M15-E1).
-  - Nowy wygląd HUD jest zrobiony; ikony odmów (`no_*`), pogody i mapy leżą w `assets/sprites/ui/kit/`, jeszcze niepodpięte.
+  - Nowy wygląd HUD („Próchno”) jest zrobiony; ikony odmów (`no_*`), pogody i mapy leżą w `assets/sprites/ui/kit/`, jeszcze niepodpięte.
   - Usunąć `TimelapseOverlay.*`.
 - [ ] **AG-08 Porządki, część 2**
   - Usunąć `BurrowColony.gd`, `BurrowMenu.gd`, `WindDropPoint.*`, `SilicaCyst.gd`, `WaterZone.*` (z `MossCrossSection`, `WebBridge`, `record_features`), `ExposureZone.*`, stare sygnały EventBus (kolonia, linienie, wiatr, timelapse), części `GameState.gd`, `verify_core_loop.gd`.
@@ -184,8 +184,9 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - Scenka w domu: sprajty śpiący / obudzony.
 - [ ] **AG-13 Rok i Wielka Susza** (SPEC §13)
   - `src/systems/YearDirector.gd`, `src/ui/YearResult.tscn`, zapowiedź w dniu 8, rok 2.
-- [ ] **AG-14 Menu**: ekran tytułowy, pauza, opcje (głośności 3 suwaki, przypisanie klawiszy, pad), sloty zapisu. `src/ui/menu/`.
-  - Grafika i motyw są gotowe: `assets/ui/moss_theme.tres`, makiety w `tools/dev/UiKit.tscn` (`ART_BIBLE.md` §5). Brakuje samego działania.
+- [~] **AG-14 Menu**: ekran tytułowy, pauza, opcje (głośności 3 suwaki, przypisanie klawiszy, pad), sloty zapisu. `src/ui/menu/`.
+  - Działa: tytuł, pauza (Esc / Start), opcje (głośności, ikony przycisków, pełny ekran, drgania): `src/ui/menu/GameMenu.gd`, `src/autoload/Settings.gd`, test `VerifyMenu`.
+  - Brakuje: przypisania klawiszy i slotów zapisu (czekają na system zapisu; makieta w `tools/dev/UiKit.tscn`). Suwak muzyki dojdzie z muzyką.
 - [ ] **AG-15 Testy i CI**: `tools/run_tests.sh` uruchamia wszystkie `tools/tests/*.tscn` headless i zwraca kod błędu. Workflow GitHub Actions z Godot 4.7 headless.
 - [ ] **AG-16 Eksport**: presety web (z `WebBridge.gd`) i desktop (Windows, Linux). Rozmiar web < 30 MB.
 

@@ -1,8 +1,12 @@
 extends CanvasLayer
 
 const KIT := "res://assets/sprites/ui/kit/"
-const SHADOW := Color("050e10")
-const WEATHER_ICONS := {0: "weather_humid", 1: "weather_drying", 2: "weather_drought"}
+const SHADOW := Color("0b0709")
+const CORES := {0: "core_humid", 1: "core_drying", 2: "core_drought"}
+const RING_COLORS := {0: Color("62d0d8"), 1: Color("ffc860"), 2: Color("ff7a3a")}
+## lustro wody w dziupli pniaka: y pelnej i pustej (piksele tekstury 50 px)
+const WATER_TOP := 18.0
+const WATER_BOTTOM := 42.0
 
 var _hydration_ratio: float = 1.0
 var _shown_ratio: float = 1.0
@@ -12,10 +16,13 @@ var _raw_prompt: String = ""
 
 @onready var dry_vignette: ColorRect = $DryVignette
 @onready var vial_panel: Control = $VialPanel
-@onready var vial_fill: TextureProgressBar = $VialPanel/VialFill
+@onready var vial_fill: TextureRect = $VialPanel/VialFill
+@onready var vial_crack: TextureRect = $VialPanel/Crack
 @onready var vial_label: Label = $VialPanel/VialLabel
 @onready var weather_panel: NinePatchRect = $WeatherPanel
-@onready var weather_icon: TextureRect = $WeatherPanel/WeatherIcon
+@onready var weather_slice: TextureRect = $WeatherPanel/Slice
+@onready var weather_ring: TextureRect = $WeatherPanel/Slice/Ring
+@onready var weather_icon: TextureRect = $WeatherPanel/Slice/WeatherIcon
 @onready var weather_label: Label = $WeatherPanel/WeatherLabel
 @onready var inv_panel: NinePatchRect = $InventoryPanel
 @onready var curl_bar: ProgressBar = $CurlBar
@@ -43,7 +50,12 @@ func _process(delta: float) -> void:
 	var sec := Time.get_ticks_msec() * 0.001
 	# poziom plynu dogania stan i lekko faluje
 	_shown_ratio = lerpf(_shown_ratio, _hydration_ratio, 1.0 - exp(-7.0 * delta))
-	vial_fill.value = clampf(0.08 + _shown_ratio * 0.68 + sin(sec * 2.4) * 0.008, 0.0, 1.0) if _shown_ratio > 0.01 else 0.0
+	vial_fill.visible = _shown_ratio > 0.01
+	(vial_fill.material as ShaderMaterial).set_shader_parameter(&"level", lerpf(WATER_BOTTOM, WATER_TOP, _shown_ratio) / 50.0)
+	for k in _pits.size():
+		_pits[k].visible = _shown_ratio > 1.0 - 0.25 * float(k + 1)
+	vial_crack.visible = _hydration_ratio < 0.3
+	_update_wood()
 
 	if _hydration_ratio < 0.25:
 		var t := sec * 30.0
@@ -72,29 +84,38 @@ func _on_hydration_changed(current: float, max_value: float) -> void:
 
 
 func _on_weather_phase_changed(phase: int) -> void:
-	weather_icon.texture = load(KIT + str(WEATHER_ICONS.get(phase, "weather_humid")) + ".png")
+	weather_icon.texture = load(KIT + str(CORES.get(phase, "core_humid")) + ".png")
+	(weather_ring.material as ShaderMaterial).set_shader_parameter(&"tint", RING_COLORS.get(phase, RING_COLORS[0]))
 	var label_txt := WeatherManager.get_phase_label()
 	weather_label.text = label_txt
 	# Keep WeatherPanel snugly fitted to text width (no wasted blank box)
-	var text_w := float(label_txt.length()) * 6.5
-	var panel_w := clampf(28.0 + text_w, 60.0, 96.0)
+	var text_w := weather_label.get_theme_font(&"font").get_string_size(label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+	var panel_w := 26.0 + text_w
 	weather_panel.offset_right = -4.0
 	weather_panel.offset_left = -panel_w - 4.0
 	weather_label.offset_right = panel_w - 4.0
+	_place_season()
 
 
 func _on_inventory_updated(_items: Dictionary) -> void:
 	if _belly_view != null:
 		var cap := GameState.belly_capacity()
-		inv_panel.offset_right = inv_panel.offset_left + 10.0 + 8.0 * cap
+		if cap != _twig_cap:
+			_twig_cap = cap
+			var n := "belly_%d" % clampi(cap, 3, 7)
+			inv_panel.texture = load(KIT + n + ".png")
+			(inv_panel.material as ShaderMaterial).set_shader_parameter(&"dry_tex", load(KIT + n + "_dry.png"))
+			inv_panel.size = inv_panel.texture.get_size()
 		_belly_view.queue_redraw()
 
 
 # ---------------------------------------------------------------- petla: brzuch, okno pogody, sezon
 
 var _belly_view: _BellyView = null
-var _phase_bar: _PhaseBar = null
-var _curl_beads: _BeadBar = null
+var _curl_fill: TextureRect = null
+var _pits: Array[ColorRect] = []
+var _twig_cap := 0
+var _game_menu: GameMenu = null
 var _season_label: Label = null
 var _toast: Label = null
 var _toast_timer: float = 0.0
@@ -108,9 +129,15 @@ func _build_core_loop_hud() -> void:
 	_belly_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inv_panel.add_child(_belly_view)
 
-	_phase_bar = _PhaseBar.new()
-	_phase_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	weather_panel.add_child(_phase_bar)
+	# trzy jamki w pniaku swieca od dolu: 25 / 50 / 75 %
+	for k in 3:
+		var pit := ColorRect.new()
+		pit.color = Color("9fe6ee")
+		pit.size = Vector2.ONE
+		pit.position = Vector2(22, int(17 + 26 * (k + 1) / 4.0))
+		pit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vial_panel.add_child(pit)
+		_pits.append(pit)
 
 	var font := load("res://assets/fonts/pixel_8px.fnt") as Font
 	_season_label = _mk_label(font, Color("F5E6B8"))
@@ -118,8 +145,6 @@ func _build_core_loop_hud() -> void:
 	_season_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_season_label.offset_left = -140.0
 	_season_label.offset_right = -6.0
-	_season_label.offset_top = 30.0
-	_season_label.offset_bottom = 40.0
 	add_child(_season_label)
 
 	_toast = _mk_label(font, Color("FFE36E"))
@@ -135,10 +160,15 @@ func _build_core_loop_hud() -> void:
 	_burrow_menu = BurrowMenu.new()
 	add_child(_burrow_menu)
 
-	_curl_beads = _BeadBar.new()
-	_curl_beads.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_curl_beads.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	curl_bar.add_child(_curl_beads)
+	_curl_fill = TextureRect.new()
+	_curl_fill.texture = AtlasTexture.new()
+	(_curl_fill.texture as AtlasTexture).atlas = load(KIT + "curl_fill.png")
+	_curl_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	curl_bar.add_child(_curl_fill)
+
+	_game_menu = GameMenu.new()
+	_game_menu.name = "GameMenu"
+	add_child(_game_menu)
 
 	EventBus.food_eaten.connect(func(_f, _n, _c): _belly_view.kick(1.0))
 	EventBus.belly_full_bumped.connect(func(): _belly_view.kick(-1.0))
@@ -197,6 +227,25 @@ func _refresh_season() -> void:
 		if GameState.eggs > 0:
 			col_txt += "+%d" % GameState.eggs
 	_season_label.text = rain_txt + col_txt
+	_place_season()
+
+
+## Napis sezonu stoi tuz pod drzazga pogody; dluzszy schodzi pod plaster galazki.
+func _place_season() -> void:
+	if _season_label == null:
+		return
+	var w := _season_label.get_theme_font(&"font").get_string_size(_season_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+	_season_label.offset_top = 25.0 if w < weather_panel.size.x - 9.0 else 34.0
+	_season_label.offset_bottom = _season_label.offset_top + 10.0
+
+
+## Drewno HUD schnie i nasiaka razem z mchem w swiecie.
+func _update_wood() -> void:
+	var world := get_parent() as MossCrossSection
+	var d := world.dryness if world != null else 0.0
+	for n: CanvasItem in [$VialPanel/Stump, weather_panel, weather_slice, inv_panel]:
+		(n.material as ShaderMaterial).set_shader_parameter(&"dry", smoothstep(0.1, 0.9, d))
+	(weather_ring.material as ShaderMaterial).set_shader_parameter(&"left", 1.0 - WeatherManager.get_phase_progress())
 
 
 func _on_rain_counted(_rains: int, hatched: int, gathered: Dictionary) -> void:
@@ -246,18 +295,13 @@ func _tick_core_hud(delta: float) -> void:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0:
 			_next_toast()
-	if _phase_bar != null:
-		_phase_bar.position = Vector2(6, weather_panel.size.y - 7)
-		_phase_bar.size = Vector2(weather_panel.size.x - 12, 3)
-		_phase_bar.queue_redraw()
 	if _belly_view != null:
 		_belly_view.danger = _hydration_ratio < 0.3 and not GameState.belly.is_empty()
 
 
 ## Sloty brzucha: kolorowe kesy + puste kolka. Pelny brzuch = sygnal powrotu.
 class _BellyView extends Control:
-	const FULL := preload("res://assets/sprites/ui/kit/food_vesicle.png")
-	const EMPTY := preload("res://assets/sprites/ui/kit/food_empty.png")
+	const FULL := preload("res://assets/sprites/ui/kit/food_orb.png")
 	var _kick: float = 0.0
 	var danger: bool = false
 
@@ -274,7 +318,7 @@ class _BellyView extends Control:
 		var t := Time.get_ticks_msec() * 0.001
 		var full := GameState.is_belly_full()
 		for i in range(cap):
-			var p := Vector2(9.0 + 8.0 * i, 9.0)
+			var p := Vector2(10.0 + 11.0 * i, 11.0)
 			if _kick < 0.0:
 				p.x += sin(t * 70.0) * absf(_kick) * 1.5
 			elif i == GameState.belly.size() - 1:
@@ -286,53 +330,21 @@ class _BellyView extends Control:
 				draw_texture(FULL, (p - Vector2(4, 4)).round(), c.lightened(0.12))
 				if i == 0:
 					# najglebszy kes: przetrwa wypadek
-					draw_rect(Rect2(p + Vector2(-1, 5), Vector2(3, 1)), Color("d6ffe0"))
-			else:
-				draw_texture(EMPTY, (p - Vector2(4, 4)).round())
+					draw_rect(Rect2(p + Vector2(-1, 5), Vector2(3, 1)), Color("ffd77a"))
 		if full:
 			var a := 0.5 + 0.5 * sin(t * 5.0)
 			for i in range(cap):
-				draw_arc(Vector2(9.5 + 8.0 * i, 9.5), 4.0, 0.0, TAU, 12, Color(1.0, 0.85, 0.45, 0.75 * a), 1.0)
-
-
-## Pasek czasu fazy pogody: ile zostalo do suszy (decyzja "jeszcze jeden kes?").
-class _PhaseBar extends Control:
-	func _draw() -> void:
-		var prog := WeatherManager.get_phase_progress()
-		var col := Color("7ed0c8")
-		match WeatherManager.current_phase:
-			WeatherManager.WeatherPhase.DRYING_WARNING:
-				col = Color("ffc860")
-			WeatherManager.WeatherPhase.DROUGHT:
-				col = Color("ff7a4a")
-		# sznur pecherzykow: gasna jeden po drugim, ostatni przygasa plynnie
-		var n := int((size.x + 1.0) / 4.0)
-		var left := (1.0 - prog) * float(n)
-		for i in n:
-			var c := Color("0f2a2b").lerp(col, clampf(left - float(i), 0.0, 1.0))
-			draw_rect(Rect2(i * 4, 0, 3, 3), c.darkened(0.35))
-			draw_rect(Rect2(i * 4, 0, 2, 2), c)
-
-
-## Postep zwijania: pecherzyki pojawiaja sie od srodka na boki, jak zamykajacy sie oskorek.
-class _BeadBar extends Control:
-	const BEAD := preload("res://assets/sprites/ui/kit/bar_bead.png")
-	var ratio := 0.0
-
-	func _draw() -> void:
-		var n := int((size.x - 6.0) / 6.0)
-		var x0 := roundf((size.x - n * 6.0) * 0.5)
-		for i in n:
-			var from_mid := absf(float(i) - (n - 1) * 0.5) / (n * 0.5)
-			if from_mid <= ratio:
-				draw_texture(BEAD, Vector2(x0 + i * 6, 2))
+				draw_arc(Vector2(10.5 + 11.0 * i, 11.5), 5.0, 0.0, TAU, 12, Color(1.0, 0.85, 0.45, 0.75 * a), 1.0)
 
 
 func _on_curl_progress_changed(progress: float) -> void:
 	curl_bar.visible = progress > 0.01
 	curl_bar.value = progress * 100.0
-	_curl_beads.ratio = progress
-	_curl_beads.queue_redraw()
+	# zywica rozlewa sie od srodka na boki
+	var w := roundf(43.0 * clampf(progress, 0.0, 1.0)) * 2.0
+	(_curl_fill.texture as AtlasTexture).region = Rect2(43.0 - w * 0.5, 0, maxf(w, 1.0), 3)
+	_curl_fill.size = Vector2(w, 3)
+	_curl_fill.position = Vector2(48.0 - w * 0.5, 4)
 
 
 func _on_prompt_changed(text: String) -> void:

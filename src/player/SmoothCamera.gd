@@ -77,7 +77,7 @@ func _process(delta: float) -> void:
 	if absf(_smooth_pos.y - _snapped_pos.y) >= SNAP_HYSTERESIS:
 		_snapped_pos.y = roundf(_smooth_pos.y)
 	var shake_off := Vector2.ZERO
-	if _shake_left > 0.0:
+	if _shake_left > 0.0 and Settings.screen_shake:
 		_shake_left = maxf(0.0, _shake_left - dt)
 		var k := _shake_amp * (_shake_left / maxf(0.001, _shake_total))
 		shake_off = Vector2(randf_range(-k, k), randf_range(-k, k))

@@ -453,6 +453,11 @@ func _update_depth_backdrop() -> void:
 	(_depth_backdrop.material as ShaderMaterial).set_shader_parameter(&"cam", c)
 
 
+func show_seed(on: bool) -> void:
+	if _seed_label != null:
+		_seed_label.visible = on
+
+
 func _make_seed_label() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 70
@@ -460,6 +465,8 @@ func _make_seed_label() -> void:
 	_seed_label = Label.new()
 	_seed_label.text = "Seed: %d  [F5] new world" % world_seed
 	_seed_label.add_theme_font_size_override("font_size", 8)
-	_seed_label.position = Vector2(30, 4)
+	_seed_label.add_theme_font_override("font", load("res://assets/fonts/pixel_8px.fnt"))
+	_seed_label.modulate = Color(1, 1, 1, 0.6)
+	_seed_label.position = Vector2(36, 3)
 	layer.add_child(_seed_label)
 	_seed_label.tree_exited.connect(func(): layer.queue_free())

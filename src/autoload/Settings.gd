@@ -1,0 +1,57 @@
+extends Node
+## Ustawienia gracza z menu opcji: glosnosci szyn, pelny ekran, drgania kamery. Zapis w user://settings.cfg.
+
+const PATH := "user://settings.cfg"
+const BUSES: Array[StringName] = [&"Master", &"Effects", &"Ambience"]
+
+var volumes := {&"Master": 1.0, &"Effects": 1.0, &"Ambience": 1.0}
+var screen_shake := true
+var fullscreen := false
+
+
+func _ready() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(PATH) == OK:
+		for b in BUSES:
+			volumes[b] = clampf(float(cfg.get_value("sound", b, 1.0)), 0.0, 1.0)
+		screen_shake = bool(cfg.get_value("display", "screen_shake", true))
+		fullscreen = bool(cfg.get_value("display", "fullscreen", false))
+	for b in BUSES:
+		_apply_volume(b)
+	if fullscreen:
+		_apply_fullscreen()
+
+
+func set_volume(bus: StringName, v: float) -> void:
+	volumes[bus] = clampf(v, 0.0, 1.0)
+	_apply_volume(bus)
+
+
+func set_screen_shake(on: bool) -> void:
+	screen_shake = on
+
+
+func set_fullscreen(on: bool) -> void:
+	fullscreen = on
+	_apply_fullscreen()
+
+
+func save() -> void:
+	var cfg := ConfigFile.new()
+	for b in BUSES:
+		cfg.set_value("sound", b, volumes[b])
+	cfg.set_value("display", "screen_shake", screen_shake)
+	cfg.set_value("display", "fullscreen", fullscreen)
+	cfg.save(PATH)
+
+
+func _apply_volume(bus: StringName) -> void:
+	var i := AudioServer.get_bus_index(bus)
+	if i < 0:
+		return
+	AudioServer.set_bus_mute(i, volumes[bus] <= 0.001)
+	AudioServer.set_bus_volume_db(i, linear_to_db(maxf(0.001, volumes[bus])))
+
+
+func _apply_fullscreen() -> void:
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)

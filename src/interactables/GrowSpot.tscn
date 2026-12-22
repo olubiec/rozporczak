@@ -21,4 +21,5 @@ hframes = 3
 shape = SubResource("CircleShape2D_grow")
 
 [node name="SFX" type="AudioStreamPlayer" parent="."]
+bus = &"Effects"
 volume_db = -6.0

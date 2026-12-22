@@ -1,6 +1,10 @@
 # Koncept interfejsu: „Próchno”
 
-**Status: propozycja, niewdrożona.** W grze nadal działa zestaw z `ART_BIBLE.md` §5. Po akceptacji ten dokument zastąpi tamten paragraf.
+**Status: wdrożony.** Pliki i zasady techniczne: `ART_BIBLE.md` §5.
+
+![W grze](concept/ui_w_grze.png)
+
+Pierwsza makieta:
 
 ![Plansza](concept/ui_prochno_plansza.png)
 
@@ -39,11 +43,3 @@ Mokro: ciemne drewno, zielony mech. Susza: drewno szarzeje, mech rudzieje, a prz
 4. HUD nie rośnie: zajmuje podobne miejsce co obecny.
 
 Paleta (mokre): `#0B0709` `#1E1214` `#3A2322` `#5A382C` `#7E5239` `#AB7A4C` `#DCB377`. Żywica: `#86400F` `#B9661A` `#E8962F` `#FFC860`.
-
-## Do przemyślenia przy wdrożeniu
-
-- Zwykły 9-patch powtarza brzeg, więc duże ramki trzeba wygenerować osobno na każdy ekran, a drzazgi w 3–4 wariantach.
-- Ikony i układ z obecnego zestawu zostają, zmienia się materiał.
-- Mokry i suchy wariant to dwa zestawy tekstur albo jeden shader z podmianą palety (tańsze i płynne przejście).
-
-Makiety robi `tools/generators/build_ui_wood_concept.py` na prawdziwych kadrach z gry.

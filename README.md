@@ -1,4 +1,6 @@
-# Rozporczak (tytuł roboczy)
+# Mossbear
+
+*(wcześniej: Rozporczak)*
 
 Przytulna gra 2D (side-view, `320x180`) w mikroskali: niesporczak w skończonej, proceduralnej kępce mchu. Hak to **utrzymanie**: glony rosną tylko tam, gdzie jest wilgotno, więc farmę budujesz, prowadząc wodę pędzlem (kopanie i lepienie). Dzień trwa ~5 minut, susza oznacza sen, a progres to trzy uśpione beczułki i Wielka Susza na koniec roku.
 
@@ -27,7 +29,7 @@ Przytulna gra 2D (side-view, `320x180`) w mikroskali: niesporczak w skończonej,
 │   ├── interactables/  # Zasoby, miękkie bariery, miejsca wzrostu
 │   ├── player/         # Player, StateMachine, TardigradeSprite i stany ruchu
 │   ├── resources/      # Definicje danych (ItemData)
-│   ├── ui/             # HUD i nakładka timelapse
+│   ├── ui/             # HUD, norka, timelapse i menu gry (menu/)
 │   └── world/          # InfiniteMoss, MossCrossSection, OrganicMass, woda, generator (gen/)
 └── tools/
     ├── aseprite/       # Skrypty Lua dla Aseprite
@@ -56,6 +58,7 @@ Przytulna gra 2D (side-view, `320x180`) w mikroskali: niesporczak w skończonej,
 | Sztylety (pierce) | `F` lub `LPM` | Wysunięcie sztyletów gębowych |
 | Zwijanie w beczułkę | Przytrzymanie `Space` lub `Shift` | Przejście w kryptobiozę (`TUN`) przed suszą |
 | Zmysł powrotu (puls) | `Q` | Krótki impuls wskazujący kierunek do aktywnej norki |
+| Pauza | `Esc` / Start | Pauza, opcje, nowa kępka, ekran tytułowy |
 | Debug pogody / reset | `F1` / `R` | Przełączenie stanu pogody / reset |
 
 ## Uruchomienie i testy
@@ -66,6 +69,7 @@ Przytulna gra 2D (side-view, `320x180`) w mikroskali: niesporczak w skończonej,
   godot --headless --path . res://tools/tests/VerifyMVP.tscn
   godot --headless --path . res://tools/tests/VerifyFixes.tscn
   godot --headless --path . res://tools/tests/VerifyCoreLoop.tscn
+  godot --headless --path . res://tools/tests/VerifyMenu.tscn
   ```
 - **Regeneracja atlasu niesporczaka:**
   ```bash

@@ -1,10 +1,10 @@
 extends Control
-## Podglad zestawu UI na makietach menu, ktorych gra jeszcze nie ma (AG-14 moze z nich skorzystac).
+## Makiety ekranow, ktorych gra jeszcze nie ma: sloty zapisu i legenda mapy (tytul, pauza, opcje: GameMenu.gd).
 ## godot --path . res://tools/dev/UiKit.tscn            strzalki lewo/prawo zmieniaja ekran
 ## godot --path . res://tools/dev/UiKit.tscn -- <prefiks>  zapisuje zrzuty wszystkich ekranow
 
 const KIT := "res://assets/sprites/ui/kit/"
-const PAGES: Array[StringName] = [&"title", &"pause", &"options", &"slots", &"map_legend"]
+const PAGES: Array[StringName] = [&"slots", &"map_legend"]
 var _page := 0
 var _root: Control
 
@@ -91,74 +91,6 @@ func _label(p: Node, text: String, col := Color("f5e6b8")) -> Label:
 	l.add_theme_color_override("font_color", col)
 	p.add_child(l)
 	return l
-
-
-func _row(p: Node, text: String, c: Control) -> void:
-	var h := HBoxContainer.new()
-	var l := _label(h, text)
-	l.custom_minimum_size.x = 76
-	c.size_flags_horizontal = SIZE_EXPAND_FILL
-	h.add_child(c)
-	p.add_child(h)
-
-
-func title() -> void:
-	var logo := TextureRect.new()
-	logo.texture = _icon("logo")
-	logo.position = Vector2(roundf((320 - logo.texture.get_width()) * 0.5), 22)
-	_root.add_child(logo)
-	var v := VBoxContainer.new()
-	v.position = Vector2(110, 70)
-	v.size = Vector2(100, 90)
-	_root.add_child(v)
-	_button(v, "Continue", "icon_play").grab_focus()
-	_button(v, "New game", "icon_new")
-	_button(v, "Load", "icon_load")
-	_button(v, "Options", "icon_options")
-	_button(v, "Quit", "icon_quit")
-
-
-func pause() -> void:
-	var v := _panel(Rect2(100, 26, 120, 122))
-	_label(v, "PAUSED", Color("ffe08a")).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(HSeparator.new())
-	_button(v, "Resume", "icon_play").grab_focus()
-	_button(v, "Map", "icon_map")
-	_button(v, "Options", "icon_options")
-	var b := _button(v, "Load", "icon_load")
-	b.disabled = true
-
-
-func options() -> void:
-	var t := TabContainer.new()
-	t.position = Vector2(50, 18)
-	t.size = Vector2(220, 144)
-	_root.add_child(t)
-	var v := VBoxContainer.new()
-	v.name = "Sound"
-	t.add_child(v)
-	for n in [["Music", 70], ["Effects", 90], ["Ambience", 45]]:
-		var s := HSlider.new()
-		s.value = n[1]
-		_row(v, n[0], s)
-	v.add_child(HSeparator.new())
-	for n in [["Screen shake", true], ["Vibration", false]]:
-		var c := CheckButton.new()
-		c.button_pressed = n[1]
-		_row(v, n[0], c)
-	var h := HBoxContainer.new()
-	var g := ButtonGroup.new()
-	for n in ["Auto", "Pad", "Keys"]:
-		var r := CheckBox.new()
-		r.text = n
-		r.button_group = g
-		r.button_pressed = n == "Auto"
-		h.add_child(r)
-	_row(v, "Prompts", h)
-	for n in ["Controls", "Display"]:
-		var o := VBoxContainer.new()
-		o.name = n
-		t.add_child(o)
 
 
 func slots() -> void:

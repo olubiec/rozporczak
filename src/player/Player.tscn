@@ -165,16 +165,21 @@ script = ExtResource("9_dehydrated")
 [node name="AudioPlayers" type="Node" parent="."]
 
 [node name="CrawlSFX" type="AudioStreamPlayer" parent="AudioPlayers"]
+bus = &"Effects"
 volume_db = -12.0
 
 [node name="SplashSFX" type="AudioStreamPlayer" parent="AudioPlayers"]
+bus = &"Effects"
 volume_db = -8.0
 
 [node name="PierceSFX" type="AudioStreamPlayer" parent="AudioPlayers"]
+bus = &"Effects"
 volume_db = -6.0
 
 [node name="CurlSFX" type="AudioStreamPlayer" parent="AudioPlayers"]
+bus = &"Effects"
 volume_db = -8.0
 
 [node name="SenseSFX" type="AudioStreamPlayer" parent="AudioPlayers"]
+bus = &"Effects"
 volume_db = -6.0

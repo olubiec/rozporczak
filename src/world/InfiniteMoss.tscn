@@ -163,7 +163,9 @@ z_index = 25
 texture = ExtResource("27_3ffr3")
 
 [node name="AmbiencePlayer" type="AudioStreamPlayer" parent="." unique_id=1004362065]
+bus = &"Ambience"
 volume_db = -14.0
 
 [node name="WindPlayer" type="AudioStreamPlayer" parent="." unique_id=424231217]
+bus = &"Ambience"
 volume_db = -48.0

@@ -2,12 +2,22 @@
 
 [ext_resource type="Script" path="res://src/ui/HUD.gd" id="1_hud"]
 [ext_resource type="Shader" path="res://assets/shaders/screen_dry.gdshader" id="2_dry_shader"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/kit/panel_small.png" id="3_panel"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/kit/hydro_under.png" id="4_under"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/kit/hydro_fill.png" id="5_fill"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/kit/hydro_over.png" id="6_over"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/kit/weather_humid.png" id="8_whumid"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/kit/bar_back.png" id="9_bar"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/kit/hydro_stump.png" id="t_stump"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/kit/hydro_stump_dry.png" id="t_stump_d"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/kit/hydro_water.png" id="t_water"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/kit/hydro_crack.png" id="t_crack"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/kit/weather_label.png" id="t_label"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/kit/weather_label_dry.png" id="t_label_d"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/kit/weather_slice.png" id="t_slice"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/kit/weather_slice_dry.png" id="t_slice_d"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/kit/weather_ring.png" id="t_ring"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/kit/core_humid.png" id="t_core"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/kit/belly_3.png" id="t_belly"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/kit/belly_3_dry.png" id="t_belly_d"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/kit/curl_back.png" id="t_curl"]
+[ext_resource type="Shader" path="res://assets/shaders/ui_wood.gdshader" id="s_wood"]
+[ext_resource type="Shader" path="res://assets/shaders/ui_water.gdshader" id="s_water"]
+[ext_resource type="Shader" path="res://assets/shaders/ui_ring.gdshader" id="s_ring"]
 [ext_resource type="FontFile" path="res://assets/fonts/pixel_8px.fnt" id="11_font"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_dry"]
@@ -15,12 +25,34 @@ shader = ExtResource("2_dry_shader")
 shader_parameter/dryness = 0.0
 shader_parameter/dry_tint = Color(0.85, 0.52, 0.22, 1)
 
+[sub_resource type="ShaderMaterial" id="m_stump"]
+shader = ExtResource("s_wood")
+shader_parameter/dry_tex = ExtResource("t_stump_d")
+shader_parameter/dry = 0.0
+
+[sub_resource type="ShaderMaterial" id="m_label"]
+shader = ExtResource("s_wood")
+shader_parameter/dry_tex = ExtResource("t_label_d")
+shader_parameter/dry = 0.0
+
+[sub_resource type="ShaderMaterial" id="m_slice"]
+shader = ExtResource("s_wood")
+shader_parameter/dry_tex = ExtResource("t_slice_d")
+shader_parameter/dry = 0.0
+
+[sub_resource type="ShaderMaterial" id="m_belly"]
+shader = ExtResource("s_wood")
+shader_parameter/dry_tex = ExtResource("t_belly_d")
+shader_parameter/dry = 0.0
+
+[sub_resource type="ShaderMaterial" id="m_water"]
+shader = ExtResource("s_water")
+
+[sub_resource type="ShaderMaterial" id="m_ring"]
+shader = ExtResource("s_ring")
+
 [sub_resource type="StyleBoxTexture" id="StyleBox_curl_bg"]
-texture = ExtResource("9_bar")
-texture_margin_left = 4.0
-texture_margin_top = 4.0
-texture_margin_right = 4.0
-texture_margin_bottom = 4.0
+texture = ExtResource("t_curl")
 
 [sub_resource type="StyleBoxEmpty" id="StyleBox_none"]
 
@@ -40,33 +72,49 @@ mouse_filter = 2
 [node name="VialPanel" type="Control" parent="."]
 layout_mode = 3
 anchors_preset = 0
-offset_left = 4.0
-offset_top = 3.0
-offset_right = 28.0
-offset_bottom = 41.0
+offset_left = 2.0
+offset_top = -2.0
+offset_right = 32.0
+offset_bottom = 58.0
 mouse_filter = 2
 
-[node name="VialFill" type="TextureProgressBar" parent="VialPanel"]
+[node name="Stump" type="TextureRect" parent="VialPanel"]
+material = SubResource("m_stump")
 layout_mode = 0
-offset_right = 24.0
-offset_bottom = 28.0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 30.0
+offset_bottom = 50.0
 mouse_filter = 2
-max_value = 1.0
-step = 0.001
-value = 1.0
-fill_mode = 3
-texture_under = ExtResource("4_under")
-texture_over = ExtResource("6_over")
-texture_progress = ExtResource("5_fill")
+texture = ExtResource("t_stump")
+
+[node name="VialFill" type="TextureRect" parent="VialPanel"]
+material = SubResource("m_water")
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 30.0
+offset_bottom = 50.0
+mouse_filter = 2
+texture = ExtResource("t_water")
+
+[node name="Crack" type="TextureRect" parent="VialPanel"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 30.0
+offset_bottom = 50.0
+mouse_filter = 2
+texture = ExtResource("t_crack")
 
 [node name="VialLabel" type="Label" parent="VialPanel"]
 layout_mode = 0
-offset_left = -4.0
-offset_top = 27.0
-offset_right = 28.0
-offset_bottom = 37.0
+offset_left = -2.0
+offset_top = 48.0
+offset_right = 31.0
+offset_bottom = 58.0
 theme_override_colors/font_color = Color(0.961, 0.902, 0.722, 1)
-theme_override_colors/font_shadow_color = Color(0.02, 0.055, 0.063, 1)
+theme_override_colors/font_shadow_color = Color(0.043, 0.027, 0.035, 1)
 theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 1
 theme_override_fonts/font = ExtResource("11_font")
@@ -75,39 +123,57 @@ text = "100%"
 horizontal_alignment = 1
 
 [node name="WeatherPanel" type="NinePatchRect" parent="."]
+material = SubResource("m_label")
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -74.0
-offset_top = 4.0
+offset_left = -66.0
+offset_top = 3.0
 offset_right = -4.0
-offset_bottom = 28.0
+offset_bottom = 23.0
 grow_horizontal = 0
-texture = ExtResource("3_panel")
-patch_margin_left = 6
-patch_margin_top = 6
-patch_margin_right = 6
-patch_margin_bottom = 6
+texture = ExtResource("t_label")
+patch_margin_left = 12
+patch_margin_right = 12
 axis_stretch_horizontal = 1
-axis_stretch_vertical = 1
 
-[node name="WeatherIcon" type="TextureRect" parent="WeatherPanel"]
+[node name="Slice" type="TextureRect" parent="WeatherPanel"]
+material = SubResource("m_slice")
 layout_mode = 0
-offset_left = 5.0
-offset_top = 4.0
-offset_right = 18.0
-offset_bottom = 16.0
-texture = ExtResource("8_whumid")
-stretch_mode = 3
+offset_left = -19.0
+offset_top = -2.0
+offset_right = 12.0
+offset_bottom = 29.0
+mouse_filter = 2
+texture = ExtResource("t_slice")
+
+[node name="Ring" type="TextureRect" parent="WeatherPanel/Slice"]
+material = SubResource("m_ring")
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 31.0
+offset_bottom = 31.0
+mouse_filter = 2
+texture = ExtResource("t_ring")
+
+[node name="WeatherIcon" type="TextureRect" parent="WeatherPanel/Slice"]
+layout_mode = 0
+offset_left = 11.0
+offset_top = 11.0
+offset_right = 20.0
+offset_bottom = 20.0
+mouse_filter = 2
+texture = ExtResource("t_core")
 
 [node name="WeatherLabel" type="Label" parent="WeatherPanel"]
 layout_mode = 0
-offset_left = 20.0
-offset_top = 6.0
+offset_left = 16.0
+offset_top = 7.0
 offset_right = 74.0
-offset_bottom = 16.0
+offset_bottom = 17.0
 theme_override_colors/font_color = Color(0.961, 0.902, 0.722, 1)
-theme_override_colors/font_shadow_color = Color(0.02, 0.055, 0.063, 1)
+theme_override_colors/font_shadow_color = Color(0.043, 0.027, 0.035, 1)
 theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 1
 theme_override_fonts/font = ExtResource("11_font")
@@ -115,21 +181,16 @@ theme_override_font_sizes/font_size = 8
 text = "HUMID"
 
 [node name="InventoryPanel" type="NinePatchRect" parent="."]
+material = SubResource("m_belly")
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 4.0
-offset_top = -22.0
-offset_right = 60.0
-offset_bottom = -4.0
+offset_top = -23.0
+offset_right = 43.0
+offset_bottom = -3.0
 grow_vertical = 0
-texture = ExtResource("3_panel")
-patch_margin_left = 6
-patch_margin_top = 6
-patch_margin_right = 6
-patch_margin_bottom = 6
-axis_stretch_horizontal = 1
-axis_stretch_vertical = 1
+texture = ExtResource("t_belly")
 
 [node name="CurlBar" type="ProgressBar" parent="."]
 visible = false
@@ -137,10 +198,10 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -44.0
-offset_top = -31.0
-offset_right = 44.0
-offset_bottom = -22.0
+offset_left = -48.0
+offset_top = -35.0
+offset_right = 48.0
+offset_bottom = -24.0
 theme_override_styles/background = SubResource("StyleBox_curl_bg")
 theme_override_styles/fill = SubResource("StyleBox_none")
 show_percentage = false

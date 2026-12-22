@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Interfejs jako zywa tkanka: panele to komorki z blona, paski to sznury pecherzykow.
-Zadnego drewna, mosiadzu, szkla ani slonca. python3 tools/generators/build_ui_kit.py
-Zapisuje assets/sprites/ui/kit/*.png. Motyw Godota sklada z nich tools/generators/build_ui_theme.gd."""
+"""Zestaw UI "Prochno": drewno widziane przez niesporczaka. python3 tools/generators/build_ui_kit.py
+Zapisuje assets/sprites/ui/kit/*.png. Elementy HUD maja blizniaka *_dry (susza), miesza je ui_wood.gdshader.
+Potem: godot --headless --path . --import i build_ui_theme.gd. Koncept: docs/UI_CONCEPT.md."""
 import math
 import os
+import numpy as np
 from PIL import Image
+import ui_wood as uw
+from ui_wood import WET, DRY, AMB, MOSS, MOSSD, X, Y, Cv, hx
 
 OUT = os.path.join(os.path.dirname(__file__), "../../assets/sprites/ui/kit")
 os.makedirs(OUT, exist_ok=True)
@@ -14,14 +17,8 @@ def h(c, a=255):
     return (int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16), a)
 
 
-# obrys, blona w cieniu, blona, blona w swietle, wnetrze ciemne, wnetrze jasne
-MINT = dict(ink="050e10", lo="1d5a4c", mid="4aa581", hi="d6ffe0", deep="0a1b1e", body="112c2d")
-AMBER = dict(ink="120804", lo="8a4318", mid="f0a040", hi="fff2b8", deep="1c1a16", body="33291a")
-PRESS = dict(ink="120804", lo="5e2c12", mid="c0702a", hi="ffd27a", deep="0c1213", body="1a1c18")
-GREY = dict(ink="050a0c", lo="1c2c30", mid="33484a", hi="5c7674", deep="0a1416", body="0f1d20")
-PLUM = dict(ink="0a0610", lo="42204f", mid="8d4a86", hi="f2c0c8", deep="140d1c", body="22152c")
-RUST = dict(ink="140705", lo="6a2614", mid="d4583a", hi="ffc0a0", deep="1a0d0c", body="2c1512")
-CREAM = "f5e6b8"
+GREY = [c * .55 for c in DRY]
+P = 8  # zapas plotna wokol elementu
 
 
 def save(im, name):
@@ -33,88 +30,6 @@ def rnd(x, y, s=0):
     return n - math.floor(n)
 
 
-def shade(w, h_, dist, pal, alpha=240, speck=True, seed=0):
-    """dist(x, y) > 0 w srodku; kolor z odleglosci od brzegu i kierunku swiatla (z gory)."""
-    im = Image.new("RGBA", (w, h_))
-    for y in range(h_):
-        for x in range(w):
-            d = dist(x + 0.5, y + 0.5)
-            if d <= 0:
-                continue
-            up = dist(x + 0.5, y - 0.6) - dist(x + 0.5, y + 1.6)  # < 0: brzeg gorny
-            if d < 1.0:
-                c = h(pal["ink"], 255)
-            elif d < 2.0:
-                c = h(pal["hi"] if up < -0.9 else (pal["mid"] if up < 0.5 else pal["lo"]))
-            elif d < 3.0:
-                c = h(pal["lo"] if up < 0.5 else pal["deep"], 255)
-            else:
-                t = rnd(x // 2, y // 2, seed)
-                c = h(pal["body"] if speck and t > 0.86 else pal["deep"], alpha)
-            im.putpixel((x, y), c)
-    return im
-
-
-def rbox(w, h_, r, wob=None):
-    def f(x, y):
-        e = wob(x, y) if wob else 0.0
-        qx = abs(x - w / 2) - (w / 2 - r)
-        qy = abs(y - h_ / 2) - (h_ / 2 - r)
-        o = math.hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - r
-        return -o - e
-    return f
-
-
-def patch(w, h_, m, r, pal, name, amp=0.8, alpha=238, seed=0):
-    """9-patch: brzeg faluje z okresem srodka, wiec kafelkuje sie bez szwu."""
-    cw, ch = w - 2 * m, h_ - 2 * m
-
-    def wob(x, y):
-        a = 0.0
-        if m <= x <= w - m:
-            u = (x - m) / cw * math.tau
-            a += amp * (0.5 - 0.5 * math.cos(u)) * (1.0 if y < h_ / 2 else 0.6)
-        if m <= y <= h_ - m:
-            u = (y - m) / ch * math.tau
-            a += amp * (0.5 - 0.5 * math.cos(u))
-        return a
-    im = shade(w, h_, rbox(w, h_, r, wob), pal, alpha, seed=seed)
-    save(im, name)
-    return im
-
-
-def panels():
-    patch(32, 32, 8, 8, MINT, "panel", 1.0)
-    patch(32, 32, 8, 8, PLUM, "panel_alt", 1.0, seed=3)
-    patch(32, 32, 8, 8, RUST, "panel_danger", 1.0, seed=5)
-    patch(20, 20, 6, 6, MINT, "panel_small", 0.6, 225)
-    patch(20, 20, 6, 6, GREY, "panel_inset", 0.4, 235)
-    patch(24, 17, 7, 7, MINT, "button", 0.5)
-    patch(24, 17, 7, 7, AMBER, "button_focus", 0.5)
-    patch(24, 17, 7, 7, PRESS, "button_pressed", 0.5)
-    patch(24, 17, 7, 7, GREY, "button_disabled", 0.5)
-    patch(24, 24, 7, 7, GREY, "slot", 0.6)
-    patch(24, 24, 7, 7, AMBER, "slot_selected", 0.6)
-    # zakladka: komorka bez dolnej blony
-    for nm, pal in (("tab", GREY), ("tab_active", MINT)):
-        im = shade(24, 24, rbox(24, 24, 7), pal)
-        save(im.crop((0, 0, 24, 14)), nm)
-
-
-def blob(size, pal, r, name=None, nucleus=None, seed=0, lumpy=0.0):
-    c = size / 2
-
-    def f(x, y):
-        a = math.atan2(y - c, x - c)
-        return r + lumpy * math.sin(a * 3 + seed) - math.hypot(x - c, y - c)
-    im = shade(size, size, f, pal, 255, speck=False)
-    if nucleus:
-        disc(im, c - 0.5, c - 0.5, nucleus[1], nucleus[0])
-    if name:
-        save(im, name)
-    return im
-
-
 def disc(im, cx, cy, r, col, hl=None):
     for y in range(im.height):
         for x in range(im.width):
@@ -122,52 +37,6 @@ def disc(im, cx, cy, r, col, hl=None):
                 im.putpixel((x, y), h(col))
     if hl:
         im.putpixel((int(cx - r * 0.4), int(cy - r * 0.5)), h(hl))
-
-
-def controls():
-    # suwak: sznur pecherzykow, uchwyt = komorka z jadrem
-    for nm, a, b in (("slider_track", "0a1b1e", "1d5a4c"), ("slider_fill", "2b8a6a", "9be8bb")):
-        im = Image.new("RGBA", (12, 7))
-        for k in (0, 1):
-            disc(im, 3 + 6 * k - 0.5, 3, 2.6, "050e10")
-            disc(im, 3 + 6 * k - 0.5, 3, 1.7, a)
-            im.putpixel((2 + 6 * k, 2), h(b))
-        save(im, nm)
-    blob(11, MINT, 5.4, "slider_grab", (CREAM, 1.3))
-    blob(11, AMBER, 5.4, "slider_grab_focus", (CREAM, 1.3))
-    blob(11, GREY, 5.4, "check_off")
-    blob(11, MINT, 5.4, "check_on", ("9bf0a8", 2.3))
-    blob(11, GREY, 4.6, "radio_off")
-    blob(11, AMBER, 4.6, "radio_on", ("ffe08a", 1.4))
-    # przelacznik: jadro wedruje w komorce
-    for nm, pal, x, col in (("toggle_off", GREY, 5, "5c7674"), ("toggle_on", MINT, 15, "9bf0a8")):
-        im = shade(21, 11, rbox(21, 11, 5.4), pal, 255, False)
-        disc(im, x, 5, 2.6, col, "ffffff" if x > 9 else None)
-        save(im, nm)
-    # pasek postepu
-    patch(16, 9, 4, 4, GREY, "bar_back", 0.0, 255)
-    im = Image.new("RGBA", (6, 5))
-    disc(im, 2.5, 2, 2.4, "c0702a")
-    disc(im, 2.3, 1.7, 1.5, "ffc860")
-    im.putpixel((1, 1), h("fff2b8"))
-    save(im, "bar_bead")
-    im = Image.new("RGBA", (7, 16))
-    im = shade(7, 16, rbox(7, 16, 3.4), MINT, 255, False)
-    save(im, "scroll_grab")
-    # przegroda: nitka z wezlami
-    im = Image.new("RGBA", (48, 5))
-    for x in range(48):
-        y = 2 + round(math.sin(x / 48 * math.tau))
-        im.putpixel((x, y), h("4aa581", 200))
-    for x, r in ((8, 1.2), (24, 1.9), (39, 1.2)):
-        y = 2 + round(math.sin(x / 48 * math.tau))
-        disc(im, x, min(3, max(1, y)), r, "9be8bb")
-    save(im, "divider")
-    # kursor myszy i wskaznik wyboru: pazurek niesporczaka
-    art(["#........", "##.......", "#o#......", "#oo#.....", "#ooo#....", "#oooo#...", "#ooooo#..", "#oomm##..",
-         "#om#.....", "#m#......", "##......."], "cursor", {"#": "120804", "o": "fff2b8", "m": "f0a040"})
-    art(["##.....", "#mm#...", ".#mo#..", "..#oo#.", "...#oo#", "..#oo#.", ".#mo#..", "#mm#...", "##....."],
-        "pointer", {"#": "120804", "o": "fff2b8", "m": "f0a040"})
 
 
 def art(rows, name, pal, outline=None):
@@ -190,38 +59,6 @@ def art(rows, name, pal, outline=None):
         im = big
     save(im, name)
     return im
-
-
-def hydration():
-    """Wodniczka 24x28: under / progress / over dla TextureProgressBar."""
-    w, hh = 24, 28
-
-    def f(x, y):
-        # kropla-pecherz: szersza na dole, lekko krzywa
-        cy = 15.5
-        r = 11.2 - max(0.0, (cy - y)) * 0.24
-        return r - math.hypot((x - 12 - 0.35 * math.sin(y * 0.5)) * 1.02, (y - cy) * 0.94)
-    under = shade(w, hh, f, dict(MINT, deep="071315", body="0c2022"), 235)
-    save(under, "hydro_under")
-    fill = Image.new("RGBA", (w, hh))
-    over = Image.new("RGBA", (w, hh))
-    for y in range(hh):
-        for x in range(w):
-            d = f(x + 0.5, y + 0.5)
-            if d >= 2.0:
-                t = y / hh
-                c = "3f97a6" if t < 0.45 else ("2f7f92" if t < 0.75 else "1f5b6b")
-                if rnd(x // 2, y // 3, 9) > 0.9:
-                    c = "62bcc4"
-                if d < 3.0:
-                    c = "1f5b6b"
-                fill.putpixel((x, y), h(c))
-            if 1.0 <= d < 2.0:
-                over.putpixel((x, y), under.getpixel((x, y)))
-    for x, y in ((7, 9), (6, 10), (6, 11), (6, 12), (8, 8)):
-        over.putpixel((x, y), h("ffffff", 190))
-    save(fill, "hydro_fill")
-    save(over, "hydro_over")
 
 
 def icons():
@@ -277,84 +114,254 @@ def icons():
         "no_shell": [".ppppp.", "p.ppp.p", "pp.p.pp", "ppp.ppp", "pp.p.pp", "p.ppp.p", ".ppppp."],
     }
     for n, rows in maps.items():
-        art(rows, n, M, ink)
-    # slot brzucha: szary, barwi go kolor pokarmu
-    im = Image.new("RGBA", (9, 9))
-    disc(im, 4, 4, 4.3, "1a1a1a")
-    disc(im, 4, 4, 3.3, "a8a8a8")
-    disc(im, 3.6, 3.4, 2.1, "d8d8d8")
-    im.putpixel((3, 2), h("ffffff"))
-    im.putpixel((2, 3), h("ffffff"))
-    save(im, "food_vesicle")
-    im = Image.new("RGBA", (9, 9))
-    for y in range(9):
-        for x in range(9):
-            d = math.hypot(x - 4, y - 4)
-            if 2.9 <= d <= 4.3:
-                im.putpixel((x, y), h("4aa581" if y < 4 else "1d5a4c", 200))
-            elif d < 2.9:
-                im.putpixel((x, y), h("071315", 200))
-    save(im, "food_empty")
-
-
-GLYPHS = {
-    "R": [[(0, 10), (0, 0)], [(0, 0), (4, 0), (6, 2.5), (4, 5), (0, 5)], [(3, 5), (6, 10)]],
-    "O": [[(3.2, 0), (0, 3), (0, 7), (3.2, 10), (6.4, 7), (6.4, 3), (3.2, 0)]],
-    "Z": [[(0, 0), (6, 0), (0, 10), (6, 10)]],
-    "P": [[(0, 10), (0, 0)], [(0, 0), (4, 0), (6, 2.7), (4, 5.4), (0, 5.4)]],
-    "C": [[(6, 1.4), (3.4, 0), (0, 3), (0, 7), (3.4, 10), (6, 8.6)]],
-    "A": [[(0, 10), (3.2, 0), (6.4, 10)], [(1.2, 6.5), (5.2, 6.5)]],
-    "K": [[(0, 10), (0, 0)], [(6, 0), (0, 5.5), (6, 10)]],
-}
-
-
-def logo(word="ROZPORCZAK"):
-    """Napis z rurkowatych komorek: kreski o zmiennej grubosci, koncowki z koralikami."""
-    sc, adv, pad = 1.9, 17, 6
-    w, hh = adv * len(word) + pad * 2 - 2, 34
-    segs, beads = [], []
-    for i, ch in enumerate(word):
-        ox, oy = pad + i * adv, 7 + round(1.6 * math.sin(i * 1.9))
-        for k, line in enumerate(GLYPHS[ch]):
-            pts = [(ox + x * sc, oy + y * sc) for x, y in line]
-            segs += [(a, b, i) for a, b in zip(pts, pts[1:])]
-            if rnd(i, k, 4) > 0.45:
-                beads.append(pts[-1])
-
-    def f(x, y):
-        best = -9.0
-        for a, b, i in segs:
-            dx, dy = b[0] - a[0], b[1] - a[1]
-            t = max(0, min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy + 1e-6)))
-            d = math.hypot(x - a[0] - dx * t, y - a[1] - dy * t)
-            best = max(best, 2.9 + 0.5 * math.sin((x + y) * 0.55 + i) - d)
-        for bx, by in beads:
-            best = max(best, 3.6 - math.hypot(x - bx, y - by))
-        return best
-    pal = dict(ink="050e10", lo="2b8a55", mid="6cc455", hi="f0ffc0", deep="17503f", body="2b8a55")
-    save(shade(w, hh, f, pal, 255), "logo")
+        art(rows, n, dict(M, m="dcb377", g="ab7a4c", d="5a382c") if n.startswith("icon_") else M, ink)
+    # rdzen plastra pogody: kropla / kropla w sloncu / slonce
+    C = {"#": "10212b", "w": "e6ffff", "b": "3f9fb4", "d": "1f5b6b", "o": "e0662a", "y": "ffd77a", "r": "6a200e"}
+    art(["....#....", "...#w#...", "..#wbb#..", ".#wbbbb#.", "#wbbbbbd#", "#bbbbbbd#", "#bbbbbdd#", ".#bbddd#.", "..#####.."], "core_humid", C)
+    art(["r...r...r", ".r.ror.r.", "..royor..", ".royyyor.", "royy#yyor", ".ry#b#yr.", "..#bbd#..", ".r#bdd#r.", "r..###..r"], "core_drying", C)
+    art(["r...r...r", ".r.ror.r.", "..royor..", ".royyyor.", "royywyyor", ".royyyor.", "..royor..", ".r.ror.r.", "r...r...r"], "core_drought", C)
 
 
 def sheet():
     fs = sorted(x for x in os.listdir(OUT) if x.endswith(".png"))
-    im = Image.new("RGBA", (320, 200), h("16302f"))
+    im = Image.new("RGBA", (560, 900), h("16302f"))
     x = y = 4
     rowh = 0
     for n in fs:
+        if n.endswith("_dry.png"):
+            continue
         s = Image.open(os.path.join(OUT, n)).convert("RGBA")
-        if x + s.width > 316:
+        if x + s.width > 556:
             x, y, rowh = 4, y + rowh + 4, 0
         im.alpha_composite(s, (x, y))
         x += s.width + 4
         rowh = max(rowh, s.height)
-    im = im.crop((0, 0, 320, y + rowh + 4)).resize((1280, (y + rowh + 4) * 4), 0)
+    im = im.crop((0, 0, 560, y + rowh + 4)).resize((1120, (y + rowh + 4) * 2), 0)
     im.save(os.path.join(os.path.dirname(__file__), "../../docs/concept/ui_kit.png"))
 
 
-panels()
+def out(cv, name, w, h_, x=0, y=0):
+    save(cv.crop(x, y, w, h_), name)
+
+
+def pair(name, draw, w, h_):
+    """ten sam ksztalt mokry i suchy"""
+    for suf, pal, mp in (("", WET, MOSS), ("_dry", DRY, MOSSD)):
+        cv = Cv()
+        draw(cv, pal, mp)
+        out(cv, name + suf, w, h_)
+
+
+# ------------------------------------------------------------------ HUD
+def hud():
+    # pniak z dziupla: 30x50, dziupla 12x26 od (8, 17)
+    def hole(k):
+        hw, hh = 12, 26
+        q = np.hypot(np.maximum(np.abs(X + .5 - 14) - (hw / 2 - 5), 0), np.maximum(np.abs(Y + .5 - 30) - (hh / 2 - 5), 0)) + .9 * uw.vn(X / 4, Y / 5, 2)
+        return q < k
+
+    def stump(cv, pal, mp):
+        m = uw.slab(cv, 2, 9, 25, 40, 2, pal, 5, 1.5, vert=True)
+        o = hole(5.6)
+        cv.put(~o & np.roll(o, 1, 0) & m, pal[5]); cv.put(o, pal[0]); cv.put(hole(4.7), hx("100b10"))
+        for k in range(3):
+            yy = int(17 + 26 * (k + 1) / 4)
+            cv.put((X >= 22) & (X <= 23) & (Y >= yy) & (Y <= yy + 1), pal[1])
+        uw.moss(cv, m, 3, mp, .8, 4)
+    pair("hydro_stump", stump, 30, 50)
+    cv = Cv()
+    i = hole(4.7)
+    cv.put(i, hx("2f7f92")); cv.put(i & (Y > 33), hx("1f5b6b")); cv.put(i & (X < 12) & (uw.vn(X, Y / 4, 3) > .4), hx("4aa6b4"))
+    out(cv, "hydro_water", 30, 50)
+    cv = Cv()
+    for a, b in ((0, 0), (1, 1), (1, 2), (2, 3), (1, 4), (2, 5), (3, 6), (2, 7), (2, 8)):
+        cv.put((X == 20 + a) & (Y >= 13 + b * 2) & (Y <= 14 + b * 2), WET[0])
+    out(cv, "hydro_crack", 30, 50)
+
+    # plaster pogody 31x31 i maska slojow-zegara
+    def disc_(cv, pal, mp):
+        q = uw.slice_(cv, 15, 15, 14, 1.0, pal, False)
+        cv.put((q < 11.7) & (q >= 8.8), pal[1])
+        cv.put(q < 8.8, pal[2]); cv.put(q < 8, pal[6]); cv.put((q < 8) & (q >= 7.1) & (Y > 15), pal[4])
+    pair("weather_slice", disc_, 31, 31)
+    cv = Cv()
+    q = uw.slice_(cv, 15, 15, 14, 1.0, WET, False)
+    cv.a[:] = uw.KEY
+    cv.put((q < 11.7) & (q >= 8.8), hx("a0a0a0")); cv.put((q < 11.7) & (q >= 10.5) & (Y < 17), hx("ffffff"))
+    out(cv, "weather_ring", 31, 31)
+
+    def label(cv, pal, mp):
+        m = uw.slab(cv, 0, 4, 72, 15, 14, pal, 6, 1.2, dark=.35)
+        uw.moss(cv, m, 6, mp, .5, 3, 14, 60)
+    pair("weather_label", label, 72, 20)
+
+    # galazka brzucha: osobna na kazda pojemnosc (3..7)
+    for n in range(3, 8):
+        def twig(cv, pal, mp, n=n):
+            ks = [(10 + 11 * i, 11) for i in range(n)]
+            m = uw.slab(cv, 0, 4, 9 + 11 * n, 15, 5 + n, pal, 5, 1.1, knots=[(a, b, 4) for a, b in ks])
+            uw.moss(cv, m, 5 + n, mp, .42, 3)
+            for a, b in ks:
+                q = np.hypot(X - a, Y - b)
+                cv.put(q < 5, pal[1]); cv.put((q < 5) & (Y > b + 2), pal[5])
+                cv.put(q < 4.3, pal[0]); cv.put(q < 3.6, hx("170f14"))
+        pair("belly_%d" % n, twig, 9 + 11 * n, 20)
+    cv = Cv()
+    grey = lambda v: hx("%02x%02x%02x" % (v, v, v))
+    q = np.hypot(X - 4, Y - 4)
+    cv.put(q < 4.2, grey(60)); cv.put(q < 3.4, grey(176)); cv.put(np.hypot(X - 3.4, Y - 3.4) < 2.2, grey(224)); cv.put((X == 3) & (Y == 2), grey(255)); cv.put((X == 2) & (Y == 3), grey(255))
+    out(cv, "food_orb", 9, 9)
+
+    # zwijanie: rowek wypelniany zywica od srodka
+    cv = Cv(); uw.slab(cv, 0, 0, 96, 11, 90, WET, 5, .8, dark=.3); groove(cv, 5, 4, 86, 3); out(cv, "curl_back", 96, 11)
+    cv = Cv(); resin_line(cv, 0, 0, 86, 3); out(cv, "curl_fill", 86, 3)
+
+
+def groove(cv, x, y, w, h_):
+    m = (X >= x) & (X < x + w) & (Y >= y) & (Y < y + h_)
+    cv.put(m, hx("0b0709")); cv.put((X >= x) & (X < x + w) & (Y == y + h_), WET[4])
+
+
+def resin_line(cv, x, y, w, h_):
+    m = (X >= x) & (X < x + w) & (Y >= y) & (Y < y + h_)
+    cv.put(m, AMB[4]); cv.put(m & (Y == y), AMB[5]); cv.put(m & (Y == y + h_ - 1), AMB[2])
+    cv.put(m & (Y == y) & (uw.vn(X / 3, Y, 4) > .72), AMB[6])
+
+
+# ------------------------------------------------------------------ okna i przyciski
+def frame(name, w, h_, seed, rim=9, md=.5, skip=(), drip=True, dark=None):
+    """okno na miare: P px zapasu z kazdej strony (mech, zywica)"""
+    cv = Cv()
+    m = uw.slab(cv, P, P, w, h_, seed, WET, 7, 1.6, bow=min(5, h_ / 16), knots=((P + w * .1, P + 5, 4), (P + w * .8, P + h_ - 5, 4)))
+    uw.hollow(cv, P + rim + 1, P + rim, w - 2 * rim - 2, h_ - 2 * rim, seed)
+    if md:
+        uw.moss(cv, m, seed - 4, MOSS, md, 6, skip=skip)
+    uw.resin(cv, P + 8, P + h_ - 9, 2.4)
+    if drip:
+        uw.resin(cv, P + w - 9, P + 10, 2.6, 6)
+    out(cv, name, w + 2 * P, h_ + 2 * P)
+
+
+def slat(name, w, h_, seed, pal, dark=.25, tear=6, green=False):
+    """drzazga-przycisk; 8 px zapasu u gory na mech"""
+    cv = Cv()
+    m = uw.slab(cv, 0, P, w, h_, seed, pal, tear, 1.1, dark=dark)
+    if green:
+        uw.moss(cv, m, seed, MOSS, .4, 3)
+        uw.resin(cv, 9, P + h_ - 3, 2, 4)
+    out(cv, name, w, h_ + P + 6)
+
+
+def windows():
+    frame("win_burrow", 268, 156, 21)
+    frame("win_options", 248, 140, 23, skip=((P + 8, P + 214),), drip=False)
+    frame("win_pause", 148, 146, 27, md=.55)
+    frame("win_banner", 248, 66, 33, 8)
+    # ogolne 9-latki dla nowych okien (margines 14)
+    for n, pal in (("panel", WET), ("panel_alt", DRY), ("panel_danger", [hx(c) for c in ("0e0505", "2a0f0c", "571d12", "86331a", "b8522a", "e08048", "ffc090")])):
+        cv = Cv()
+        uw.slab(cv, 0, 0, 64, 48, 35, pal, 4, 1.0)
+        uw.hollow(cv, 8, 7, 48, 34, 35, pal)
+        out(cv, n, 64, 48)
+    for k, w in enumerate((112, 96, 104, 90, 78)):
+        slat("slat_%d" % k, w, 15, 40 + k, WET)
+        slat("slat_%d_focus" % k, w, 15, 40 + k, AMB, .18, green=True)
+        slat("slat_%d_press" % k, w, 15, 40 + k, AMB, .55)
+    for n, pal, d in (("button", WET, .25), ("button_focus", AMB, .18), ("button_pressed", AMB, .55), ("button_disabled", GREY, .5)):
+        cv = Cv(); uw.slab(cv, 0, 0, 72, 15, 47, pal, 5, .9, dark=d); out(cv, n, 72, 15)
+    for n, pal, d in (("slot", WET, .55), ("slot_selected", AMB, .6)):
+        cv = Cv(); uw.slab(cv, 0, 0, 72, 20, 49, pal, 5, 1.0, dark=d); out(cv, n, 72, 20)
+    for n, pal, d in (("row_focus", AMB, .62), ("row_deny", GREY, .4)):
+        cv = Cv(); uw.slab(cv, 0, 0, 238, 16, 61, pal, 6, 1.0, dark=d); out(cv, n, 238, 16)
+    for n, pal, d in (("tab", WET, .35), ("tab_active", AMB, .18)):
+        cv = Cv(); uw.slab(cv, 0, 0, 72, 17, 70, pal, 4, .9, dark=d); out(cv, n, 72, 17)
+    cv = Cv(); uw.slab(cv, 0, 0, 40, 18, 52, WET, 3, .8, dark=.7); out(cv, "panel_inset", 40, 18)
+    # konar na ekranie tytulowym
+    cv = Cv()
+    b = uw.slab(cv, -8, 14, 352, 9, 31, WET, 4, 2.2, knots=((58, 18, 3), (251, 18, 3)))
+    uw.moss(cv, b, 12, MOSS, .62, 5)
+    out(cv, "title_beam", 320, 26)
+
+
+def controls():
+    # suwak: rowek z zywica, uchwyt = plasterek galazki
+    cv = Cv(); uw.slab(cv, 0, 0, 72, 7, 80, WET, 3, .5, dark=.3); groove(cv, 2, 2, 68, 2); out(cv, "slider_track", 72, 7)
+    cv = Cv(); uw.slab(cv, 0, 0, 72, 7, 80, WET, 3, .5, dark=.3); resin_line(cv, 2, 2, 70, 3); out(cv, "slider_fill", 72, 7)
+    for n, pal in (("slider_grab", WET), ("slider_grab_focus", AMB)):
+        cv = Cv(); q = np.hypot(X - 6, Y - 6)
+        cv.put(q < 6.3, pal[0]); cv.put(q < 5.3, pal[3]); cv.put(q < 4.4, pal[6]); cv.put((q < 3.3) & (q >= 2.3), pal[4]); cv.put(q < 1.2, pal[3])
+        out(cv, n, 13, 13)
+
+    def pit(cv, cx, cy, r=6):
+        q = np.hypot(X - cx, Y - cy)
+        cv.put(q < r + 1, WET[0]); cv.put(q < r, WET[4]); cv.put((q < r) & (Y > cy + r * .5), WET[5]); cv.put(q < r - 1.4, hx("0b0709"))
+    for n, x, c in (("toggle_off", 7, "8a7a68"), ("toggle_on", 23, "9be85a")):
+        cv = Cv(); pit(cv, 7, 7); pit(cv, 23, 7); uw.orb(cv, x, 7, c, 3.2); out(cv, n, 31, 15)
+    for n, c in (("check_off", None), ("check_on", "9be85a"), ("radio_off", None), ("radio_on", "ffc860")):
+        cv = Cv(); pit(cv, 6, 6, 5.4)
+        if c:
+            uw.orb(cv, 6, 6, c, 2.6)
+        out(cv, n, 13, 13)
+    cv = Cv(); pit(cv, 3, 3, 3.2); out(cv, "pip_off", 7, 7)
+    cv = Cv(); pit(cv, 3, 3, 3.2); cv.put(np.hypot(X - 3, Y - 3) < 2.2, AMB[4]); cv.put(np.hypot(X - 2.6, Y - 2.6) < 1.2, AMB[5]); cv.put((X == 2) & (Y == 2), AMB[6]); out(cv, "pip_on", 7, 7)
+    cv = Cv(); uw.slab(cv, 0, 0, 72, 9, 90, WET, 3, .6, dark=.3); groove(cv, 3, 3, 66, 3); out(cv, "bar_back", 72, 9)
+    cv = Cv(); resin_line(cv, 0, 0, 24, 3); out(cv, "bar_fill", 24, 3)
+    cv = Cv(); uw.slab(cv, 0, 0, 7, 20, 91, WET, 3, .6, vert=True); out(cv, "scroll_grab", 7, 20)
+    # przegroda: strzepka grzybni
+    cv = Cv()
+    for x in range(48):
+        y = 2 + round(math.sin(x / 48 * math.tau))
+        cv.put((X == x) & (Y == y), WET[4] if x % 7 else WET[5])
+        if x in (9, 31):
+            cv.put((X == x) & (Y == y - 1), WET[5])
+    out(cv, "divider", 48, 5)
+    # strzepka, na ktorej wisza przyciski
+    cv = Cv()
+    for y in range(24):
+        x = 2 + round(1.2 * math.sin(y * .5))
+        cv.put((abs(X - x) == 1) & (Y == y), WET[0]); cv.put((X == x) & (Y == y), hx("a39a86") * (.7 if y % 5 == 0 else 1))
+    out(cv, "thread", 5, 24)
+    art(["#........", "##.......", "#o#......", "#oo#.....", "#ooo#....", "#oooo#...", "#ooooo#..", "#oomm##..",
+         "#om#.....", "#m#......", "##......."], "cursor", {"#": "120804", "o": "fff2b8", "m": "f0a040"})
+    art(["##.....", "#mm#...", ".#mo#..", "..#oo#.", "...#oo#", "..#oo#.", ".#mo#..", "#mm#...", "##....."],
+        "pointer", {"#": "120804", "o": "fff2b8", "m": "f0a040"})
+
+
+def logo():
+    """MOSSBEAR z galazek; O to plaster drewna z kropla zywicy w rdzeniu"""
+    cv = Cv()
+    a, xs = uw.twigs(cv, "M@SSBEAR", 126, 16, 2.6, 2.7, 1, 8.6)
+    cx = xs[1]
+    cv.put(np.hypot(X - cx, Y - 29) < 17, uw.KEY)
+    q = uw.slice_(cv, cx, 29, 15.5, 1.0)
+    uw.resin(cv, cx, 29, 3.4)
+    a = (a & (np.hypot(X - cx, Y - 29) >= 17)) | (q < 15.5)
+    uw.moss(cv, a, 3, MOSS, .6, 5)
+    out(cv, "logo", 252, 50)
+
+
+def sheet():
+    fs = sorted(x for x in os.listdir(OUT) if x.endswith(".png"))
+    im = Image.new("RGBA", (560, 900), h("16302f"))
+    x = y = 4
+    rowh = 0
+    for n in fs:
+        if n.endswith("_dry.png"):
+            continue
+        s = Image.open(os.path.join(OUT, n)).convert("RGBA")
+        if x + s.width > 556:
+            x, y, rowh = 4, y + rowh + 4, 0
+        im.alpha_composite(s, (x, y))
+        x += s.width + 4
+        rowh = max(rowh, s.height)
+    im = im.crop((0, 0, 560, y + rowh + 4)).resize((1120, (y + rowh + 4) * 2), 0)
+    im.save(os.path.join(os.path.dirname(__file__), "../../docs/concept/ui_kit.png"))
+
+
+hud()
+windows()
 controls()
-hydration()
 icons()
 logo()
 sheet()
-print(len(os.listdir(OUT)), "plikow")
+print(len([f for f in os.listdir(OUT) if f.endswith(".png")]), "plikow")

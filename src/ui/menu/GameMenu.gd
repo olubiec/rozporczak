@@ -1,0 +1,311 @@
+class_name GameMenu
+extends CanvasLayer
+## Ekran tytulowy, pauza i opcje. Zyje w HUD, zatrzymuje swiat, gdy jest otwarty.
+## Tytul pokazuje sie nad prawdziwym swiatem, raz po starcie gry (nie po F5/F6 ani w testach).
+## Sterowanie: strzalki / WSAD / krzyzak, zatwierdz [E]/[Enter]/A, wstecz [Q]/[Esc]/B.
+
+const KIT := "res://assets/sprites/ui/kit/"
+const ATLAS := "res://assets/sprites/player/tardigrade_32.png"
+const GOLD := Color("ffd77a")
+const DIM := Color("a58a68")
+const PAD := 8.0  # zapas plotna w teksturach okien (build_ui_kit.py: P)
+const SLATS := 5
+const SETTLE_FRAMES := 45
+## Klawisze menu dokladane do akcji ui_*: [klawisz, przycisk pada]
+const EXTRA_KEYS := {&"ui_up": KEY_W, &"ui_down": KEY_S, &"ui_left": KEY_A, &"ui_right": KEY_D, &"ui_accept": KEY_E, &"ui_cancel": KEY_Q}
+const PROMPT_MODES: Array[String] = ["Auto", "PlayStation", "Xbox", "Keyboard"]
+const KEY_LIST := [["Move", "A D W S"], ["Dig / pile", "LMB / RMB"], ["Next material", "Tab"], ["Stab food", "F"], ["Interact", "E"], ["Curl up", "hold Space"], ["Sense home", "Q"]]
+
+static var show_title := true
+
+var page: StringName = &""
+var _root: Control
+var _tab := 0
+var _tab_body: VBoxContainer
+var _back_to: StringName = &""
+
+
+func _ready() -> void:
+	layer = 95
+	visible = false
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for a: StringName in EXTRA_KEYS:
+		var e := InputEventKey.new()
+		e.physical_keycode = EXTRA_KEYS[a]
+		if not InputMap.action_has_event(a, e):
+			InputMap.action_add_event(a, e)
+	if show_title and _world() == get_tree().current_scene:
+		show_title = false
+		open(&"title", false)
+		# swiat dostaje chwile na swiatlo, wode i kamere, zanim stanie pod tytulem
+		for i in SETTLE_FRAMES:
+			await get_tree().process_frame
+			if i == 0 and page == &"title":
+				_show_hud(false)  # napis z numerem mapy powstaje po HUD
+		if page != &"":
+			get_tree().paused = true
+
+
+func _world() -> Node:
+	return get_parent().get_parent()
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if page == &"":
+		if e.is_action_pressed(&"pause") and not get_tree().paused:
+			open(&"pause")
+			get_viewport().set_input_as_handled()
+	elif e.is_action_pressed(&"ui_cancel") or e.is_action_pressed(&"pause"):
+		back()
+		get_viewport().set_input_as_handled()
+
+
+func back() -> void:
+	match page:
+		&"options":
+			Settings.save()
+			open(_back_to)
+		&"pause":
+			close()
+
+
+func open(p: StringName, freeze := true) -> void:
+	page = p
+	visible = true
+	if freeze:
+		get_tree().paused = true
+	_show_hud(p != &"title" and _back_to != &"title")
+	if _root != null:
+		_root.queue_free()
+	_root = Control.new()
+	_root.theme = load("res://assets/ui/moss_theme.tres")
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_root)
+	var dim := ColorRect.new()
+	dim.color = Color(0.03, 0.025, 0.04, 0.42 if p == &"title" else 0.6)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(dim)
+	call("_build_" + p)
+	Juice.tone(0.8, -14.0)
+
+
+func close() -> void:
+	page = &""
+	_back_to = &""
+	visible = false
+	_show_hud(true)
+	get_tree().paused = false
+	if _root != null:
+		_root.queue_free()
+		_root = null
+
+
+func _show_hud(on: bool) -> void:
+	get_parent().visible = on
+	var world := _world() as InfiniteMoss
+	if world != null:
+		world.show_seed(on)
+
+
+# ------------------------------------------------------------------ ekrany
+
+func _build_title() -> void:
+	_back_to = &""
+	var logo := _pic("logo", Vector2(34, 6))
+	var beam := _pic("title_beam", Vector2(0, 50))
+	_root.move_child(logo, beam.get_index())
+	_root.add_child(_bear(Vector2(270, 53)))
+	var items := [["Play", close], ["Options", _open_options]]
+	if not OS.has_feature("web"):
+		items.append(["Quit", func() -> void: get_tree().quit()])
+	_slats(items, 84.0, 25.0)
+
+
+func _build_pause() -> void:
+	_pic("win_pause", Vector2(86 - PAD, 17 - PAD))
+	_label(_root, "PAUSED", Rect2(86, 32, 148, 10), GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_slats([["Resume", close], ["Options", _open_options], ["New moss", _new_run.bind(false)], ["Main menu", _new_run.bind(true)]], 48.0, 25.0, false)
+
+
+func _open_options() -> void:
+	_back_to = page
+	open(&"options")
+
+
+func _build_options() -> void:
+	_pic("win_options", Vector2(36 - PAD, 32 - PAD))
+	var tabs := HBoxContainer.new()
+	tabs.position = Vector2(48, 19)
+	tabs.add_theme_constant_override("separation", 6)
+	_root.add_child(tabs)
+	_tab_body = VBoxContainer.new()
+	_tab_body.position = Vector2(56, 50)
+	_tab_body.size = Vector2(208, 100)
+	_tab_body.add_theme_constant_override("separation", 4)
+	_root.add_child(_tab_body)
+	var group := ButtonGroup.new()
+	for i in 3:
+		var b := Button.new()
+		b.text = ["Sound", "Controls", "Display"][i]
+		b.theme_type_variation = &"TabButton"
+		b.toggle_mode = true
+		b.button_group = group
+		b.custom_minimum_size = Vector2(64, 17)
+		tabs.add_child(b)
+		b.focus_entered.connect(_show_tab.bind(i, b))
+		b.pressed.connect(_show_tab.bind(i, b))
+		if i == _tab:
+			b.grab_focus()
+	_label(_root, "[Q] back", Rect2(190, 153, 74, 10), DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+func _show_tab(i: int, b: Button) -> void:
+	b.button_pressed = true
+	if _tab == i and _tab_body.get_child_count() > 0:
+		return
+	_tab = i
+	for c in _tab_body.get_children():
+		c.free()
+	match i:
+		0:
+			for bus in Settings.BUSES:
+				var s := HSlider.new()
+				s.max_value = 1.0
+				s.step = 0.05
+				s.value = Settings.volumes[bus]
+				s.value_changed.connect(func(v: float) -> void:
+					Settings.set_volume(bus, v)
+					Juice.tone(0.8 + v * 0.5, -10.0))
+				_row(String(bus) if bus != &"Master" else "Everything", s)
+		1:
+			var p := Button.new()
+			p.text = PROMPT_MODES[int(InputPrompts.override_mode)]
+			p.pressed.connect(func() -> void:
+				InputPrompts.set_override_mode(((int(InputPrompts.override_mode) + 1) % PROMPT_MODES.size()) as InputPrompts.OverrideMode, false)
+				p.text = PROMPT_MODES[int(InputPrompts.override_mode)])
+			_row("Button icons", p)
+			var g := GridContainer.new()
+			g.columns = 2
+			g.add_theme_constant_override("h_separation", 12)
+			g.add_theme_constant_override("v_separation", 0)
+			_tab_body.add_child(g)
+			for k in KEY_LIST:
+				_label(g, k[0], Rect2(0, 0, 100, 0), DIM)
+				_label(g, k[1])
+		2:
+			_toggle("Fullscreen", Settings.fullscreen, Settings.set_fullscreen)
+			_toggle("Screen shake", Settings.screen_shake, Settings.set_screen_shake)
+
+
+## Nowa kepka albo powrot do tytulu. Gra nie ma jeszcze zapisu, wiec to konczy obecna wyprawe.
+func _new_run(to_title: bool) -> void:
+	show_title = to_title
+	GameState.reset_run()
+	WeatherManager.set_phase(WeatherManager.WeatherPhase.HUMID)
+	InfiniteMoss.pending_seed = 0
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+# ------------------------------------------------------------------ klocki
+
+func _pic(n: String, at: Vector2) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = load(KIT + n + ".png")
+	t.position = at
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(t)
+	return t
+
+
+func _label(p: Node, text: String, r := Rect2(), col := Color("f5e6b8"), align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.position = r.position
+	l.custom_minimum_size = r.size
+	l.horizontal_alignment = align
+	l.add_theme_color_override("font_color", col)
+	p.add_child(l)
+	return l
+
+
+## Drzazgi jedna pod druga. Te, ktore koncza wyprawe, pytaja drugim nacisnieciem.
+func _slats(items: Array, y: float, step: float, hang := true) -> void:
+	if hang:
+		for i in items.size():
+			for q in [-1, 1]:
+				_pic("thread", Vector2(158 + q * 26, y - 14 + step * i))
+	var list: Array[Button] = []
+	for i in items.size():
+		var b := Button.new()
+		var tex: Texture2D = load(KIT + "slat_%d.png" % (i % SLATS))
+		b.text = items[i][0]
+		b.size = Vector2(tex.get_width(), 15)
+		b.position = Vector2(roundf(160 - tex.get_width() * 0.5) + [-2, 3, -1, 2, 0][i % SLATS], y + step * i)
+		for st in [["normal", ""], ["hover", "_focus"], ["focus", "_focus"], ["pressed", "_press"]]:
+			b.add_theme_stylebox_override(st[0], _slat_box("slat_%d%s" % [i % SLATS, st[1]]))
+		b.mouse_entered.connect(b.grab_focus)
+		b.focus_entered.connect(func() -> void: Juice.tone(1.1, -18.0))
+		var act: Callable = items[i][1]
+		if act.get_method() == &"_new_run":
+			b.pressed.connect(func() -> void:
+				if b.has_meta(&"armed"):
+					act.call()
+				else:
+					b.set_meta(&"armed", true)
+					b.text = "Lose this moss?")
+			b.focus_exited.connect(func() -> void:
+				b.remove_meta(&"armed")
+				b.text = items[i][0])
+		else:
+			b.pressed.connect(act)
+		_root.add_child(b)
+		list.append(b)
+	for i in list.size():
+		list[i].focus_neighbor_top = list[i].get_path_to(list[i - 1])
+		list[i].focus_neighbor_bottom = list[i].get_path_to(list[(i + 1) % list.size()])
+	list[0].grab_focus()
+
+
+func _slat_box(n: String) -> StyleBoxTexture:
+	var s := StyleBoxTexture.new()
+	s.texture = load(KIT + n + ".png")
+	s.expand_margin_top = PAD
+	s.expand_margin_bottom = 6.0
+	s.content_margin_top = 4.0
+	return s
+
+
+func _row(text: String, c: Control) -> void:
+	var h := HBoxContainer.new()
+	h.custom_minimum_size.y = 18
+	_label(h, text, Rect2(0, 0, 84, 0)).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(c)
+	_tab_body.add_child(h)
+
+
+func _toggle(text: String, on: bool, apply: Callable) -> void:
+	var c := CheckButton.new()
+	c.button_pressed = on
+	c.toggled.connect(apply)
+	c.toggled.connect(func(v: bool) -> void: Juice.tone(1.2 if v else 0.8, -12.0))
+	_row(text, c)
+
+
+## Niesporczak siedzi na konarze tytulowym.
+func _bear(at: Vector2) -> AnimatedSprite2D:
+	var sf := SpriteFrames.new()
+	sf.set_animation_speed(&"default", 4.0)
+	for i in 8:
+		var a := AtlasTexture.new()
+		a.atlas = load(ATLAS)
+		a.region = Rect2(i * 32, 0, 32, 32)
+		sf.add_frame(&"default", a)
+	var s := AnimatedSprite2D.new()
+	s.sprite_frames = sf
+	s.flip_h = true
+	s.position = at
+	s.play()
+	return s

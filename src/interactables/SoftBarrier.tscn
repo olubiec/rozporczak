@@ -44,4 +44,5 @@ position = Vector2(0, -16)
 shape = SubResource("RectangleShape2D_hit")
 
 [node name="BreakSFX" type="AudioStreamPlayer" parent="."]
+bus = &"Effects"
 volume_db = -5.0
