@@ -1,15 +1,18 @@
 class_name TardigradeBody
 extends Node2D
-## Rysunek niesporczaka: podaje os ciala i nogi do shadera, ktory liczy kazdy piksel (tardigrade_body.gdshader).
+## Rysunek niesporczaka: podaje os ciala i nogi do shadera, ktory kladzie na nie recznie rysowana skore.
 ## Wezel stoi zawsze na pelnym pikselu i nigdy sie nie obraca.
 
+const SKIN := "res://assets/sprites/player/tardigrade_skin.png"
 const SHADER := "res://assets/shaders/tardigrade_body.gdshader"
 const SIZE := 64.0
 const N := 13
-## Promienie jak w shaderze: grzbiet, brzuch, beczulka.
-const R_BACK := [4.3, 6.9, 8.0, 7.7, 6.5, 4.3]
-const R_BELLY := [3.1, 3.7, 3.8, 3.7, 3.6, 3.3]
-const R_TUN := [4.6, 5.9, 6.4, 6.4, 5.9, 4.6]
+## Obrys zmierzony na rysunku (px od osi): grzbiet, brzuch, beczulka.
+const R_BACK := [3.6, 6.2, 7.4, 8.0, 7.0, 5.2]
+const R_BELLY := [3.2, 3.6, 3.8, 3.8, 3.4, 2.6]
+const R_TUN := [3.8, 5.2, 5.6, 5.6, 5.2, 3.8]
+## Biodro i stopa kazdej nogi na rysunku (tyl -> przod); srodek osi ciala to (15, 16), ziemia y = 25.
+const LEG_REST: Array[Vector4] = [Vector4(5.5, 17.8, 3.5, 23.6), Vector4(12.0, 17.8, 13.5, 23.6), Vector4(19.0, 17.8, 20.5, 23.6), Vector4(24.0, 17.8, 25.5, 23.6)]
 
 var spine := PackedVector2Array()
 ## biodro.xy, stopa.xy; 0-3 dalsza strona, 4-7 blizsza, w kazdej czworce od tylu do przodu.
@@ -25,6 +28,8 @@ func _init() -> void:
 	mat = ShaderMaterial.new()
 	mat.shader = load(SHADER) as Shader
 	material = mat
+	mat.set_shader_parameter(&"skin", load(SKIN))
+	mat.set_shader_parameter(&"leg_rest", PackedVector4Array(LEG_REST))
 	spine.resize(N)
 	legs.resize(8)
 	leg_dir.resize(8)

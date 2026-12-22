@@ -75,13 +75,11 @@ Paleta z researchu (`HABITAT_RESEARCH.md` §7) dopracowana pod grę. Klimat budu
 Sprajt rysowany ręcznie w Aseprite (czysty, zwarty pixel art — **bez** proceduralnego, wiotkiego riga Verlet).
 
 ### Zasady anatomii i czytelności
-Bohatera rysuje na żywo shader `assets/shaders/tardigrade_body.gdshader` w pełnych pikselach, bez obracania obrazka. Opis ruchu: [`TARDIGRADE_UPDATE.md`](TARDIGRADE_UPDATE.md).
-1. **Oko:** 1 ciemny piksel pod oskórkiem, trochę słabszy na Podłożu. Znika w beczułce.
-2. **Ryjek:** krótki, tępy, z ciemnym otworem i jasną górną krawędzią.
-3. **Sylwetka:** wysoka kopuła grzbietu, 5 wałeczków oddzielonych wygiętymi fałdami. Fałdy lekko wcinają się w obrys i rozchodzą ku brzuchowi jak obręcze beczki.
-4. **Bryła:** światło z góry i z przodu. Każdy wałeczek ma własny blask i cień, brzuch jest ciemniejszy, na bokach są rzędy cętek.
-5. **8 nóg, wszystkie widoczne:** 4 bliższe bursztynowe, wyrastają z boku ciała. 4 dalsze rude, stoją w przerwach między bliższymi. Tylna para skierowana w tył. Na końcach kremowe pazurki.
-6. **Brzuch:** zawartość jelita prześwituje przez skórę, fałdy leżą na wierzchu.
+Bohater to ręczny rysunek (`tardigrade_skin.png`, źródło: `tools/generators/build_tardigrade_skin.py`). Shader `tardigrade_body.gdshader` kładzie go na oś ciała i nogi, a kontur dorysowuje na siatce ekranu. Opis ruchu: [`TARDIGRADE_UPDATE.md`](TARDIGRADE_UPDATE.md).
+1. **Głowa:** okrągła, osobna od nóg, z jasną smugą na czole, ciemnym okiem (1 px) i krótkim pyskiem z okrągłym otworem. Nie wydłużać i nie zaostrzać.
+2. **Sylwetka:** wysoki łuk grzbietu, najwyżej pośrodku. Fałdy ukośne i nierówne, zaznaczone cieniem `#A64E22`.
+3. **8 nóg:** grube uda płynnie wychodzą z boku, między nimi ciemne szczeliny. Pierwsza para wychodzi spod brody, ostatnia jest skierowana w tył. Dalsze nogi rude, w przerwach. Na końcach kremowe pazurki.
+4. **Brzuch:** treść jelita prześwituje przez skórę, fałdy leżą na wierzchu.
 
 ### Paleta bohatera (bez czystej czerni)
 | Rola koloru | Hex | Zastosowanie |

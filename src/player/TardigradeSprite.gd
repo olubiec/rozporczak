@@ -12,10 +12,11 @@ const LEN := 21.0            # os ciala bez zaokraglen; z pyskiem ok. 30 px
 const TUN_LEN := 6.5
 const RIDE := 9.0            # os ciala nad podlozem
 const CENTER_Y := -5.0       # srodek kapsuly gracza wzgledem jego pozycji
-const HIP: Array[float] = [-9.6, -4.0, 2.4, 8.8]
-const FOOT: Array[float] = [-13.4, -3.6, 2.9, 9.4]
+const HIP: Array[float] = [-9.5, -3.0, 4.0, 9.0]
+const FOOT: Array[float] = [-11.5, -1.5, 5.5, 10.5]
 const PHASE: Array[float] = [0.33, 0.0, 0.33, 0.69]
-const FAR_SHIFT := 3.3       # dalsza para nog widoczna w przerwach miedzy blizszymi
+const FAR_SHIFT := 3.4       # dalsza para nog widoczna w przerwach miedzy blizszymi
+const FAR_FRONT := 1.6       # pierwsza dalsza noga blizej, inaczej sterczy przed pyskiem jak traba
 const DUTY := 0.72
 const CYCLE := 9.0           # px drogi na pelny cykl krokow
 const STRIDE := CYCLE * DUTY
@@ -452,13 +453,13 @@ func _pose_spine(follow: float) -> void:
 	# trzy pchniecia na cykl: cialo na przemian krotsze i dluzsze
 	var length := LEN * (1.0 + 0.030 * moving * cos(TAU * 3.0 * _phase))
 	length *= 1.0 - _sq * 0.9
-	length *= 1.0 - 0.40 * _bump(turn)
+	length *= 1.0 - 0.32 * _bump(turn)
 	length *= 1.0 + 0.10 * _bump(pierce)
 	length = lerpf(length, TUN_LEN, smoothstep(0.0, 1.0, curl))
-	var breath := sin(_t * 1.9) * (0.010 if moving > 0.1 else 0.022)
-	body.puff = 1.0 + breath + _sq + 0.10 * _bump(turn) + (0.05 * sin(wake * 40.0) if wake >= 0.0 else 0.0)
+	body.puff = 1.0 - 0.14 * _dry + _sq + 0.10 * _bump(turn) + (0.05 * sin(wake * 40.0) if wake >= 0.0 else 0.0)
 	body.tun = smoothstep(0.35, 1.0, curl)
-	var ride := lerpf(RIDE, 6.6, smoothstep(0.2, 1.0, curl)) + _sq * 14.0 - 2.2 * _dry
+	# oddech: cale cialo osiada o 1 px, rysunek sie nie rozciaga
+	var ride := lerpf(RIDE - (0.9 * smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(_t * 1.9)) if moving < 0.1 and anim == &"idle" else 0.0), 6.5, smoothstep(0.2, 1.0, curl)) + _sq * 14.0 - 2.2 * _dry
 	var s0 := _s0()
 	var target := PackedVector2Array()
 	target.resize(TardigradeBody.N)
@@ -474,11 +475,12 @@ func _pose_spine(follow: float) -> void:
 					c += _path.at(s + o)
 					n += _path.normal_at(s + o)
 				n = n.normalized() if n.length_squared() > 0.01 else _path.normal_at(s)
-				# ogon i pysk nizej niz grzbiet; w chodzie glowa lekko kolysze
-				var lift := ride - 2.2 * pow(maxf(0.0, -t - 0.14) / 0.36, 1.5) - 0.7 * pow(maxf(0.0, t - 0.18) / 0.32, 1.5)
+				# w chodzie glowa lekko kolysze
+				var lift := ride
 				var fr := maxf(0.0, t - 0.05) / 0.45
 				lift += fr * 0.5 * moving * sin(TAU * _phase)
-				lift += fr * fr * 7.5 * _rear_shown * (1.0 + 0.12 * sin(_t * 9.0))
+				var up_fr := maxf(0.0, t + 0.22) / 0.72
+				lift += up_fr * up_fr * 4.5 * _rear_shown * (1.0 + 0.12 * sin(_t * 9.0))
 				lift -= fr * fr * 2.6 * _reach
 				lift -= fr * 1.6 * _bump(pierce)
 				target[i] = c * 0.25 + n * lerpf(lift, ride, smoothstep(0.0, 0.8, curl)) - _origin
@@ -493,7 +495,7 @@ func _pose_spine(follow: float) -> void:
 		for i in TardigradeBody.N:
 			var t := float(i) / 12.0 - 0.5
 			var wave := (sin(TAU * (_paddle - t * 0.8)) * 0.7 * absf(t) * 2.0) if swim else 0.0
-			target[i] = f * t * length + n * (0.5 - 3.6 * t * t + wave)
+			target[i] = f * t * length + n * (0.4 - 1.6 * t * t + wave)
 	if curl > 0.6:
 		# beczulka toczy sie wokol wlasnego srodka w 8 krokach
 		var mid := target[6]
@@ -507,7 +509,7 @@ func _pose_spine(follow: float) -> void:
 		_spine[i] = _spine[i].lerp(target[i], follow)
 		body.spine[i] = _spine[i]
 	body.side = _drawn_face
-	body.mat.set_shader_parameter(&"stylet", 5.0 * _bump(pierce))
+	body.mat.set_shader_parameter(&"stylet", 3.4 * _bump(pierce))
 	body.mat.set_shader_parameter(&"dry", _dry)
 
 
@@ -527,8 +529,12 @@ func _straighten(target: PackedVector2Array, length: float) -> void:
 		target[i] = target[i].lerp(mid + f * t * length + up * (0.8 - 6.0 * t * t), k)
 
 
+func _far_shift(l: Leg) -> float:
+	return 0.0 if not l.far else FAR_FRONT if l.k == 3 else FAR_SHIFT
+
+
 func _foot_s(l: Leg) -> float:
-	return _s0() + (FOOT[l.k] + (FAR_SHIFT if l.far else 0.0)) * _drawn_face
+	return _s0() + (FOOT[l.k] + _far_shift(l)) * _drawn_face
 
 
 func _pose_legs(delta: float) -> void:
@@ -542,10 +548,10 @@ func _pose_legs(delta: float) -> void:
 		stepping += int(l.swing >= 0.0)
 	for i in 8:
 		var l := _legs[i]
-		var u := clampf((HIP[l.k] + (FAR_SHIFT * 0.8 if l.far else 0.0)) / LEN + 0.5, 0.02, 0.98)
+		var u := clampf((HIP[l.k] + _far_shift(l)) / LEN + 0.5, 0.02, 0.98)
 		var up := body.up_at(u)
 		var fwd := Vector2(-up.y, up.x) * _drawn_face
-		var hip := body.axis_at(u) - up * (1.0 if l.k == 0 else 1.8)
+		var hip := body.axis_at(u) - up * 1.8
 		var foot := Vector2.ZERO
 		if grip and _path.pts.size() > 2:
 			var ph := fposmod(_phase + PHASE[l.k] + (0.5 if l.far else 0.0), 1.0)
@@ -583,7 +589,7 @@ func _pose_legs(delta: float) -> void:
 			foot = l.pos - _origin
 			if rear > 0.0 and l.k >= 2:
 				# przednie nogi szukaja w powietrzu
-				var free := hip - up * 3.6 + fwd * (2.2 + 1.2 * sin(_t * 8.0 + float(i) * 1.7))
+				var free := hip - up * 5.0 + fwd * (1.2 + 1.3 * sin(_t * 8.0 + float(i) * 1.7))
 				foot = foot.lerp(free, rear)
 			if _oneshot == &"rehydrate" or _debug == &"rehydrate":
 				foot += Vector2(sin(_t * 31.0 + i * 2.1), 0.0) * 0.9
@@ -598,13 +604,19 @@ func _pose_legs(delta: float) -> void:
 		# stopa na siatce swiata: stojaca noga nie drga, gdy cialo plynie
 		foot = (foot + _origin).floor() + Vector2(0.5, 0.5) - _canvas
 		var d := foot - hip
-		if d.length() > 9.5:
-			foot = hip + d.normalized() * 9.5
+		var reach := 7.5 if l.k == 3 else 9.5
+		if d.length() > reach:
+			foot = hip + d.normalized() * reach
 		if l.far:
 			foot += up * 0.9
 		foot = hip.lerp(foot, hide)
 		body.legs[i] = Vector4(hip.x, hip.y, foot.x, foot.y)
-		body.leg_dir[i] = Vector4(fwd.x, fwd.y, (0.9 if l.far else 1.0) * hide, 0.0)
+		# pochylenie nogi bierze na siebie rysunek, dopiero duzy skret obraca cala noge
+		var rest := TardigradeBody.LEG_REST[l.k]
+		var lean := atan2((foot - hip).dot(fwd), maxf((foot - hip).dot(-up), 0.1)) - atan2(rest.z - rest.x, rest.w - rest.y)
+		var turn_by := signf(lean) * maxf(0.0, absf(lean) - 0.75)
+		var toe := fwd * cos(turn_by) + up * sin(turn_by)
+		body.leg_dir[i] = Vector4(toe.x, toe.y, hide, 0.0)
 
 
 func _flush() -> void:

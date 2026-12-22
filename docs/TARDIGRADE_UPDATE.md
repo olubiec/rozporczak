@@ -1,6 +1,6 @@
 # Niesporczak 2.0: koncept zmiany ruchu i wyglądu
 
-**Status: wdrożone (C-14), wariant A „Miś mchowy”, z chodzeniem do góry nogami i okiem.** Czeka na ocenę gracza. Dane chodu i pozy: [`reference/NIESPORCZAK_REFERENCJE.md`](reference/NIESPORCZAK_REFERENCJE.md).
+**Status: wdrożone (C-14), poprzedni, ręcznie rysowany niesporczak na nowym szkielecie.** Wariant A był za płaski i odpadł. Czeka na ocenę gracza. Dane chodu i pozy: [`reference/NIESPORCZAK_REFERENCJE.md`](reference/NIESPORCZAK_REFERENCJE.md).
 
 ![W grze](concept/niesporczak_w_grze.gif)
 
@@ -17,7 +17,15 @@
 
 *Po lewej stary, po prawej nowy.*
 
-Różnice względem szkiców niżej: grzbiet jest wyższy, a cieniowanie i linie fałd pochodzą ze starego rysunku, bo szkice były zbyt płaskie. Nogi są dłuższe niż w naturze (ok. 15% ciała zamiast 8%), żeby było je widać. Części nie są osobnymi rysunkami: całe ciało liczy jeden shader.
+**Wygląd:** oryginalne piksele poprzedniego niesporczaka, pocięte na tułów i nogi. Poprawki pod realizm:
+- 4 pełne pary nóg w równych odstępach, dalsze w cieniu,
+- pierwsza bliższa noga jest bursztynowa i wychodzi spod brody,
+- ciemne oko w miejscu dawnej plamki,
+- brzuch prześwituje spod fałd.
+
+**Głowy i pyska nie wydłużać:** wychodzi wtedy szczur.
+
+**Zmiana rysunku:** literki w `tools/generators/build_tardigrade_skin.py`, uruchomić skrypt, potem `BakeTardigradeSheet.tscn`.
 
 Kod: `src/player/SurfacePath.gd`, `TardigradeSprite.gd`, `TardigradeBody.gd`, `assets/shaders/tardigrade_body.gdshader`. Test: `VerifyTardigrade`. Podgląd: `tools/dev/TardigradePoses.tscn`, `tools/dev/TardigradeShots.tscn`.
 

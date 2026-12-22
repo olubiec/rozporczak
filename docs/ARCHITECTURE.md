@@ -69,7 +69,7 @@ signal shelter_sense_triggered(target_position: Vector2)
 Niesporczak nie ma klatek animacji. Poza wynika z podłoża i jest liczona co klatkę (ok. 0,5 ms):
 - `SurfacePath` obchodzi podłoże promieniami fizyki: ziemia, ściana, kąt, krawędź, spód gałązki.
 - `TardigradeSprite` układa na tej linii oś ciała i stawia 8 nóg. Stopa trzyma punkt świata do następnego kroku.
-- `TardigradeBody` podaje oś i nogi do shadera, który koloruje każdy piksel.
+- `TardigradeBody` podaje oś i nogi do shadera, który kładzie na nie ręcznie rysowaną skórę (`tardigrade_skin.png`).
 
 ```text
 Player (CharacterBody2D) [Player.gd]
