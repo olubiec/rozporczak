@@ -172,6 +172,9 @@ func _build_core_loop_hud() -> void:
 	_game_menu.name = "GameMenu"
 	add_child(_game_menu)
 	add_child(map)  # po menu: dostaje wejscie pierwsza, wiec Esc zamyka mape, a nie otwiera pauzy
+	var card := YearCard.new()
+	card.name = "YearCard"
+	add_child(card)
 
 	EventBus.food_eaten.connect(func(_f, _n, _c): _belly_view.kick(1.0))
 	EventBus.belly_full_bumped.connect(func(): _belly_view.kick(-1.0))

@@ -125,6 +125,13 @@ func _run() -> void:
 		Input.action_release(&"interact")
 		check(p.state_machine.get_state_name() == &"Crawl" and GameState.trait_level(&"glow") == 1, "przytrzymanie pomija, cecha zostaje")
 
+	# karta roku
+	var card: YearCard = w.find_children("*", "YearCard", true, false)[0]
+	GameState.resolve_great_drought()
+	check(card.visible and get_tree().paused, "po Wielkiej Suszy karta roku zatrzymuje gre")
+	card.close()
+	check(not get_tree().paused, "i mozna grac dalej")
+
 	print("verify_tuns: %d passed, %d failed" % [passed, failed])
 	GameState.reset_run()
 	get_tree().quit(1 if failed > 0 else 0)
