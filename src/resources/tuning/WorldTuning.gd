@@ -53,6 +53,12 @@ extends Resource
 @export_group("Tuns (SPEC §10)")
 @export var tun1_water_cells: float = 3.0
 @export var tun1_hold_s: float = 3.0
+## Beczulka 2: tyle jedzenia ze spizarni (mozna na raty). Beczulka 3: zywa wilgotna kepka w tym promieniu (px).
+@export var tun2_food: int = 20
+@export var tun3_reach: float = 48.0
+## Gdzie lezy kazda beczulka wzgledem startu (px); gra szuka najblizszej suchej komory.
+@export var tun_offsets: Array[Vector2] = [Vector2(190, 40), Vector2(-420, 230), Vector2(760, 330)]
+@export var resident_food: int = 1
 
 @export_group("Map (SPEC §12)")
 @export var fog_reveal_radius: float = 48.0

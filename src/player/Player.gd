@@ -142,6 +142,9 @@ func _ready() -> void:
 	interact_detector.area_exited.connect(_on_interact_area_exited)
 	EventBus.player_gut_color_changed.connect(_on_gut_color_changed)
 	EventBus.molted.connect(_on_molted)
+	EventBus.tun_awakened.connect(func(_id): _apply_boons())
+	EventBus.resident_slept.connect(func(_id): _apply_boons())
+	EventBus.resident_woke.connect(func(_id): _apply_boons())
 	_on_gut_color_changed(GameState.gut_color)
 	_apply_traits()
 
@@ -1039,7 +1042,7 @@ func reset_to_spawn() -> void:
 
 ## Biolumen: impuls [Q] rozswietla pobliskie kesy pokarmu (fala od najblizszych).
 func _glow_ping() -> void:
-	var lvl := GameState.trait_level(&"glow")
+	var lvl := maxi(GameState.trait_level(&"glow"), 1 if GameState.has_boon(&"light") else 0)
 	if lvl <= 0:
 		return
 	var radius := 150.0 + 110.0 * float(lvl - 1)
@@ -1069,7 +1072,17 @@ func _apply_traits() -> void:
 		light.texture_scale = float(get_meta(&"base_light_scale")) * (1.0 + 0.45 * glow)
 		if glow > 0:
 			light.color = Color("9ff5e0")
+	_apply_boons()
 	EventBus.hydration_changed.emit(hydration, max_hydration)
+
+
+## Nagrody beczulek dla pedzla: filc po pierwszej, wiekszy udzwig, gdy Kropla jest najedzona.
+func _apply_boons() -> void:
+	if brush == null:
+		return
+	brush.felt_unlocked = GameState.has_boon(&"felt")
+	brush.carry_cap = Tuning.economy.carry_mass_tun1 if GameState.has_boon(&"carry") else Tuning.economy.carry_mass
+	brush.carry_changed.emit(brush.carry_mass(), brush.carry_cap)
 
 
 func _on_molted(trait_id: StringName, level: int) -> void:

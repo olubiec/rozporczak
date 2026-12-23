@@ -88,6 +88,14 @@ func _ready() -> void:
 			home.mass = home.cap
 			home._touch()
 
+	for id in Tun.ORDER:
+		var tun := Tun.new()
+		tun.id = id
+		tun.name = "Tun%d" % id
+		tun.position = find_hollow(spawn + Tuning.world.tun_offsets[id - 1])
+		$Gameplay.add_child(tun)
+	$Gameplay.add_child(Residents.new())
+
 	# woda komorkowa (C-03): cala kepka, teren probkowany leniwie
 	WaterSim.attach_terrain(self, WorldGen.X_MIN, WorldGen.X_MAX, TerrainChunk.NY)
 	if not _loaded.is_empty():
@@ -134,6 +142,36 @@ func add_patch(p: Vector2) -> AlgaePatch:
 	return patch
 
 
+## Najblizsze `near` sucha komora z podloga i sufitem (deszcz nie pada prosto do srodka).
+## Szuka po generatorze, wiec dziala tez w chunkach jeszcze nie zbudowanych i daje to samo po wczytaniu.
+func find_hollow(near: Vector2) -> Vector2:
+	var best := near
+	for ring in 40:
+		for k in maxi(1, ring * 8):
+			var a := TAU * k / float(maxi(1, ring * 8))
+			var p := (near + Vector2.from_angle(a) * ring * 8.0).round()
+			p.x = clampf(p.x, WorldGen.X_MIN + 40.0, WorldGen.X_MAX - 40.0)
+			p.y = clampf(p.y, 80.0, WorldGen.WORLD_H - 40.0)
+			if _is_hollow(p):
+				return p
+	return best
+
+
+func _is_hollow(p: Vector2) -> bool:
+	var s := gen.surface(p.x)
+	if p.y < s + 24.0:
+		return false
+	for o: Vector2 in [Vector2(0, -3), Vector2(-6, -4), Vector2(6, -4), Vector2(0, -10)]:
+		if gen.density(p.x + o.x, p.y + o.y, s) > 0.0:
+			return false
+	if gen.density(p.x, p.y + 4.0, s) <= 0.0:
+		return false
+	for k in range(2, 7):
+		if gen.density(p.x, p.y - 8.0 * k, s) > 0.0:
+			return true
+	return false
+
+
 ## find_spawn() liczy start przed lukiem nad norka (spawn_overhang_pos), ktory potrafi go zasypac.
 ## Tu sprawdzamy gotowy teren: najblizsze wolne miejsce z podlozem w promieniu 64 px.
 func _settle_spawn(spawn: Vector2) -> Vector2:
@@ -169,6 +207,7 @@ func _restore(shelter_pos: Vector2) -> void:
 	p.global_position = _loaded.pos
 	p.hydration = float(_loaded.hydration)
 	p.brush.deserialize(_loaded.brush)
+	p._apply_boons()
 	p.reset_physics_interpolation()
 	if p.smooth_camera != null:
 		p.smooth_camera.sync_to_target()

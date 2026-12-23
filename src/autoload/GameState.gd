@@ -63,12 +63,14 @@ var seedling: Dictionary = {}
 ## Mapa: odsloniete komorki 8 px i znaczniki gracza.
 var seen := PackedByteArray()
 var map_marks: Array = []
+## Beczulki: id -> {awake, fed, hungry}.
+var tuns: Dictionary = {}
 ## Dziennik tempa: [stadium, sekundy gry, doby] przy kazdym linieniu.
 var stage_log: Array = []
 ## Wszystko, co idzie do zapisu gry.
 const SAVED: Array[StringName] = [&"active_shelter_pos", &"discovered_shelters", &"belly", &"pantry", &"traits", &"instar",
 	&"eggs", &"colony", &"rains", &"season", &"great_drought_at", &"best_colony", &"days", &"broods",
-	&"dried_since_molt", &"eaten", &"broken", &"grow_spots", &"play_time", &"stage_log", &"patches", &"seedling", &"seen", &"map_marks"]
+	&"dried_since_molt", &"eaten", &"broken", &"grow_spots", &"play_time", &"stage_log", &"patches", &"seedling", &"seen", &"map_marks", &"tuns"]
 
 
 func _process(delta: float) -> void:
@@ -338,6 +340,7 @@ func on_rain() -> void:
 		broods.append([days, eggs])
 	eggs = 0
 	best_colony = maxi(best_colony, colony)
+	feed_residents()
 	broods = broods.filter(func(b): return days - int(b[0]) < T.juvenile_rains)
 	var young := 0
 	for b in broods:
@@ -400,18 +403,67 @@ func season_drying_multiplier() -> float:
 
 # ---------------------------------------------------------------- reszta
 
-## Nagrody i bonusy domownikow (beczulki).
-func has_boon(_boon: StringName) -> bool:
+## Nagrody (na stale, po przebudzeniu) i bonusy domownikow (tylko najedzonych). SPEC §10-11.
+func has_boon(boon: StringName) -> bool:
+	match boon:
+		&"felt":
+			return _tun_awake(1)
+		&"seal":
+			return _tun_awake(2)
+		&"travel":
+			return _tun_awake(3)
+		&"carry":
+			return _tun_awake(1) and not bool(tuns[1].hungry)
+		&"hardy":
+			return _tun_awake(2) and not bool(tuns[2].hungry)
+		&"light":
+			return _tun_awake(3) and not bool(tuns[3].hungry)
 	return false
 
 
-## Premie od domownikow dla kepek (beczulki).
+func _tun_awake(id: int) -> bool:
+	return bool((tuns.get(id, {}) as Dictionary).get("awake", false))
+
+
+## Premie od domownikow dla kepek.
 func patch_dry_bonus() -> int:
-	return 0
+	return 1 if has_boon(&"hardy") else 0
 
 
 func patch_cap_bonus() -> int:
 	return 0
+
+
+## Bierze do `want` sztuk jedzenia ze spizarni, zaczynajac od najwiekszego zapasu. Zwraca ile wzial.
+func take_from_pantry(want: int) -> int:
+	var taken := 0
+	while taken < want:
+		var best: Variant = null
+		for k in pantry:
+			if int(pantry[k]) > 0 and (best == null or int(pantry[k]) > int(pantry[best])):
+				best = k
+		if best == null:
+			break
+		pantry[best] = int(pantry[best]) - 1
+		taken += 1
+	if taken > 0:
+		EventBus.pantry_changed.emit(pantry.duplicate())
+	return taken
+
+
+## Nowa doba: domownicy jedza w kolejnosci obudzenia (M7-E3). Glodny zasypia, ale nie odchodzi (M11-E1).
+func feed_residents() -> void:
+	for id in tuns:
+		var d: Dictionary = tuns[id]
+		if not bool(d.awake):
+			continue
+		var hungry := take_from_pantry(Tuning.world.resident_food) < Tuning.world.resident_food
+		if hungry != bool(d.hungry):
+			d.hungry = hungry
+			if hungry:
+				EventBus.resident_slept.emit(id)
+			else:
+				EventBus.resident_woke.emit(id)
 
 
 func set_strata(strata_name: StringName) -> void:
@@ -442,6 +494,7 @@ func reset_run() -> void:
 	seedling.clear()
 	seen.clear()
 	map_marks.clear()
+	tuns.clear()
 	discovered_shelters.clear()
 	play_time = 0.0
 	stage_log.clear()

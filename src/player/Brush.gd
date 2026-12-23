@@ -107,6 +107,11 @@ func is_full() -> bool:
 
 
 ## Nastepny material do lepienia, ktorego cos mamy (Tab / kolko / R3).
+## Z nasionami torfowca (beczulka 2) ulepiony torf jest szczelny jak filc.
+func _painted_mat() -> int:
+	return WorldGen.MAT_FELT if pile_mat == WorldGen.MAT_SOFT and GameState.has_boon(&"seal") else pile_mat
+
+
 func cycle_pile_material() -> void:
 	var k := PILE_MATERIALS.find(pile_mat)
 	for step in range(1, PILE_MATERIALS.size() + 1):
@@ -432,7 +437,7 @@ func _pile_plan(pos: Vector2, want_cells: bool = false) -> Dictionary:
 	var st := {}
 	if want_cells:
 		st["cells"] = []
-	w.apply_brush(pos, r + PILE_DENSITY_PAD, PILE_AMOUNT, WorldGen.MAT_SOFT, body, st, pile_mat, mass_of(pile_mat), true)
+	w.apply_brush(pos, r + PILE_DENSITY_PAD, PILE_AMOUNT, WorldGen.MAT_SOFT, body, st, _painted_mat(), mass_of(pile_mat), true)
 	var cells: Array = st.get("cells", [])
 	if float(st.get("mass", 0.0)) < 0.001 and int(st.get("changed", 0)) == 0:
 		return {"status": &"no_room", "cells": cells}
@@ -457,7 +462,7 @@ func pile_stroke(pos: Vector2) -> bool:
 		return _refuse(pos, status)
 	var body := _pile_body_rect()
 	var st := {}
-	w.apply_brush(pos, r + PILE_DENSITY_PAD, PILE_AMOUNT, WorldGen.MAT_SOFT, body, st, pile_mat, mass_of(pile_mat))
+	w.apply_brush(pos, r + PILE_DENSITY_PAD, PILE_AMOUNT, WorldGen.MAT_SOFT, body, st, _painted_mat(), mass_of(pile_mat))
 	var used := float(st.get("mass", 0.0))
 	if used < 0.001 and int(st.get("changed", 0)) == 0:
 		# wszystko w kole juz pelne: nic nie zuzywamy
