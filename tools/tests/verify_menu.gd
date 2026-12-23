@@ -101,5 +101,65 @@ func _run() -> void:
 		var inv := hud.get_node("InventoryPanel") as NinePatchRect
 		_assert(inv.size.x == inv.texture.get_width() and inv.size.x == 9 + 11 * cap, "Belly twig fits %d slots" % cap)
 	GameState.traits.clear()
+	w.free()
+	await _title_start()
 	print("verify_menu: %d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+func _key(k: Key) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.physical_keycode = k
+		e.keycode = k
+		e.pressed = down
+		Input.parse_input_event(e)
+		for i in 3:
+			await get_tree().process_frame
+
+
+func _click(at: Vector2) -> void:
+	var m := InputEventMouseMotion.new()
+	m.position = at
+	m.global_position = at
+	Input.parse_input_event(m)
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+		e.position = at
+		e.global_position = at
+		e.pressed = down
+		Input.parse_input_event(e)
+		for i in 3:
+			await get_tree().process_frame
+
+
+## Prawdziwy start gry: tytul nad swiatem, "Play" klawiszem i mysza, zaraz po starcie i po chwili.
+func _title_start() -> void:
+	Engine.max_fps = 60  # jak w grze: swiat pod tytulem dziala jeszcze ~0,75 s i niesporczak zdazy dotknac norki
+	get_tree().current_scene = null  # test przezywa zmiane sceny
+	for wait: int in [10, 60]:
+		for how: String in ["E", "Enter", "Space", "mouse"]:
+			GameMenu.show_title = true
+			InfiniteMoss.pending_seed = 7
+			get_tree().change_scene_to_file("res://src/world/InfiniteMoss.tscn")
+			for i in wait:
+				await get_tree().physics_frame
+			var w := get_tree().current_scene as InfiniteMoss
+			var menu := w.get_node("HUD/GameMenu") as GameMenu
+			var b := _buttons(menu)
+			if how == "E" and wait == 10:
+				_assert(menu.page == &"title" and not w.player.brush.enabled, "Game starts on the title, brush is off")
+				_assert(b[0].get_global_rect().end.y <= b[1].get_global_rect().position.y, "Title buttons do not overlap")
+			match how:
+				"E": await _key(KEY_E)
+				"Enter": await _key(KEY_ENTER)
+				"Space": await _key(KEY_SPACE)
+				"mouse": await _click(b[0].get_global_rect().get_center())
+			for i in 20:
+				await get_tree().process_frame
+			var burrow: BurrowMenu = w.get_node("HUD").get("_burrow_menu")
+			_assert(menu.page == &"" and not menu.visible and not burrow.is_open and not get_tree().paused \
+				and w.get_node("HUD").visible and w.player.brush.enabled and w.player.state_machine.get_state_name() == &"Crawl",
+				"Play with %s after %d frames goes straight into the game" % [how, wait])

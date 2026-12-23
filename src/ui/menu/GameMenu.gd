@@ -55,9 +55,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.is_action_pressed(&"pause") and not get_tree().paused:
 			open(&"pause")
 			get_viewport().set_input_as_handled()
-	elif e.is_action_pressed(&"ui_cancel") or e.is_action_pressed(&"pause"):
+		return
+	if e.is_action_pressed(&"ui_cancel") or e.is_action_pressed(&"pause"):
 		back()
-		get_viewport().set_input_as_handled()
+	# pod tytulem swiat chwile jeszcze dziala: [E] na "Play" nie moze przy okazji otworzyc norki
+	get_viewport().set_input_as_handled()
 
 
 func back() -> void:
@@ -102,6 +104,10 @@ func close() -> void:
 
 func _show_hud(on: bool) -> void:
 	get_parent().visible = on
+	# pedzel czyta mysz wprost, wiec klik w "Play" kopalby pod tytulem
+	var player := _world().get_node_or_null("Gameplay/Player") as Player
+	if player != null and player.brush != null:
+		player.brush.enabled = on
 	var world := _world() as InfiniteMoss
 	if world != null:
 		world.show_seed(on)
@@ -240,7 +246,6 @@ func _slats(items: Array, y: float, step: float, hang := true) -> void:
 		var b := Button.new()
 		var tex: Texture2D = load(KIT + "slat_%d.png" % (i % SLATS))
 		b.text = items[i][0]
-		b.size = Vector2(tex.get_width(), 15)
 		b.position = Vector2(roundf(160 - tex.get_width() * 0.5) + [-2, 3, -1, 2, 0][i % SLATS], y + step * i)
 		for st in [["normal", ""], ["hover", "_focus"], ["focus", "_focus"], ["pressed", "_press"]]:
 			b.add_theme_stylebox_override(st[0], _slat_box("slat_%d%s" % [i % SLATS, st[1]]))
@@ -260,6 +265,8 @@ func _slats(items: Array, y: float, step: float, hang := true) -> void:
 		else:
 			b.pressed.connect(act)
 		_root.add_child(b)
+		# dopiero w drzewie znane jest minimum z motywu; wczesniej drzazgi mialy 31 px i nachodzily na siebie
+		b.size = Vector2(tex.get_width(), 15)
 		list.append(b)
 	for i in list.size():
 		list[i].focus_neighbor_top = list[i].get_path_to(list[i - 1])
