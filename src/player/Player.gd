@@ -78,6 +78,8 @@ var water_grip_normal: Vector2 = Vector2.UP
 var water_grip_point: Vector2 = Vector2.ZERO
 var _was_on_floor: bool = true
 var _raw_slope_tilt: float = 0.0
+var _tilt_at := Vector2.INF
+var _tilt_target := 0.0
 var _wet_sheen: float = 0.0
 ## Pedzel (C-02): kopanie i lepienie, ladunek (masa) na grzbiecie.
 var brush: Brush
@@ -345,9 +347,14 @@ func _update_tilt(delta: float) -> void:
 	if is_stretching or rig == null:
 		return
 	if rig.has_surface() and (is_on_floor() or is_wall_climbing):
-		var n := rig.surface_normal()
-		update_slope_tilt(delta, n.angle() + PI * 0.5, 12.0)
+		# kat liczony od nowa dopiero po ruszeniu: stojac w zalamaniu promienie trafialy raz w jeden,
+		# raz w drugi bok i cialo sie kiwalo
+		if global_position.distance_squared_to(_tilt_at) > 0.25:
+			_tilt_at = global_position
+			_tilt_target = rig.surface_normal().angle() + PI * 0.5
+		update_slope_tilt(delta, _tilt_target, 12.0)
 	else:
+		_tilt_at = Vector2.INF
 		update_slope_tilt(delta, 0.0, 7.0)
 
 

@@ -314,6 +314,35 @@ func _run() -> void:
 		_assert(clings == 0, "dolek V: idzie po zboczu i nie przerzuca sie miedzy bokami (%d taktow chwytu)" % clings)
 	_press([])
 
+	# 9d. ciasne, nierowne zaglebienie: stojacy niesporczak nie kreci sie w kolko
+	var pit := PackedVector2Array([Vector2(1300, 0), Vector2(1310, 0)])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 28 * 31 + 20
+	for i in range(1, 9):
+		pit.append(Vector2(1310 + 28.0 * i / 9.0, rng.randf_range(4.0, 20.0)))
+	pit.append_array([Vector2(1338, 0), Vector2(1400, 0), Vector2(1400, 60), Vector2(1300, 60)])
+	_slope(pit)
+	await _place(Vector2(1324, -6))
+	var spin := 0.0
+	var tilt := 0.0
+	var old_axis := 0.0
+	var old_tilt := p.visual_root.rotation
+	for i in 360:
+		if i % 90 == 0:
+			_press([&"move_down", &"move_right" if i % 180 == 0 else &"move_left"])
+		await get_tree().physics_frame
+		await get_tree().process_frame
+		p.hydration = p.max_hydration
+		var axis := ((p.rig.body.spine[12] - p.rig.body.spine[0]) * p.rig._drawn_face).angle()
+		# ostatnie 2 s: kierunek juz sie nie zmienia, wiec cialo powinno lezec spokojnie
+		if i > 300:
+			spin += absf(angle_difference(old_axis, axis))
+			tilt += absf(angle_difference(old_tilt, p.visual_root.rotation))
+		old_axis = axis
+		old_tilt = p.visual_root.rotation
+	_press([])
+	_assert(spin < 0.6 and tilt < 0.6, "zaglebienie: bez fikolkow (cialo %.2f rad, pochylenie %.2f rad w 1 s)" % [spin, tilt])
+
 	# 10. beczulka
 	await _place(Vector2(0, HALF))
 	p.rig.set_curl_target(1.0)

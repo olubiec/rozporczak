@@ -12,6 +12,9 @@ const LEN := 21.0            # os ciala bez zaokraglen; z pyskiem ok. 30 px
 const MAX_BEND := 0.45        # rad: dalej obraca sie stopniowo
 const BEND_BACK := 0.17       # rad na odcinek osi: w strone grzbietu (promien ok. 10 px)
 const BEND_BELLY := 0.34
+const MAX_WRAP := 2.4          # rad: tyle najwyzej owija sie cialo na linii podloza
+const MIN_CHORD := 0.45        # czesc dlugosci: blizej siebie koncow tulowia nie da sie ulozyc
+const HOLLOW_HOLD := 0.3       # s: po wyjsciu z zaglebienia tyle jeszcze lezy prosto (bez migotania)
 const MAX_SHIFT := 170.0     # px/s: tak szybko cialo dogania podloze
 const TUN_LEN := 6.5
 const RIDE := 9.0            # os ciala nad podlozem
@@ -335,6 +338,9 @@ func _physics_process(_delta: float) -> void:
 		_update_path()
 
 
+var _hollow_t := 0.0
+
+
 func _update_path() -> void:
 	if _player == null:
 		_path.flat(global_position, Vector2.UP)
@@ -342,10 +348,41 @@ func _update_path() -> void:
 	var center := _player.global_position + Vector2(0.0, CENTER_Y)
 	var n := _player.cling_normal if _player.is_wall_climbing else Vector2.UP
 	var free := _mode == &"swim" or _falling or (_player.is_wall_climbing and _player.is_stretching)
+	_hollow_t = maxf(0.0, _hollow_t - get_physics_process_delta_time())
 	if not free and _player.is_inside_tree() \
 			and _path.trace(_player.get_world_2d().direct_space_state, [_player.get_rid()], center, n):
+		if _path_folds(n):
+			_hollow_t = HOLLOW_HOLD
+		if _hollow_t <= 0.0:
+			return
+		# ciasne zaglebienie: cialo lezy prosto na dnie (albo wzdluz sciany, ktorej sie trzyma)
+		var at := center - n * RIDE if _player.is_wall_climbing else _player.global_position
+		_path.flat(at, n)
+		_path.hit = true
 		return
 	_path.flat(center - surface_normal_free() * RIDE, surface_normal_free())
+
+
+## Linia podloza pod cialem sklada sie (szczelina, ciasny dolek): konce tulowia wypadaja obok siebie,
+## os nie ma kierunku i rysunek krecilby sie w kolko. n: normalna, na ktorej cialo powinno lezec.
+func _path_folds(n: Vector2) -> bool:
+	var half := LEN * 0.5
+	var lo := 0.0
+	var hi := 0.0
+	var prev := _path.normal_at(-half)
+	var turn := n.angle_to(prev)
+	lo = turn
+	hi = turn
+	for i in range(1, 9):
+		var next := _path.normal_at(-half + LEN * i / 8.0)
+		turn += prev.angle_to(next)
+		prev = next
+		lo = minf(lo, turn)
+		hi = maxf(hi, turn)
+	# zakret o wiecej niz MAX_WRAP w obrebie ciala albo podloze "do gory nogami" wzgledem n
+	if hi - lo > MAX_WRAP or (not _player.is_wall_climbing and maxf(-lo, hi) > PI * 0.75):
+		return true
+	return _path.at(-half).distance_to(_path.at(half)) < LEN * MIN_CHORD
 
 
 func surface_normal_free() -> Vector2:
@@ -561,8 +598,11 @@ func _pose_spine(follow: float) -> void:
 		follow = 1.0 # polowa zwrotu: os odwraca kierunek
 	elif follow < 1.0:
 		# podloze nagle pod innym katem (rog, chwyt, spadek): cialo obraca sie, a nie przeskakuje
-		var off := (_spine[12] - _spine[0]).angle_to(target[12] - target[0])
-		if absf(off) > MAX_BEND:
+		var was := _spine[12] - _spine[0]
+		var want := target[12] - target[0]
+		var off := was.angle_to(want)
+		# krotka cieciwa nie ma wiarygodnego kata: obracanie wedlug niej krecilo cialem w kolko
+		if absf(off) > MAX_BEND and minf(was.length(), want.length()) > length * MIN_CHORD:
 			var mid := target[6]
 			for i in TardigradeBody.N:
 				target[i] = mid + (target[i] - mid).rotated(signf(off) * MAX_BEND - off)
