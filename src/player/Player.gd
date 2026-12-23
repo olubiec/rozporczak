@@ -124,6 +124,7 @@ func _ready() -> void:
 	brush.name = "Brush"
 	add_child(brush)
 	brush.setup(self)
+	add_child(SeedlingTuft.new(self))
 
 	spawn_position = global_position
 	if GameState.active_shelter_pos == Vector2.ZERO:
@@ -908,12 +909,67 @@ func update_hydration(delta: float, is_protected: bool = false) -> void:
 		EventBus.hydration_changed.emit(hydration, max_hydration)
 
 
+## Najblizsza rzecz w zasiegu (M6-E7: z dwoch kepek zawsze ta blizej srodka ciala).
 func try_interact() -> bool:
+	var best: Area2D = null
+	var best_d := INF
 	for area in current_interactables:
-		if is_instance_valid(area) and area.has_method("interact"):
-			area.call("interact", self)
-			return true
-	return false
+		if is_instance_valid(area) and area.monitorable and area.has_method("interact"):
+			var d := area.global_position.distance_squared_to(global_position)
+			if d < best_d:
+				best_d = d
+				best = area
+	if best != null:
+		best.call("interact", self)
+		return true
+	return try_plant()
+
+
+## Sadzi niesiony zalazek pod soba (SPEC §6). False, gdy nie ma czego sadzic.
+func try_plant() -> bool:
+	if GameState.seedling.is_empty():
+		return false
+	var why := _plant_block_reason()
+	if why != "":
+		Juice.float_text(global_position + Vector2(0, -16), why, Color("FF9A6A"))
+		Juice.tone(0.55, -10.0)
+		EventBus.action_refused.emit(global_position, &"no_support")
+		return true
+	var w := _terrain_world()
+	var at := global_position + Vector2(-8.0 if facing_left else 8.0, 0.0)
+	var hit := get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(
+			at + Vector2(0, -10), at + Vector2(0, 8), TERRAIN_WORLD_MASK, [get_rid()]))
+	if not hit.is_empty():
+		at = hit["position"]
+	var patch: AlgaePatch = w.call(&"add_patch", at)
+	patch.mass = 1
+	patch._touch()
+	GameState.seedling.clear()
+	Juice.burst(at + Vector2(0, -3), Color("a9c96a"), 8, 24.0)
+	Juice.float_text(at + Vector2(0, -12), "PLANTED", Color("e6f28a"))
+	Juice.tone(1.2, -6.0)
+	EventBus.patch_planted.emit(hash(Vector2i(at.round())), at)
+	return true
+
+
+func _plant_block_reason() -> String:
+	var w := _terrain_world()
+	if w == null or not w.has_method(&"add_patch") or not is_on_floor() or is_wall_climbing:
+		return "STAND ON PEAT"
+	if not WorldGen.is_soft_mat(int(w.material_at(global_position + Vector2(0, 4)))):
+		return "TOO HARD HERE"
+	if is_in_water():
+		return "TOO DEEP"
+	var planted := 0
+	for n in get_tree().get_nodes_in_group(&"patches"):
+		var p := n as AlgaePatch
+		if p.planted:
+			planted += 1
+		if not p.gone and p.global_position.distance_to(global_position) < Tuning.economy.plant_min_distance:
+			return "TOO CLOSE"
+	if planted >= Tuning.economy.max_planted:
+		return "TOO MANY BEDS"
+	return ""
 
 
 func reset_to_shelter() -> void:
@@ -989,13 +1045,13 @@ func _glow_ping() -> void:
 	var radius := 150.0 + 110.0 * float(lvl - 1)
 	var hits: Array = []
 	for n in get_tree().get_nodes_in_group(&"food"):
-		var r := n as ResourceNode
-		if r == null or r.is_collected:
+		var r := n as Node2D
+		if r == null or bool(r.get(&"is_collected")):
 			continue
 		var d := r.global_position.distance_to(global_position)
 		if d <= radius:
 			hits.append(r)
-			Juice.ping(r.global_position + Vector2(0, -6), GameState.food_color(r.get_food_id()), d / 260.0)
+			Juice.ping(r.global_position + Vector2(0, -6), GameState.food_color(r.call(&"get_food_id")), d / 260.0)
 	EventBus.food_pinged.emit(hits)
 
 
@@ -1107,7 +1163,7 @@ func _on_interact_area_exited(area: Area2D) -> void:
 
 func _refresh_interact_prompt() -> void:
 	for area in current_interactables:
-		if is_instance_valid(area) and area.has_method("get_prompt_text"):
+		if is_instance_valid(area) and area.monitorable and area.has_method("get_prompt_text"):
 			EventBus.interaction_prompt_changed.emit(str(area.call("get_prompt_text")))
 			return
 	EventBus.interaction_prompt_changed.emit("")

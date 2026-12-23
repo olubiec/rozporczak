@@ -25,6 +25,17 @@ extends Resource
 @export var carry_mass: float = 24.0
 @export var carry_mass_tun1: float = 36.0
 
+@export_group("Algae patches (bites; docs/KONCEPT_WDROZENIE.md)")
+## Kesy w dzikiej kepce razem z zalazkiem.
+@export var patch_wild_bites_min: int = 2
+@export var patch_wild_bites_max: int = 3
+@export var patch_planted_cap: int = 4
+@export var patch_planted_cap_max: int = 6
+## s: przytrzymanie, ktore zjada zalazek.
+@export var seed_eat_time: float = 0.9
+## px: menisk przy aktywnej norce nawilza kepki w tym promieniu.
+@export var home_moist_radius: float = 44.0
+
 @export_group("Algae (SPEC §6)")
 @export var wild_mass_min_t: int = 60
 @export var wild_mass_max_t: int = 140

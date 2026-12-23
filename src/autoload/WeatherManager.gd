@@ -78,6 +78,11 @@ func _complete_rain() -> void:
 		GameState.resolve_great_drought()
 	GameState.on_rain()
 	EventBus.grow_cycle_completed.emit()
+	# pamiec wilgoci starzeje sie dopiero po policzeniu wzrostu (M5-E2)
+	WaterSim.end_day()
+	if not GameState.seedling.is_empty():
+		GameState.seedling.clear()
+		EventBus.float_text.emit(GameState.active_shelter_pos + Vector2(0, -20), "Your seedling dried out", Color("FF9A6A"))
 
 
 func get_drying_multiplier() -> float:

@@ -30,7 +30,6 @@ const SPORE_SCENE := "res://src/world/GlowSpore.tscn"
 const RESOURCE_SCENE := "res://src/interactables/ResourceNode.tscn"
 const EXPOSURE_SCENE := "res://src/world/ExposureZone.tscn"
 const WIND_SCENE := "res://src/world/WindDropPoint.tscn"
-const GROW_SCENE := "res://src/interactables/GrowSpot.tscn"
 const BARRIER_SCENE := "res://src/interactables/SoftBarrier.tscn"
 
 var gen: WorldGen
@@ -763,10 +762,16 @@ func _scatter_food(lx: float, ly: float, type: int, count: int) -> int:
 	for _k in count:
 		var g := _ground_at(x, y)
 		if g != Vector3.INF and absf(g.z) < deg_to_rad(52.0) and _food_free(Vector2(g.x, g.y)):
-			var n := _add_entity(RESOURCE_SCENE, Vector2(g.x, g.y)) as ResourceNode
-			n.rotation = g.z + _rng.randf_range(-0.2, 0.2)
-			n.resource_type = type
-			n.variant = _rng.randi() % 6
+			if type == ResourceNode.ResourceType.ALGAE:
+				var patch := AlgaePatch.new()
+				patch.position = Vector2(g.x, g.y)
+				patch.rotation = g.z
+				_entities.add_child(patch)
+			else:
+				var n := _add_entity(RESOURCE_SCENE, Vector2(g.x, g.y)) as ResourceNode
+				n.rotation = g.z + _rng.randf_range(-0.2, 0.2)
+				n.resource_type = type
+				n.variant = _rng.randi() % 6
 			_food_pos.append(Vector2(g.x, g.y))
 			placed += 1
 			y = g.y - 12.0
@@ -1117,14 +1122,7 @@ func _build_entities() -> void:
 			break
 		var plx := _rng.randf_range(12.0, CHUNK_W - 12.0)
 		pollen_left -= _scatter_food(plx, gen.surface(x0 + plx) - 26.0, ResourceNode.ResourceType.POLLEN, mini(pollen_left, 1 + _rng.randi() % 2))
-	_scatter_band(ResourceNode.ResourceType.ALGAE, _rng.randi_range(3, 5), 0.0, 640.0, 34.0)
-
-	# miejsce do hodowli (cykl wzrostu), rzadko
-	if _rng.randf() < 0.2:
-		var x := x0 + _rng.randf_range(20.0, CHUNK_W - 20.0)
-		var g := _ground_at(x - x0, gen.surface(x) - 30.0)
-		if g != Vector3.INF and absf(g.z) < deg_to_rad(30.0):
-			_add_entity(GROW_SCENE, Vector2(g.x, g.y - 6.0)).rotation = g.z
+	_scatter_band(ResourceNode.ResourceType.ALGAE, _rng.randi_range(2, 3), 0.0, 640.0, 34.0)
 
 
 ## Basen: powierzchnia dopasowana do nizszego brzegu zaglebienia, gladki mikro-menisk.

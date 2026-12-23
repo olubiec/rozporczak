@@ -57,12 +57,15 @@ var eaten: Dictionary = {}
 var broken: Dictionary = {}
 var grow_spots: Dictionary = {}
 var play_time: float = 0.0
+## Kepki glonow, ktorych stan rozni sie od nietknietych (klucz = pozycja), i zalazek w pyszczku.
+var patches: Dictionary = {}
+var seedling: Dictionary = {}
 ## Dziennik tempa: [stadium, sekundy gry, doby] przy kazdym linieniu.
 var stage_log: Array = []
 ## Wszystko, co idzie do zapisu gry.
 const SAVED: Array[StringName] = [&"active_shelter_pos", &"discovered_shelters", &"belly", &"pantry", &"traits", &"instar",
 	&"eggs", &"colony", &"rains", &"season", &"great_drought_at", &"best_colony", &"days", &"broods",
-	&"dried_since_molt", &"eaten", &"broken", &"grow_spots", &"play_time", &"stage_log"]
+	&"dried_since_molt", &"eaten", &"broken", &"grow_spots", &"play_time", &"stage_log", &"patches", &"seedling"]
 
 
 func _process(delta: float) -> void:
@@ -394,6 +397,15 @@ func season_drying_multiplier() -> float:
 
 # ---------------------------------------------------------------- reszta
 
+## Premie od domownikow dla kepek (beczulki).
+func patch_dry_bonus() -> int:
+	return 0
+
+
+func patch_cap_bonus() -> int:
+	return 0
+
+
 func set_strata(strata_name: StringName) -> void:
 	if current_strata == strata_name:
 		return
@@ -418,6 +430,8 @@ func reset_run() -> void:
 	eaten.clear()
 	broken.clear()
 	grow_spots.clear()
+	patches.clear()
+	seedling.clear()
 	discovered_shelters.clear()
 	play_time = 0.0
 	stage_log.clear()

@@ -66,7 +66,11 @@ func _run() -> void:
 	GameMenu.show_title = false
 	var w := await _load_world()
 	var p := w.player as Player
-	var food := get_tree().get_nodes_in_group(&"food")[0] as ResourceNode
+	var food: ResourceNode = null
+	for n in get_tree().get_nodes_in_group(&"food"):
+		if n is ResourceNode:
+			food = n
+			break
 	var food_pos := food.global_position
 	GameState.belly.clear()
 	food.on_pierced(p)
@@ -100,7 +104,7 @@ func _run() -> void:
 	_assert(absf(WaterSim.total_volume() - water) < maxf(1.0, water * 0.02), "Water is restored (%.1f / %.1f)" % [WaterSim.total_volume(), water])
 	var eaten: ResourceNode = null
 	for n in get_tree().get_nodes_in_group(&"food"):
-		if (n as ResourceNode).global_position.distance_to(food_pos) < 1.0:
+		if n is ResourceNode and (n as ResourceNode).global_position.distance_to(food_pos) < 1.0:
 			eaten = n
 	_assert(eaten != null and eaten.is_collected, "Eaten food stays eaten after loading")
 	GameState.days += Tuning.economy.wild_regrow_days

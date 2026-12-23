@@ -74,13 +74,19 @@ func _ready() -> void:
 	start_ez.zone_size = Vector2(96.0, 56.0)
 	start_ez.position = spawn + Vector2(0, -10)
 	$Gameplay.add_child(start_ez)
-	# grzadka glonow w norce startowej: wlasne, bezpieczne zrodlo wilgoci i glonow
-	var grow_x := spawn.x + 22.0
-	var grow_fy := gen.floor_below(grow_x, spawn.y - 14.0)
-	if grow_fy > 0.0 and absf(grow_fy - spawn.y) < 16.0:
-		var grow := (load("res://src/interactables/GrowSpot.tscn") as PackedScene).instantiate() as Node2D
-		grow.position = Vector2(grow_x, grow_fy - 6.0)
-		$Gameplay.add_child(grow)
+	# posadzone kepki stoja od razu (takze w chunkach jeszcze nie zbudowanych)
+	for key: Vector2i in GameState.patches:
+		if bool(GameState.patches[key].planted):
+			add_patch(Vector2(key))
+	# nowa gra: jedna wlasna kepka przy norce, ktora menisk trzyma przy zyciu
+	if _loaded.is_empty() and GameState.patches.is_empty():
+		var grow_x := spawn.x + 22.0
+		var grow_fy := gen.floor_below(grow_x, spawn.y - 14.0)
+		if grow_fy > 0.0 and absf(grow_fy - spawn.y) < 16.0:
+			var home := add_patch(Vector2(grow_x, grow_fy))
+			home.cap = Tuning.economy.patch_planted_cap
+			home.mass = home.cap
+			home._touch()
 
 	# woda komorkowa (C-03): cala kepka, teren probkowany leniwie
 	WaterSim.attach_terrain(self, WorldGen.X_MIN, WorldGen.X_MAX, TerrainChunk.NY)
@@ -112,6 +118,17 @@ func _ready() -> void:
 	EventBus.molted.connect(func(_t, _l): request_save())
 	EventBus.belly_deposited.connect(func(_f): request_save())
 	print("[InfiniteMoss] seed=", world_seed, " spawn=", spawn)
+
+
+## Posadzona kepka w punkcie p (stan z GameState.patches, jesli jest).
+func add_patch(p: Vector2) -> AlgaePatch:
+	var patch := AlgaePatch.new()
+	patch.planted = true
+	patch.mass = 1
+	patch.cap = Tuning.economy.patch_planted_cap
+	patch.position = p.round()
+	$Gameplay.add_child(patch)
+	return patch
 
 
 ## find_spawn() liczy start przed lukiem nad norka (spawn_overhang_pos), ktory potrafi go zasypac.
