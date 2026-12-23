@@ -60,12 +60,15 @@ var play_time: float = 0.0
 ## Kepki glonow, ktorych stan rozni sie od nietknietych (klucz = pozycja), i zalazek w pyszczku.
 var patches: Dictionary = {}
 var seedling: Dictionary = {}
+## Mapa: odsloniete komorki 8 px i znaczniki gracza.
+var seen := PackedByteArray()
+var map_marks: Array = []
 ## Dziennik tempa: [stadium, sekundy gry, doby] przy kazdym linieniu.
 var stage_log: Array = []
 ## Wszystko, co idzie do zapisu gry.
 const SAVED: Array[StringName] = [&"active_shelter_pos", &"discovered_shelters", &"belly", &"pantry", &"traits", &"instar",
 	&"eggs", &"colony", &"rains", &"season", &"great_drought_at", &"best_colony", &"days", &"broods",
-	&"dried_since_molt", &"eaten", &"broken", &"grow_spots", &"play_time", &"stage_log", &"patches", &"seedling"]
+	&"dried_since_molt", &"eaten", &"broken", &"grow_spots", &"play_time", &"stage_log", &"patches", &"seedling", &"seen", &"map_marks"]
 
 
 func _process(delta: float) -> void:
@@ -76,7 +79,7 @@ func serialize() -> Dictionary:
 	var d := {}
 	for k in SAVED:
 		var v: Variant = get(k)
-		d[k] = v.duplicate(true) if v is Array or v is Dictionary else v
+		d[k] = v.duplicate(true) if v is Array or v is Dictionary else v.duplicate() if v is PackedByteArray else v
 	return d
 
 
@@ -397,6 +400,11 @@ func season_drying_multiplier() -> float:
 
 # ---------------------------------------------------------------- reszta
 
+## Nagrody i bonusy domownikow (beczulki).
+func has_boon(_boon: StringName) -> bool:
+	return false
+
+
 ## Premie od domownikow dla kepek (beczulki).
 func patch_dry_bonus() -> int:
 	return 0
@@ -432,6 +440,8 @@ func reset_run() -> void:
 	grow_spots.clear()
 	patches.clear()
 	seedling.clear()
+	seen.clear()
+	map_marks.clear()
 	discovered_shelters.clear()
 	play_time = 0.0
 	stage_log.clear()

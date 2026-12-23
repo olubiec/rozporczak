@@ -166,9 +166,12 @@ func _build_core_loop_hud() -> void:
 	_curl_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	curl_bar.add_child(_curl_fill)
 
+	var map := MapScreen.new()
+	map.name = "MapScreen"
 	_game_menu = GameMenu.new()
 	_game_menu.name = "GameMenu"
 	add_child(_game_menu)
+	add_child(map)  # po menu: dostaje wejscie pierwsza, wiec Esc zamyka mape, a nie otwiera pauzy
 
 	EventBus.food_eaten.connect(func(_f, _n, _c): _belly_view.kick(1.0))
 	EventBus.belly_full_bumped.connect(func(): _belly_view.kick(-1.0))

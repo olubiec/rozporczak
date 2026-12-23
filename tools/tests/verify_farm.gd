@@ -21,6 +21,10 @@ func density_smooth(q: Vector2) -> float:
 	return 1.0 if q.y > 0.5 else -1.0
 
 
+func density_at(q: Vector2) -> float:
+	return density_smooth(q)
+
+
 func material_at(_q: Vector2) -> int:
 	return WorldGen.MAT_SOFT if soft else WorldGen.MAT_QUARTZ
 
@@ -216,6 +220,26 @@ func _run() -> void:
 	check(WaterSim.evaporation_mult > 0.0, "w Wysychaniu paruje")
 	WeatherManager.set_phase(WeatherManager.WeatherPhase.HUMID)
 	check(WaterSim.evaporation_mult == 0.0, "w wilgotnej porze nie paruje")
+
+	print("[mapa]")
+	var map := MapScreen.new()
+	add_child(map)
+	GameState.seen.clear()
+	GameState.map_marks.clear()
+	map.open()
+	check(map.visible and get_tree().paused, "mapa otwiera sie i zatrzymuje czas")
+	check(map.is_seen(map.cell_of(p.global_position)) and not map.is_seen(map.cell_of(p.global_position + Vector2(600, 0))), "odkryte tylko wokol niesporczaka")
+	for i in Tuning.world.max_markers + 1:
+		map._center = Vector2(10 + i * 8, 10)
+		map.toggle_mark()
+	check(GameState.map_marks.size() == Tuning.world.max_markers and GameState.map_marks[0] == Vector2i(18, 10), "dziewiaty znacznik zastepuje najstarszy (M12-E2)")
+	map.close()
+	check(not get_tree().paused and not map.visible, "zamkniecie wraca do gry")
+	var seen_before := GameState.seen.duplicate()
+	var snap := GameState.serialize()
+	GameState.seen.clear()
+	GameState.deserialize(snap)
+	check(GameState.seen == seen_before and not seen_before.is_empty(), "odkrycie mapy jest w zapisie")
 
 	print("verify_farm: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(1 if failed > 0 else 0)

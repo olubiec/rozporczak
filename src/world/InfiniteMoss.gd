@@ -218,14 +218,16 @@ func _resolve_seed() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# debug wody na padzie: Select trzymany + przycisk (Select sam = zmiana pogody, jak F11)
+	# Select sam = mapa; Select trzymany + przycisk = debug wody
 	if event is InputEventJoypadButton:
 		var jb := event as InputEventJoypadButton
 		if jb.button_index == JOY_BUTTON_BACK:
 			if jb.pressed:
 				_select_combo = false
 			elif not _select_combo:
-				WeatherManager.cycle_phase()
+				var map := get_tree().get_first_node_in_group(&"map_screen") as MapScreen
+				if map != null:
+					map.open()
 			get_viewport().set_input_as_handled()
 			return
 		if jb.pressed and Input.is_joy_button_pressed(jb.device, JOY_BUTTON_BACK):

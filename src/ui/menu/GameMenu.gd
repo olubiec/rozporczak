@@ -19,7 +19,7 @@ const PROMPT_MODES: Array[String] = ["Auto", "PlayStation", "Xbox", "Keyboard"]
 ## [opis, klawiatura, pad]; pad jako nazwy z InputPrompts albo gotowy tekst.
 const KEY_LIST := [["Move", "A D W S", "L stick"], ["Aim brush", "Mouse", "R stick"], ["Dig / pile", "LMB / RMB", [&"dig", &"pile"]],
 	["Next material", "Tab", [&"cycle"]], ["Stab food", "F", [&"pierce"]], ["Interact", "E", [&"interact"]],
-	["Curl up", "hold Space", [&"curl"]], ["Sense home", "Q", [&"sense"]], ["Pause", "Esc", [&"pause"]]]
+	["Curl up", "hold Space", [&"curl"]], ["Sense home", "Q", [&"sense"]], ["Map", "M", "Select"], ["Pause", "Esc", [&"pause"]]]
 
 static var show_title := true
 
