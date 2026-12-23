@@ -296,7 +296,7 @@ func trigger_pierce(duration: float = 0.32) -> void:
 
 ## Predkosc (px/s) upadku, ktory sie wlasnie skonczyl.
 func notify_landed(impact_speed: float) -> void:
-	if impact_speed >= 40.0:
+	if impact_speed >= Tuning.feel.land_squash_speed:
 		add_squash_impulse(-clampf(impact_speed / 80.0, 0.35, 1.8))
 
 

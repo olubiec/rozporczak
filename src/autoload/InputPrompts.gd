@@ -40,6 +40,19 @@ const ICON_MAP := {
 	},
 }
 
+## Nazwy przyciskow do tekstow rysowanych czcionka pikselowa: [klawiatura, PlayStation, Xbox].
+const BUTTON_NAMES := {
+	&"interact": ["E", "Cross", "A"],
+	&"pierce": ["F", "Square", "X"],
+	&"curl": ["Space", "Circle", "B"],
+	&"sense": ["Q", "Triangle", "Y"],
+	&"back": ["Q", "Circle", "B"],
+	&"dig": ["LMB", "R2", "RT"],
+	&"pile": ["RMB", "L2", "LT"],
+	&"cycle": ["Tab", "R3", "R3"],
+	&"pause": ["Esc", "Options", "Menu"],
+}
+
 var current_device: DeviceType = DeviceType.KEYBOARD
 var override_mode: OverrideMode = OverrideMode.AUTO
 
@@ -128,6 +141,10 @@ func set_device_type(dev: DeviceType) -> void:
 		return
 	current_device = dev
 	EventBus.input_device_changed.emit(int(current_device))
+
+
+func button_name(what: StringName) -> String:
+	return BUTTON_NAMES[what][int(current_device)]
 
 
 func format_prompt(raw_text: String, dev: int = -1) -> String:

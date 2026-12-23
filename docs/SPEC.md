@@ -56,9 +56,9 @@ To jest granica między **systemami** (Anti-Gravity) a **feelem** (Claude). Szcz
 | Parametr | Wartość |
 |---|---|
 | Pełzanie | 22 px/s, przyspieszenie 180 px/s², hamowanie 210 px/s² |
-| Wspinanie | po ścianie do 62° bez trzymania; powyżej tylko z chwytem (klawisz w górę przy ścianie), 18 px/s. Chwyt trzyma też bez klawiszy, prowadzi przez kąty i pod sufit (×0,8 prędkości). Puszcza: w dół pod sufitem, w bok od ściany, zwinięcie. W dół na krawędzi = zejście po boku. Z podłoża sięga do ściany, która zaczyna się do 24 px wyżej i 20 px w bok |
+| Wspinanie | po ścianie do 62° bez trzymania; powyżej tylko z chwytem (klawisz w górę przy ścianie), 18 px/s. Chwyt trzyma też bez klawiszy, prowadzi przez kąty i pod sufit (×0,8 prędkości). Puszcza: w dół pod sufitem, w bok od ściany, zwinięcie. W dół na krawędzi = zejście po boku. Z podłoża sięga do ściany, która zaczyna się do 20 px wyżej i 17 px w bok |
 | Pływanie | 18 px/s w wodzie z chwytem podłoża, 12 px/s w otwartej toni; pływanie zaczyna się, gdy woda sięga 6 px nad stopy (płycej = brodzenie) |
-| Grawitacja | 280 px/s², limit spadania 240 px/s |
+| Grawitacja | 200 px/s², limit spadania 130 px/s |
 | Ubita ścieżka | 1,5× (patrz M1-E9) |
 | Udźwig | pełny ładunek −16% prędkości (liniowo od masy) |
 

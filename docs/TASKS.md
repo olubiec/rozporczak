@@ -81,6 +81,8 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - Zostało (nie blokuje AG): ściśnięcie w szczelinie (M1-E2), dopieszczenie przejścia ląd–woda (M1-E6).
   - Test: `VerifyBrush.tscn` (start i odkopywanie).
   - Po teście gracza: chwyt w szczelinie tylko między prawdziwymi ścianami (bardziej strome niż 62°). W dołku w kształcie V niesporczak nie przerzuca się już między zboczami (test w `VerifyTardigrade`). Do sprawdzenia: zgłoszone zacinanie gry, nie udało się go odtworzyć.
+  - Po teście na padzie: łagodniejsze spadanie (200 px/s², limit 130), spłaszczenie dopiero od 80 px/s, sięganie z 24×20 na 20×17 px (przy 18×16 test wspinaczki `VerifyNet` nie przechodzi). A/B działają w menu, B w norce zamyka zamiast linieć, gałka w menu robi jeden krok na wychylenie (`StickStepper`), lista sterowania i podpowiedzi pokazują przyciski pada.
+  - Linienie i wylinka: plan w [`MOLT_ANIMATION.md`](MOLT_ANIMATION.md), czeka na akceptację.
 - [x] **C-02 Pędzel** (etap 1, SPEC §2–3)
   - Gotowe: `src/player/Brush.gd`, `BrushCursor.gd`. Mysz i pad (płynnie, zasięg 36 px), koło 4,5 px, pociągnięcia 0,32 s (kopanie) i 0,24 s (lepienie), ładunek jako masa per materiał (udźwig 24), odmowa przy pełnym (M2-E1), wybór materiału do lepienia, lepienie bez marnowania (`TerrainChunk.MASS_UNIT`), odmowy, opór filcu, `lock_region`, wypieranie wody (M2-E4), animacja kopania i lepienia (okruchy, ugryzienie), kulki ładunku na grzbiecie.
   - Test `VerifyBrush.tscn`: 57 asercji (M2-E1…E4, E6, E9, masa bez strat, wybór materiału, blokady, zapis terenu, mapa wejścia).

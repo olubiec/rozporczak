@@ -81,6 +81,34 @@ func _run() -> void:
 	await _press(&"pause")
 	_assert(menu.page == &"", "Escape in the burrow does not open the pause on top")
 
+	var burrow_menu: BurrowMenu = hud.get("_burrow_menu")
+	var sel: int = burrow_menu._sel
+	# drgajaca galka to jeden krok, nie kilka
+	for v: float in [0.7, 0.9, 0.75, 1.0, 0.8]:
+		await _stick_to(v)
+	_assert(posmod(burrow_menu._sel - sel, GameState.TRAIT_ORDER.size()) == 1, "Stick pushed once moves one row")
+	await _stick_to(0.0)
+	await _stick_to(-0.9)
+	_assert(burrow_menu._sel == sel, "Stick back and up moves one row up")
+	await _stick_to(0.0)
+	var instar := GameState.instar
+	await _pad(JOY_BUTTON_B)
+	_assert(not burrow_menu.is_open and GameState.instar == instar and not get_tree().paused, "Pad B leaves the burrow without molting")
+
+	await _pad(JOY_BUTTON_START)
+	await _stick_to(0.8)
+	await _stick_to(0.95)
+	await _stick_to(0.0)
+	_assert(_buttons(menu)[1].has_focus(), "Stick moves the pause menu by one button")
+	await _pad(JOY_BUTTON_A)
+	_assert(menu.page == &"options", "Pad A presses the focused button")
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	_assert(menu._tabs[1].has_focus() and menu._tab == 1, "RB switches the options tab")
+	await _pad(JOY_BUTTON_B)
+	_assert(menu.page == &"pause", "Pad B goes back")
+	await _pad(JOY_BUTTON_START)
+	_assert(menu.page == &"", "Start closes the pause")
+
 	var before: float = Settings.volumes[&"Effects"]
 	var bus := AudioServer.get_bus_index(&"Effects")
 	_assert(bus > 0 and AudioServer.get_bus_index(&"Ambience") > 0, "Effects and Ambience buses exist")
@@ -116,6 +144,25 @@ func _key(k: Key) -> void:
 		Input.parse_input_event(e)
 		for i in 3:
 			await get_tree().process_frame
+
+
+func _pad(button: JoyButton) -> void:
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = button
+		e.pressed = down
+		Input.parse_input_event(e)
+		for i in 3:
+			await get_tree().process_frame
+
+
+func _stick_to(v: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.axis = JOY_AXIS_LEFT_Y
+	e.axis_value = v
+	Input.parse_input_event(e)
+	for i in 3:
+		await get_tree().process_frame
 
 
 func _click(at: Vector2) -> void:

@@ -1,7 +1,7 @@
 class_name BurrowMenu
 extends CanvasLayer
 ## Norka: spizarnia, kolonia i wybor linienia. Pauzuje swiat (spokojny moment po wyprawie).
-## Sterowanie: gora/dol wybiera ceche, [E]/[Space] linieje, [Q]/[Esc] zamyka.
+## Sterowanie: gora/dol wybiera ceche, [E]/[Space]/A linieje, [Q]/[Esc]/B zamyka.
 
 const FONT := "res://assets/fonts/pixel_8px.fnt"
 const PANEL := Rect2(26, 12, 268, 156)
@@ -29,6 +29,7 @@ var _font: Font
 var _root: Control
 var _canvas: _MenuCanvas
 var _deny: float = 0.0
+var _stick := StickStepper.new()
 
 
 func _ready() -> void:
@@ -63,6 +64,7 @@ func open() -> void:
 		return
 	is_open = true
 	visible = true
+	_stick = StickStepper.new()
 	# zaznacz pierwsza ceche, na ktora stac gracza
 	_sel = 0
 	for i in range(GameState.TRAIT_ORDER.size()):
@@ -86,6 +88,10 @@ func close() -> void:
 
 
 func _process(delta: float) -> void:
+	if is_open:
+		var s := _stick.step(delta)
+		if s.y != 0:
+			_move(s.y)
 	if _deny > 0.0:
 		_deny = maxf(0.0, _deny - delta)
 		_canvas.queue_redraw()
@@ -94,19 +100,26 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if not is_open:
 		return
-	if event.is_action_pressed(&"move_up"):
-		_sel = (_sel + GameState.TRAIT_ORDER.size() - 1) % GameState.TRAIT_ORDER.size()
-		Juice.tone(1.1, -14.0)
+	if _stick.take(event):
+		pass
+	elif event.is_action_pressed(&"move_up"):
+		_move(-1)
 	elif event.is_action_pressed(&"move_down"):
-		_sel = (_sel + 1) % GameState.TRAIT_ORDER.size()
-		Juice.tone(1.1, -14.0)
-	elif event.is_action_pressed(&"interact") or event.is_action_pressed(&"curl") or event.is_action_pressed(&"pierce"):
-		_try_molt()
-	elif event.is_action_pressed(&"sense") or event.is_action_pressed(&"ui_cancel"):
+		_move(1)
+	# B na padzie to zarazem zwijanie, wiec wyjscie sprawdzamy przed linieniem
+	elif event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"sense"):
 		close()
+	elif event.is_action_pressed(&"interact") or event.is_action_pressed(&"ui_accept"):
+		_try_molt()
 	else:
 		return
 	get_viewport().set_input_as_handled()
+	_canvas.queue_redraw()
+
+
+func _move(d: int) -> void:
+	_sel = posmod(_sel + d, GameState.TRAIT_ORDER.size())
+	Juice.tone(1.1, -14.0)
 	_canvas.queue_redraw()
 
 
@@ -171,10 +184,10 @@ func draw_into(c: Control) -> void:
 	# opis wybranej cechy
 	var st: StringName = GameState.TRAIT_ORDER[_sel]
 	var sd: Dictionary = GameState.TRAITS[st]
-	_text(c, Vector2(INSIDE_L, y + 3), str(sd["desc"]), INK)
-	var hint := "[E] MOLT - leaves 2 eggs in the old skin" if GameState.can_molt(st) else "Bring more %s home to molt" % str(GameState.FOODS[sd["food"]]["name"]).to_lower()
+	_text(c, Vector2(INSIDE_L, y + 3), str(sd["desc"]).replace("[Q]", "[%s]" % InputPrompts.button_name(&"sense")), INK)
+	var hint := "[%s] MOLT - leaves 2 eggs in the old skin" % InputPrompts.button_name(&"interact") if GameState.can_molt(st) else "Bring more %s home to molt" % str(GameState.FOODS[sd["food"]]["name"]).to_lower()
 	_text(c, Vector2(INSIDE_L, y + 15), hint, GOOD if GameState.can_molt(st) else INK_DIM)
-	_text_right(c, Vector2(INSIDE_R, y + 15), "[Q] back", INK_DIM)
+	_text_right(c, Vector2(INSIDE_R, y + 15), "[%s] back" % InputPrompts.button_name(&"back"), INK_DIM)
 
 
 func _w(s: String) -> float:

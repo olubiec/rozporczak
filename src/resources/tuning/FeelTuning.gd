@@ -9,9 +9,9 @@ extends Resource
 @export var climb_speed: float = 18.0
 @export var climb_max_free_angle_deg: float = 62.0
 ## Jak wysoko nad cialem niesporczak siega do sciany, ktorej jeszcze nie dotyka (px).
-@export var climb_reach: float = 24.0
+@export var climb_reach: float = 20.0
 ## Jak daleko w bok siega przy tym do sciany (px).
-@export var climb_reach_side: float = 20.0
+@export var climb_reach_side: float = 17.0
 ## Podciaganie do dosiegnietego chwytu (mnoznik predkosci wspinaczki).
 @export var reach_speed_mult: float = 1.5
 ## Po tylu sekundach bez chwytu odpuszcza, a po porazce tyle nie probuje znowu.
@@ -32,14 +32,16 @@ extends Resource
 @export var swim_open_speed: float = 12.0
 ## Plywanie zaczyna sie, gdy woda siega tyle px nad stopy (plytka woda = brodzenie).
 @export var swim_min_depth: float = 6.0
-@export var gravity: float = 280.0
-@export var max_fall_speed: float = 240.0
+@export var gravity: float = 200.0
+@export var max_fall_speed: float = 130.0
 @export var tamped_path_mult: float = 1.5
 @export var tamped_path_visits: int = 3
 ## Spowolnienie przy pelnym udzwigu (liniowo od masy niesionej).
 @export var carry_speed_penalty: float = 0.16
 @export var land_thud_speed: float = 120.0
 @export var land_lock_time: float = 0.15
+## Dopiero od tej predkosci ladowania cialo sie splaszcza (male progi nie wygladaja jak skoki).
+@export var land_squash_speed: float = 80.0
 @export var hitbox_height: float = 10.0
 @export var squeeze_height: float = 6.0
 @export var squeeze_speed_mult: float = 0.5
@@ -47,6 +49,14 @@ extends Resource
 @export var surface_tension_delay: float = 0.28
 @export var water_exit_speed_mult: float = 0.3
 @export var current_max_ratio: float = 0.55
+
+@export_group("Menu")
+## Galka w menu: od tego wychylenia jest krok, ponizej release mozna zrobic nastepny.
+@export var menu_stick_press: float = 0.6
+@export var menu_stick_release: float = 0.35
+## s: trzymana galka powtarza krok po delay, potem co rate.
+@export var menu_repeat_delay: float = 0.45
+@export var menu_repeat_rate: float = 0.18
 
 @export_group("Brush (SPEC §2–3)")
 ## Zasieg kursora myszy od srodka ciala.

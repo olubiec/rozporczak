@@ -157,7 +157,7 @@ func _run() -> void:
 	before = p.global_position
 	await _walk(60, [&"move_right"])
 	_assert(p.is_wall_climbing and p.global_position.x > before.x + 6.0, "pod sufitem zawraca w prawo")
-	await _walk(60, [&"move_down"])
+	await _walk(90, [&"move_down"])
 	_assert(p.is_on_floor() and absf(p.visual_root.rotation) < 0.3, "w dol: puszcza i laduje na nogach")
 
 	# 4. sciana: puszczenie w bok, zejscie do ziemi

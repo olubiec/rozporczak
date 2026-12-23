@@ -180,7 +180,7 @@ func _build_core_loop_hud() -> void:
 	EventBus.great_drought_resolved.connect(_on_great_drought_resolved)
 	_refresh_season()
 	# onboarding: cel widoczny od pierwszej sekundy
-	toast("Stab food with [F] to fill your belly", Color("F5E6B8"), 4.0)
+	toast("Stab food with [%s] to fill your belly" % InputPrompts.button_name(&"pierce"), Color("F5E6B8"), 4.0)
 	toast("Bring a full belly home to MOLT and grow", Color("FFE36E"), 4.0)
 	EventBus.food_eaten.connect(_on_food_eaten_tip)
 	EventBus.weather_phase_changed.connect(_on_phase_tip)
@@ -192,7 +192,7 @@ var _tip_full_shown: bool = false
 func _on_food_eaten_tip(_f: StringName, n: int, cap: int) -> void:
 	if n >= cap and not _tip_full_shown:
 		_tip_full_shown = true
-		toast("Belly full! Head home - [Q] senses the burrow", Color("FFE36E"), 3.5)
+		toast("Belly full! Head home - [%s] senses the burrow" % InputPrompts.button_name(&"sense"), Color("FFE36E"), 3.5)
 
 
 func _on_phase_tip(phase: int) -> void:
@@ -202,7 +202,7 @@ func _on_phase_tip(phase: int) -> void:
 		WeatherManager.WeatherPhase.DRYING_WARNING:
 			toast("Drying! Canopy pollen turns GOLD (x2)... risk it?", Color("FFC860"), 3.5)
 		WeatherManager.WeatherPhase.DROUGHT:
-			toast("Drought! Curl up [Space] in shelter or dry out", Color("FF7A4A"), 3.5)
+			toast("Drought! Curl up [%s] in shelter or dry out" % InputPrompts.button_name(&"curl"), Color("FF7A4A"), 3.5)
 
 
 func _mk_label(font: Font, col: Color) -> Label:

@@ -2,7 +2,7 @@ class_name GameMenu
 extends CanvasLayer
 ## Ekran tytulowy, pauza i opcje. Zyje w HUD, zatrzymuje swiat, gdy jest otwarty.
 ## Tytul pokazuje sie nad prawdziwym swiatem, raz po starcie gry (nie po F5/F6 ani w testach).
-## Sterowanie: strzalki / WSAD / krzyzak, zatwierdz [E]/[Enter]/A, wstecz [Q]/[Esc]/B.
+## Sterowanie: strzalki / WSAD / krzyzak / lewa galka, zatwierdz [E]/[Enter]/A, wstecz [Q]/[Esc]/B, zakladki LB/RB.
 
 const KIT := "res://assets/sprites/ui/kit/"
 const ATLAS := "res://assets/sprites/player/tardigrade_sheet.png"
@@ -13,8 +13,13 @@ const SLATS := 5
 const SETTLE_FRAMES := 45
 ## Klawisze menu dokladane do akcji ui_*: [klawisz, przycisk pada]
 const EXTRA_KEYS := {&"ui_up": KEY_W, &"ui_down": KEY_S, &"ui_left": KEY_A, &"ui_right": KEY_D, &"ui_accept": KEY_E, &"ui_cancel": KEY_Q}
+## Godot nie daje ui_accept ani ui_cancel zadnego przycisku pada.
+const EXTRA_BUTTONS := {&"ui_accept": JOY_BUTTON_A, &"ui_cancel": JOY_BUTTON_B}
 const PROMPT_MODES: Array[String] = ["Auto", "PlayStation", "Xbox", "Keyboard"]
-const KEY_LIST := [["Move", "A D W S"], ["Dig / pile", "LMB / RMB"], ["Next material", "Tab"], ["Stab food", "F"], ["Interact", "E"], ["Curl up", "hold Space"], ["Sense home", "Q"]]
+## [opis, klawiatura, pad]; pad jako nazwy z InputPrompts albo gotowy tekst.
+const KEY_LIST := [["Move", "A D W S", "L stick"], ["Aim brush", "Mouse", "R stick"], ["Dig / pile", "LMB / RMB", [&"dig", &"pile"]],
+	["Next material", "Tab", [&"cycle"]], ["Stab food", "F", [&"pierce"]], ["Interact", "E", [&"interact"]],
+	["Curl up", "hold Space", [&"curl"]], ["Sense home", "Q", [&"sense"]], ["Pause", "Esc", [&"pause"]]]
 
 static var show_title := true
 
@@ -23,6 +28,8 @@ var _root: Control
 var _tab := 0
 var _tab_body: VBoxContainer
 var _back_to: StringName = &""
+var _tabs: Array[Button] = []
+var _stick := StickStepper.new()
 
 
 func _ready() -> void:
@@ -34,6 +41,12 @@ func _ready() -> void:
 		e.physical_keycode = EXTRA_KEYS[a]
 		if not InputMap.action_has_event(a, e):
 			InputMap.action_add_event(a, e)
+	for a: StringName in EXTRA_BUTTONS:
+		var j := InputEventJoypadButton.new()
+		j.button_index = EXTRA_BUTTONS[a]
+		j.device = -1
+		if not InputMap.action_has_event(a, j):
+			InputMap.action_add_event(a, j)
 	if show_title and _world() == get_tree().current_scene:
 		show_title = false
 		open(&"title", false)
@@ -48,6 +61,33 @@ func _ready() -> void:
 
 func _world() -> Node:
 	return get_parent().get_parent()
+
+
+## Galke obslugujemy sami (przed GUI), zeby jedno wychylenie bylo jednym krokiem.
+func _input(e: InputEvent) -> void:
+	if page == &"":
+		return
+	var pad := e as InputEventJoypadButton
+	if _stick.take(e):
+		get_viewport().set_input_as_handled()
+	elif page == &"options" and pad != null and pad.pressed and (pad.button_index == JOY_BUTTON_LEFT_SHOULDER or pad.button_index == JOY_BUTTON_RIGHT_SHOULDER):
+		var d := -1 if pad.button_index == JOY_BUTTON_LEFT_SHOULDER else 1
+		_tabs[posmod(_tab + d, _tabs.size())].grab_focus()
+		get_viewport().set_input_as_handled()
+
+
+func _process(delta: float) -> void:
+	if page == &"":
+		return
+	var s := _stick.step(delta)
+	if s == Vector2i.ZERO:
+		return
+	var action: StringName = &"ui_up" if s.y < 0 else &"ui_down" if s.y > 0 else &"ui_left" if s.x < 0 else &"ui_right"
+	for pressed in [true, false]:
+		var ev := InputEventAction.new()
+		ev.action = action
+		ev.pressed = pressed
+		Input.parse_input_event(ev)
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -74,6 +114,7 @@ func back() -> void:
 func open(p: StringName, freeze := true) -> void:
 	page = p
 	visible = true
+	_stick = StickStepper.new()
 	if freeze:
 		get_tree().paused = true
 	_show_hud(p != &"title" and _back_to != &"title")
@@ -150,6 +191,7 @@ func _build_options() -> void:
 	_tab_body.add_theme_constant_override("separation", 4)
 	_root.add_child(_tab_body)
 	var group := ButtonGroup.new()
+	_tabs.clear()
 	for i in 3:
 		var b := Button.new()
 		b.text = ["Sound", "Controls", "Display"][i]
@@ -158,11 +200,12 @@ func _build_options() -> void:
 		b.button_group = group
 		b.custom_minimum_size = Vector2(64, 17)
 		tabs.add_child(b)
+		_tabs.append(b)
 		b.focus_entered.connect(_show_tab.bind(i, b))
 		b.pressed.connect(_show_tab.bind(i, b))
 		if i == _tab:
 			b.grab_focus()
-	_label(_root, "[Q] back", Rect2(190, 153, 74, 10), DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+	_label(_root, "[%s] back" % InputPrompts.button_name(&"back"), Rect2(190, 153, 74, 10), DIM, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _show_tab(i: int, b: Button) -> void:
@@ -186,21 +229,34 @@ func _show_tab(i: int, b: Button) -> void:
 		1:
 			var p := Button.new()
 			p.text = PROMPT_MODES[int(InputPrompts.override_mode)]
+			var g := GridContainer.new()
 			p.pressed.connect(func() -> void:
 				InputPrompts.set_override_mode(((int(InputPrompts.override_mode) + 1) % PROMPT_MODES.size()) as InputPrompts.OverrideMode, false)
-				p.text = PROMPT_MODES[int(InputPrompts.override_mode)])
+				p.text = PROMPT_MODES[int(InputPrompts.override_mode)]
+				_fill_keys(g))
 			_row("Button icons", p)
-			var g := GridContainer.new()
 			g.columns = 2
 			g.add_theme_constant_override("h_separation", 12)
 			g.add_theme_constant_override("v_separation", 0)
 			_tab_body.add_child(g)
-			for k in KEY_LIST:
-				_label(g, k[0], Rect2(0, 0, 100, 0), DIM)
-				_label(g, k[1])
+			_fill_keys(g)
 		2:
 			_toggle("Fullscreen", Settings.fullscreen, Settings.set_fullscreen)
 			_toggle("Screen shake", Settings.screen_shake, Settings.set_screen_shake)
+
+
+## Lista sterowania dla urzadzenia, ktorym gracz wlasnie gra.
+func _fill_keys(g: GridContainer) -> void:
+	for c in g.get_children():
+		c.free()
+	var pad := InputPrompts.current_device != InputPrompts.DeviceType.KEYBOARD
+	for k in KEY_LIST:
+		_label(g, k[0], Rect2(0, 0, 100, 0), DIM)
+		var what: Variant = k[2 if pad else 1]
+		if what is Array:
+			var names: Array = (what as Array).map(func(n: StringName) -> String: return InputPrompts.button_name(n))
+			what = " / ".join(PackedStringArray(names))
+		_label(g, what)
 
 
 ## Nowa kepka albo powrot do tytulu. Gra nie ma jeszcze zapisu, wiec to konczy obecna wyprawe.
