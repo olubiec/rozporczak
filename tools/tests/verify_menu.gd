@@ -38,6 +38,8 @@ func _buttons(menu: GameMenu) -> Array[Button]:
 
 func _run() -> void:
 	WeatherManager.auto_cycle = false
+	SaveGame.path = "user://test_menu_save.dat"
+	SaveGame.delete()
 	InfiniteMoss.pending_seed = 7
 	var w: InfiniteMoss = load("res://src/world/InfiniteMoss.tscn").instantiate()
 	add_child(w)
@@ -190,6 +192,7 @@ func _title_start() -> void:
 		for how: String in ["E", "Enter", "Space", "mouse"]:
 			GameMenu.show_title = true
 			InfiniteMoss.pending_seed = 7
+			SaveGame.delete()
 			get_tree().change_scene_to_file("res://src/world/InfiniteMoss.tscn")
 			for i in wait:
 				await get_tree().physics_frame

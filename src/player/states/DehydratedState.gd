@@ -11,6 +11,7 @@ func enter(_msg: Dictionary = {}) -> void:
 		player.rig.set_dehydrated(true)
 	player.play_anim(&"dehydrated")
 	GameState.drop_non_gut_items()
+	GameState.dried_since_molt = true
 	EventBus.player_dehydrated.emit()
 
 

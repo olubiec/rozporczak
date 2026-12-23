@@ -25,7 +25,6 @@ const TRAITS := {
 const TRAIT_ORDER: Array[StringName] = [&"belly", &"cuticle", &"stylets", &"glow"]
 
 const BASE_BELLY_SLOTS := 3
-const EGGS_PER_MOLT := 2
 const FIRST_GREAT_DROUGHT_AT := 8
 
 var active_shelter_pos: Vector2 = Vector2.ZERO
@@ -48,6 +47,50 @@ var rains: int = 0
 var season: int = 1
 var great_drought_at: int = FIRST_GREAT_DROUGHT_AT
 var best_colony: int = 0
+## Przezyte doby (nie zeruja sie po Wielkiej Suszy, w odroznieniu od rains).
+var days: int = 0
+## Mlode, ktore jeszcze nie zbieraja: [doba wyklucia, ile].
+var broods: Array = []
+var dried_since_molt: bool = false
+## Zebrane kesy (klucz miejsca -> doba) i rozbite cysty: swiat pamieta je takze po wczytaniu.
+var eaten: Dictionary = {}
+var broken: Dictionary = {}
+var grow_spots: Dictionary = {}
+var play_time: float = 0.0
+## Dziennik tempa: [stadium, sekundy gry, doby] przy kazdym linieniu.
+var stage_log: Array = []
+## Wszystko, co idzie do zapisu gry.
+const SAVED: Array[StringName] = [&"active_shelter_pos", &"discovered_shelters", &"belly", &"pantry", &"traits", &"instar",
+	&"eggs", &"colony", &"rains", &"season", &"great_drought_at", &"best_colony", &"days", &"broods",
+	&"dried_since_molt", &"eaten", &"broken", &"grow_spots", &"play_time", &"stage_log"]
+
+
+func _process(delta: float) -> void:
+	play_time += delta
+
+
+func serialize() -> Dictionary:
+	var d := {}
+	for k in SAVED:
+		var v: Variant = get(k)
+		d[k] = v.duplicate(true) if v is Array or v is Dictionary else v
+	return d
+
+
+func deserialize(d: Dictionary) -> void:
+	for k in SAVED:
+		if not d.has(k):
+			continue
+		var v: Variant = get(k)
+		if v is Array:
+			(v as Array).assign((d[k] as Array).duplicate(true))
+		elif v is Dictionary:
+			set(k, (d[k] as Dictionary).duplicate(true))
+		else:
+			set(k, d[k])
+	_sync_belly()
+	EventBus.pantry_changed.emit(pantry.duplicate())
+	EventBus.colony_changed.emit(colony, eggs)
 
 
 func set_active_shelter(pos: Vector2) -> void:
@@ -179,10 +222,46 @@ func is_trait_maxed(t: StringName) -> bool:
 	return trait_level(t) >= int(TRAITS[t]["max"])
 
 
+## Warunki nastepnego stadium; {} gdy to juz ostatnie.
+func next_stage() -> Dictionary:
+	var i := instar - 1
+	return Tuning.economy.molt_stages[i] if i < Tuning.economy.molt_stages.size() else {}
+
+
+func droughts_survived() -> int:
+	return season - 1
+
+
+## Jedzenie na linienie z cecha t: koszt stadium plus koszt cechy.
+func molt_needs(t: StringName) -> Dictionary:
+	var need: Dictionary = (next_stage().get("food", {}) as Dictionary).duplicate()
+	var food: StringName = TRAITS[t]["food"]
+	need[food] = int(need.get(food, 0)) + molt_cost(t)
+	return need
+
+
+## Dlaczego nie mozna teraz liniec z cecha t ("" = mozna). Krotko: miesci sie w oknie norki.
+func molt_block_reason(t: StringName) -> String:
+	if next_stage().is_empty():
+		return "Fully grown"
+	if is_trait_maxed(t):
+		return "Trait maxed"
+	var st := next_stage()
+	if droughts_survived() < int(st["droughts"]):
+		return "Survive %d Great Drought(s)" % int(st["droughts"])
+	if days < int(st["rains"]):
+		return "Live through %d more rain(s)" % (int(st["rains"]) - days)
+	var missing: PackedStringArray = []
+	var need := molt_needs(t)
+	for f in need:
+		var lack := int(need[f]) - int(pantry.get(f, 0))
+		if lack > 0:
+			missing.append("%d %s" % [lack, str(FOODS[f]["name"]).get_slice(" ", 0).to_lower()])
+	return "" if missing.is_empty() else "Need " + ", ".join(missing)
+
+
 func can_molt(t: StringName) -> bool:
-	if not TRAITS.has(t) or is_trait_maxed(t):
-		return false
-	return int(pantry.get(TRAITS[t]["food"], 0)) >= molt_cost(t)
+	return TRAITS.has(t) and molt_block_reason(t) == ""
 
 
 func can_molt_any() -> bool:
@@ -192,15 +271,36 @@ func can_molt_any() -> bool:
 	return false
 
 
-## Linienie: placi spizarnia, cecha +1, w zrzuconej wylince zostaja jaja.
+## Ile jaj zostanie w wylince po linieniu z cecha t (zalezy od stadium i kondycji).
+func eggs_for_molt(t: StringName) -> int:
+	var n := int(next_stage().get("eggs", 0))
+	if n <= 0:
+		return 0
+	var need := molt_needs(t)
+	var left := 0
+	for f in pantry:
+		left += maxi(0, int(pantry[f]) - int(need.get(f, 0)))
+	if n >= 2 and left >= Tuning.economy.egg_surplus:
+		n += 1
+	if dried_since_molt:
+		n -= 1
+	return maxi(1, n)
+
+
+## Linienie: placi spizarnia, cecha +1, stadium +1; od dojrzalosci w wylince zostaja jaja.
 func molt(t: StringName) -> bool:
 	if not can_molt(t):
 		return false
-	var food: StringName = TRAITS[t]["food"]
-	pantry[food] = int(pantry.get(food, 0)) - molt_cost(t)
+	var need := molt_needs(t)
+	var laid := eggs_for_molt(t)
+	for f in need:
+		pantry[f] = int(pantry.get(f, 0)) - int(need[f])
 	traits[t] = trait_level(t) + 1
 	instar += 1
-	eggs += EGGS_PER_MOLT
+	eggs += laid
+	dried_since_molt = false
+	stage_log.append([instar, int(play_time), days])
+	print("[Progress] stadium %d po %d min gry, doba %d, jaja %d" % [instar, int(play_time / 60.0), days, laid])
 	EventBus.pantry_changed.emit(pantry.duplicate())
 	EventBus.molted.emit(t, trait_level(t))
 	EventBus.colony_changed.emit(colony, eggs)
@@ -223,18 +323,27 @@ func is_great_drought_next() -> bool:
 
 ## Wolane przez WeatherManager po kazdym deszczu (koniec suszy).
 func on_rain() -> void:
+	var T: EconomyTuning = Tuning.economy
 	rains += 1
+	days += 1
 	var hatched := eggs
 	colony += eggs
+	if eggs > 0:
+		broods.append([days, eggs])
 	eggs = 0
 	best_colony = maxi(best_colony, colony)
-	# maluchy zbieraja w okolicy norki: kazdy przynosi 1 kes (glony albo pylek)
+	broods = broods.filter(func(b): return days - int(b[0]) < T.juvenile_rains)
+	var young := 0
+	for b in broods:
+		young += int(b[1])
+	# dorosle mlode zbieraja w okolicy norki: 1 kes (glony albo pylek) co gather_every dob
 	var gathered: Dictionary = {}
-	for i in range(colony):
-		var f: StringName = &"algae" if (i + rains) % 3 != 0 else &"pollen"
-		pantry[f] = int(pantry.get(f, 0)) + 1
-		gathered[f] = int(gathered.get(f, 0)) + 1
-	if colony > 0:
+	if days % T.gather_every == 0:
+		for i in range(maxi(0, colony - young)):
+			var f: StringName = &"algae" if (i + days) % 3 != 0 else &"pollen"
+			pantry[f] = int(pantry.get(f, 0)) + 1
+			gathered[f] = int(gathered.get(f, 0)) + 1
+	if not gathered.is_empty():
 		EventBus.pantry_changed.emit(pantry.duplicate())
 	EventBus.colony_changed.emit(colony, eggs)
 	EventBus.rain_counted.emit(rains, hatched, gathered)
@@ -303,6 +412,15 @@ func reset_run() -> void:
 	season = 1
 	great_drought_at = FIRST_GREAT_DROUGHT_AT
 	current_strata = &"thicket"
+	days = 0
+	broods.clear()
+	dried_since_molt = false
+	eaten.clear()
+	broken.clear()
+	grow_spots.clear()
+	discovered_shelters.clear()
+	play_time = 0.0
+	stage_log.clear()
 	_sync_belly()
 	EventBus.pantry_changed.emit({})
 	EventBus.colony_changed.emit(0, 0)

@@ -162,7 +162,9 @@ func _build_title() -> void:
 	var beam := _pic("title_beam", Vector2(0, 50))
 	_root.move_child(logo, beam.get_index())
 	_root.add_child(_bear(Vector2(270, 53)))
-	var items := [["Play", close], ["Options", _open_options]]
+	var items := [["Continue" if SaveGame.exists() else "Play", close], ["Options", _open_options]]
+	if SaveGame.exists():
+		items.insert(1, ["New moss", _new_run.bind(true)])
 	if not OS.has_feature("web"):
 		items.append(["Quit", func() -> void: get_tree().quit()])
 	_slats(items, 84.0, 25.0)
@@ -171,7 +173,7 @@ func _build_title() -> void:
 func _build_pause() -> void:
 	_pic("win_pause", Vector2(86 - PAD, 17 - PAD))
 	_label(_root, "PAUSED", Rect2(86, 32, 148, 10), GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	_slats([["Resume", close], ["Options", _open_options], ["New moss", _new_run.bind(false)], ["Main menu", _new_run.bind(true)]], 48.0, 25.0, false)
+	_slats([["Resume", close], ["Options", _open_options], ["New moss", _new_run.bind(false)], ["Main menu", _to_title]], 48.0, 25.0, false)
 
 
 func _open_options() -> void:
@@ -259,10 +261,24 @@ func _fill_keys(g: GridContainer) -> void:
 		_label(g, what)
 
 
-## Nowa kepka albo powrot do tytulu. Gra nie ma jeszcze zapisu, wiec to konczy obecna wyprawe.
+## Nowa kepka kasuje zapis; z tytulu wraca na tytul nowego swiata, z pauzy od razu w gre.
 func _new_run(to_title: bool) -> void:
+	SaveGame.delete()
+	_restart(to_title)
+
+
+## Powrot do tytulu: zapisuje, a swiat pod tytulem wczytuje ten zapis.
+func _to_title() -> void:
+	var world := _world() as InfiniteMoss
+	if world != null:
+		world.save_now()
+	_restart(true)
+
+
+func _restart(to_title: bool) -> void:
 	show_title = to_title
 	GameState.reset_run()
+	WeatherManager.great_drought_active = false
 	WeatherManager.set_phase(WeatherManager.WeatherPhase.HUMID)
 	InfiniteMoss.pending_seed = 0
 	get_tree().paused = false

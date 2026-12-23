@@ -15,6 +15,10 @@ var sprite: Sprite2D
 
 
 func _ready() -> void:
+	if GameState.broken.has(Vector2i(global_position.round())):
+		is_broken = true
+		queue_free()
+		return
 	collision_layer = 8
 	collision_mask = 0
 	monitoring = false
@@ -65,6 +69,7 @@ func on_pierced(_player: Player) -> void:
 			EventBus.interaction_prompt_changed.emit("Too hard! Molt with diatoms -> Silica Stylets")
 		return
 	is_broken = true
+	GameState.broken[Vector2i(global_position.round())] = true
 	sprite.frame = 1
 	Juice.hitstop(0.09, 0.03)
 	Juice.burst(global_position + Vector2(0, -6), Color("e8fafc"), 16, 70.0)

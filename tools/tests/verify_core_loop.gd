@@ -76,9 +76,13 @@ func _run() -> void:
 	_assert(player.hydration > 40.0, "Home burrow slowly rehydrates")
 
 	# 6. linienie
-	_assert(not GameState.can_molt(&"belly"), "Cannot molt Big Belly with 2/3 algae")
-	GameState.pantry[&"algae"] = 3
-	_assert(GameState.can_molt(&"belly") and GameState.can_molt_any(), "Molt unlocks at 3 algae")
+	GameState.pantry[&"algae"] = 11
+	_assert(not GameState.can_molt(&"belly"), "First molt needs one rain survived")
+	GameState.days = 1
+	GameState.pantry[&"algae"] = 10
+	_assert(not GameState.can_molt(&"belly"), "Cannot molt with 10/11 algae")
+	GameState.pantry[&"algae"] = 11
+	_assert(GameState.can_molt(&"belly") and GameState.can_molt_any(), "Molt unlocks at stage + trait cost")
 	var menu: BurrowMenu = world.get_node("HUD").find_child("*", false, false) as BurrowMenu
 	for ch in world.get_node("HUD").get_children():
 		if ch is BurrowMenu:
@@ -93,20 +97,24 @@ func _run() -> void:
 	menu._input(ev)
 	_assert(not menu.is_open and not get_tree().paused, "Molting closes the menu")
 	_assert(GameState.trait_level(&"belly") == 1 and GameState.belly_capacity() == 4, "Big Belly I gives a 4th slot")
-	_assert(GameState.instar == 2 and GameState.eggs == 2, "Molt raises instar and leaves 2 eggs")
+	_assert(GameState.instar == 2 and GameState.eggs == 0, "Young instar molts without laying eggs")
 	_assert(is_equal_approx(player.max_hydration, 115.0), "Big Belly raises max moisture")
 	_assert(GameState.molt_cost(&"belly") == 5, "Next Big Belly costs more (5)")
 
 	# 7. deszcz: jaja sie wykluwaja, kolonia zbiera
 	var pantry_before := GameState.pantry_total()
+	GameState.eggs = 2
 	WeatherManager.start_timelapse(0, 0.05, 0)
 	await _frames(8)
 	_assert(GameState.colony == 2 and GameState.eggs == 0, "Rain hatches eggs into colony")
-	_assert(GameState.pantry_total() == pantry_before + 2, "Colony gathers 1 food each per rain")
+	_assert(GameState.pantry_total() == pantry_before, "Hatchlings do not gather yet")
 	_assert(GameState.rains == 1, "Rain counter advances")
 	await _frames(2)
 	var colony_node := home.get_node_or_null("Colony") as BurrowColony
 	_assert(colony_node != null and colony_node._babies.size() == 2, "Hatchlings wander in the burrow")
+	for i in 3:
+		GameState.on_rain()
+	_assert(GameState.pantry_total() == pantry_before + 2, "Grown young bring 1 food every other rain (%d)" % (GameState.pantry_total() - pantry_before))
 
 	# 8. cechy: oskorek i sztylety
 	GameState.traits[&"cuticle"] = 2

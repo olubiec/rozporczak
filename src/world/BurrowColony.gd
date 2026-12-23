@@ -15,6 +15,7 @@ const BABY_LOOK := 4.0
 const IDLE_ROW := 0
 const MAX_VISIBLE_BABIES := 7
 const MAX_EXUVIAE := 4
+const EGGS_SHOWN := 4
 const WANDER := 46.0
 
 var _atlas: Texture2D
@@ -170,7 +171,7 @@ func _sync_eggs() -> void:
 	var remaining := GameState.eggs
 	for i in range(_exuviae.size() - 1, -1, -1):
 		var ec := _exuviae[i].get_child(0) as _EggCluster
-		var n := mini(remaining, GameState.EGGS_PER_MOLT)
+		var n := mini(remaining, EGGS_SHOWN)
 		ec.count = n
 		ec.queue_redraw()
 		remaining -= n

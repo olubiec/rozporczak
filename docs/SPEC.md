@@ -370,6 +370,10 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
 - **M14-E3:** ten sam seed + te same edycje = ten sam świat. Test: zapis → wczytanie → suma kontrolna terenu i wody identyczna.
 - **M14-E4:** rozmiar pliku < 2 MB dla świata przekopanego w 30%.
 
+**Stan wdrożenia:** plik binarny skompresowany (`user://save_0.dat`, wersja + suma kontrolna) zamiast JSON; autozapis po
+deszczu, linieniu, oddaniu jedzenia i przy wyjściu, zapisuje stan bieżący, nie z poranka. Mapy, kępek glonów i beczułek
+jeszcze nie ma, więc nie są zapisywane.
+
 ## 15. HUD i czytelność [VS]
 
 **Reguły:**

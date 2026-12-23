@@ -39,6 +39,7 @@ const FOOD_IDS := {
 var is_collected: bool = false
 var _t: float = 0.0
 var _bump: float = 0.0
+var _key := Vector2i.ZERO
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var collision_shape: CollisionShape2D = $CollisionShape2D
@@ -53,6 +54,10 @@ func _ready() -> void:
 	if s != null:
 		pickup_sfx.stream = s
 	EventBus.grow_cycle_completed.connect(_on_grow_cycle_completed)
+	if not one_shot:
+		_key = Vector2i(global_position.round())
+		if GameState.eaten.has(_key):
+			_set_collected(GameState.days - int(GameState.eaten[_key]) < Tuning.economy.wild_regrow_days)
 	EventBus.weather_phase_changed.connect(func(_p): _sync_visual())
 
 
@@ -96,6 +101,8 @@ func on_pierced(player: Player) -> void:
 		Juice.tone(0.55, -10.0)
 		return
 	is_collected = true
+	if not one_shot:
+		GameState.eaten[_key] = GameState.days
 	var col := GameState.food_color(food)
 	Juice.hitstop(0.045)
 	Juice.burst(global_position + Vector2(0, -6), col, 6, 30.0)
@@ -113,12 +120,20 @@ func on_pierced(player: Player) -> void:
 		queue_free()
 
 
+func _set_collected(v: bool) -> void:
+	is_collected = v
+	visible = not v
+	collision_shape.set_deferred("disabled", v)
+
+
+## Dziki kes odrasta dopiero po wild_regrow_days dobach od zebrania.
 func _on_grow_cycle_completed() -> void:
 	if one_shot or not is_collected:
 		return
-	is_collected = false
-	visible = true
-	collision_shape.set_deferred("disabled", false)
+	if GameState.days - int(GameState.eaten.get(_key, -99)) < Tuning.economy.wild_regrow_days:
+		return
+	GameState.eaten.erase(_key)
+	_set_collected(false)
 	if sprite != null:
 		sprite.scale = Vector2(0.2, 0.2)
 		create_tween().tween_property(sprite, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

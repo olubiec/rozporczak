@@ -20,6 +20,7 @@ func _ready() -> void:
 	if s != null:
 		sfx.stream = s
 	EventBus.grow_cycle_completed.connect(_on_grow_cycle_completed)
+	stage = int(GameState.grow_spots.get(Vector2i(global_position.round()), Stage.EMPTY)) as Stage
 	_sync_visual()
 
 
@@ -71,5 +72,6 @@ func _on_grow_cycle_completed() -> void:
 
 
 func _sync_visual() -> void:
+	GameState.grow_spots[Vector2i(global_position.round())] = int(stage)
 	if sprite != null:
 		sprite.frame = int(stage)

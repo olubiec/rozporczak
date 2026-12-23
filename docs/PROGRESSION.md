@@ -1,4 +1,22 @@
-# Długość i trudność gry: analiza i propozycja (czeka na decyzję)
+# Długość i trudność gry: analiza i wdrożenie
+
+**Stan:** wybrane 2–3 godziny i wdrożone. Czasów jeszcze nie potwierdził playtest.
+
+## Co weszło
+
+- Zapis gry (`src/systems/SaveGame.gd`): jeden slot, autozapis po deszczu, linieniu i oddaniu jedzenia do norki oraz przy
+  wyjściu do tytułu i zamknięciu okna. Tytuł pokazuje „Continue” i „New moss”.
+- 6 linień. Koszt = jedzenie stadium + koszt cechy. Liczby: `EconomyTuning.molt_stages`.
+- Doba 300 s (jak w SPEC), więc Wielkie Susze wypadają ok. 40, 90 i 150 minuty.
+- Cele czasowe stadiów II–VII: ok. 5, 15, 25, 45, 90 i 150 min.
+- Jaja od V stadium, młode zbierają po 2 dobach i tylko co drugą dobę.
+- Dzikie jedzenie odrasta po 3 dobach.
+- Wysychanie drenuje 1,4×, Susza 4×, Wielka Susza 6× (poprzednio 2/5/7 przy krótszych fazach).
+- Czas każdego linienia trafia do konsoli (`[Progress] ...`) i do zapisu.
+
+**Nie weszło:** mniej jedzenia tuż przy norce (z propozycji „Trudność”).
+
+Poniżej analiza stanu sprzed zmian i pierwotna propozycja.
 
 ## Jak jest teraz (z kodu)
 

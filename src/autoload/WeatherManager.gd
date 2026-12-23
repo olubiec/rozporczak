@@ -6,13 +6,6 @@ enum WeatherPhase {
 	DROUGHT = 2,
 }
 
-const PHASE_DURATIONS := {
-	WeatherPhase.HUMID: 70.0,
-	WeatherPhase.DRYING_WARNING: 25.0,
-	WeatherPhase.DROUGHT: 22.0,
-}
-const GREAT_DROUGHT_DURATION := 40.0
-
 var current_phase: WeatherPhase = WeatherPhase.HUMID
 var phase_timer: float = 0.0
 var auto_cycle: bool = true
@@ -51,9 +44,13 @@ func set_phase(phase: WeatherPhase) -> void:
 
 
 func get_phase_duration() -> float:
-	if current_phase == WeatherPhase.DROUGHT and great_drought_active:
-		return GREAT_DROUGHT_DURATION
-	return float(PHASE_DURATIONS.get(current_phase, 45.0))
+	var T: WorldTuning = Tuning.world
+	match current_phase:
+		WeatherPhase.HUMID:
+			return T.phase_morning_s + T.phase_day_s
+		WeatherPhase.DRYING_WARNING:
+			return T.phase_drying_s
+	return T.great_drought_s if great_drought_active else T.phase_drought_s
 
 
 func get_phase_progress() -> float:
@@ -79,19 +76,19 @@ func _complete_rain() -> void:
 	if great_drought_active:
 		great_drought_active = false
 		GameState.resolve_great_drought()
-	EventBus.grow_cycle_completed.emit()
 	GameState.on_rain()
+	EventBus.grow_cycle_completed.emit()
 
 
 func get_drying_multiplier() -> float:
+	var T: WorldTuning = Tuning.world
+	var m := 1.0
 	match current_phase:
-		WeatherPhase.HUMID:
-			return 1.0 * GameState.season_drying_multiplier()
 		WeatherPhase.DRYING_WARNING:
-			return 2.0 * GameState.season_drying_multiplier()
+			m = T.drying_drain_mult
 		WeatherPhase.DROUGHT:
-			return (7.0 if great_drought_active else 5.0) * GameState.season_drying_multiplier()
-	return 1.0
+			m = T.great_drought_drain_mult if great_drought_active else T.drought_drain_mult
+	return m * GameState.season_drying_multiplier()
 
 
 func get_phase_label() -> String:

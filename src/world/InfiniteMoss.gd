@@ -1,7 +1,7 @@
 class_name InfiniteMoss
 extends MossCrossSection
 ## Nieskonczony swiat z seeda. Chunki 256 px sa generowane wokol gracza i zwalniane za jego plecami.
-## Seed: argument `-- seed=123` w linii polecen, klawisz F5 losuje nowy swiat, F6 restartuje ten sam.
+## Seed: argument `-- seed=123` w linii polecen, Shift+F5 losuje nowy swiat, Shift+F6 restartuje ten sam (oba kasuja zapis).
 
 const MOSS_WORLD_SHADER := "res://assets/shaders/organic_moss_world.gdshader"
 const PORE_DEPTH_SHADER := "res://assets/shaders/pore_depth.gdshader"
@@ -26,11 +26,22 @@ var _locks := {}            # id -> {rect, reason, pile_only}
 var _next_lock := 1
 var _saved_chunk_edits := {}  # chunk x -> dane z deserialize_terrain() dla chunkow jeszcze nie zbudowanych
 var _select_combo := false
+var _loaded := {}           # wczytany zapis (pusty przy nowej grze)
+var _save_queued := false
 
 
 
 func _ready() -> void:
 	add_to_group(&"terrain_world")
+	# zapis czyta i pisze tylko prawdziwa gra (swiat jako glowna scena), nie testy i narzedzia
+	if get_tree().current_scene == self and pending_seed == 0 and not _seed_from_args():
+		_loaded = SaveGame.read()
+	if not _loaded.is_empty():
+		pending_seed = int(_loaded.seed)
+		GameState.deserialize(_loaded.game)
+		for k in (_loaded.terrain as Dictionary).get("chunks", {}):
+			_saved_chunk_edits[int(k)] = _loaded.terrain.chunks[k]
+	var saved_shelter := GameState.active_shelter_pos
 	_resolve_seed()
 	gen = WorldGen.new(world_seed)
 	_terrain = $Terrain
@@ -73,6 +84,8 @@ func _ready() -> void:
 
 	# woda komorkowa (C-03): cala kepka, teren probkowany leniwie
 	WaterSim.attach_terrain(self, WorldGen.X_MIN, WorldGen.X_MAX, TerrainChunk.NY)
+	if not _loaded.is_empty():
+		WaterSim.deserialize(_loaded.water)
 	WaterSim.set_focus(spawn.x)
 	# woda startowa z generatora trafia do symulacji (jedna fizyka dla calej wody)
 	for c in chunks:
@@ -80,7 +93,8 @@ func _ready() -> void:
 		for k in ch.water_seeds:
 			WaterSim.seed_water(k, ch.water_seeds[k])
 		ch._register_springs()
-	for _n in 120:
+	# wczytana woda juz sie ulozyla; dodatkowe kroki zmienialyby ja przy kazdym wczytaniu
+	for _n in (120 if _loaded.is_empty() else 0):
 		WaterSim.step()
 		if WaterSim.last_max_flow < 0.001:
 			break
@@ -92,6 +106,11 @@ func _ready() -> void:
 	_build_depth_backdrop()
 	super._ready()
 	_make_seed_label()
+	if not _loaded.is_empty():
+		_restore(saved_shelter)
+	EventBus.rain_counted.connect(func(_r, _h, _g): request_save())
+	EventBus.molted.connect(func(_t, _l): request_save())
+	EventBus.belly_deposited.connect(func(_f): request_save())
 	print("[InfiniteMoss] seed=", world_seed, " spawn=", spawn)
 
 
@@ -123,6 +142,45 @@ func _spawn_ok(p: Vector2) -> bool:
 		if density_smooth(p + Vector2(0, 4.0 * k)) > 0.0:
 			return true
 	return false
+
+
+func _restore(shelter_pos: Vector2) -> void:
+	var p := player as Player
+	p.global_position = _loaded.pos
+	p.hydration = float(_loaded.hydration)
+	p.brush.deserialize(_loaded.brush)
+	p.reset_physics_interpolation()
+	if p.smooth_camera != null:
+		p.smooth_camera.sync_to_target()
+	if shelter_pos != Vector2.ZERO:
+		GameState.set_active_shelter(shelter_pos)
+	WeatherManager.great_drought_active = bool(_loaded.great_drought)
+	WeatherManager.set_phase(int(_loaded.phase) as WeatherManager.WeatherPhase)
+	WeatherManager.phase_timer = float(_loaded.phase_timer)
+
+
+## Autozapis na koncu klatki (kilka zdarzen naraz = jeden zapis).
+func request_save() -> void:
+	if _save_queued or get_tree().current_scene != self:
+		return
+	_save_queued = true
+	(func() -> void:
+		_save_queued = false
+		save_now()).call_deferred()
+
+
+func save_now() -> void:
+	if get_tree().current_scene == self:
+		SaveGame.write(self)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_now()
+
+
+func _seed_from_args() -> bool:
+	return Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("seed="))
 
 
 func _resolve_seed() -> void:
@@ -160,10 +218,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_F5:
+		if event.keycode == KEY_F5 and event.shift_pressed:
 			var rng := RandomNumberGenerator.new()
 			rng.randomize()
 			pending_seed = rng.randi_range(1, 999999999)
+			SaveGame.delete()
 			GameState.reset_run()
 			get_tree().reload_current_scene()
 			return
@@ -176,8 +235,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_F9:
 			_debug_evap()
 			return
-		elif event.keycode == KEY_F6:
+		elif event.keycode == KEY_F6 and event.shift_pressed:
 			pending_seed = world_seed
+			SaveGame.delete()
 			GameState.reset_run()
 			get_tree().reload_current_scene()
 			return
@@ -463,7 +523,7 @@ func _make_seed_label() -> void:
 	layer.layer = 70
 	add_child(layer)
 	_seed_label = Label.new()
-	_seed_label.text = "Seed: %d  [F5] new world" % world_seed
+	_seed_label.text = "Seed: %d" % world_seed
 	_seed_label.add_theme_font_size_override("font_size", 8)
 	_seed_label.add_theme_font_override("font", load("res://assets/fonts/pixel_8px.fnt"))
 	_seed_label.modulate = Color(1, 1, 1, 0.6)

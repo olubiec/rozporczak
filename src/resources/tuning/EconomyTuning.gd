@@ -3,6 +3,22 @@ extends Resource
 ## Economy numbers (SPEC §2, §6, §7, §9, §11). Owner: Claude.
 ## Every µg value is an int of tenths: 120 = 12.0 µg (SPEC 0.2.2).
 
+@export_group("Progression (docs/PROGRESSION.md)")
+## Kolejne stadia (II..VII): jedzenie ponad koszt cechy, najmniej przezytych dob i Wielkich Susz, jaja.
+@export var molt_stages: Array = [
+	{"food": {&"algae": 8}, "rains": 1, "droughts": 0, "eggs": 0},
+	{"food": {&"algae": 10, &"pollen": 6}, "rains": 3, "droughts": 0, "eggs": 0},
+	{"food": {&"diatom": 8}, "rains": 5, "droughts": 0, "eggs": 0},
+	{"food": {&"spore": 4}, "rains": 8, "droughts": 1, "eggs": 1},
+	{"food": {&"spore": 4, &"diatom": 6}, "rains": 16, "droughts": 2, "eggs": 2},
+	{"food": {&"spore": 6, &"diatom": 8, &"pollen": 8}, "rains": 28, "droughts": 3, "eggs": 3},
+]
+## Tyle jedzenia zostaje po linieniu, zeby bylo o jedno jajo wiecej (dopiero od 2 jaj).
+@export var egg_surplus: int = 8
+## Mlode zbiera dopiero po tylu dobach, potem 1 kes co gather_every dob.
+@export var juvenile_rains: int = 2
+@export var gather_every: int = 2
+
 @export_group("Brush cost")
 @export var dig_cost_t: int = 2
 ## Udzwig w jednostkach masy (1 = jedna probka terenu, ok. 8x8 px). Beczulka 1 podnosi do _tun1.

@@ -25,6 +25,7 @@ func _ready() -> void:
 	if is_starting_shelter:
 		is_claimed = true
 		GameState.set_active_shelter(global_position)
+	is_claimed = is_claimed or GameState.discovered_shelters.has(global_position)
 	_sync_spore()
 	EventBus.active_shelter_changed.connect(_on_active_shelter_changed)
 

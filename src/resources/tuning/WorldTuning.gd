@@ -12,6 +12,11 @@ extends Resource
 @export var phase_day_s: float = 190.0
 @export var phase_drying_s: float = 60.0
 @export var phase_drought_s: float = 30.0
+@export var great_drought_s: float = 50.0
+## Ile razy szybciej wysycha niesporczak w fazie Wysychania, w Suszy i w Wielkiej Suszy.
+@export var drying_drain_mult: float = 1.4
+@export var drought_drain_mult: float = 4.0
+@export var great_drought_drain_mult: float = 6.0
 @export var rain_volume: float = 1.0
 ## Deszcz pada stopniowo przez tyle sekund (WaterSim.add_rain(volume, duration_s)).
 @export var rain_duration_s: float = 12.0

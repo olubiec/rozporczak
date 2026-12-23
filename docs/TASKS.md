@@ -82,6 +82,7 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - Test: `VerifyBrush.tscn` (start i odkopywanie).
   - Po teście gracza: chwyt w szczelinie tylko między prawdziwymi ścianami (bardziej strome niż 62°). W dołku w kształcie V niesporczak nie przerzuca się już między zboczami (test w `VerifyTardigrade`). Do sprawdzenia: zgłoszone zacinanie gry, nie udało się go odtworzyć.
   - Po teście na padzie: łagodniejsze spadanie (200 px/s², limit 130), spłaszczenie dopiero od 80 px/s, sięganie z 24×20 na 20×17 px (przy 18×16 test wspinaczki `VerifyNet` nie przechodzi). A/B działają w menu, B w norce zamyka zamiast linieć, gałka w menu robi jeden krok na wychylenie (`StickStepper`), lista sterowania i podpowiedzi pokazują przyciski pada.
+  - Tempo 2–3 h ([`PROGRESSION.md`](PROGRESSION.md)): 6 linień ze stadiami, jaja od V, słabsze młode, odrastanie jedzenia po 3 dobach, faza doby z `Tuning.world`.
   - Linienie i wylinka: plan w [`MOLT_ANIMATION.md`](MOLT_ANIMATION.md), czeka na akceptację.
 - [x] **C-02 Pędzel** (etap 1, SPEC §2–3)
   - Gotowe: `src/player/Brush.gd`, `BrushCursor.gd`. Mysz i pad (płynnie, zasięg 36 px), koło 4,5 px, pociągnięcia 0,32 s (kopanie) i 0,24 s (lepienie), ładunek jako masa per materiał (udźwig 24), odmowa przy pełnym (M2-E1), wybór materiału do lepienia, lepienie bez marnowania (`TerrainChunk.MASS_UNIT`), odmowy, opór filcu, `lock_region`, wypieranie wody (M2-E4), animacja kopania i lepienia (okruchy, ugryzienie), kulki ładunku na grzbiecie.
@@ -157,7 +158,8 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
 - [ ] **AG-05 Sen, schron, kryptobioza** (SPEC §9)
   - `src/systems/NightResolver.gd` z kolejnością przeskoku z §9. Przerobić `ShelterSpot.*` na „schron = miejsce snu”. Wymuszony tun.
   - Test headless spamu snu (M9-E1) i M9-E5.
-- [ ] **AG-06 Zapis** (SPEC §14)
+- [~] **AG-06 Zapis** (SPEC §14)
+  - Zrobił Claude w ramach tempa gry: `SaveGame.gd` (binarny, nie JSON), jeden slot, `VerifySave.tscn`. Zostało: sloty, migracja wersji, limit rozmiaru (M14-E4).
   - `src/systems/SaveGame.gd`: format JSON z wersją, plik tymczasowy, migracja, suma kontrolna.
   - Test `verify_save.gd`: M14-E1…E4.
 - [ ] **AG-07 HUD** (SPEC §15)

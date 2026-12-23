@@ -679,6 +679,9 @@ func visit_local(lp: Vector2, day: int, needed: int) -> void:
 
 ## Zapis gry (AG-06): edycje gestosci, materialy edytowanych probek, ubite sciezki.
 func serialize_edits() -> Dictionary:
+	# wczytane, ale jeszcze nie nalozone edycje (chunk w budowie) nie moga zginac w nastepnym zapisie
+	if not _pending_edits.is_empty():
+		return _pending_edits.duplicate(true)
 	var e := {}
 	for id in edits:
 		e[str(id)] = [snappedf(float(edits[id]), 0.01), int(_mat[id])]

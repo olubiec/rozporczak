@@ -175,7 +175,7 @@ func draw_into(c: Control) -> void:
 		# poziom cechy: krople zywicy w dziurkach po korniku
 		for k in range(int(d["max"])):
 			c.draw_texture(PIP_ON if k < lvl else PIP_OFF, Vector2(x + 104 + 9 * k, y + 5))
-		var cost_txt := "MAX" if maxed else "%d/%d" % [int(GameState.pantry.get(food, 0)), GameState.molt_cost(t)]
+		var cost_txt := "MAX" if maxed else "%d/%d" % [int(GameState.pantry.get(food, 0)), int(GameState.molt_needs(t)[food])]
 		_text_right(c, Vector2(x + 228, y + 4), cost_txt, GOLD if maxed else (GOOD if can else INK_DIM))
 		if not maxed:
 			_orb(c, Vector2(x + 228 - _w(cost_txt) - 7, y + 8), col)
@@ -185,7 +185,12 @@ func draw_into(c: Control) -> void:
 	var st: StringName = GameState.TRAIT_ORDER[_sel]
 	var sd: Dictionary = GameState.TRAITS[st]
 	_text(c, Vector2(INSIDE_L, y + 3), str(sd["desc"]).replace("[Q]", "[%s]" % InputPrompts.button_name(&"sense")), INK)
-	var hint := "[%s] MOLT - leaves 2 eggs in the old skin" % InputPrompts.button_name(&"interact") if GameState.can_molt(st) else "Bring more %s home to molt" % str(GameState.FOODS[sd["food"]]["name"]).to_lower()
+	var hint := GameState.molt_block_reason(st)
+	if hint == "":
+		var laid := GameState.eggs_for_molt(st)
+		hint = "[%s] MOLT" % InputPrompts.button_name(&"interact")
+		if laid > 0:
+			hint += " - %d egg(s) in the old skin" % laid
 	_text(c, Vector2(INSIDE_L, y + 15), hint, GOOD if GameState.can_molt(st) else INK_DIM)
 	_text_right(c, Vector2(INSIDE_R, y + 15), "[%s] back" % InputPrompts.button_name(&"back"), INK_DIM)
 
