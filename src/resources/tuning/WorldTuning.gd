@@ -23,6 +23,10 @@ extends Resource
 @export var dew_volume: float = 0.35
 @export var wind_volume: float = 0.1
 @export var wind_evap_mult: float = 1.5
+## Woda z pogody dnia na kazda kolumne z otwartym niebem (rain_volume to ulewa debugowa).
+@export var day_rain_volume: float = 0.45
+## Parowanie w Wysychaniu i Suszy (mnoznik feel.evaporation_per_min): odkryte kaluze schna, przykryte nie.
+@export var day_evap_mult: float = 4.0
 @export var weather_weights: Dictionary = {&"rain": 40, &"dew": 40, &"wind": 20}
 @export var forced_weather: Dictionary = {1: &"rain", 2: &"dew"}
 @export var max_days_without_rain: int = 2

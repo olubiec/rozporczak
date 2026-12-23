@@ -123,6 +123,7 @@ func _run_tests() -> void:
 	_assert(seeded > 0 and zones == 0, "Chunk water is seeded into WaterSim (%d seeds, %d WaterZones)" % [seeded, zones])
 	_assert(WaterSim.total_volume() > 1.0, "WaterSim holds generated pool water (%.1f)" % WaterSim.total_volume())
 	# 2e. Podkopanie basenu z generatora: woda splywa do wykopu (jedna fizyka)
+	WaterSim._rain_left = 0.0  # poranny deszcz zaslanialby to, co przeplynelo przez wykop
 	WaterSim.settle()
 	var pool_cell := Vector2i(-1, -1)
 	for j in range(2, WaterSim.rows - 4):

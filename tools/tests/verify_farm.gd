@@ -189,5 +189,33 @@ func _run() -> void:
 		_new_day()
 	check(w1.mass == 3, "przy wodzie odrasta o dobe szybciej")
 
+	print("[pogoda dnia]")
+	WeatherManager.weather_seed = 7
+	var kinds: Array = []
+	var again: Array = []
+	var dry := 0
+	var worst := 0
+	for d in 200:
+		kinds.append(WeatherManager.weather_for(d))
+		dry = 0 if kinds[d] == &"rain" else dry + 1
+		worst = maxi(worst, dry)
+	for d in 200:
+		again.append(WeatherManager.weather_for(d))
+	check(kinds[0] == &"rain" and kinds[1] == &"dew", "doba 1 to deszcz, doba 2 rosa")
+	check(worst <= Tuning.world.max_days_without_rain, "najwyzej %d doby bez deszczu" % worst)
+	check(kinds == again and kinds.has(&"wind"), "ta sama doba to ta sama pogoda (M8-E1)")
+	_water(INF)
+	GameState.days = 0
+	WeatherManager.begin_day()
+	WaterSim.auto_tick = true
+	for i in int(Tuning.world.rain_duration_s * 25):
+		WaterSim._physics_process(0.05)
+	WaterSim.auto_tick = false
+	check(WaterSim.total_volume() > 1.0, "deszcz dnia naprawde dolewa wode (%.1f)" % WaterSim.total_volume())
+	WeatherManager.set_phase(WeatherManager.WeatherPhase.DRYING_WARNING)
+	check(WaterSim.evaporation_mult > 0.0, "w Wysychaniu paruje")
+	WeatherManager.set_phase(WeatherManager.WeatherPhase.HUMID)
+	check(WaterSim.evaporation_mult == 0.0, "w wilgotnej porze nie paruje")
+
 	print("verify_farm: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(1 if failed > 0 else 0)

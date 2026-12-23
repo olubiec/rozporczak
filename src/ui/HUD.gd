@@ -175,6 +175,7 @@ func _build_core_loop_hud() -> void:
 	EventBus.belly_lost.connect(func(n): toast("Lost %d food from your belly..." % n, Color("FF9A6A")))
 	EventBus.molted.connect(func(_t, _l): _refresh_season())
 	EventBus.colony_changed.connect(func(_c, _e): _refresh_season())
+	EventBus.weather_revealed.connect(_on_weather_revealed)
 	EventBus.rain_counted.connect(_on_rain_counted)
 	EventBus.great_drought_started.connect(func(): toast("THE GREAT DROUGHT! Get home and curl up.", Color("FF9A6A"), 4.5))
 	EventBus.great_drought_resolved.connect(_on_great_drought_resolved)
@@ -193,6 +194,15 @@ func _on_food_eaten_tip(_f: StringName, n: int, cap: int) -> void:
 	if n >= cap and not _tip_full_shown:
 		_tip_full_shown = true
 		toast("Belly full! Head home - [%s] senses the burrow" % InputPrompts.button_name(&"sense"), Color("FFE36E"), 3.5)
+
+
+const WEATHER_LINES := {&"rain": "Morning rain - pools fill up", &"dew": "Morning dew - a little water",
+	&"wind": "Windy day - puddles dry faster"}
+
+
+func _on_weather_revealed(_day: int, kind: StringName) -> void:
+	_refresh_season()
+	toast(str(WEATHER_LINES.get(kind, "")), Color("9fe6ee"), 3.0)
 
 
 func _on_phase_tip(phase: int) -> void:
@@ -220,7 +230,8 @@ func _mk_label(font: Font, col: Color) -> Label:
 func _refresh_season() -> void:
 	if _season_label == null:
 		return
-	var rain_txt := "GREAT DROUGHT" if GameState.is_great_drought_next() else "Rain %d/%d" % [GameState.rains, GameState.great_drought_at]
+	var rain_txt := "GREAT DROUGHT" if GameState.is_great_drought_next() \
+			else "Day %d/%d %s" % [GameState.rains + 1, GameState.great_drought_at + 1, WeatherManager.weather_kind]
 	var col_txt := ""
 	if GameState.colony > 0 or GameState.eggs > 0:
 		col_txt = "  Colony %d" % GameState.colony

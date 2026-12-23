@@ -112,8 +112,11 @@ func _ready() -> void:
 	_build_depth_backdrop()
 	super._ready()
 	_make_seed_label()
+	WeatherManager.weather_seed = world_seed
 	if not _loaded.is_empty():
 		_restore(saved_shelter)
+	# nowa gra zaczyna sie porannym deszczem; po wczytaniu woda juz jest w zapisie
+	WeatherManager.begin_day(_loaded.is_empty())
 	EventBus.rain_counted.connect(func(_r, _h, _g): request_save())
 	EventBus.molted.connect(func(_t, _l): request_save())
 	EventBus.belly_deposited.connect(func(_f): request_save())
