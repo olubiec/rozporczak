@@ -77,11 +77,11 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - Sygnały z SPEC §17 w `EventBus.gd`.
 - [~] **C-01 Ruch** (etap 1, SPEC §1)
   - Gotowe: liczby z `Tuning.feel` (prędkości, grawitacja, 62°), lądowanie z blokadą 0,15 s (M1-E1), odkopywanie (M1-E3: `Player.unbury()`, sprawdzane co 0,1 s, ostatnia bezpieczna pozycja), start nigdy w materiale (`InfiniteMoss._settle_spawn`), ciężar grudek −4%/szt., kopanie 1/3 prędkości, ubita ścieżka 1,5×, pad na równi z klawiaturą (M1-E8: wygrywa ostatnie urządzenie przy celowaniu).
-  - Prąd wody z symulacji (M1-E7), pływanie z chwytem 54 px/s i w toni 22 px/s, płytka woda to brodzenie, winda nad kamieniem rosy.
+  - Prąd wody z symulacji (M1-E7), pływanie z chwytem 18 px/s i w toni 12 px/s, płytka woda to brodzenie, winda nad kamieniem rosy.
   - Zostało (nie blokuje AG): ściśnięcie w szczelinie (M1-E2), dopieszczenie przejścia ląd–woda (M1-E6).
   - Test: `VerifyBrush.tscn` (start i odkopywanie).
 - [x] **C-02 Pędzel** (etap 1, SPEC §2–3)
-  - Gotowe: `src/player/Brush.gd`, `BrushCursor.gd`. Mysz (zasięg 28 px) i pad (8 kierunków, 14 px), koło 5 px, pociągnięcia 0,125 s, ładunek jako masa per materiał (udźwig 24), odmowa przy pełnym (M2-E1), wybór materiału do lepienia, lepienie bez marnowania (`TerrainChunk.MASS_UNIT`), odmowy, opór filcu, `lock_region`, wypieranie wody (M2-E4), animacja kopania i lepienia (okruchy, ugryzienie), kulki ładunku na grzbiecie.
+  - Gotowe: `src/player/Brush.gd`, `BrushCursor.gd`. Mysz i pad (płynnie, zasięg 36 px), koło 4,5 px, pociągnięcia 0,32 s (kopanie) i 0,24 s (lepienie), ładunek jako masa per materiał (udźwig 24), odmowa przy pełnym (M2-E1), wybór materiału do lepienia, lepienie bez marnowania (`TerrainChunk.MASS_UNIT`), odmowy, opór filcu, `lock_region`, wypieranie wody (M2-E4), animacja kopania i lepienia (okruchy, ugryzienie), kulki ładunku na grzbiecie.
   - Test `VerifyBrush.tscn`: 57 asercji (M2-E1…E4, E6, E9, masa bez strat, wybór materiału, blokady, zapis terenu, mapa wejścia).
   - Dźwięk, iskry i odrzut kursora przy kwarcu dokłada C-05 przez sygnały.
 - [x] **C-03 Woda** (etap 1, SPEC §4–5)

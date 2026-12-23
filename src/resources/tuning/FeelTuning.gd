@@ -9,13 +9,13 @@ extends Resource
 @export var climb_speed: float = 18.0
 @export var climb_max_free_angle_deg: float = 62.0
 ## Jak wysoko nad cialem niesporczak siega do sciany, ktorej jeszcze nie dotyka (px).
-@export var climb_reach: float = 18.0
+@export var climb_reach: float = 24.0
 ## Jak daleko w bok siega przy tym do sciany (px).
-@export var climb_reach_side: float = 16.0
+@export var climb_reach_side: float = 20.0
 ## Podciaganie do dosiegnietego chwytu (mnoznik predkosci wspinaczki).
 @export var reach_speed_mult: float = 1.5
 ## Po tylu sekundach bez chwytu odpuszcza, a po porazce tyle nie probuje znowu.
-@export var reach_give_up: float = 0.55
+@export var reach_give_up: float = 0.9
 @export var reach_retry_delay: float = 0.7
 ## px: szczelina wezsza od tego nie klinuje, tylko daje chwyt po obu stronach.
 @export var crevice_width: float = 18.0

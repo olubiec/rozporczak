@@ -56,7 +56,7 @@ To jest granica między **systemami** (Anti-Gravity) a **feelem** (Claude). Szcz
 | Parametr | Wartość |
 |---|---|
 | Pełzanie | 22 px/s, przyspieszenie 180 px/s², hamowanie 210 px/s² |
-| Wspinanie | po ścianie do 62° bez trzymania; powyżej tylko z chwytem (klawisz w górę przy ścianie), 18 px/s. Chwyt trzyma też bez klawiszy, prowadzi przez kąty i pod sufit (×0,8 prędkości). Puszcza: w dół pod sufitem, w bok od ściany, zwinięcie. W dół na krawędzi = zejście po boku |
+| Wspinanie | po ścianie do 62° bez trzymania; powyżej tylko z chwytem (klawisz w górę przy ścianie), 18 px/s. Chwyt trzyma też bez klawiszy, prowadzi przez kąty i pod sufit (×0,8 prędkości). Puszcza: w dół pod sufitem, w bok od ściany, zwinięcie. W dół na krawędzi = zejście po boku. Z podłoża sięga do ściany, która zaczyna się do 24 px wyżej i 20 px w bok |
 | Pływanie | 18 px/s w wodzie z chwytem podłoża, 12 px/s w otwartej toni; pływanie zaczyna się, gdy woda sięga 6 px nad stopy (płycej = brodzenie) |
 | Grawitacja | 280 px/s², limit spadania 240 px/s |
 | Ubita ścieżka | 1,5× (patrz M1-E9) |
@@ -71,7 +71,7 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
 - **M1-E4:** przebudowa bloku (kolizja) pod stojącym graczem nie może dać jednej klatki „w powietrzu”. Gracz stoi na starej kolizji do końca klatki fizyki, nowa obowiązuje od następnej.
 - **M1-E5:** krawędź świata: ściana kwarcu, nieprzekopywalna. Kamera nie pokazuje nic poza x ∈ [−1536, 1536].
 - **M1-E6:** przejście ląd–woda nie może szarpać. Prędkość jest interpolowana przez 0,28 s (napięcie powierzchniowe), a po wyjściu z wody dostajemy 0,3× przez tę chwilę.
-- **M1-E7:** prąd wody (`WaterSim.current_at`, z przepływu w symulacji) ma najwyżej 0,7 prędkości pływania z chwytem. Z chwytem pcha 20% siły, w toni 50%, więc pod prąd **zawsze** da się płynąć. Płytka spływająca woda nie wciąga w pływanie.
+- **M1-E7:** prąd wody (`WaterSim.current_at`, z przepływu w symulacji) ma najwyżej 0,55 prędkości pływania z chwytem. Z chwytem pcha 20% siły, w toni 50%, więc pod prąd **zawsze** da się płynąć. Płytka spływająca woda nie wciąga w pływanie.
 - **M1-E8:** pad i klawiatura jednocześnie: wygrywa ostatnie wejście, bez sumowania.
 - **M1-E9:** ubita ścieżka. Komórka powietrza staje się „ubita”, gdy:
   - powstała z kopania gracza, albo
@@ -82,11 +82,11 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
 ## 2. Pędzel: kopanie i lepienie [VS]
 
 **Reguły:**
-- Celowanie myszą w zasięgu **28 px** od środka gracza. Poza zasięgiem kursor przykleja się do granicy.
-- Na padzie kursor stoi **14 px** od środka gracza w jednym z **8 kierunków** prawej gałki (bez gałki: przód, obraca się z graczem). Pad celuje tylko tuż przy sobie, więc łatwo trafić.
-- Pędzel: koło o promieniu **5 px** (gęstość zmienia się w kole 8 px, bo siatka terenu ma 8 px).
+- Celowanie myszą w zasięgu **36 px** od środka gracza. Poza zasięgiem kursor przykleja się do granicy.
+- Na padzie prawa gałka celuje płynnie w dowolnym kierunku: lekkie wychylenie to 12 px od środka gracza, pełne **36 px**.
+- Pędzel: koło o promieniu **4,5 px** (gęstość zmienia się w kole 8 px, bo siatka terenu ma 8 px).
 - LPM / R2 kopie, PPM / L2 lepi. Tab / kółko myszy / R3 zmienia materiał do lepienia.
-- Jedno **pociągnięcie** = 0,12 s trzymania. Trzymanie daje ciągłe pociągnięcia.
+- Jedno **pociągnięcie** = 0,32 s trzymania przy kopaniu, 0,24 s przy lepieniu. Trzymanie daje ciągłe pociągnięcia.
 - **Ładunek to masa**, osobno dla każdego materiału. Jednostka = jedna próbka terenu (ok. 8×8 px). Udźwig to **24 jednostki** (beczułka 1: 36).
 - **Kopanie:**
   - zabiera tyle masy, ile naprawdę ubyło terenu w kole (zwykle 0,5–2 jednostki na pociągnięcie), ale nie ponad udźwig;
@@ -286,7 +286,7 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
 
 | Beczułka | Głębokość | Warunek | Nagroda (stała) | Bonus domownika (wymaga karmienia) |
 |---|---|---|---|---|
-| 1 | płytko, ~200 px od domu | woda o objętości ≥ 3 komórek w strefie komory przez 3 s | Sztylety II (kopanie filcu) | udźwig 4 → 6 |
+| 1 | płytko, ~200 px od domu | woda o objętości ≥ 3 komórek w strefie komory przez 3 s | Sztylety II (kopanie filcu) | udźwig 24 → 36 |
 | 2 | średnio, za filcem | grzybnia (przedmiot ze świata) + 20 µg ze spiżarni | nasiona torfowca (uszczelnianie: lepiony torf staje się szczelny jak filc) | 1 nasiono/dzień |
 | 3 | głęboko, przy Źródle | odkopanie korka z filcu przy Źródle | Źródło płynie, szybka podróż między schronami | szybka podróż działa |
 

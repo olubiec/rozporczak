@@ -2,7 +2,7 @@ class_name Brush
 extends Node
 ## Pedzel gracza (C-02, SPEC §2–3): kopanie i lepienie w malym kole pod kursorem.
 ## Mysz: LPM kopie, PPM lepi, kursor = mysz (zasieg brush_reach).
-## Pad: R2 kopie, L2 lepi, prawa galka wybiera jeden z 8 kierunkow tuz przy ciele (brush_reach_pad).
+## Pad: R2 kopie, L2 lepi, prawa galka celuje plynnie, do brush_reach_pad.
 ## Zmiana materialu do lepienia: Tab / kolko myszy / R3. Wygrywa ostatnio uzyte urzadzenie (M1-E8).
 ##
 ## Udzwig to masa (jednostka = jedna probka terenu, ok. 8x8 px), osobno dla kazdego materialu.
