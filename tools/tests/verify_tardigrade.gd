@@ -40,6 +40,14 @@ func _box(r: Rect2) -> void:
 	add_child(b)
 
 
+func _slope(points: PackedVector2Array) -> void:
+	var b := StaticBody2D.new()
+	var c := CollisionPolygon2D.new()
+	c.polygon = points
+	b.add_child(c)
+	add_child(b)
+
+
 func _press(acts: Array) -> void:
 	for a: StringName in [&"move_up", &"move_down", &"move_left", &"move_right"]:
 		if acts.has(a):
@@ -290,6 +298,20 @@ func _run() -> void:
 				break
 		_assert((p.global_position.x - 987.0) * dir > 25.0, "szczelina 14 px: wychodzi po drugiej stronie (x %.0f, y %.0f)" % [p.global_position.x, p.global_position.y])
 		_assert(deep > 40.0 and hop < 2.0, "szczelina: spada na dno i nie jest wyrzucany w gore (%.0f px, %.1f px/takt)" % [deep, hop])
+	_press([])
+
+	# 9c. dolek w ksztalcie V o zboczach do przejscia (53 st.): to nie szczelina, nie lapie sie bokow
+	_slope([Vector2(1100, 0), Vector2(1130, 40), Vector2(1100, 40)])
+	_slope([Vector2(1160, 0), Vector2(1160, 40), Vector2(1130, 40)])
+	for dir: float in [1.0, -1.0]:
+		await _place(Vector2(1130 - dir * 6.0, 24))
+		_press([&"move_right"] if dir > 0.0 else [&"move_left"])
+		var clings := 0
+		for i in 120:
+			await get_tree().physics_frame
+			p.hydration = p.max_hydration
+			clings += int(p.is_wall_climbing)
+		_assert(clings == 0, "dolek V: idzie po zboczu i nie przerzuca sie miedzy bokami (%d taktow chwytu)" % clings)
 	_press([])
 
 	# 10. beczulka

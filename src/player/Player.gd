@@ -476,7 +476,10 @@ func detect_crevice() -> Dictionary:
 	var r := SurfacePath._ray(space, [get_rid()], center, center + Vector2.RIGHT * side * 1.5)
 	if l.is_empty() or r.is_empty() or r.position.x - l.position.x > side * 2.0:
 		return {}
-	if l.normal.x < 0.65 or r.normal.x > -0.65:
+	# tylko prawdziwe sciany: zbocze, po ktorym da sie isc, to nie szczelina (inaczej w dolku w ksztalcie V
+	# niesporczak lapie co takt raz lewy, raz prawy bok i podskakuje)
+	var wall_nx := sin(deg_to_rad(Tuning.feel.climb_max_free_angle_deg))
+	if l.normal.x < wall_nx or r.normal.x > -wall_nx:
 		return {}
 	return {"left": l.normal, "right": r.normal}
 

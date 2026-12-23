@@ -80,6 +80,7 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - Prąd wody z symulacji (M1-E7), pływanie z chwytem 18 px/s i w toni 12 px/s, płytka woda to brodzenie, winda nad kamieniem rosy.
   - Zostało (nie blokuje AG): ściśnięcie w szczelinie (M1-E2), dopieszczenie przejścia ląd–woda (M1-E6).
   - Test: `VerifyBrush.tscn` (start i odkopywanie).
+  - Po teście gracza: chwyt w szczelinie tylko między prawdziwymi ścianami (bardziej strome niż 62°). W dołku w kształcie V niesporczak nie przerzuca się już między zboczami (test w `VerifyTardigrade`). Do sprawdzenia: zgłoszone zacinanie gry, nie udało się go odtworzyć.
 - [x] **C-02 Pędzel** (etap 1, SPEC §2–3)
   - Gotowe: `src/player/Brush.gd`, `BrushCursor.gd`. Mysz i pad (płynnie, zasięg 36 px), koło 4,5 px, pociągnięcia 0,32 s (kopanie) i 0,24 s (lepienie), ładunek jako masa per materiał (udźwig 24), odmowa przy pełnym (M2-E1), wybór materiału do lepienia, lepienie bez marnowania (`TerrainChunk.MASS_UNIT`), odmowy, opór filcu, `lock_region`, wypieranie wody (M2-E4), animacja kopania i lepienia (okruchy, ugryzienie), kulki ładunku na grzbiecie.
   - Test `VerifyBrush.tscn`: 57 asercji (M2-E1…E4, E6, E9, masa bez strat, wybór materiału, blokady, zapis terenu, mapa wejścia).
