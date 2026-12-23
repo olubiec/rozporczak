@@ -121,7 +121,8 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - przebudzenie beczułki;
   - odetkanie Źródła;
   - koniec Wielkiej Suszy.
-- [ ] **C-13 Sen i przeskok** (etap 2): przejście zwijania i nocy, zasłonięcie `settle()`, pobudka. Ma trwać ≤ 3 s i dawać ulgę, nie ładowanie.
+- [~] **C-13 Sen i przeskok** (etap 2): przejście zwijania i nocy, zasłonięcie `settle()`, pobudka. Ma trwać ≤ 3 s i dawać ulgę, nie ładowanie.
+  > GOTOWE DO PRZEGLĄDU: wdrożone linienie (`MoltState`); sen i noc jeszcze nie.
 - [~] **C-14 Niesporczak 2.0**: poprzedni rysunek na nowym szkielecie, 8 nóg, chód bez drżenia, ściany, sufit, krawędzie, osobny rysunek młodych. Bez plam (decyzja gracza). Płynny chód, zwrot i podciąganie do ściany. Wdrożone, czeka na ocenę gracza. Opis: [`TARDIGRADE_UPDATE.md`](TARDIGRADE_UPDATE.md).
 
 ---
@@ -137,7 +138,8 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - Przepisać `tools/tests/verify_mvp.gd` na scenę `InfiniteMoss`.
   - Usunąć `GrowSpot.*` i `SoftBarrier.*` po AG-02.
   - Gotowe, gdy: wszystkie testy przechodzą i nic nie odwołuje się do usuniętych plików (`grep`).
-- [ ] **AG-02 Glony: system** (SPEC §6, po C-00)
+- [~] **AG-02 Glony: system** (SPEC §6, po C-00)
+  > GOTOWE DO PRZEGLĄDU: `src/farm/`, test `VerifyFarm`.
   - `src/farm/AlgaePatch.gd/.tscn` (model: masa w dziesiątych µg, cap, wiek, wilgotne noce z rzędu, suche noce, dzika / posadzona).
   - `src/farm/PatchRegistry.gd` (spawn dzikich z seeda na powierzchniach z niebem lub wilgocią, odrost przy nocy, obumieranie, limit 24 posadzonych).
   - Zalążek jako przedmiot. Sadzenie z regułami M6-E3. Odpadanie przy podkopaniu (M6-E4, słucha `brush_dug`).
@@ -151,7 +153,8 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - `src/systems/Economy.gd`: brzuch, spiżarnia, `int` dziesiątych, przelew w domu, koszt nocy w kolejności M7-E3.
   - Zastępuje odpowiednie części `GameState.gd`.
   - Test `verify_economy.gd`: M7-E1…E5.
-- [ ] **AG-04 Dzień i pogoda** (SPEC §8)
+- [~] **AG-04 Dzień i pogoda** (SPEC §8)
+  > GOTOWE DO PRZEGLĄDU: pogoda w `WeatherManager`; bez autoloadu `DayCycle`.
   - `src/systems/DayCycle.gd`, `src/systems/Weather.gd`: fazy, deterministyczna pogoda z gwarancjami, deszcz przez `WaterSim.add_rain`, pauza zegara (M8-E4).
   - Zastępuje `WeatherManager.gd`.
   - Test `verify_day.gd`.
@@ -177,18 +180,22 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - Dom startowy jako stempel. Skorupy przez `lock_region`.
   - Gwarancja: stempel nigdy nie jest przecięty jaskinią z szumu.
   - Test: dla 20 seedów każda komora jest zamknięta.
-- [ ] **AG-10 Mapa** (SPEC §12)
+- [~] **AG-10 Mapa** (SPEC §12)
+  > GOTOWE DO PRZEGLĄDU: `src/ui/map/MapScreen.gd`.
   - `src/ui/map/MapScreen.tscn/.gd`: render z danych chunków (1 piksel = 1 komórka 8 px), mgła, pamięć stanu (M12-E1), przeciąganie, zoom, znaczniki, licznik schronu A*.
   - Przejście kamery robi Claude (C-07).
 
 ### Etap 4
 
-- [ ] **AG-11 Beczułki** (SPEC §10)
+- [~] **AG-11 Beczułki** (SPEC §10)
+  > GOTOWE DO PRZEGLĄDU: `src/systems/Tun.gd`, test `VerifyTuns`.
   - `src/systems/Tuns.gd`: warunki (zatrzask M10-E1, wpłaty M10-E2), nagrody stałe, przedmiot grzybnia, podpowiedzi M10-E3, poświata beczułki 2 (M10-E4).
-- [ ] **AG-12 Domownicy** (SPEC §11)
+- [~] **AG-12 Domownicy** (SPEC §11)
+  > GOTOWE DO PRZEGLĄDU: `src/systems/Residents.gd`.
   - `src/systems/Residents.gd`: koszt nocy, zasypianie i budzenie, bonusy.
   - Scenka w domu: sprajty śpiący / obudzony.
-- [ ] **AG-13 Rok i Wielka Susza** (SPEC §13)
+- [~] **AG-13 Rok i Wielka Susza** (SPEC §13)
+  > GOTOWE DO PRZEGLĄDU: karta `YearCard`; reszta SPEC §13 bez zmian.
   - `src/systems/YearDirector.gd`, `src/ui/YearResult.tscn`, zapowiedź w dniu 8, rok 2.
 - [~] **AG-14 Menu**: ekran tytułowy, pauza, opcje (głośności 3 suwaki, przypisanie klawiszy, pad), sloty zapisu. `src/ui/menu/`.
   - Działa: tytuł, pauza (Esc / Start), opcje (głośności, ikony przycisków, pełny ekran, drgania): `src/ui/menu/GameMenu.gd`, `src/autoload/Settings.gd`, test `VerifyMenu`.

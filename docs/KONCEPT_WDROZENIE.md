@@ -5,18 +5,21 @@ się rozeszły (linienie, jaja, kęsy zamiast µg), wygrywa nowsza decyzja gracz
 
 ## Co jest, a czego nie ma
 
-| Z konceptu | Stan przed | Plan |
+| Z konceptu | Stan przed | Teraz |
 |---|---|---|
-| Glony: skubanie, zalążek, sadzenie (SPEC §6) | brak, tylko jednorazowe kęsy | 1 |
-| Pogoda dnia: deszcz / rosa / wiatr (§8, W10) | brak, deszcz nie dolewał wody | 2 |
-| Mapa z mgłą i znacznikami (§12) | brak | 3 |
-| 3 uśpione beczułki i domownicy (§10, §11) | brak | 4 |
-| Warstwa wrażeń: dźwięk, iskry, wibracje (C-05) | brak | 5 |
-| Wylinka i animacja linienia ([plan](MOLT_ANIMATION.md)) | blada kopia postaci | 6 |
-| Wynik roku po Wielkiej Suszy (§13) | jeden napis | 7 |
-| Stemple komór ze skorupą (W7, AG-09) | brak | później: wymaga zmian w generatorze |
-| Przypisywanie klawiszy, sloty zapisu, eksport, muzyka | brak | później |
-| Nowe grafiki i pliki dźwięków (AG-17, AG-18) | brak | później, na razie rysowane i syntezowane w kodzie |
+| Glony: skubanie, zalążek, sadzenie (SPEC §6) | tylko jednorazowe kęsy | wdrożone, §1 |
+| Pogoda dnia: deszcz / rosa / wiatr (§8, W10) | brak, deszcz nie dolewał wody | wdrożone, §2 |
+| Mapa z mgłą i znacznikami (§12) | brak | wdrożone, §3 |
+| 3 uśpione beczułki i domownicy (§10, §11) | brak | wdrożone, §4 |
+| Warstwa wrażeń: dźwięk, okruchy, wibracje | brak | wdrożone, §5 |
+| Wylinka i animacja linienia ([plan](MOLT_ANIMATION.md)) | blada kopia postaci | wdrożone, §6 |
+| Wynik roku po Wielkiej Suszy (§13) | jeden napis | wdrożone, §7 |
+| Stemple komór ze skorupą (W7, AG-09) | brak | **niewdrożone**: wymaga zmian w generatorze |
+| Przypisywanie klawiszy, sloty zapisu, eksport, muzyka | brak | **niewdrożone** |
+| Nowe grafiki i pliki dźwięków (AG-17, AG-18) | brak | **niewdrożone**, na razie rysowane i syntezowane w kodzie |
+
+Liczby (tempo wzrostu, ilość wody z pogody, koszty beczułek) są w `data/tuning` i nie były jeszcze sprawdzone
+w normalnej grze.
 
 ## 1. Glony i farma
 
@@ -69,8 +72,8 @@ to największa nagroda w grze: dźwięk, światło, nowy ktoś w domu.
 ## 5. Warstwa wrażeń
 
 Każda czynność odpowiada w tej samej klatce: dźwięk (syntezowany, z losową wysokością ±6%), okruchy w kolorze
-materiału, lekkie drganie kamery i pada tylko przy rzeczach dużych (przebicie tamy, twarde lądowanie, przebudzenie
-beczułki). Odmowa ma zawsze ten sam krótki dźwięk „nie”. Wibracje i drgania da się wyłączyć w opcjach.
+materiału, drganie kamery i pada tylko przy rzeczach dużych (przebicie tamy, przebudzenie beczułki, linienie,
+Wielka Susza). Odmowa ma zawsze ten sam krótki dźwięk „nie”. Wibracje i drgania da się wyłączyć w opcjach.
 
 ## 6. Linienie
 

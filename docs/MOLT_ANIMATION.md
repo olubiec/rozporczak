@@ -1,4 +1,4 @@
-# Plan: linienie i wylinka (propozycja, czeka na akceptację)
+# Plan: linienie i wylinka (wdrożone: `MoltState`, `Exuvia`)
 
 ## Dlaczego wylinka wygląda jak klon
 

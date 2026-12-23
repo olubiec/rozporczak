@@ -230,6 +230,14 @@ class _Sheet extends Node2D:
 			var tun := n as Node2D
 			if m.is_seen(m.cell_of(tun.global_position)):
 				_tun(m.to_screen(Vector2(m.cell_of(tun.global_position))), bool(tun.call(&"is_awake")))
+		# bonus Swietlika: jedzenie w odslonietych miejscach
+		if GameState.has_boon(&"light"):
+			for n in m.get_tree().get_nodes_in_group(&"food"):
+				var food := n as Node2D
+				if not bool(food.get(&"is_collected")) and m.is_seen(m.cell_of(food.global_position)):
+					var fp := m.to_screen(Vector2(m.cell_of(food.global_position)))
+					if VIEW.has_point(fp):
+						draw_rect(Rect2(fp, Vector2(2, 2)), GameState.food_color(food.call(&"get_food_id")))
 		for c in GameState.map_marks:
 			var p := m.to_screen(Vector2(c))
 			if VIEW.has_point(p):
