@@ -21,7 +21,7 @@ const WANDER := 46.0
 var _atlas: Texture2D
 var _baby_tex: Array[AtlasTexture] = []
 var _babies: Array[Dictionary] = []
-var _exuviae: Array[Sprite2D] = []
+var _exuviae: Array = []
 
 
 func _ready() -> void:
@@ -128,7 +128,7 @@ func _find_spot() -> Vector2:
 
 
 ## Stawia na podlozu. Gdy ktos je wykopal, szuka nowego miejsca. False: jeszcze nie ma gdzie stanac.
-func _settle(s: Sprite2D) -> bool:
+func _settle(s: Node2D) -> bool:
 	var y := _ground_y(s.position.x, s.position.y) if s.visible else NAN
 	if is_nan(y):
 		var spot := _find_spot()
@@ -143,26 +143,23 @@ func _settle(s: Sprite2D) -> bool:
 ## Wylinka: przezroczysty, pusty oskórek. Jaja widac w srodku, dopoki sie nie wyklują.
 func _spawn_exuvia(animated: bool) -> void:
 	if _exuviae.size() >= MAX_EXUVIAE:
-		var old: Sprite2D = _exuviae.pop_front()
-		old.queue_free()
-	var s := Sprite2D.new()
-	s.centered = false
-	s.offset = Vector2(-20, -26)
-	s.texture = _frame_tex(IDLE_ROW, 0)
-	s.self_modulate = Color(1.6, 1.5, 1.3, 0.32)
+		(_exuviae.pop_front() as Exuvia).queue_free()
 	var slot := _exuviae.size()
-	s.position = Vector2(-30.0 + 20.0 * slot, 1.0)
-	s.flip_h = slot % 2 == 1
-	s.visible = false
+	var s := Exuvia.new(-1.0 if slot % 2 == 1 else 1.0)
+	s.position = Vector2(-30.0 + 20.0 * slot, 5.0)
+	s.sag = 1.0
 	add_child(s)
 	move_child(s, 0)  # za mlodymi
-	var eggs := _EggCluster.new()
-	eggs.position = Vector2(0, -10)
-	s.add_child(eggs)
 	_exuviae.append(s)
+	# starsze wylinki bledna
+	for i in _exuviae.size():
+		var e := _exuviae[i] as Exuvia
+		e.fade = lerpf(0.55, 1.0, float(i + 1) / _exuviae.size())
+		e.queue_redraw()
 	if animated:
-		s.self_modulate.a = 0.0
-		s.create_tween().tween_property(s, "self_modulate:a", 0.32, 0.8).set_delay(0.6)
+		# pojawia sie, gdy animacja linienia zrzuca skore
+		s.modulate.a = 0.0
+		s.create_tween().tween_property(s, "modulate:a", 1.0, 0.5).set_delay(3.2)
 	_sync_eggs()
 
 
@@ -170,10 +167,8 @@ func _sync_eggs() -> void:
 	# jaja rozdzielone po najnowszych wylinkach (po 2 na wylinke)
 	var remaining := GameState.eggs
 	for i in range(_exuviae.size() - 1, -1, -1):
-		var ec := _exuviae[i].get_child(0) as _EggCluster
 		var n := mini(remaining, EGGS_SHOWN)
-		ec.count = n
-		ec.queue_redraw()
+		(_exuviae[i] as Exuvia).eggs = n
 		remaining -= n
 
 
@@ -185,13 +180,3 @@ func _on_colony_changed(colony: int, _eggs: int) -> void:
 		var b: Dictionary = _babies.pop_back()
 		(b["node"] as Node).queue_free()
 	_sync_eggs()
-
-
-class _EggCluster extends Node2D:
-	var count: int = 0
-
-	func _draw() -> void:
-		for i in range(count):
-			var p := Vector2(-3.0 + 4.0 * i, 0.0)
-			draw_circle(p, 1.6, Color(1.0, 0.95, 0.8, 0.95))
-			draw_rect(Rect2(p + Vector2(-1, -1), Vector2(1, 1)), Color(1, 1, 1, 1))

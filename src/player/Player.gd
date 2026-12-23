@@ -1089,55 +1089,7 @@ func _on_molted(trait_id: StringName, level: int) -> void:
 	_apply_traits()
 	hydration = max_hydration
 	EventBus.hydration_changed.emit(hydration, max_hydration)
-	_play_molt_fx(trait_id, level)
-
-
-const ROMAN := ["", "I", "II", "III", "IV", "V"]
-
-## Linienie: drzenie, rozblysk, stary oskorek zsuwa sie do tylu i zostaje w norce.
-func _play_molt_fx(trait_id: StringName, level: int) -> void:
-	if rig == null:
-		return
-	var tw := create_tween()
-	# 1. drzenie pod starym oskorkiem
-	for i in range(8):
-		var a := 1.5 if i % 2 == 0 else -1.5
-		tw.tween_property(visual_root, "position:x", a, 0.05)
-	tw.tween_property(visual_root, "position:x", 0.0, 0.04)
-	# 2. pekniecie: rozblysk, hit-stop, wylinka sie odkleja
-	tw.tween_callback(func():
-		Juice.hitstop(0.12, 0.08)
-		EventBus.camera_shake.emit(3.5, 0.3)
-		Juice.burst(global_position + Vector2(0, -8), Color("fff0c2"), 18, 70.0)
-		Juice.tone(1.5, -3.0)
-		_spawn_peeling_skin()
-		rig.add_squash_impulse(1.0)
-		rig.modulate = Color(2.2, 2.1, 1.8, 1.0))
-	tw.tween_property(rig, "modulate", Color.WHITE, 0.6)
-	tw.tween_callback(func():
-		var nm := str(GameState.TRAITS[trait_id]["name"]).to_upper()
-		Juice.float_text(global_position + Vector2(0, -14), "%s %s" % [nm, ROMAN[clampi(level, 0, 5)]], Color("FFE36E"))
-		Juice.tone(2.0, -6.0))
-
-
-func _spawn_peeling_skin() -> void:
-	var ghost := Sprite2D.new()
-	var at := AtlasTexture.new()
-	at.atlas = load("res://assets/sprites/player/tardigrade_sheet.png")
-	at.region = Rect2(0, 0, 40, 32)
-	ghost.texture = at
-	ghost.centered = false
-	ghost.offset = Vector2(-20, -26)
-	ghost.flip_h = facing_left
-	ghost.self_modulate = Color(1.8, 1.7, 1.5, 0.7)
-	ghost.global_position = global_position
-	ghost.z_index = 40
-	get_parent().add_child(ghost)
-	var back := 10.0 if facing_left else -10.0
-	var gt := ghost.create_tween()
-	gt.tween_property(ghost, "global_position", global_position + Vector2(back, 1), 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	gt.parallel().tween_property(ghost, "self_modulate:a", 0.0, 1.1).set_delay(0.4)
-	gt.tween_callback(ghost.queue_free)
+	state_machine.transition_to(&"Molt", {"trait": trait_id, "level": level})
 
 
 func _on_gut_color_changed(tint: Color) -> void:

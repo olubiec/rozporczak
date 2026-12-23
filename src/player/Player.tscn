@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://src/player/states/TunState.gd" id="7_tun"]
 [ext_resource type="Script" path="res://src/player/states/TimelapseState.gd" id="8_timelapse"]
 [ext_resource type="Script" path="res://src/player/states/DehydratedState.gd" id="9_dehydrated"]
+[ext_resource type="Script" path="res://src/player/states/MoltState.gd" id="10_molt"]
 [ext_resource type="Texture2D" path="res://assets/sprites/player/shadow.png" id="10_shadow"]
 [ext_resource type="PackedScene" path="res://src/player/TardigradeSprite.tscn" id="11_rig"]
 [ext_resource type="Texture2D" path="res://assets/sprites/vfx/radial_light_grad.tres" id="12_light"]
@@ -161,6 +162,9 @@ script = ExtResource("8_timelapse")
 
 [node name="Dehydrated" type="Node" parent="StateMachine"]
 script = ExtResource("9_dehydrated")
+
+[node name="Molt" type="Node" parent="StateMachine"]
+script = ExtResource("10_molt")
 
 [node name="AudioPlayers" type="Node" parent="."]
 

@@ -139,7 +139,7 @@ func _draw() -> void:
 		if _wake > 0.0:
 			draw_circle(Vector2(0, -6), (2.0 - _wake) * 18.0, Color(1.0, 0.8, 0.35, 0.25 * _wake))
 		return
-	draw_barrel(self, Vector2(0, -5), Color("7a5236"), 1.0 + 0.6 * _hold / maxf(0.1, Tuning.world.tun1_hold_s))
+	draw_barrel(self, Vector2(0, -5), Color("9a6a42"), 1.3 + 0.6 * _hold / maxf(0.1, Tuning.world.tun1_hold_s))
 	# M10-E4: swiatlo z daleka, mocniejsze gdy warunek sie spelnia
 	var glow := 0.10 + 0.08 * sin(_t * 1.4) + 0.25 * _hold / maxf(0.1, Tuning.world.tun1_hold_s)
 	draw_circle(Vector2(0, -5), 11.0, Color(1.0, 0.72, 0.28, glow))

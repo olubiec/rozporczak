@@ -20,7 +20,7 @@ var _tex: ImageTexture
 var _cols := 0
 var _rows := 0
 var _center := Vector2.ZERO   # srodek widoku w komorkach
-var _zoom := 0
+var _zoom := 1
 var _reveal_t := 0.0
 var _t := 0.0
 var _font: Font

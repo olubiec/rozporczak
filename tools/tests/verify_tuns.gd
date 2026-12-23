@@ -97,6 +97,34 @@ func _run() -> void:
 	GameState.deserialize(snap)
 	check(GameState.has_boon(&"felt") and GameState.has_boon(&"travel"), "beczulki sa w zapisie")
 
+	# linienie
+	var molt := p.state_machine.get_node("Molt") as MoltState
+	GameState.pantry = {}
+	GameState.days = 50
+	GameState.season = 3
+	for need in GameState.molt_needs(&"belly"):
+		GameState.pantry[need] = GameState.molt_needs(&"belly")[need]
+	p.velocity = Vector2.ZERO
+	check(GameState.molt(&"belly"), "linienie oplacone")
+	check(p.state_machine.get_state_name() == &"Molt", "zaczyna sie animacja linienia")
+	await _frames(int(molt.total_length() * 60.0) - 20)
+	check(p.state_machine.get_state_name() == &"Molt", "trwa ok. %.1f s" % molt.total_length())
+	var at := p.global_position
+	await _frames(90)
+	check(p.state_machine.get_state_name() == &"Crawl" and p.visual_root.position.x == 0.0, "konczy w pelzaniu, bez przesuniec")
+	check(at.distance_to(p.global_position) < 4.0, "linienie nie przenosi postaci")
+	var colony: Node = w.find_children("*", "BurrowColony", true, false)[0]
+	check(colony.get_children().any(func(n): return n is Exuvia), "pusta wylinka zostaje w norce")
+	GameState.instar = 3
+	for need in GameState.molt_needs(&"glow"):
+		GameState.pantry[need] = GameState.molt_needs(&"glow")[need]
+	check(GameState.molt(&"glow"), "drugie linienie")
+	if p.state_machine.get_state_name() == &"Molt":
+		Input.action_press(&"interact")
+		await _frames(int(Tuning.feel.molt_skip_hold_s * 60.0) + 8)
+		Input.action_release(&"interact")
+		check(p.state_machine.get_state_name() == &"Crawl" and GameState.trait_level(&"glow") == 1, "przytrzymanie pomija, cecha zostaje")
+
 	print("verify_tuns: %d passed, %d failed" % [passed, failed])
 	GameState.reset_run()
 	get_tree().quit(1 if failed > 0 else 0)

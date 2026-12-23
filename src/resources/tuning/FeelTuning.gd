@@ -105,3 +105,15 @@ extends Resource
 @export var moist_radius_cells: int = 2
 @export var moist_min_volume: float = 0.3
 @export var moist_decay_days: int = 1
+
+@export_group("Molt (docs/MOLT_ANIMATION.md)")
+@export var molt_hush_s: float = 0.6
+@export var molt_stiffen_s: float = 0.8
+@export var molt_crack_s: float = 0.3
+@export var molt_emerge_s: float = 1.4
+@export var molt_settle_s: float = 0.5
+@export var molt_shake_s: float = 0.4
+@export var molt_skip_hold_s: float = 0.35
+## px: tyle nowe cialo wysuwa sie ze starej skory.
+@export var molt_crawl_px: float = 12.0
+@export var molt_zoom: float = 1.3
