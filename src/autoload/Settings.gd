@@ -6,6 +6,7 @@ const BUSES: Array[StringName] = [&"Master", &"Effects", &"Ambience"]
 
 var volumes := {&"Master": 1.0, &"Effects": 1.0, &"Ambience": 1.0}
 var screen_shake := true
+var vibration := true
 var fullscreen := false
 
 
@@ -15,6 +16,7 @@ func _ready() -> void:
 		for b in BUSES:
 			volumes[b] = clampf(float(cfg.get_value("sound", b, 1.0)), 0.0, 1.0)
 		screen_shake = bool(cfg.get_value("display", "screen_shake", true))
+		vibration = bool(cfg.get_value("input", "vibration", true))
 		fullscreen = bool(cfg.get_value("display", "fullscreen", false))
 	for b in BUSES:
 		_apply_volume(b)
@@ -31,6 +33,10 @@ func set_screen_shake(on: bool) -> void:
 	screen_shake = on
 
 
+func set_vibration(on: bool) -> void:
+	vibration = on
+
+
 func set_fullscreen(on: bool) -> void:
 	fullscreen = on
 	_apply_fullscreen()
@@ -42,6 +48,7 @@ func save() -> void:
 		cfg.set_value("sound", b, volumes[b])
 	cfg.set_value("display", "screen_shake", screen_shake)
 	cfg.set_value("display", "fullscreen", fullscreen)
+	cfg.set_value("input", "vibration", vibration)
 	cfg.save(PATH)
 
 

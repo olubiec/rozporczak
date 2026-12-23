@@ -245,6 +245,7 @@ func _show_tab(i: int, b: Button) -> void:
 		2:
 			_toggle("Fullscreen", Settings.fullscreen, Settings.set_fullscreen)
 			_toggle("Screen shake", Settings.screen_shake, Settings.set_screen_shake)
+			_toggle("Pad vibration", Settings.vibration, Settings.set_vibration)
 
 
 ## Lista sterowania dla urzadzenia, ktorym gracz wlasnie gra.

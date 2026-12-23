@@ -25,6 +25,7 @@ WebBridge="*res://src/autoload/WebBridge.gd"
 InputPrompts="*res://src/autoload/InputPrompts.gd"
 Juice="*res://src/autoload/Juice.gd"
 Settings="*res://src/autoload/Settings.gd"
+FeelDirector="*res://src/feel/FeelDirector.gd"
 
 [display]
 
