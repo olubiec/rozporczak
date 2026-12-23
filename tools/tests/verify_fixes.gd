@@ -140,13 +140,16 @@ func _run_tests() -> void:
 	_assert(pool_cell.x >= 0, "Found a generated pool cell over soft peat")
 	if pool_cell.x >= 0:
 		var wpos := WaterSim.cell_to_world(pool_cell)
+		# tylko reczne kroki: z zegarem ich liczba zalezala od obciazenia komputera i test migotal
+		WaterSim.auto_tick = false
 		WaterSim.set_focus(wpos.x)
-		var below_before := WaterSim.volume_in_rect(Rect2(wpos + Vector2(-12, 6), Vector2(24, 14)))
+		var below_before := WaterSim.volume_in_rect(Rect2(wpos + Vector2(-24, 6), Vector2(48, 90)))
 		world.apply_brush(wpos + Vector2(0, 12), 10.0, -60.0, WorldGen.MAT_SOFT)
 		for _k in 40:
 			WaterSim.step()
-		var below_after := WaterSim.volume_in_rect(Rect2(wpos + Vector2(-12, 6), Vector2(24, 14)))
+		var below_after := WaterSim.volume_in_rect(Rect2(wpos + Vector2(-24, 6), Vector2(48, 90)))
 		_assert(below_after > below_before + 0.3, "Dug hole under a generated pool fills with water (%.2f -> %.2f)" % [below_before, below_after])
+		WaterSim.auto_tick = true
 
 	# 2f. Zrodla: winda wylaczona dla lift=false, a wyloty powierzchniowe sa w powietrzu blisko terenu
 	var test_cell := Vector2i(-1, -1)

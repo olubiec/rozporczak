@@ -374,6 +374,51 @@ func _ready() -> void:
 	WaterSim.deserialize(sv)
 	check(WaterSim.has_spring("t"), "zrodlo w zapisie")
 
+	print("[§4] naczynia polaczone maja jeden poziom")
+	grid([
+		"#..........#",
+		"#ww##..#####",
+		"#ww##..#####",
+		"#ww##..#####",
+		"#ww##..#####",
+		"#ww##..#####",
+		"#ww##..#####",
+		"#wwwwwww####",
+		"############",
+	])
+	var u_before := WaterSim.total_volume()
+	for n in 200:
+		WaterSim.step()
+	var left_y := WaterSim.surface_y_at(Vector2(12, 52))
+	var right_y := WaterSim.surface_y_at(Vector2(44, 52))
+	check(absf(left_y - right_y) < 1.0, "wysoka U-rura: oba ramiona na tym samym poziomie (%.1f i %.1f px)" % [left_y, right_y])
+	check(absf(WaterSim.total_volume() - u_before) < 0.001, "wyrownywanie nie gubi wody")
+
+	grid([
+		"#......#......#",
+		"#wwwww.#......#",
+		"#wwwww.#......#",
+		"#wwwww.#......#",
+		"#wwwww........#",
+		"###############",
+	])
+	for n in 200:
+		WaterSim.step()
+	check(absf(WaterSim.surface_y_at(Vector2(20, 36)) - WaterSim.surface_y_at(Vector2(90, 36))) < 1.0,
+			"dwie niecki ze szczelina na dole wyrownuja sie")
+
+	grid([
+		"#.............#",
+		"#wwwww........#",
+		"#wwwww.#......#",
+		"#wwwww.#......#",
+		"########......#",
+		"###############",
+	])
+	for n in 300:
+		WaterSim.step()
+	check(WaterSim.volume_at(Vector2(12, 28)) > 0.9, "gorna polka nie oprozniona sztucznie ponizej progu")
+
 	print("[M1-E7] prad: strumien plynie, sila ograniczona")
 	grid([
 		"################",

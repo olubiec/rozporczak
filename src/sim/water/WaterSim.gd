@@ -46,6 +46,9 @@ var _dens := PackedFloat32Array()    # gestosc terenu w lewym gornym rogu komork
 var _wet := PackedByteArray()        # dni wilgoci pozostale (M5-E2)
 var _sampled := PackedByteArray()    # per kolumna (0 = niepobrudzone)
 var _row_active := PackedByteArray() # bufor aktywnych wierszy kroku (bez alokacji co tyk)
+var _seen := PackedInt32Array()      # numer przejscia wyrownywania, w ktorym komorka byla juz brana
+var _pass_id := 0
+var _level_in := 0
 var _cell_fn: Callable               # func(i, j) -> int (AIR / material)
 var _terrain: Node = null
 var _active_from := 0
@@ -110,6 +113,10 @@ func _setup(c: int, r: int, org: Vector2, cell_fn: Callable) -> void:
 	_sampled.resize(cols)
 	_row_active = PackedByteArray()
 	_row_active.resize(rows)
+	_seen = PackedInt32Array()
+	_seen.resize(cols * rows)
+	_pass_id = 0
+	_level_in = 0
 	_sources.clear()
 	_seeded.clear()
 	_springs.clear()
@@ -455,8 +462,211 @@ func step(from_col: int = -1, to_col: int = -1) -> void:
 			var id3 := row3 + i
 			v[id3] = nv[id3]
 	last_max_flow = maxflow
+	_level_in -= 1
+	if _level_in <= 0:
+		_level_in = F.water_level_every
+		_level(a, b, F.water_level_rate)
 	last_step_usec = Time.get_ticks_usec() - t0
 	_mark_render(a, b)
+
+
+# --------------------------------------------------------------------------------------
+# Naczynia polaczone: jeden poziom w kazdym zbiorniku
+# --------------------------------------------------------------------------------------
+
+## Sama wymiana miedzy sasiadami przenosi cisnienie zbyt slabo: ramiona rury w U zostawaly na roznych
+## wysokosciach. Tu kazdy polaczony, lezacy zbiornik dostaje poziom, ktory mialby w spoczynku, i
+## dochodzi do niego po `rate` roznicy na przejscie. Objetosc sie nie zmienia. Zwraca najwieksza roznice.
+func _level(a: int, b: int, rate: float) -> float:
+	_pass_id += 1
+	var c := cols
+	var worst := 0.0
+	for j in range(rows - 1, -1, -1):
+		var row := j * c
+		for i in range(a, b):
+			var id := row + i
+			if _v[id] > 0.005 and _seen[id] != _pass_id and _rests(id):
+				worst = maxf(worst, _level_body(_body(id, a, b), a, b, rate))
+	return worst
+
+
+## Woda lezy (na dnie albo na pelnej wodzie), a nie spada.
+func _rests(id: int) -> bool:
+	var below := id + cols
+	return _solid[id] == AIR and (below >= _v.size() or _solid[below] != AIR or _v[below] >= 0.95)
+
+
+## Komorki zbiornika: polaczona lezaca woda i puste miejsce, do ktorego moze sie podniesc
+## (w gore i na boki, ale tylko tam, gdzie ma na czym stanac), nie wyzej niz najwyzsze lustro.
+## Pusta lista: zbiornik juz jest rowny albo wlasnie plynie, nic do roboty.
+func _body(start: int, a: int, b: int) -> Array[int]:
+	var c := cols
+	var size := _v.size()
+	var v := _v
+	var solid := _solid
+	var seen := _seen
+	var water: Array[int] = [start]
+	seen[start] = _pass_id
+	var head := 0
+	var top := start / c
+	var bottom := top
+	var high := INF   # najwyzsze i najnizsze lustro (w komorkach, y w dol)
+	var low := -INF
+	var flow := 0.0
+	while head < water.size():
+		var id := water[head]
+		head += 1
+		var i := id % c
+		var j := id / c
+		if j < top:
+			top = j
+		elif j > bottom:
+			bottom = j
+		flow += absf(_fx[id])
+		if id < c or solid[id - c] != AIR or v[id - c] <= 0.005:
+			var y := float(j + 1) - minf(v[id], 1.0)
+			high = minf(high, y)
+			low = maxf(low, y)
+		var n := id - c
+		if n >= 0 and seen[n] != _pass_id and v[n] > 0.005 and _rests(n):
+			seen[n] = _pass_id
+			water.append(n)
+		n = id + c
+		if n < size and seen[n] != _pass_id and v[n] > 0.005 and _rests(n):
+			seen[n] = _pass_id
+			water.append(n)
+		n = id - 1
+		if i > a and seen[n] != _pass_id and v[n] > 0.005 and _rests(n):
+			seen[n] = _pass_id
+			water.append(n)
+		n = id + 1
+		if i + 1 < b and seen[n] != _pass_id and v[n] > 0.005 and _rests(n):
+			seen[n] = _pass_id
+			water.append(n)
+	_seen = seen
+	var cells: Array[int] = []
+	# strumien (zrodlo, spust) ma miec spadek: wyrownuje sie tylko stojaca woda
+	if low - high < Tuning.feel.water_level_tolerance or flow / water.size() > Tuning.feel.water_level_max_flow:
+		return cells
+	var by_row := {}
+	for id in water:
+		var j := id / c
+		if not by_row.has(j):
+			by_row[j] = []
+		by_row[j].append(id)
+	var member := {}
+	var under: Array = []
+	for j in range(bottom, top - 1, -1):
+		var level: Array = by_row.get(j, [])
+		for id in level:
+			member[id] = true
+		for id: int in under:
+			var up := id - c
+			if up >= 0 and solid[up] == AIR and not member.has(up):
+				member[up] = true
+				_seen[up] = _pass_id
+				level.append(up)
+		var k := 0
+		while k < level.size():
+			var id: int = level[k]
+			k += 1
+			var i := id % c
+			for n: int in [id - 1 if i > a else -1, id + 1 if i + 1 < b else -1]:
+				if n < 0 or member.has(n) or solid[n] != AIR:
+					continue
+				var below := n + c
+				if below >= size or solid[below] != AIR or member.has(below):
+					member[n] = true
+					_seen[n] = _pass_id
+					level.append(n)
+		cells.append_array(level)
+		under = level
+	return cells
+
+
+## cells: od dolu do gory. Gdy woda nie siega progu miedzy dwiema nieckami, kazda wyrownuje sie osobno.
+func _level_body(cells: Array[int], a: int, b: int, rate: float) -> float:
+	if cells.size() < 2:
+		return 0.0
+	var c := cols
+	var volume := 0.0
+	for id in cells:
+		volume += _v[id]
+	var full := volume
+	var top := cells[0] / c
+	for id in cells:
+		top = id / c
+		full -= 1.0
+		if full <= 0.0:
+			break
+	var wet := {}
+	for id in cells:
+		if id / c >= top:
+			wet[id] = true
+	var groups: Array = []
+	var taken := {}
+	for id in cells:
+		if not wet.has(id) or taken.has(id):
+			continue
+		var group: Array[int] = [id]
+		taken[id] = true
+		var head := 0
+		while head < group.size():
+			var cur := group[head]
+			head += 1
+			var i := cur % c
+			for n: int in [cur - c, cur + c, cur - 1 if i > a else -1, cur + 1 if i + 1 < b else -1]:
+				if wet.has(n) and not taken.has(n):
+					taken[n] = true
+					group.append(n)
+		groups.append(group)
+	if groups.size() == 1:
+		return _even_out(cells, volume, rate)
+	var worst := 0.0
+	for group: Array[int] in groups:
+		group.sort_custom(func(x: int, y: int) -> bool: return x > y)
+		var v := 0.0
+		for id in group:
+			v += _v[id]
+		worst = maxf(worst, _even_out(group, v, rate))
+	return worst
+
+
+func _even_out(cells: Array[int], volume: float, rate: float) -> float:
+	var c := cols
+	var target := PackedFloat32Array()
+	target.resize(cells.size())
+	var left := volume
+	var k := 0
+	while k < cells.size() and left > 0.0:
+		var j := cells[k] / c
+		var end := k
+		while end < cells.size() and cells[end] / c == j:
+			end += 1
+		var each := minf(1.0, left / float(end - k))
+		for m in range(k, end):
+			target[m] = each
+		left -= each * float(end - k)
+		k = end
+	# nadmiar ponad pojemnosc (lekka kompresja w symulacji) zostaje na dnie
+	if left > 0.0:
+		target[0] += left
+	var worst := 0.0
+	for m in cells.size():
+		worst = maxf(worst, absf(target[m] - _v[cells[m]]))
+	if worst < 0.004:
+		return 0.0
+	var spare := 0.0
+	for m in cells.size():
+		var id := cells[m]
+		var v := lerpf(_v[id], target[m], rate)
+		# ostatnie slady po przelanej wodzie nie zostaja jako mgielka
+		if target[m] <= 0.0 and v < 0.01:
+			spare += v
+			v = 0.0
+		_v[id] = v
+	_v[cells[0]] += spare
+	return worst
 
 
 ## Doprowadza caly swiat do rownowagi (sen). Zwraca liczbe krokow.
@@ -477,7 +687,9 @@ func settle(max_ms: float = -1.0) -> int:
 		step(0, cols)
 		n += 1
 		if last_max_flow < 0.001:
-			break
+			# spokoj miedzy sasiadami to jeszcze nie rowny poziom w naczyniach polaczonych
+			if _level(0, cols, 1.0) < 0.01:
+				break
 		if Time.get_ticks_msec() - t0 >= budget:
 			break
 	return n

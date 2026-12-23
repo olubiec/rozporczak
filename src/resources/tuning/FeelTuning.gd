@@ -87,6 +87,12 @@ extends Resource
 @export var water_hz: float = 20.0
 @export var water_side_flow_max: float = 0.25
 @export var water_min_flow: float = 0.02
+## Naczynia polaczone: co tyle krokow zbiornik przechodzi o `rate` w strone rownego poziomu.
+@export var water_level_every: int = 5
+@export var water_level_rate: float = 0.45
+## Lustra rozniace sie o mniej (w komorkach) i woda plynaca szybciej niz max_flow zostaja w spokoju.
+@export var water_level_tolerance: float = 0.12
+@export var water_level_max_flow: float = 0.03
 @export var seep_per_min_per_edge: float = 0.02
 @export var evaporation_per_min: float = 0.05
 @export var cover_cells_no_evap: int = 3
