@@ -180,15 +180,15 @@ func _apply_ground_dryness(_d: float) -> void:
 
 func _setup_audio() -> void:
 	var amb: AudioStream = load("res://assets/audio/ambience/moss_ambience.wav")
-	if amb is AudioStreamWAV:
-		(amb as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+	if amb != null:
+		AudioTable.looped(amb)
 	if ambience_player != null and amb != null:
 		ambience_player.stream = amb
 		ambience_player.play()
 
 	var wnd: AudioStream = load("res://assets/audio/ambience/drought_wind.wav")
-	if wnd is AudioStreamWAV:
-		(wnd as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+	if wnd != null:
+		AudioTable.looped(wnd)
 	if wind_player != null and wnd != null:
 		wind_player.stream = wnd
 		wind_player.volume_db = -48.0

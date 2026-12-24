@@ -67,4 +67,10 @@ static func _load(path: String) -> AudioStream:
 static func looped(stream: AudioStream) -> AudioStream:
 	if stream is AudioStreamOggVorbis:
 		(stream as AudioStreamOggVorbis).loop = true
+	elif stream is AudioStreamWAV:
+		var w := stream as AudioStreamWAV
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		# Bez loop_end petla ma zerowa dlugosc i nic nie slychac.
+		if w.loop_end <= w.loop_begin:
+			w.loop_end = int(w.get_length() * w.mix_rate)
 	return stream
