@@ -316,7 +316,7 @@ void fragment() {
 			}
 		}
 		col = mix(col, vec3(0.62, 0.45, 0.24), crack * 0.25);
-		if (d2 - d1 < 0.14 && hash21(ci + seed) < crack) col *= 0.45;
+		if (d2 - d1 < 0.22 && hash21(ci + seed) < crack) col *= 0.25;
 	}
 	if (bloom > 0.001 && !quartz) col = mix(col, col * vec3(0.8, 1.35, 0.85) + vec3(0.0, 0.05, 0.02), bloom);
 	if (detail_strength < 0.5) col = mix(col * 0.55, vec3(0.09, 0.2, 0.2), 0.62);

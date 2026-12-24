@@ -127,6 +127,11 @@ extends Resource
 @export var land_squash_full_height: float = 72.0
 ## px: od tej wysokosci obloczek w kolorze podloza, od tej takze lekka wibracja.
 @export var land_dust_height: float = 14.0
+## Obloczek przy ladowaniu: liczba okruchow i ich rozrzut, od niskiego do wysokiego spadku.
+@export var land_dust_count_min: int = 7
+@export var land_dust_count_max: int = 16
+@export var land_dust_speed_min: float = 22.0
+@export var land_dust_speed_max: float = 48.0
 @export var land_heavy_height: float = 48.0
 
 @export_group("Squeeze (M1-E2)")
@@ -162,7 +167,7 @@ extends Resource
 @export var bubble_life: float = 1.4
 @export var ring_interval: float = 0.55
 @export var ring_life: float = 0.8
-@export var ring_radius: float = 11.0
+@export var ring_radius: float = 16.0
 ## Prad przechyla plywaka najwyzej o tyle stopni; pelny przechyl przy tej predkosci pradu (px/s).
 @export var current_tilt_deg: float = 6.0
 @export var current_tilt_speed: float = 10.0

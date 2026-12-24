@@ -491,7 +491,8 @@ func _land_dust(height: float) -> void:
 	var mat := int(w.material_at(global_position + Vector2(0, 3))) if w != null and w.has_method(&"material_at") else WorldGen.MAT_SOFT
 	var k := clampf(inverse_lerp(F.land_dust_height, F.land_squash_full_height, height), 0.0, 1.0)
 	var col: Color = FeelDirector.CRUMBS[clampi(mat, 0, FeelDirector.CRUMBS.size() - 1)]
-	Juice.burst(global_position, col.lightened(0.15), 3 + roundi(5.0 * k), 14.0 + 20.0 * k)
+	Juice.burst(global_position, col.lightened(0.4), roundi(lerpf(F.land_dust_count_min, F.land_dust_count_max, k)),
+			lerpf(F.land_dust_speed_min, F.land_dust_speed_max, k))
 	Sfx.play(&"land_hard" if height >= F.land_heavy_height else &"land_soft",
 			FeelDirector.play.bind(&"pile", lerpf(-24.0, -14.0, k), 0.15), 0.15)
 	if height >= F.land_heavy_height:

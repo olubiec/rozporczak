@@ -70,7 +70,8 @@ func _draw() -> void:
 		var k: float = clampf(r.age / F.ring_life, 0.0, 1.0)
 		var at: Vector2 = (r.pos as Vector2).floor()
 		var w := lerpf(2.0, F.ring_radius, k)
-		var col := Color(0.86, 0.97, 1.0, 0.75 * (1.0 - k))
-		# kolko widziane z boku: dwie kreski rozchodzace sie po tafli
-		draw_rect(Rect2(at.x - w, at.y, 2, 1), col)
-		draw_rect(Rect2(at.x + w - 2.0, at.y, 2, 1), col)
+		var col := Color(0.93, 0.99, 1.0, 0.95 * (1.0 - k * k))
+		# kolko widziane z boku: dwie zmarszczki NAD tafla (na samym lustrze byly niewidoczne)
+		for x: float in [at.x - w, at.x + w - 3.0]:
+			draw_rect(Rect2(x, at.y - 1.0, 3, 1), col)
+			draw_rect(Rect2(x + 1.0, at.y - 2.0, 1, 1), col)
