@@ -12,6 +12,8 @@ extends Resource
 ## px od domu w poziomie: nie pod nosem, ale w zasiegu porannego obchodu.
 @export var surprise_min_distance: float = 48.0
 @export var surprise_max_distance: float = 320.0
+## px od domu w pionie: prezent ma byc na tym samym pietrze, nie gleboko pod domem.
+@export var surprise_max_height: float = 96.0
 ## Najmniejsza objetosc komorki (i sasiada), zeby uznac ja za kaluze.
 @export var surprise_min_volume: float = 0.3
 ## Kolumny siatki wody przegladane na klatke (szukanie raz na poranek, rozlozone w czasie).
@@ -44,6 +46,10 @@ extends Resource
 @export var water_seek_px: float = 72.0
 @export var water_seek_interval_s: float = 3.0
 @export var resident_speed: float = 7.0
+## Jak daleko w gore i w dol (px) domownik szuka podlogi pod swoim miejscem.
+@export var resident_floor_search_px: float = 48.0
+## Najmniejszy odstep (px) miedzy miejscami domownikow.
+@export var resident_spacing_px: float = 10.0
 ## Mlode: co ile sekund zaczyna sie zabawa i ile trwa.
 @export var play_interval_s: float = 6.0
 @export var play_s: float = 2.5

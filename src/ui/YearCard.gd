@@ -33,7 +33,7 @@ func show_result(r: Dictionary) -> void:
 	var beds_why := "none sown" if int(r["beds_before"]) == 0 else ("%d dried out" % lost_beds if lost_beds > 0 else "had water")
 	var young_why := "pantry ran short" if int(r["lost"]) > 0 else "all fed"
 	var res_why := "asleep: hungry" if int(r["residents_fed"]) < int(r["residents"]) else "all fed"
-	_title = "YEAR %d SURVIVED" % int(r["season"])
+	_title = "SEASON %d SURVIVED" % int(r["season"])
 	_rows = [
 		["Beds", "%d of %d - %s" % [int(r["beds_after"]), int(r["beds_before"]), beds_why]],
 		["Young", "%d of %d - %s" % [int(r["survivors"]), int(r["colony_before"]), young_why]],

@@ -6,6 +6,8 @@ var _t := 0.0
 ## Przesuniecie kazdego domownika wzgledem domu (id -> x, y) i cel spaceru.
 var _at: Dictionary = {}
 var _goal: Dictionary = {}
+## Policzone miejsca na podlodze (slot -> Vector2); szukane raz, nie co klatke.
+var _spots: Dictionary = {}
 var _seek_t := 0.0
 var _water := Vector2.INF
 var _greet_t := 0.0
@@ -26,6 +28,7 @@ func _process(delta: float) -> void:
 	if home != global_position:
 		global_position = home
 		_at.clear()
+		_spots.clear()
 		_water = Vector2.INF
 		_seek_t = 0.0
 	var p := get_tree().get_first_node_in_group(&"player") as Node2D
@@ -82,7 +85,7 @@ func _walk(delta: float) -> void:
 		var d: Dictionary = GameState.tuns.get(id, {})
 		if not bool(d.get("awake", false)):
 			continue
-		var home := _home_spot(slot)
+		var home := _grounded_spot(slot)
 		var goal := home.x
 		if _water != Vector2.INF and not bool(d.get("hungry", false)):
 			goal = _water.x - signf(_water.x) * (9.0 + 11.0 * slot)
@@ -94,8 +97,54 @@ func _walk(delta: float) -> void:
 			# sciana albo dziura: zostaje, gdzie jest
 			if not is_nan(y):
 				at = Vector2(x, y)
+		elif is_nan(_floor_at(at.x, at.y)):
+			_spots.erase(slot)  # podloga zniknela spod lapek
+			at = _grounded_spot(slot)
 		_at[id] = at
 		slot += 1
+
+
+## Miejsce domownika na podlodze: w swojej kolumnie, a gdy tam pusto, coraz blizej domu
+## i po drugiej stronie. Bez zadnej podlogi zostaje sztywne miejsce.
+func _grounded_spot(slot: int) -> Vector2:
+	if not _spots.has(slot):
+		_spots[slot] = _search_spot(slot)
+	return _spots[slot]
+
+
+func _search_spot(slot: int) -> Vector2:
+	var home := _home_spot(slot)
+	# najpierw blisko poziomu domu (gdziekolwiek w bok), dopiero potem polki wyzej i nizej
+	var reach: float = Tuning.extras.resident_floor_search_px
+	for r: float in [minf(16.0, reach), reach]:
+		for side: float in [1.0, -1.0]:
+			var x := home.x * side
+			while x * side < 0.0:
+				var y := _drop_y(x, home.y, r)
+				if not is_nan(y) and _spot_free(slot, Vector2(x, y)):
+					return Vector2(x, y)
+				x += 4.0 * side
+	return home
+
+
+## Czy nikt inny nie siedzi tuz obok (beczulki nie wlaza na siebie).
+func _spot_free(slot: int, at: Vector2) -> bool:
+	for other: int in _spots:
+		var taken: Vector2 = _spots[other]
+		if other != slot and absf(taken.x - at.x) < Tuning.extras.resident_spacing_px and absf(taken.y - at.y) < 8.0:
+			return false
+	return true
+
+
+## Najblizsza wysokosci y podloga w kolumnie x.
+func _drop_y(x: float, y: float, reach: float) -> float:
+	var d := 0.0
+	while d <= reach:
+		for at: float in [y + d, y - d]:
+			if not is_nan(_floor_at(x, at)):
+				return _floor_at(x, at)
+		d += 4.0
+	return NAN
 
 
 ## Srodek domownika (5 px nad podloga) w kolumnie x, najwyzej 3 px od poprzedniej wysokosci.
@@ -116,7 +165,7 @@ func _draw() -> void:
 		var d: Dictionary = GameState.tuns.get(id, {})
 		if not bool(d.get("awake", false)):
 			continue
-		var at: Vector2 = (_at.get(id, _home_spot(slot)) as Vector2).round()
+		var at: Vector2 = (_at.get(id, _grounded_spot(slot)) as Vector2).round()
 		var col: Color = [Color("6fa8c4"), Color("7ea84e"), Color("e8b04a")][id - 1]
 		if bool(d.get("hungry", false)):
 			Tun.draw_barrel(self, at, col.darkened(0.45), 0.8)

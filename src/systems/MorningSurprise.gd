@@ -87,12 +87,27 @@ func _place(day: int) -> void:
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([WeatherManager.weather_seed, day, "gift"])
-	var at := _found[rng.randi_range(0, _found.size() - 1)]
+	var near := same_floor(_found, GameState.active_shelter_pos.y)
+	var at := near[rng.randi_range(0, near.size() - 1)]
 	GameState.surprise = {"day": day, "x": at.x, "y": at.y, "kind": kind_for(day), "taken": false}
 	_spawn()
 	var p := get_tree().get_first_node_in_group(&"player") as Node2D
 	if p != null:
 		Juice.float_text(p.global_position + Vector2(0, -20), "The rain left something", Color("d3bdf5"))
+
+
+## Kaluze na wysokosci domu; gdy nie ma zadnej, ta najblizsza w pionie (deszcz zawsze cos daje).
+static func same_floor(found: Array[Vector2], home_y: float) -> Array[Vector2]:
+	var best := found[0]
+	var near: Array[Vector2] = []
+	for p in found:
+		if absf(p.y - home_y) <= Tuning.extras.surprise_max_height:
+			near.append(p)
+		if absf(p.y - home_y) < absf(best.y - home_y):
+			best = p
+	if near.is_empty():
+		near.append(best)
+	return near
 
 
 ## Na zmiane: co surprise_spore_every-ty prezent to zarodnik.

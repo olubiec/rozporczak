@@ -128,3 +128,9 @@ extends Resource
 ## Przyspieszenie opadania przedmiotow, spod ktorych wykopano ziemie (px/s^2).
 @export var object_fall_gravity: float = 280.0
 @export var shell_hint_cooldown_s: float = 2.5
+
+@export_group("Starter bed")
+## Przesuniecia w poziomie od norki (px) probowane po kolei, az trafi sie podloga.
+@export var starter_bed_offsets: Array[float] = [14.0, -14.0, 22.0, -22.0, 30.0, -30.0, 40.0, -40.0, 52.0, -52.0]
+## Najwieksza roznica wysokosci (px) miedzy grzadka a norka.
+@export var starter_bed_max_step: float = 24.0

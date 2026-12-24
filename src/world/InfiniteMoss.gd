@@ -94,10 +94,9 @@ func _ready() -> void:
 			add_patch(Vector2(key))
 	# nowa gra: jedna wlasna kepka przy norce, ktora menisk trzyma przy zyciu
 	if _loaded.is_empty() and GameState.patches.is_empty():
-		var grow_x := spawn.x + 14.0
-		var grow_fy := gen.floor_below(grow_x, spawn.y - 14.0)
-		if grow_fy > 0.0 and absf(grow_fy - spawn.y) < 16.0:
-			var home := add_patch(Vector2(grow_x, grow_fy))
+		var bed := _starter_bed_spot(spawn)
+		if bed != Vector2.INF:
+			var home := add_patch(bed)
 			home.cap = Tuning.economy.patch_planted_cap
 			home.mass = home.cap
 			home._touch()
@@ -160,6 +159,18 @@ func _ready() -> void:
 	EventBus.tun_awakened.connect(func(_i): request_save())
 	EventBus.night_resolved.connect(func(_r): request_save())
 	print("[InfiniteMoss] seed=", world_seed, " spawn=", spawn)
+
+
+## Podloga na grzadke obok norki: kolejne przesuniecia i wysokosci startu, az cos sie znajdzie.
+func _starter_bed_spot(spawn: Vector2) -> Vector2:
+	for dx: float in Tuning.world.starter_bed_offsets:
+		for up: float in [14.0, 8.0, 22.0]:
+			var y := gen.floor_below(spawn.x + dx, spawn.y - up)
+			var at := Vector2(spawn.x + dx, y)
+			if y > 0.0 and absf(y - spawn.y) <= Tuning.world.starter_bed_max_step and not gen.stamps.covers(at, 8.0):
+				return at
+	push_warning("[InfiniteMoss] brak miejsca na startowa grzadke przy %s" % spawn)
+	return Vector2.INF
 
 
 ## Posadzona kepka w punkcie p (stan z GameState.patches, jesli jest).
