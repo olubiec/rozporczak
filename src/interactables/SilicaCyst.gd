@@ -12,10 +12,13 @@ var _t: float = 0.0
 var _shake: float = 0.0
 var _hint_cd: float = 0.0
 var sprite: Sprite2D
+var _key := Vector2i.ZERO  # miejsce z generatora: cysta moze opasc, a pamiec o rozbiciu zostaje
 
 
 func _ready() -> void:
-	if GameState.broken.has(Vector2i(global_position.round())):
+	add_to_group(&"falls")
+	_key = Vector2i(global_position.round())
+	if GameState.broken.has(_key):
 		is_broken = true
 		queue_free()
 		return
@@ -69,7 +72,8 @@ func on_pierced(_player: Player) -> void:
 			EventBus.interaction_prompt_changed.emit("Too hard! Molt with diatoms -> Silica Stylets")
 		return
 	is_broken = true
-	GameState.broken[Vector2i(global_position.round())] = true
+	GameState.broken[_key] = true
+	GameState.mark_deed(&"cyst_cracked")
 	sprite.frame = 1
 	Juice.hitstop(0.09, 0.03)
 	Juice.burst(global_position + Vector2(0, -6), Color("e8fafc"), 16, 70.0)
