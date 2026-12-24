@@ -10,6 +10,9 @@ uniform float seed_offset = 0.0;
 // 1 = teren gry, 0 = nitki w tle (przygaszone, bez blony)
 // 0 = mokro, 1 = susza; mech schnie platami, od gory i od krawedzi
 uniform float dryness : hint_range(0.0, 1.0) = 0.0;
+// Wielka Susza: pekniecia w gornej warstwie; bloom = zielenienie po ulewie
+uniform float crack : hint_range(0.0, 1.0) = 0.0;
+uniform float bloom : hint_range(0.0, 1.0) = 0.0;
 uniform float detail_strength : hint_range(0.0, 1.0) = 1.0;
 
 const float DEPTH_PX = 17.0;
@@ -299,6 +302,23 @@ void fragment() {
 			col = mix(col, ramp(8, t, wp), dry * 0.7);
 		}
 	}
+	if (crack > 0.001 && !quartz && !felt && d < 11.0) {
+		// siatka pekniec: granica dwoch najblizszych punktow komorek 9 px
+		vec2 cp = wp / 9.0;
+		vec2 ci = floor(cp);
+		float d1 = 9.0;
+		float d2 = 9.0;
+		for (int y = -1; y <= 1; y++) {
+			for (int x = -1; x <= 1; x++) {
+				vec2 g = ci + vec2(float(x), float(y));
+				float dd = distance(cp, g + hash22(g));
+				if (dd < d1) { d2 = d1; d1 = dd; } else if (dd < d2) { d2 = dd; }
+			}
+		}
+		col = mix(col, vec3(0.62, 0.45, 0.24), crack * 0.25);
+		if (d2 - d1 < 0.14 && hash21(ci + seed) < crack) col *= 0.45;
+	}
+	if (bloom > 0.001 && !quartz) col = mix(col, col * vec3(0.8, 1.35, 0.85) + vec3(0.0, 0.05, 0.02), bloom);
 	if (detail_strength < 0.5) col = mix(col * 0.55, vec3(0.09, 0.2, 0.2), 0.62);
 	COLOR = vec4(col, 1.0);
 }
