@@ -500,10 +500,18 @@ func apply_brush(world_center: Vector2, radius: float, amount: float, max_mat: i
 				if has_cells:
 					cells_arr.append([wpos, 1])
 				continue
+			if amount > 0.0 and gen.pile_blocked(wpos):
+				continue
 			var w := 1.0 - dist / radius
 			w = w * w * (3.0 - 2.0 * w)
 			var id := _idx(i, j)
 			var old := _dens[id]
+			if gen.stamps != null and gen.stamps.sealed(wpos):
+				if amount < 0.0 and old > 0.0:
+					blocked[WorldGen.MAT_QUARTZ] = int(blocked.get(WorldGen.MAT_QUARTZ, 0)) + 1
+					if has_cells:
+						cells_arr.append([wpos, 1])
+				continue
 			var left: float = budget - float(st["mass"])
 			if left <= 0.0:
 				break
@@ -577,7 +585,8 @@ func apply_brush(world_center: Vector2, radius: float, amount: float, max_mat: i
 			for j in range(cj0, cj1 + 1):
 				var id := _idx(i, j)
 				var cur := _dens[id]
-				if cur <= 0.0 or not WorldGen.can_dig(_mat[id], max_mat):
+				if cur <= 0.0 or not WorldGen.can_dig(_mat[id], max_mat) \
+						or (gen.stamps != null and gen.stamps.sealed(_cpos(i, j) + position)):
 					continue
 				var is_sliver := _cpos(i, j).distance_to(lc) <= sliver_r and cur < 0.25 * MASS_UNIT
 				var is_isolated := (
@@ -603,6 +612,24 @@ func _mark_dirty(i: int, j: int) -> void:
 				_dirty[Vector2i(bi, bj)] = true
 
 
+## Otwiera probki w prostokacie (swiat): czop Zrodla po przebiciu. Trafia do edycji (zapis).
+func set_air(world_rect: Rect2) -> void:
+	if stage < 2:
+		return
+	for i in NX + 1:
+		for j in range(1, NY):
+			var wp := _cpos(i, j) + position
+			if wp.x < world_rect.position.x or wp.x > world_rect.end.x or wp.y < world_rect.position.y or wp.y > world_rect.end.y:
+				continue
+			var id := _idx(i, j)
+			_dens[id] = Stamps.AIR_D
+			_mat[id] = WorldGen.MAT_SOFT
+			edits[id] = _dens[id]
+			tamped.erase(id)
+			_mark_dirty(i, j)
+	rebuild_dirty()
+
+
 ## Czy w kole lepienia jest choc jedna probka poza exclude, ktora nie jest jeszcze pelna.
 func has_pile_room(world_center: Vector2, radius: float, exclude: Rect2 = Rect2()) -> bool:
 	if stage < 2:
@@ -617,6 +644,8 @@ func has_pile_room(world_center: Vector2, radius: float, exclude: Rect2 = Rect2(
 			if _cpos(i, j).distance_to(lc) > radius:
 				continue
 			if exclude.has_area() and exclude.has_point(_cpos(i, j) + position):
+				continue
+			if gen.pile_blocked(_cpos(i, j) + position):
 				continue
 			if _dens[_idx(i, j)] < MASS_UNIT - 0.05:
 				return true
@@ -836,6 +865,8 @@ func _place_spring() -> void:
 			continue
 		var center := Vector2(lx, fy + 1.0)
 		var rad := 9.0
+		if gen.stamps != null and gen.stamps.covers(position + center, 24.0):
+			continue
 		for i in range(NX + 1):
 			for j in range(NY + 1):
 				var dist := _cpos(i, j).distance_to(center)
@@ -875,6 +906,8 @@ func _place_surface_spring() -> void:
 			continue
 		var center := Vector2(lx, fy + 2.0)
 		var rad := 7.0
+		if gen.stamps != null and gen.stamps.covers(position + center, 24.0):
+			continue
 		for i in range(NX + 1):
 			for j in range(NY + 1):
 				var dist := _cpos(i, j).distance_to(center)
@@ -913,6 +946,12 @@ func _register_springs() -> void:
 
 
 func _seed_water(key: String, world_poly: PackedVector2Array) -> void:
+	if gen.stamps != null:
+		var box := Rect2(world_poly[0], Vector2.ZERO)
+		for q in world_poly:
+			box = box.expand(q)
+		if gen.stamps.overlaps(box):
+			return
 	water_seeds[key] = world_poly
 	if WaterSim.is_attached():
 		WaterSim.seed_water(key, world_poly)
@@ -1066,11 +1105,14 @@ func _build_entities() -> void:
 				continue
 			if gen.is_solid(x - 14.0, fy - 8.0) or gen.is_solid(x + 14.0, fy - 8.0):
 				continue
+			if gen.stamps != null and gen.stamps.covers(Vector2(x, fy), 24.0):
+				continue
 			var sp := _add_entity(SHELTER_SCENE, Vector2(x - x0, fy - 2.0)) as ShelterSpot
 			sp.shelter_label = "Burrow"
 			var ez := _add_entity(EXPOSURE_SCENE, Vector2(x - x0, fy - 22.0)) as ExposureZone
 			ez.exposure = 0
 			ez.zone_size = Vector2(96.0, 52.0)
+			sp.set_meta(&"zone", ez)
 			break
 
 	# swiecace zarodniki grzybni na sufitach i podlodze jaskin
@@ -1123,6 +1165,17 @@ func _build_entities() -> void:
 		var plx := _rng.randf_range(12.0, CHUNK_W - 12.0)
 		pollen_left -= _scatter_food(plx, gen.surface(x0 + plx) - 26.0, ResourceNode.ResourceType.POLLEN, mini(pollen_left, 1 + _rng.randi() % 2))
 	_scatter_band(ResourceNode.ResourceType.ALGAE, _rng.randi_range(2, 3), 0.0, 640.0, 34.0)
+	_clear_stamps()
+
+
+## Nic z losowego wyposazenia nie laduje w komorach ani przy Zrodle (beczulka, czop, zamknieta skorupa).
+func _clear_stamps() -> void:
+	if gen.stamps == null:
+		return
+	for n: Node2D in _entities.get_children():
+		if not n is ExposureZone and gen.stamps.covers(position + n.position, 4.0):
+			_entities.remove_child(n)
+			n.queue_free()
 
 
 ## Basen: powierzchnia dopasowana do nizszego brzegu zaglebienia, gladki mikro-menisk.

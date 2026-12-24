@@ -47,6 +47,10 @@ static func can_dig(mat: int, max_mat: int) -> bool:
 	return is_soft_mat(mat) or (mat == MAT_FELT and max_mat >= MAT_FELT)
 
 var world_seed: int = 1
+## Komory i Zrodlo (ustawiane w find_spawn, bo leza wzgledem startu).
+var stamps: Stamps
+## Przy norkach nie da sie lepic (klucz = norka, wartosc = prostokat w swiecie).
+var no_pile := {}
 var spawn_overhang_pos: Vector2 = Vector2.INF
 var forced_spawn_passage: Dictionary = {}
 
@@ -127,6 +131,11 @@ static func biome_at(x: float, y: float) -> int:
 ## Twardosc terenu w punkcie (tylko tam, gdzie density > 0 ma to znaczenie).
 ## Kwarc: brzegi kepki, glazy w glebi, rozsiane ziarna. Filc: zyly z szumu, glebiej czestsze.
 func material_at(x: float, y: float, s: float) -> int:
+	var m := _noise_material(x, y, s)
+	return m if stamps == null else stamps.material(x, y, m)
+
+
+func _noise_material(x: float, y: float, s: float) -> int:
 	if _edge_wall(x, y) > -6.0:
 		return MAT_QUARTZ
 	var depth := y - s
@@ -205,7 +214,7 @@ func density(x: float, y: float, s: float) -> float:
 	var wall := _edge_wall(x, y)
 	if wall > -20.0:
 		d = maxf(d, wall * 1.6)
-	return d
+	return d if stamps == null else stamps.density(x, y, d)
 
 
 ## Srodek pasma w komorce sieci: Vector3(x, y, los 0..1).
@@ -621,7 +630,15 @@ func ceiling_above(x: float, y0: float, max_up: float = 120.0) -> float:
 
 
 ## Wygodne miejsce startu: nisko nachylona dolina blisko x = 0.
+func pile_blocked(p: Vector2) -> bool:
+	for r: Rect2 in no_pile.values():
+		if r.has_point(p):
+			return true
+	return false
+
+
 func find_spawn() -> Vector2:
+	stamps = null
 	var best := Vector2(0.0, surface(0.0) - 24.0)
 	var best_score := 1e9
 	for i in range(-12, 13):
@@ -651,4 +668,5 @@ func find_spawn() -> Vector2:
 	if not has_near_passage:
 		var is_shaft := (world_seed & 1) == 0
 		forced_spawn_passage = _make_passage(best.x + 230.0, is_shaft, 99991)
+	stamps = Stamps.build(self, best)
 	return best

@@ -56,7 +56,7 @@ extends Resource
 ## Beczulka 2: tyle jedzenia ze spizarni (mozna na raty). Beczulka 3: zywa wilgotna kepka w tym promieniu (px).
 @export var tun2_food: int = 20
 @export var tun3_reach: float = 48.0
-## Gdzie lezy kazda beczulka wzgledem startu (px); gra szuka najblizszej suchej komory.
+## Gdzie lezy komora kazdej beczulki wzgledem startu (liczy sie x; glebokosc ustala stempel).
 @export var tun_offsets: Array[Vector2] = [Vector2(190, 40), Vector2(-420, 230), Vector2(760, 330)]
 @export var resident_food: int = 1
 
@@ -71,3 +71,32 @@ extends Resource
 @export var great_drought_first_day: int = 10
 @export var great_drought_warning_day: int = 8
 @export var great_drought_evap_mult: float = 2.0
+
+@export_group("Stamps (SPEC §10, W7)")
+## Polowa wnetrza komory (px) i grubosc skorupy (wielokrotnosci 8).
+@export var chamber_half: Vector2 = Vector2(24, 16)
+@export var chamber3_half: Vector2 = Vector2(32, 16)
+@export var chamber_shell_px: float = 16.0
+## W tej otulinie wokol stempli ziarna sieci sa zwyklym torfem.
+@export var stamp_halo_px: float = 32.0
+## Ile px mchu nad skorupa komory 1; glebokosc komory 2 pod powierzchnia i jej widelki; y komory 3.
+@export var chamber1_cover_px: float = 8.0
+@export var chamber2_depth_px: float = 140.0
+@export var chamber2_y_min: float = 420.0
+@export var chamber2_y_max: float = 560.0
+@export var chamber3_y: float = 624.0
+## Zrodlo: odstep rury od srodka komory 3, dlugosc prawej rynny, wydajnosc (komorki/min) i cisnienie.
+@export var source_offset_px: float = 80.0
+@export var source_gutter_right_px: float = 64.0
+@export var source_rate: float = 240.0
+@export var source_head: int = 7
+## Poswiata komor i Zrodla: srednica (px) i sila.
+@export var chamber_glow_px: float = 130.0
+@export var chamber_glow_alpha: float = 0.34
+
+@export_group("Objects")
+## Przy norce nie da sie lepic (prostokat wokol norki, px).
+@export var burrow_nopile_size: Vector2 = Vector2(32, 24)
+## Przyspieszenie opadania przedmiotow, spod ktorych wykopano ziemie (px/s^2).
+@export var object_fall_gravity: float = 280.0
+@export var shell_hint_cooldown_s: float = 2.5
