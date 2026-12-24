@@ -15,6 +15,7 @@ var is_claimed: bool = false
 var _colony: BurrowColony = null
 var _deposit_cd: float = 0.0
 var _ready_pulse: float = 0.0
+var _full_told: bool = false
 
 @onready var glow_spore: GlowSpore = get_node_or_null("GlowSpore")
 @onready var marker: Sprite2D = get_node_or_null("Sprite2D")
@@ -50,7 +51,7 @@ func get_prompt_text() -> String:
 	if is_active():
 		if GameState.can_molt_any():
 			return "{interact} Burrow - READY TO MOLT!"
-		return "{interact} Burrow (pantry %d)" % GameState.pantry_total()
+		return "{interact} Burrow (pantry %d/%d)" % [GameState.pantry_total(), GameState.pantry_cap()]
 	return "{interact} Claim burrow (" + shelter_label + ")"
 
 
@@ -62,6 +63,7 @@ func _physics_process(delta: float) -> void:
 	if player == null:
 		return
 	if player.global_position.distance_to(global_position + Vector2(0, -6)) > HOME_RADIUS:
+		_full_told = false
 		return
 	var st := player.state_machine.get_state_name()
 	if st == &"Dehydrated" or st == &"Timelapse":
@@ -72,14 +74,19 @@ func _physics_process(delta: float) -> void:
 		EventBus.hydration_changed.emit(player.hydration, player.max_hydration)
 	if not GameState.belly.is_empty() and _deposit_cd <= 0.0:
 		_deposit_cd = 1.0
-		_deposit(player)
+		if GameState.can_deposit():
+			_deposit(player)
+		elif not _full_told:
+			_full_told = true
+			Juice.float_text(global_position + Vector2(0, -16), "PANTRY FULL", Color("FF9A6A"))
+			Juice.tone(0.55, -10.0)
+			EventBus.action_refused.emit(global_position, &"pantry_full")
 
 
 ## Kulki pokarmu wylatuja z brzucha do spizarni jedna po drugiej, z rosnacym tonem.
 func _deposit(player: Player) -> void:
-	var foods := GameState.belly.duplicate()
 	var from := player.global_position + Vector2(0, -10)
-	GameState.deposit_belly()
+	var foods := GameState.deposit_belly()
 	var value := 0
 	for i in range(foods.size()):
 		var f: StringName = foods[i]
@@ -90,6 +97,9 @@ func _deposit(player: Player) -> void:
 			Juice.tone(pitch, -7.0)
 			Juice.burst(global_position + Vector2(0, -4), col, 4, 18.0))
 	var msg := "+%d STORED" % value
+	if not GameState.belly.is_empty():
+		_full_told = true
+		msg += " - PANTRY FULL"
 	if GameState.can_molt_any():
 		msg += " - MOLT READY!"
 	get_tree().create_timer(0.09 * foods.size() + 0.4).timeout.connect(func():

@@ -70,4 +70,9 @@ extends Resource
 @export var year_days: int = 12
 @export var great_drought_first_day: int = 10
 @export var great_drought_warning_day: int = 8
-@export var great_drought_evap_mult: float = 2.0
+## Wielka Susza (PLAN_MVP 3.6): numery dob (liczone od 1), w ktorych sie zaczyna; po ostatniej co
+## great_drought_repeat dob. Trwa great_drought_length dob bez deszczu; parowanie rosnie z sezonem.
+@export var great_drought_days: Array[int] = [8, 18, 30]
+@export var great_drought_repeat: int = 12
+@export var great_drought_length: int = 3
+@export var great_drought_evap: Array[float] = [2.0, 2.5, 3.0]

@@ -45,8 +45,7 @@ func interact(player: Player) -> void:
 			if sfx.stream != null:
 				sfx.play()
 			# plon: 1 glon zasiany -> 2 glony do spizarni (uprawa sie oplaca, ale wolno)
-			GameState.pantry[&"algae"] = int(GameState.pantry.get(&"algae", 0)) + HARVEST
-			EventBus.pantry_changed.emit(GameState.pantry.duplicate())
+			GameState.add_to_pantry(&"algae", HARVEST)
 			Juice.burst(global_position + Vector2(0, -6), Color("7EA84E"), 10, 36.0)
 			Juice.float_text(global_position, "+%d ALGAE  +MOISTURE" % HARVEST, Color("9CF29A"))
 			Juice.tone(1.3, -6.0)

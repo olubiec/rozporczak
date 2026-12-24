@@ -3,21 +3,45 @@ extends Resource
 ## Economy numbers (SPEC §2, §6, §7, §9, §11). Owner: Claude.
 ## Every µg value is an int of tenths: 120 = 12.0 µg (SPEC 0.2.2).
 
-@export_group("Progression (docs/PROGRESSION.md)")
-## Kolejne stadia (II..VII): jedzenie ponad koszt cechy, najmniej przezytych dob i Wielkich Susz, jaja.
+@export_group("Progression (PLAN_MVP 3.4)")
+## Kolejne stadia (II..VII). "food" ponad koszt cechy; czyny (nie da sie ich przespac): "deed" z
+## GameState.deeds, "tun" = obudzona beczulka, "droughts" = przezyte Wielkie Susze. "eggs" jaja,
+## "grants" = cecha dostawana za darmo, jesli gracz jej nie wzial (bez sztyletow nie peknie cysta,
+## czyli kto nie wybral ich wczesniej, utknalby przed V na zawsze).
 @export var molt_stages: Array = [
-	{"food": {&"algae": 8}, "rains": 1, "droughts": 0, "eggs": 0},
-	{"food": {&"algae": 10, &"pollen": 6}, "rains": 3, "droughts": 0, "eggs": 0},
-	{"food": {&"diatom": 8}, "rains": 5, "droughts": 0, "eggs": 0},
-	{"food": {&"spore": 4}, "rains": 8, "droughts": 1, "eggs": 1},
-	{"food": {&"spore": 4, &"diatom": 6}, "rains": 16, "droughts": 2, "eggs": 2},
-	{"food": {&"spore": 6, &"diatom": 8, &"pollen": 8}, "rains": 28, "droughts": 3, "eggs": 3},
+	{"food": {&"algae": 8}, "deed": &"patch_regrown", "eggs": 0},
+	{"food": {&"algae": 10, &"pollen": 6}, "tun": 1, "eggs": 0},
+	{"food": {&"diatom": 6, &"algae": 6}, "droughts": 1, "grants": &"stylets", "eggs": 0},
+	{"food": {&"spore": 4, &"pollen": 6, &"algae": 8}, "tun": 2, "deed": &"cyst_cracked", "eggs": 1},
+	{"food": {&"spore": 5, &"diatom": 8, &"algae": 10}, "droughts": 2, "tun": 3, "eggs": 2},
+	{"food": {&"spore": 7, &"diatom": 10, &"pollen": 10, &"algae": 12}, "droughts": 3, "deed": &"source_unclogged", "eggs": 3},
 ]
 ## Tyle jedzenia zostaje po linieniu, zeby bylo o jedno jajo wiecej (dopiero od 2 jaj).
 @export var egg_surplus: int = 8
-## Mlode zbiera dopiero po tylu dobach, potem 1 kes co gather_every dob.
-@export var juvenile_rains: int = 2
+
+@export_group("Colony (PLAN_MVP 3.5)")
+## Mlode dorasta po tylu dobach; dorosle zbieraja z posadzonych kepek 1 kes co gather_every dob.
+@export var juvenile_rains: int = 3
 @export var gather_every: int = 2
+@export var gather_max: int = 4
+
+@export_group("Pantry, night & drought (PLAN_MVP 3.1, 3.3, 3.6; kesy)")
+@export var pantry_cap: int = 40
+@export var pantry_cap_per_tun: int = 15
+## Koszt nocy gracza; domownik je WorldTuning.resident_food.
+@export var night_cost_player: int = 2
+## Po nocy z pusta spizarnia gracz budzi sie z taka czescia wilgoci.
+@export var hungry_wake_hydration: float = 0.6
+## px: tak blisko norki albo zajetej niszy mozna spac.
+@export var sleep_radius: float = 32.0
+@export var drought_cost_player: int = 6
+@export var drought_cost_resident: int = 4
+@export var drought_cost_young: int = 2
+
+@export_group("Difficulty (PLAN_MVP 3.9): Spokojny, Zwykly, Surowy")
+@export var difficulty_drying: Array[float] = [0.7, 1.0, 1.3]
+@export var difficulty_night_cost: Array[int] = [0, 1, 1]
+@export var difficulty_pantry_cap: Array[float] = [1.0, 1.0, 0.75]
 
 @export_group("Brush cost")
 @export var dig_cost_t: int = 2
@@ -29,12 +53,24 @@ extends Resource
 ## Kesy w dzikiej kepce razem z zalazkiem.
 @export var patch_wild_bites_min: int = 2
 @export var patch_wild_bites_max: int = 3
-@export var patch_planted_cap: int = 4
-@export var patch_planted_cap_max: int = 6
+@export var patch_planted_cap: int = 3
+@export var patch_planted_cap_max: int = 4
+## Tyle wilgotnych dob z rzedu daje pojemnosc patch_planted_cap_max.
+@export var patch_cap_streak: int = 3
+## Kesy, o ktore posadzona wilgotna kepka rosnie na dobe.
+@export var patch_growth_per_day: int = 1
+## Ile grzadek rosnie: baza + premia za kazda obudzona beczulke, najwyzej bed_limit_max.
+@export var bed_limit_base: int = 6
+@export var bed_limit_per_tun: int = 2
+@export var bed_limit_max: int = 12
+## Straznik kepek: gdy po deszczu w swiecie zyje mniej kepek niz tyle, jedna wyrasta daleko od domu.
+@export var patch_guard_min: int = 3
+@export var patch_guard_home_distance: float = 200.0
+@export var patch_guard_search_distance: float = 600.0
 ## s: przytrzymanie, ktore zjada zalazek.
 @export var seed_eat_time: float = 0.9
 ## px: menisk przy aktywnej norce nawilza kepki w tym promieniu.
-@export var home_moist_radius: float = 44.0
+@export var home_moist_radius: float = 18.0
 
 @export_group("Algae (SPEC §6)")
 @export var wild_mass_min_t: int = 60
@@ -53,7 +89,7 @@ extends Resource
 @export var seedling_min_t: int = 10
 @export var plant_min_distance: float = 16.0
 @export var plant_max_water_cells: int = 1
-@export var max_planted: int = 24
+@export var max_planted: int = 12
 @export var dropped_seedling_days: int = 1
 
 @export_group("Belly & pantry (SPEC §7)")

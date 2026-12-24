@@ -76,13 +76,16 @@ func _run() -> void:
 	_assert(player.hydration > 40.0, "Home burrow slowly rehydrates")
 
 	# 6. linienie
-	GameState.pantry[&"algae"] = 11
-	_assert(not GameState.can_molt(&"belly"), "First molt needs one rain survived")
-	GameState.days = 1
+	GameState.pantry = {&"algae": 11}
+	_assert(not GameState.can_molt(&"belly"), "First molt needs a sown bed to regrow")
+	GameState.days = 50
+	_assert(not GameState.can_molt(&"belly"), "Days alone do not open a molt")
+	GameState.mark_deed(&"patch_regrown")
 	GameState.pantry[&"algae"] = 10
 	_assert(not GameState.can_molt(&"belly"), "Cannot molt with 10/11 algae")
 	GameState.pantry[&"algae"] = 11
-	_assert(GameState.can_molt(&"belly") and GameState.can_molt_any(), "Molt unlocks at stage + trait cost")
+	_assert(GameState.can_molt(&"belly") and GameState.can_molt_any(), "Molt unlocks at deed + stage + trait cost")
+	GameState.days = 0
 	var menu: BurrowMenu = world.get_node("HUD").find_child("*", false, false) as BurrowMenu
 	for ch in world.get_node("HUD").get_children():
 		if ch is BurrowMenu:
@@ -101,20 +104,44 @@ func _run() -> void:
 	_assert(is_equal_approx(player.max_hydration, 115.0), "Big Belly raises max moisture")
 	_assert(GameState.molt_cost(&"belly") == 5, "Next Big Belly costs more (5)")
 
-	# 7. deszcz: jaja sie wykluwaja, kolonia zbiera
-	var pantry_before := GameState.pantry_total()
+	# 7. deszcz: noc kosztuje, jaja sie wykluwaja, dorosle zbieraja z grzadek
+	var E: EconomyTuning = Tuning.economy
+	GameState.pantry = {&"algae": 10}
 	GameState.eggs = 2
 	WeatherManager.start_timelapse(0, 0.05, 0)
 	await _frames(8)
 	_assert(GameState.colony == 2 and GameState.eggs == 0, "Rain hatches eggs into colony")
-	_assert(GameState.pantry_total() == pantry_before, "Hatchlings do not gather yet")
+	_assert(GameState.pantry_total() == 10 - E.night_cost_player, "The night costs food; hatchlings do not gather")
 	_assert(GameState.rains == 1, "Rain counter advances")
 	await _frames(2)
 	var colony_node := home.get_node_or_null("Colony") as BurrowColony
 	_assert(colony_node != null and colony_node._babies.size() == 2, "Hatchlings wander in the burrow")
-	for i in 3:
+	var bed := AlgaePatch.new()
+	bed.planted = true
+	bed.cap = 6
+	bed.mass = 6
+	world.get_node("Gameplay").add_child(bed)
+	bed.global_position = home.global_position + Vector2(8, 0)  # menisk: nie usycha
+	for i in E.juvenile_rains - 1:
 		GameState.on_rain()
-	_assert(GameState.pantry_total() == pantry_before + 2, "Grown young bring 1 food every other rain (%d)" % (GameState.pantry_total() - pantry_before))
+	_assert(GameState.young_count() == 2 and bed.mass == 6, "Young gather nothing for %d days" % E.juvenile_rains)
+	GameState.days = 9
+	GameState.pantry = {&"algae": 10}
+	var night := GameState.on_rain()
+	_assert(int((night.gathered as Dictionary).get(&"algae", 0)) == 2 and GameState.pantry_total() == 10 - E.night_cost_player + 2 and bed.mass == 4,
+			"Grown young take 1 bite each from your beds")
+	night = GameState.on_rain()
+	_assert((night.gathered as Dictionary).is_empty(), "Only every %d days" % E.gather_every)
+	GameState.colony = 9
+	GameState.days = 11
+	bed.mass = 6
+	night = GameState.on_rain()
+	_assert(int((night.gathered as Dictionary)[&"algae"]) == E.gather_max, "At most %d gatherers" % E.gather_max)
+	bed.queue_free()
+	await _frames(2)
+	GameState.days = 13
+	night = GameState.on_rain()
+	_assert((night.gathered as Dictionary).is_empty(), "No farm, nothing gathered")
 
 	# 8. cechy: oskorek i sztylety
 	GameState.traits[&"cuticle"] = 2
@@ -141,19 +168,30 @@ func _run() -> void:
 	WeatherManager.cycle_phase()
 	_assert(GameState.rains == r0 + 1 and WeatherManager.current_phase == WeatherManager.WeatherPhase.HUMID, "Drought ending naturally counts as rain")
 
-	# 10. Wielka Susza
+	# 10. Wielka Susza: 3 doby bez deszczu, koszt na osobnika
 	GameState.rains = GameState.great_drought_at
+	GameState.days = 9
+	GameState.colony = 3
+	GameState.broods.clear()
+	GameState.pantry = {&"algae": 40}
 	WeatherManager.set_phase(WeatherManager.WeatherPhase.DRYING_WARNING)
 	WeatherManager.cycle_phase()
-	_assert(WeatherManager.great_drought_active and WeatherManager.get_phase_label() == "GREAT DROUGHT", "Great Drought arrives after the season's rains")
-	GameState.pantry = {&"algae": 2}
-	GameState.colony = 3
+	_assert(WeatherManager.great_drought_active and WeatherManager.get_phase_label() == "GREAT DROUGHT", "Great Drought arrives on its day")
 	var res := [null]
 	EventBus.great_drought_resolved.connect(func(r): res[0] = r)
 	WeatherManager.cycle_phase()
+	_assert(res[0] == null and WeatherManager.great_drought_active and WeatherManager.weather_kind == &"drought", "It goes on after the first night, without rain")
+	_assert(GameState.drought_day() == 2, "Second drought day")
+	for i in Tuning.world.great_drought_length - 1:
+		if i == Tuning.world.great_drought_length - 2:
+			# na ostatnia noc: tyle, by po nocy starczylo na gracza i jednego mlodego
+			GameState.pantry = {&"algae": E.night_cost_player + E.drought_cost_player + E.drought_cost_young + 1}
+		WeatherManager.set_phase(WeatherManager.WeatherPhase.DROUGHT)
+		WeatherManager.cycle_phase()
 	_assert(res[0] != null and int(res[0]["survivors"]) == 1 and int(res[0]["lost"]) == 2, "Great Drought: only fed colony members survive")
-	_assert(GameState.season == 2 and GameState.great_drought_at == 10, "New season starts, longer and harsher")
-	_assert(not WeatherManager.great_drought_active, "Great Drought ends with rain")
+	_assert(bool(res[0]["player_fed"]) and str(res[0]["hint"]) != "", "The year card gets a reason and a hint")
+	_assert(GameState.season == 2 and GameState.rains == 0 and GameState.days + GameState.great_drought_at + 1 == Tuning.world.great_drought_days[1], "Next one starts on day %d" % Tuning.world.great_drought_days[1])
+	_assert(not WeatherManager.great_drought_active and WeatherManager.weather_kind == &"rain", "Great Drought ends with rain")
 
 	# 11. Biolumen pinguje kesy
 	GameState.traits[&"glow"] = 1

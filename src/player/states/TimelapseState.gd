@@ -41,7 +41,7 @@ func _on_timelapse_finished(was_blown_away: bool, target_drop_position: Vector2)
 		GameState.set_strata(&"thicket")
 		player.hydration = maxf(player.hydration, 45.0)
 		EventBus.hydration_changed.emit(player.hydration, player.max_hydration)
-	else:
+	elif not WeatherManager.great_drought_active:
 		var scene := get_tree().current_scene
 		if scene != null and scene.has_method(&"try_spawn_rain_flood"):
 			scene.call(&"try_spawn_rain_flood", player)

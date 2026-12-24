@@ -16,6 +16,9 @@ var great_drought_active: bool = false
 var weather_seed: int = 0
 var weather_kind: StringName = &"rain"
 
+## Po Wielkiej Suszy rano pada ulewa niezaleznie od losu pogody.
+var _downpour := false
+
 var _timelapse_remaining: float = 0.0
 var _timelapse_exposure: int = 0
 var _force_blow_away: int = -1 # -1 random, 0 false, 1 true
@@ -75,35 +78,79 @@ func weather_for(day: int) -> StringName:
 
 
 ## Ranek: ogloszenie pogody i (gdy to nowy ranek, a nie wczytanie) woda z nieba.
+## W Wielka Susze nie pada wcale; dzien wczesniej idzie ostrzezenie.
 func begin_day(pour: bool = true) -> void:
 	var T: WorldTuning = Tuning.world
-	weather_kind = weather_for(GameState.days)
+	great_drought_active = GameState.is_great_drought_next()
+	weather_kind = &"rain" if _downpour else weather_for(GameState.days)
+	if great_drought_active:
+		weather_kind = &"drought"
 	_sync_evaporation()
-	if pour and WaterSim.is_attached():
+	if pour and not great_drought_active and WaterSim.is_attached():
 		var volume := T.day_rain_volume
-		if weather_kind == &"dew":
+		if _downpour:
+			volume = T.rain_volume
+		elif weather_kind == &"dew":
 			volume *= T.dew_volume
 		elif weather_kind == &"wind":
 			volume *= T.wind_volume
 		WaterSim.add_rain(volume, T.rain_duration_s)
+	_downpour = false
 	EventBus.weather_revealed.emit(GameState.days, weather_kind)
+	if not pour:
+		return
+	if GameState.drought_day() == 1:
+		GameState.drought_beds = GameState.living_beds()
+		EventBus.great_drought_started.emit()
+	elif GameState.rains_left() == 1:
+		_say("Great Drought tomorrow!", Color("FF9A6A"))
 
 
 func _sync_evaporation() -> void:
+	WaterSim.evaporation_mult = _evaporation_for(current_phase)
+
+
+## Mnoznik parowania w danej fazie biezacej doby. W Wielka Susze paruje caly dzien.
+func _evaporation_for(phase: WeatherPhase) -> float:
 	var T: WorldTuning = Tuning.world
 	var mult := 0.0
-	if current_phase != WeatherPhase.HUMID:
+	if phase != WeatherPhase.HUMID:
 		mult = T.day_evap_mult
 		if weather_kind == &"wind":
 			mult *= T.wind_evap_mult
-		if great_drought_active:
-			mult *= T.great_drought_evap_mult
-	WaterSim.evaporation_mult = mult
+	if great_drought_active:
+		var gd := T.great_drought_evap[mini(GameState.season - 1, T.great_drought_evap.size() - 1)]
+		mult = gd if phase == WeatherPhase.HUMID else mult * gd
+	return mult
+
+
+## Sen przewija reszte doby: woda musi przez ten czas wyparowac tak samo, jak gdyby gracz czekal
+## (M9-E6). Kilkadziesiat krokow z podniesionym mnoznikiem zamiast tysiecy zwyklych.
+func _evaporate_skipped() -> void:
+	if not WaterSim.is_attached():
+		return
+	var owed := 0.0  # sekundy * mnoznik
+	for phase in range(int(current_phase), 3):
+		var left := _phase_duration_of(phase as WeatherPhase)
+		if phase == int(current_phase):
+			left = maxf(0.0, left - phase_timer)
+		owed += left * _evaporation_for(phase as WeatherPhase)
+	if owed <= 0.0:
+		return
+	var steps := 40
+	WaterSim.evaporation_mult = owed * float(Tuning.feel.water_hz) / float(steps)
+	for _i in steps:
+		WaterSim.step()
+	_sync_evaporation()
 
 
 func get_phase_duration() -> float:
+	return _phase_duration_of(current_phase)
+
+
+func _phase_duration_of(phase: WeatherPhase) -> float:
 	var T: WorldTuning = Tuning.world
-	match current_phase:
+	match phase:
 		WeatherPhase.HUMID:
 			return T.phase_morning_s + T.phase_day_s
 		WeatherPhase.DRYING_WARNING:
@@ -121,28 +168,73 @@ func cycle_phase() -> void:
 		set_phase(WeatherPhase.HUMID)
 		_complete_rain()
 		return
-	if next_phase == WeatherPhase.DROUGHT and GameState.is_great_drought_next():
+	if next_phase == WeatherPhase.DROUGHT and GameState.is_great_drought_next() and not great_drought_active:
 		great_drought_active = true
+		GameState.drought_beds = GameState.living_beds()
 		set_phase(WeatherPhase.DROUGHT)
-		_sync_evaporation()
 		EventBus.great_drought_started.emit()
 		return
 	set_phase(next_phase as WeatherPhase)
 
 
-## Deszcz po suszy: wzrost upraw, wykluwanie jaj, licznik sezonu.
+## Koniec doby (przespanej albo przezytej): noc (koszt, wzrost, domownicy), woda, ewentualny
+## koniec Wielkiej Suszy, a potem pogoda nastepnego ranka.
 func _complete_rain() -> void:
-	if great_drought_active:
-		great_drought_active = false
-		GameState.resolve_great_drought()
-	GameState.on_rain()
-	EventBus.grow_cycle_completed.emit()
+	var p := get_tree().get_first_node_in_group(&"player") as Player
+	var sheltered := p != null and is_in_shelter(p.global_position)
+	EventBus.night_started.emit(sheltered)
+	var report := GameState.on_rain()
+	report["in_shelter"] = sheltered
 	# pamiec wilgoci starzeje sie dopiero po policzeniu wzrostu (M5-E2)
 	WaterSim.end_day()
+	var hungry: bool = report.hungry
+	if GameState.is_great_drought_over():
+		great_drought_active = false
+		var result := GameState.resolve_great_drought()
+		report["drought"] = result
+		hungry = hungry or not bool(result.player_fed)
+		_downpour = true
+	if hungry:
+		_wake_hungry(p)
+		report["hungry"] = true
 	if not GameState.seedling.is_empty():
 		GameState.seedling.clear()
-		EventBus.float_text.emit(GameState.active_shelter_pos + Vector2(0, -20), "Your seedling dried out", Color("FF9A6A"))
+		_say("Your seedling dried out", Color("FF9A6A"))
 	begin_day()
+	EventBus.night_resolved.emit(report)
+
+
+## Pusta spizarnia: pobudka z czescia wilgoci. Nic nie ginie.
+func _wake_hungry(p: Player) -> void:
+	if p == null:
+		return
+	p.hydration = minf(p.hydration, p.max_hydration * Tuning.economy.hungry_wake_hydration)
+	EventBus.hydration_changed.emit(p.hydration, p.max_hydration)
+	_say("Empty pantry - you wake parched", Color("FF9A6A"))
+
+
+func _say(text: String, color: Color) -> void:
+	var p := get_tree().get_first_node_in_group(&"player") as Node2D
+	var at := p.global_position if p != null else GameState.active_shelter_pos
+	EventBus.float_text.emit(at + Vector2(0, -20), text, color)
+
+
+# ---------------------------------------------------------------- sen
+
+func is_in_shelter(pos: Vector2) -> bool:
+	for s in GameState.discovered_shelters:
+		if s.distance_to(pos) <= Tuning.economy.sleep_radius:
+			return true
+	return false
+
+
+## Dlaczego nie mozna teraz spac w `pos`: &"" (mozna), &"light" (jeszcze jasno), &"no_shelter".
+func sleep_block_reason(pos: Vector2) -> StringName:
+	if not is_in_shelter(pos):
+		return &"no_shelter"
+	if current_phase == WeatherPhase.HUMID:
+		return &"light"
+	return &""
 
 
 func get_drying_multiplier() -> float:
@@ -153,7 +245,7 @@ func get_drying_multiplier() -> float:
 			m = T.drying_drain_mult
 		WeatherPhase.DROUGHT:
 			m = T.great_drought_drain_mult if great_drought_active else T.drought_drain_mult
-	return m * GameState.season_drying_multiplier()
+	return m * GameState.season_drying_multiplier() * Tuning.economy.difficulty_drying[GameState.difficulty()]
 
 
 func get_phase_label() -> String:
@@ -201,6 +293,7 @@ func _finish_timelapse() -> void:
 	if was_blown_away:
 		drop_pos = _pick_farthest_drop_point()
 
+	_evaporate_skipped()
 	phase_timer = 0.0
 	set_phase(WeatherPhase.HUMID)
 	_complete_rain()

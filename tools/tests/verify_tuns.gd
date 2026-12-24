@@ -100,7 +100,7 @@ func _run() -> void:
 	# linienie
 	var molt := p.state_machine.get_node("Molt") as MoltState
 	GameState.pantry = {}
-	GameState.days = 50
+	GameState.mark_deed(&"patch_regrown")
 	GameState.season = 3
 	for need in GameState.molt_needs(&"belly"):
 		GameState.pantry[need] = GameState.molt_needs(&"belly")[need]

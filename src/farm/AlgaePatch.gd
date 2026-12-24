@@ -18,6 +18,8 @@ var dry_days := 0
 var wet_streak := 0
 var gone := false       # dziki zalazek zjedzony: nie wroci
 var dead := false       # obumarla posadzona: slad na jeden dzien
+var sown := false       # posadzona przez gracza (nie startowa): jej odrost jest czynem
+var guard := false      # dzika od straznika kepek (PatchGuard odtwarza ja po wczytaniu)
 var is_collected: bool:
 	get:
 		return gone or dead or mass <= 0
@@ -59,6 +61,7 @@ func _ready() -> void:
 		cap = rng.randi_range(E.patch_wild_bites_min, E.patch_wild_bites_max)
 		mass = cap
 	EventBus.grow_cycle_completed.connect(_on_new_day)
+	EventBus.patch_planted.connect(_on_planted)
 	_sync_shape()
 
 
@@ -70,11 +73,26 @@ func _read(d: Dictionary) -> void:
 	wet_streak = int(d.wet)
 	gone = bool(d.gone)
 	dead = bool(d.dead)
+	sown = bool(d.get("sown", false))
+	guard = bool(d.get("guard", false))
+
+
+func _on_planted(_id: int, pos: Vector2) -> void:
+	if Vector2i(pos.round()) == _key and planted:
+		sown = true
+		_touch()
+
+
+## Kes zerwany przez mlode (GameState.gather_from_beds).
+func harvest_bite() -> void:
+	mass -= 1
+	_squash = 1.0
+	_touch()
 
 
 func _store() -> void:
 	GameState.patches[_key] = {"planted": planted, "m": mass, "cap": cap, "dry": dry_days, "wet": wet_streak,
-		"gone": gone, "dead": dead, "day": int((GameState.patches.get(_key, {}) as Dictionary).get("day", GameState.days))}
+		"gone": gone, "dead": dead, "sown": sown, "guard": guard, "day": int((GameState.patches.get(_key, {}) as Dictionary).get("day", GameState.days))}
 
 
 func _touch() -> void:
@@ -235,10 +253,14 @@ func _on_new_day() -> void:
 	if planted:
 		if moist:
 			dry_days = 0
-			if wet_streak > 0:
-				cap = mini(E.patch_planted_cap_max + GameState.patch_cap_bonus(), cap + 1)
 			wet_streak += 1
-			mass = cap
+			cap = E.patch_planted_cap_max + GameState.patch_cap_bonus() if wet_streak >= E.patch_cap_streak else E.patch_planted_cap
+			# +1 kes na dobe; nadmiarowe grzadki (ponad limit) nie rosna, stare zapasy zostaja
+			if mass < cap and GameState.bed_grows(_key):
+				mass = mini(cap, mass + E.patch_growth_per_day)
+				_squash = -1.0
+				if sown:
+					GameState.mark_deed(&"patch_regrown")
 		else:
 			wet_streak = 0
 			dry_days += 1
