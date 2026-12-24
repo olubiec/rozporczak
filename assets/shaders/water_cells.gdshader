@@ -248,6 +248,9 @@ vec4 shade(vec2 uv, vec2 ps, float t) {
 		if (lr < -8.0) lr = (sol(ps, rt) < 0.5) ? 0.0 : max(lc, 0.0);
 		float h = f.x < 0.5 ? mix((ll + lc) * 0.5, lc, f.x * 2.0) : mix(lc, (lc + lr) * 0.5, (f.x - 0.5) * 2.0);
 		fill = min(h, 1.0) + sin(t * 2.3 + (c.x + f.x) * 2.1) * 0.025;
+		// cienka woda na pelnej komorce: co najmniej jeden rzad pikseli. Komorka pod spodem nie rysuje
+		// wtedy lustra, wiec bez tego falowanie robilo z niego przerywana, migajaca kreske.
+		if (s < 0.5 && v >= film_min && sol(ps, dn) < 0.5 && vol(ps, dn) >= 0.9) fill = max(fill, 1.0 / cell_px);
 		if (fill <= 0.0) return fl;
 	}
 	float top = 1.0 - fill;
