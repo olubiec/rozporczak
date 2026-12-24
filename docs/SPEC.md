@@ -59,7 +59,7 @@ To jest granica między **systemami** (Anti-Gravity) a **feelem** (Claude). Szcz
 | Wspinanie | po ścianie do 62° bez trzymania; powyżej tylko z chwytem (klawisz w górę przy ścianie), 18 px/s. Chwyt trzyma też bez klawiszy, prowadzi przez kąty i pod sufit (×0,8 prędkości). Puszcza: w dół pod sufitem, w bok od ściany, zwinięcie. W dół na krawędzi = zejście po boku. Z podłoża sięga do ściany, która zaczyna się do 20 px wyżej i 17 px w bok |
 | Pływanie | 18 px/s w wodzie z chwytem podłoża, 12 px/s w otwartej toni; pływanie zaczyna się, gdy woda sięga 6 px nad stopy (płycej = brodzenie) |
 | Grawitacja | 200 px/s², limit spadania 130 px/s |
-| Ubita ścieżka | 1,5× (patrz M1-E9) |
+| Ubita ścieżka | 1,25× (patrz M1-E9) |
 | Udźwig | pełny ładunek −16% prędkości (liniowo od masy) |
 
 Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
@@ -207,7 +207,7 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
 **Reguły:**
 - **Brzuch:**
   - 12 µg, widoczny jako zabarwienie sprajtu;
-  - płaci za kopanie.
+  - kopanie nie kosztuje µg, za to przez chwilę po nim szybciej się wysycha (filc mocniej).
 - **Spiżarnia:**
   - 40 µg, w domu (nora startowa);
   - wejście do domu z brzuchem > 0 przelewa automatycznie wszystko ponad 4 µg z brzucha do spiżarni (4 zostają na kopanie);
@@ -289,6 +289,8 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
 | 1 | płytko, ~200 px od domu | woda o objętości ≥ 3 komórek w strefie komory przez 3 s | Sztylety II (kopanie filcu) | udźwig 24 → 36 |
 | 2 | średnio, za filcem | grzybnia (przedmiot ze świata) + 20 µg ze spiżarni | nasiona torfowca (uszczelnianie: lepiony torf staje się szczelny jak filc) | 1 nasiono/dzień |
 | 3 | głęboko, przy Źródle | odkopanie korka z filcu przy Źródle | Źródło płynie, szybka podróż między schronami | szybka podróż działa |
+
+Dar „filc” otwiera skorupy komór 2 i 3.
 
 **Przypadki brzegowe:**
 - **M10-E1:** warunek beczułki 1 jest zatrzaskiwany: spełniony raz = spełniony zawsze, nawet gdy woda później wyschnie.

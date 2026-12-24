@@ -99,19 +99,22 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - `src/sim/water/WaterSim.gd`, `WaterRenderer.gd`, `assets/shaders/water_cells.gdshader`: spływ, wyrównywanie, wsiąkanie, parowanie, zamrażanie chunków, `settle()`, wilgoć.
   - Przebicie tamy ≤ 1 s (M4-E3).
   - Test `verify_water.gd`: zachowanie objętości (M4-E1), oscylacje, wodospad, `settle` vs na żywo (M9-E6), wydajność.
-- [~] **C-04 Ubite ścieżki** (etap 1, M1-E9): bit w danych chunka (`TerrainChunk.tamped`), bonus 1,5×, zapis w `serialize_terrain()`. Zostało: subtelny ślad na terenie (C-11).
-- [ ] **C-05 Warstwa feelu** (etap 1, rośnie z każdym etapem)
+- [~] **C-04 Ubite ścieżki** (etap 1, M1-E9): bit w danych chunka (`TerrainChunk.tamped`), bonus 1,25×, zapis w `serialize_terrain()`. Zostało: subtelny ślad na terenie (C-11).
+- [~] **C-05 Warstwa feelu** (etap 1, rośnie z każdym etapem)
+  > GOTOWE DO PRZEGLĄDU: `src/feel/` (ściśnięcie, spłaszczenie przy upadku, efekty wody, ostatnia kropla), test `VerifyFeel`.
   - `src/feel/FeelDirector.gd` podpięty pod sygnały §17. Dla każdego: dźwięk, cząstki, hitstop, drganie kamery.
   - Limity drgań i błysków, żeby nie męczyły.
 - [ ] **C-06 Skubanie: dotyk** (etap 1, po AG-02)
   - Kadencja kęsu, drgnięcie i kurczenie kępki (shader deformacji `algae_shrink.gdshader`), zabarwienie brzucha, prezentacja wyboru zalążka bez okienek.
 - [ ] **C-07 Kamera** (etap 1): look-ahead w stronę kursora pędzla, płynne opadanie w wykop (M2-E8), limity świata, przejście do mapy (etap 3).
-- [ ] **C-08 Dźwięk: miks i timing** (etap 1–2)
+- [~] **C-08 Dźwięk: miks i timing** (etap 1–2)
+  > GOTOWE DO PRZEGLĄDU: autoloady `Sfx` i `MusicDirector` (`src/audio/`), dźwięki tymczasowe; docelowe według [`AUDIO_SPEC.md`](AUDIO_SPEC.md). Miksu nikt jeszcze nie słuchał.
   - Dźwięk w 1 klatce, wariacje ±6%, limit 3 instancji, ducking ambience przy wodzie.
   - Dźwięki tymczasowe syntezowane do czasu AG-13.
 - [ ] **C-09 Test frajdy 3 min** (koniec etapu 1)
   - Protokół i metryki (LOOPS), nagranie przebiegu, lista poprawek feelu.
-- [ ] **C-10 Symulator ekonomii** (etap 2)
+- [~] **C-10 Symulator ekonomii** (etap 2)
+  > GOTOWE DO PRZEGLĄDU: `tools/sim/EconomySim.tscn` i nowa ekonomia z [`PLAN_MVP.md`](PLAN_MVP.md). Symulator nie liczy terenu, dojść ani śmierci.
   - `tools/sim/economy_sim.gd` headless: 12 dni różnymi strategiami (spam snu, tylko dzikie, siedzenie w domu, optymalna farma).
   - Sprawdza M9-E1, M11-E2 i W1; stroi `economy.tres`.
 - [ ] **C-11 Przegląd feelu** (koniec każdego etapu): każde zadanie AG z bramki feelu, z listą poprawek.
@@ -122,7 +125,7 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - odetkanie Źródła;
   - koniec Wielkiej Suszy.
 - [~] **C-13 Sen i przeskok** (etap 2): przejście zwijania i nocy, zasłonięcie `settle()`, pobudka. Ma trwać ≤ 3 s i dawać ulgę, nie ładowanie.
-  > GOTOWE DO PRZEGLĄDU: wdrożone linienie (`MoltState`); sen i noc jeszcze nie.
+  > GOTOWE DO PRZEGLĄDU: przejście zwijania i nocy z obrazkami, sen tylko o zmierzchu.
 - [~] **C-14 Niesporczak 2.0**: poprzedni rysunek na nowym szkielecie, 8 nóg, chód bez drżenia, ściany, sufit, krawędzie, osobny rysunek młodych. Bez plam (decyzja gracza). Płynny chód, zwrot i podciąganie do ściany. Wdrożone, czeka na ocenę gracza. Opis: [`TARDIGRADE_UPDATE.md`](TARDIGRADE_UPDATE.md).
 
 ---
@@ -149,7 +152,8 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
 
 ### Etap 2
 
-- [ ] **AG-03 Ekonomia** (SPEC §7)
+- [~] **AG-03 Ekonomia** (SPEC §7)
+  > GOTOWE DO PRZEGLĄDU: zrobione w `GameState` i `Tuning.economy` (bez osobnego `Economy.gd`), test `VerifyEconomy`.
   - `src/systems/Economy.gd`: brzuch, spiżarnia, `int` dziesiątych, przelew w domu, koszt nocy w kolejności M7-E3.
   - Zastępuje odpowiednie części `GameState.gd`.
   - Test `verify_economy.gd`: M7-E1…E5.
@@ -158,14 +162,17 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - `src/systems/DayCycle.gd`, `src/systems/Weather.gd`: fazy, deterministyczna pogoda z gwarancjami, deszcz przez `WaterSim.add_rain`, pauza zegara (M8-E4).
   - Zastępuje `WeatherManager.gd`.
   - Test `verify_day.gd`.
-- [ ] **AG-05 Sen, schron, kryptobioza** (SPEC §9)
+- [~] **AG-05 Sen, schron, kryptobioza** (SPEC §9)
+  > GOTOWE DO PRZEGLĄDU: sen o zmierzchu, koszt nocy, limit łóżek; test `VerifyNight`.
   - `src/systems/NightResolver.gd` z kolejnością przeskoku z §9. Przerobić `ShelterSpot.*` na „schron = miejsce snu”. Wymuszony tun.
   - Test headless spamu snu (M9-E1) i M9-E5.
 - [~] **AG-06 Zapis** (SPEC §14)
+  > GOTOWE DO PRZEGLĄDU: 3 sloty i kopia `.bak` (`src/systems/SaveGame.gd`, format binarny), test `VerifySave`.
   - Zrobił Claude w ramach tempa gry: `SaveGame.gd` (binarny, nie JSON), jeden slot, `VerifySave.tscn`. Zostało: sloty, migracja wersji, limit rozmiaru (M14-E4).
   - `src/systems/SaveGame.gd`: format JSON z wersją, plik tymczasowy, migracja, suma kontrolna.
   - Test `verify_save.gd`: M14-E1…E4.
-- [ ] **AG-07 HUD** (SPEC §15)
+- [~] **AG-07 HUD** (SPEC §15)
+  > GOTOWE DO PRZEGLĄDU: ikony pogody, odmów, głodu i czasu do domu.
   - `src/ui/HUD.*`: ikona pogody, pasek fazy, spiżarnia w domu, podpowiedzi, ikony odmów (M15-E1).
   - Nowy wygląd HUD („Próchno”) jest zrobiony; ikony odmów (`no_*`), pogody i mapy leżą w `assets/sprites/ui/kit/`, jeszcze niepodpięte.
   - Usunąć `TimelapseOverlay.*`.
@@ -175,7 +182,8 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
 
 ### Etap 3
 
-- [ ] **AG-09 Stemple** (SPEC §10, W7)
+- [~] **AG-09 Stemple** (SPEC §10, W7)
+  > GOTOWE DO PRZEGLĄDU: `src/world/gen/Stamps.gd`, test `VerifyStamps` (bez danych w `data/stamps/`).
   - `src/world/gen/Stamps.gd` i dane `data/stamps/*.tres` (kształt komory, skorupa, warunek, nagroda). Hook w `WorldGen.density` / `material_at`, który nadpisuje szum.
   - Dom startowy jako stempel. Skorupy przez `lock_region`.
   - Gwarancja: stempel nigdy nie jest przecięty jaskinią z szumu.
@@ -198,10 +206,12 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   > GOTOWE DO PRZEGLĄDU: karta `YearCard`; reszta SPEC §13 bez zmian.
   - `src/systems/YearDirector.gd`, `src/ui/YearResult.tscn`, zapowiedź w dniu 8, rok 2.
 - [~] **AG-14 Menu**: ekran tytułowy, pauza, opcje (głośności 3 suwaki, przypisanie klawiszy, pad), sloty zapisu. `src/ui/menu/`.
+  > GOTOWE DO PRZEGLĄDU: tytuł, pauza, opcje, przypisanie klawiszy i pada, 3 sloty, poziom trudności, suwak muzyki; test `VerifyMenu`. Fizycznego pada nie sprawdzono.
   - Działa: tytuł, pauza (Esc / Start), opcje (głośności, ikony przycisków, pełny ekran, drgania): `src/ui/menu/GameMenu.gd`, `src/autoload/Settings.gd`, test `VerifyMenu`.
-  - Brakuje: przypisania klawiszy i slotów zapisu (czekają na system zapisu; makieta w `tools/dev/UiKit.tscn`). Suwak muzyki dojdzie z muzyką.
-- [ ] **AG-15 Testy i CI**: `tools/run_tests.sh` uruchamia wszystkie `tools/tests/*.tscn` headless i zwraca kod błędu. Workflow GitHub Actions z Godot 4.7 headless.
-- [ ] **AG-16 Eksport**: presety web (z `WebBridge.gd`) i desktop (Windows, Linux). Rozmiar web < 30 MB.
+- [~] **AG-15 Testy i CI**: `tools/run_tests.sh` uruchamia wszystkie `tools/tests/*.tscn` headless i zwraca kod błędu. Workflow GitHub Actions z Godot 4.7 headless.
+  > GOTOWE DO PRZEGLĄDU: `tools/run_tests.sh`, `.github/workflows/tests.yml`. Wyniku CI na GitHubie nie sprawdzono; `VerifyNet`, `VerifyNight` i pomiar czasu w `VerifyWater` bywają niestabilne.
+- [~] **AG-16 Eksport**: presety web (z `WebBridge.gd`) i desktop (Windows, Linux). Rozmiar web < 30 MB.
+  > GOTOWE DO PRZEGLĄDU: presety w `export_presets.cfg`. Builda Windows nikt nie uruchomił.
 
 ### Grafika (AG-17), przez cały projekt
 
