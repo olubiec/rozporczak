@@ -8,6 +8,8 @@ var volumes := {&"Master": 1.0, &"Effects": 1.0, &"Ambience": 1.0}
 var screen_shake := true
 var vibration := true
 var fullscreen := false
+## Poziom trudnosci (PLAN_MVP 3.9): 0 Spokojny, 1 Zwykly, 2 Surowy.
+var difficulty := 1
 
 
 func _ready() -> void:
@@ -18,6 +20,7 @@ func _ready() -> void:
 		screen_shake = bool(cfg.get_value("display", "screen_shake", true))
 		vibration = bool(cfg.get_value("input", "vibration", true))
 		fullscreen = bool(cfg.get_value("display", "fullscreen", false))
+		difficulty = clampi(int(cfg.get_value("game", "difficulty", 1)), 0, 2)
 	for b in BUSES:
 		_apply_volume(b)
 	if fullscreen:
@@ -37,6 +40,10 @@ func set_vibration(on: bool) -> void:
 	vibration = on
 
 
+func set_difficulty(level: int) -> void:
+	difficulty = clampi(level, 0, 2)
+
+
 func set_fullscreen(on: bool) -> void:
 	fullscreen = on
 	_apply_fullscreen()
@@ -49,6 +56,7 @@ func save() -> void:
 	cfg.set_value("display", "screen_shake", screen_shake)
 	cfg.set_value("display", "fullscreen", fullscreen)
 	cfg.set_value("input", "vibration", vibration)
+	cfg.set_value("game", "difficulty", difficulty)
 	cfg.save(PATH)
 
 

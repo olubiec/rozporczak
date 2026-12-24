@@ -67,10 +67,13 @@ var map_marks: Array = []
 var tuns: Dictionary = {}
 ## Dziennik tempa: [stadium, sekundy gry, doby] przy kazdym linieniu.
 var stage_log: Array = []
+## Czyny, ktore otwieraja linienia (PLAN_MVP 3.4): nazwa -> licznik. Przezywa zapis.
+## Nazwy: &"patch_regrown", &"cyst_cracked", &"source_unclogged".
+var deeds: Dictionary = {}
 ## Wszystko, co idzie do zapisu gry.
 const SAVED: Array[StringName] = [&"active_shelter_pos", &"discovered_shelters", &"belly", &"pantry", &"traits", &"instar",
 	&"eggs", &"colony", &"rains", &"season", &"great_drought_at", &"best_colony", &"days", &"broods",
-	&"dried_since_molt", &"eaten", &"broken", &"grow_spots", &"play_time", &"stage_log", &"patches", &"seedling", &"seen", &"map_marks", &"tuns"]
+	&"dried_since_molt", &"eaten", &"broken", &"grow_spots", &"play_time", &"stage_log", &"patches", &"seedling", &"seen", &"map_marks", &"tuns", &"deeds"]
 
 
 func _process(delta: float) -> void:
@@ -99,6 +102,14 @@ func deserialize(d: Dictionary) -> void:
 	_sync_belly()
 	EventBus.pantry_changed.emit(pantry.duplicate())
 	EventBus.colony_changed.emit(colony, eggs)
+
+
+func mark_deed(deed: StringName) -> void:
+	deeds[deed] = int(deeds.get(deed, 0)) + 1
+
+
+func deed_count(deed: StringName) -> int:
+	return int(deeds.get(deed, 0))
 
 
 func set_active_shelter(pos: Vector2) -> void:
@@ -495,6 +506,7 @@ func reset_run() -> void:
 	seen.clear()
 	map_marks.clear()
 	tuns.clear()
+	deeds.clear()
 	discovered_shelters.clear()
 	play_time = 0.0
 	stage_log.clear()
