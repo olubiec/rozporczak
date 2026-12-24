@@ -62,6 +62,8 @@ var override_mode: OverrideMode = OverrideMode.AUTO
 
 
 func _ready() -> void:
+	# podpowiedzi maja sie przelaczac takze w menu i na pauzie
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	load_prefs()
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 

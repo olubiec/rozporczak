@@ -223,8 +223,9 @@ func _build_title() -> void:
 	var items := []
 	if _save_unreadable():
 		var why := "is damaged" if SaveGame.status() == SaveGame.Status.BROKEN else "is from a newer game version"
-		_label(_root, "Save in slot %d %s. It was not touched." % [SaveGame.slot, why],
+		var warn := _label(_root, "Save in slot %d %s. It was not touched." % [SaveGame.slot, why],
 			Rect2(10, 77, 300, 10), GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		warn.z_index = 1 # nad nitkami, na ktorych wisza drzazgi
 		if SaveGame.has_backup():
 			items.append(["Restore backup", _restore_backup])
 		items.append(["Slots", open.bind(&"slots")])

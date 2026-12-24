@@ -71,6 +71,8 @@ func _ready() -> void:
 	spawn = _settle_spawn(spawn, true)
 
 	player = $Gameplay/Player
+	# Player._ready zdazyl zapisac jako norke swoje miejsce ze sceny: to nie jest norka
+	GameState.discovered_shelters.erase(player.global_position)
 	player.global_position = spawn
 	player.spawn_position = spawn
 	GameState.set_active_shelter(spawn)
@@ -78,6 +80,9 @@ func _ready() -> void:
 	shelter.is_starting_shelter = true
 	shelter.position = spawn + Vector2(0, 12)
 	$Gameplay.add_child(shelter)
+	# dom ma jeden wpis: ten od niszy, nie drugi 12 px wyzej
+	if GameState.discovered_shelters.has(shelter.global_position):
+		GameState.discovered_shelters.erase(spawn)
 	var start_ez := (load("res://src/world/ExposureZone.tscn") as PackedScene).instantiate() as ExposureZone
 	start_ez.exposure = 0
 	start_ez.zone_size = Vector2(96.0, 56.0)

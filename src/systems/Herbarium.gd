@@ -57,7 +57,7 @@ static func discover(id: StringName, quiet: bool = false) -> bool:
 	var p := tree.get_first_node_in_group(&"player") as Node2D
 	if p != null:
 		Sfx.play(&"herbarium_new")
-		Juice.float_text(p.global_position + Vector2(0, -30), "Herbarium: %s" % CARDS[i][1], Color("cfe8a0"))
+		Juice.float_text(p.global_position + Vector2(0, 14), "Herbarium: %s" % CARDS[i][1], Color("cfe8a0"))
 	return true
 
 

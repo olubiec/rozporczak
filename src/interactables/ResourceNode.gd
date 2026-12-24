@@ -98,7 +98,7 @@ func on_pierced(player: Player) -> void:
 		# pelny brzuch: kes sie odbija, gracz dostaje jasny sygnal "wracaj do norki"
 		_bump = 1.0
 		Juice.float_text(global_position, "BELLY FULL", Color("FF9A6A"))
-		Sfx.play(&"belly_full", Juice.tone.bind(0.55, -10.0), Tuning.feel.audio_refuse_gap_s)
+		EventBus.action_refused.emit(global_position, &"full")
 		return
 	is_collected = true
 	if not one_shot:
