@@ -1,5 +1,6 @@
 extends Node
-## Ustawienia gracza z menu opcji: glosnosci szyn, pelny ekran, drgania kamery. Zapis w user://settings.cfg.
+## Ustawienia gracza z menu opcji: glosnosci szyn, pelny ekran, drgania, trudnosc, przypisania klawiszy
+## i wybrany slot zapisu. Zapis w user://settings.cfg.
 
 const PATH := "user://settings.cfg"
 const BUSES: Array[StringName] = [&"Master", &"Effects", &"Ambience"]
@@ -10,9 +11,11 @@ var vibration := true
 var fullscreen := false
 ## Poziom trudnosci (PLAN_MVP 3.9): 0 Spokojny, 1 Zwykly, 2 Surowy.
 var difficulty := 1
+var save_slot := 1
 
 
 func _ready() -> void:
+	KeyBindings.capture_defaults()
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) == OK:
 		for b in BUSES:
@@ -21,6 +24,12 @@ func _ready() -> void:
 		vibration = bool(cfg.get_value("input", "vibration", true))
 		fullscreen = bool(cfg.get_value("display", "fullscreen", false))
 		difficulty = clampi(int(cfg.get_value("game", "difficulty", 1)), 0, 2)
+		save_slot = clampi(int(cfg.get_value("game", "slot", 1)), 1, SaveGame.SLOTS)
+		var binds: Variant = cfg.get_value("input", "binds", {})
+		if binds is Dictionary:
+			KeyBindings.deserialize(binds)
+	SaveGame.migrate_legacy()
+	SaveGame.select_slot(save_slot)
 	for b in BUSES:
 		_apply_volume(b)
 	if fullscreen:
@@ -44,6 +53,12 @@ func set_difficulty(level: int) -> void:
 	difficulty = clampi(level, 0, 2)
 
 
+func set_save_slot(n: int) -> void:
+	save_slot = clampi(n, 1, SaveGame.SLOTS)
+	SaveGame.select_slot(save_slot)
+	save()
+
+
 func set_fullscreen(on: bool) -> void:
 	fullscreen = on
 	_apply_fullscreen()
@@ -57,6 +72,8 @@ func save() -> void:
 	cfg.set_value("display", "fullscreen", fullscreen)
 	cfg.set_value("input", "vibration", vibration)
 	cfg.set_value("game", "difficulty", difficulty)
+	cfg.set_value("game", "slot", save_slot)
+	cfg.set_value("input", "binds", KeyBindings.serialize())
 	cfg.save(PATH)
 
 

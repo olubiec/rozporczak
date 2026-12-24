@@ -1,6 +1,7 @@
 extends Node
 ## Zapis gry i tempo progresji. godot --headless --path . res://tools/tests/VerifySave.tscn
 
+const DIR := "user://test_slots"
 const PATH := "user://test_save.dat"
 
 var _failed := 0
@@ -55,12 +56,78 @@ func _stages() -> void:
 	GameState.reset_run()
 
 
+func _wipe(p: String) -> void:
+	for suffix: String in ["", ".bak", ".broken", ".tmp"]:
+		if FileAccess.file_exists(p + suffix):
+			DirAccess.remove_absolute(p + suffix)
+
+
+func _garbage(p: String) -> void:
+	var f := FileAccess.open(p, FileAccess.WRITE)
+	f.store_string("broken")
+	f.close()
+
+
+func _sample(seed_value: int) -> Dictionary:
+	return {"seed": seed_value, "game": {&"instar": 3, &"days": 4}, "phase": 0, "phase_timer": 0.0,
+		"great_drought": false, "pos": Vector2.ZERO, "hydration": 1.0, "brush": {}, "terrain": {}, "water": {}}
+
+
+## Kopie, uszkodzenia, sloty i migracja: bez swiata, na samych plikach.
+func _files() -> void:
+	DirAccess.make_dir_recursive_absolute(DIR)
+	SaveGame.dir = DIR
+	SaveGame.legacy_path = DIR + "/save_0.dat"
+	for n in range(1, SaveGame.SLOTS + 1):
+		_wipe(SaveGame.slot_path(n))
+	_wipe(SaveGame.legacy_path)
+
+	SaveGame.select_slot(1)
+	_assert(SaveGame.status() == SaveGame.Status.EMPTY and not SaveGame.has_backup(), "A new slot is empty")
+	SaveGame.write_data(_sample(1))
+	SaveGame.write_data(_sample(2))
+	_assert(int(SaveGame.read().seed) == 2 and int(SaveGame.read(SaveGame.path + ".bak").seed) == 1, "Overwriting keeps the previous save as .bak")
+	_assert(not FileAccess.file_exists(SaveGame.path + ".tmp"), "No temporary file left (M14-E1)")
+
+	_garbage(SaveGame.path)
+	_assert(SaveGame.status() == SaveGame.Status.BROKEN and SaveGame.has_backup(), "A damaged save is reported, the copy survives")
+	_assert(not SaveGame.write_data(_sample(9)) and FileAccess.get_file_as_string(SaveGame.path) == "broken", "A damaged save is never overwritten")
+	_assert(SaveGame.restore_backup() and int(SaveGame.read().seed) == 1, "Backup restores the previous save")
+	_assert(FileAccess.file_exists(SaveGame.path + ".broken"), "The damaged file is kept next to it")
+
+	var f := FileAccess.open_compressed(SaveGame.path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	f.store_32(SaveGame.VERSION + 1)
+	f.store_64(0)
+	f.close()
+	_assert(SaveGame.status() == SaveGame.Status.NEWER and not SaveGame.write_data(_sample(9)), "A save from a newer game is left alone (M14-E2)")
+	SaveGame.delete()
+	_assert(SaveGame.status() == SaveGame.Status.EMPTY and FileAccess.file_exists(SaveGame.path + ".broken"), "New moss puts the unreadable file aside")
+	SaveGame.write_data(_sample(3))
+	SaveGame.delete()
+	_assert(int(SaveGame.read(SaveGame.path + ".bak").seed) == 3, "New moss keeps a copy of the old one")
+
+	SaveGame.select_slot(2)
+	SaveGame.write_data(_sample(5))
+	_assert(int(SaveGame.info(2).instar) == 3 and SaveGame.info(3).status == SaveGame.Status.EMPTY, "Slots are separate")
+
+	_wipe(SaveGame.slot_path(1))
+	SaveGame.select_slot(1)
+	SaveGame.write_data(_sample(7))
+	DirAccess.rename_absolute(SaveGame.path, SaveGame.legacy_path)
+	_assert(SaveGame.migrate_legacy() and int(SaveGame.read().seed) == 7 and not FileAccess.file_exists(SaveGame.legacy_path), "The old single save becomes slot 1")
+	_garbage(SaveGame.legacy_path)
+	_assert(not SaveGame.migrate_legacy() and int(SaveGame.read().seed) == 7, "Migration never replaces slot 1")
+	_wipe(SaveGame.legacy_path)
+	SaveGame.path = PATH
+
+
 func _run() -> void:
 	WeatherManager.auto_cycle = false
 	_stages()
+	_files()
 	WaterSim.process_mode = Node.PROCESS_MODE_DISABLED # woda stoi, zeby porownac zapis z wczytaniem
 	SaveGame.path = PATH
-	SaveGame.delete()
+	_wipe(PATH)
 	get_tree().current_scene = null
 	InfiniteMoss.pending_seed = 7
 	GameMenu.show_title = false
@@ -91,6 +158,8 @@ func _run() -> void:
 	var pos := p.global_position
 	w.save_now()
 	_assert(SaveGame.exists(), "Saving writes a readable file")
+	var size := FileAccess.get_file_as_bytes(PATH).size()
+	_assert(size < 2 * 1024 * 1024, "Save is small (%d kB, M14-E4 for a little-dug world)" % (size / 1024))
 
 	GameState.reset_run()
 	InfiniteMoss.pending_seed = 0
@@ -115,6 +184,8 @@ func _run() -> void:
 	f.store_string("broken")
 	f.close()
 	_assert(SaveGame.read().is_empty(), "A damaged save is ignored, not a crash (M14-E2)")
-	SaveGame.delete()
+	w.save_now()
+	_assert(FileAccess.get_file_as_string(PATH) == "broken", "The running game does not write over it")
+	_wipe(PATH)
 	print("verify_save: %d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)

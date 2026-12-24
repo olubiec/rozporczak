@@ -53,12 +53,23 @@ const BUTTON_NAMES := {
 	&"pause": ["Esc", "Options", "Menu"],
 }
 
+## Nazwa przycisku -> akcja, ktorej przypisanie gracz moze zmienic.
+const PROMPT_ACTIONS := {&"interact": &"interact", &"pierce": &"pierce", &"curl": &"curl", &"sense": &"sense",
+	&"dig": &"brush_dig", &"pile": &"brush_pile", &"cycle": &"brush_cycle"}
+
 var current_device: DeviceType = DeviceType.KEYBOARD
 var override_mode: OverrideMode = OverrideMode.AUTO
 
 
 func _ready() -> void:
 	load_prefs()
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+
+
+## Odlaczony pad: podpowiedzi wracaja na klawiature (albo na drugiego pada).
+func _on_joy_connection_changed(_device: int, _connected: bool) -> void:
+	if override_mode == OverrideMode.AUTO:
+		_apply_override_mode(false)
 
 
 func save_prefs() -> void:
@@ -144,7 +155,16 @@ func set_device_type(dev: DeviceType) -> void:
 
 
 func button_name(what: StringName) -> String:
-	return BUTTON_NAMES[what][int(current_device)]
+	return _rebound_name(what, int(current_device), str(BUTTON_NAMES[what][int(current_device)]))
+
+
+## Domyslne przypisanie ma swoja nazwe z tabeli, zmienione czytane jest z InputMap.
+func _rebound_name(what: StringName, dev: int, fallback: String) -> String:
+	var action: StringName = PROMPT_ACTIONS.get(what, &"")
+	var pad := dev != int(DeviceType.KEYBOARD)
+	if action == &"" or KeyBindings.is_default(action, pad):
+		return fallback
+	return KeyBindings.label(action, pad, dev)
 
 
 func format_prompt(raw_text: String, dev: int = -1) -> String:
@@ -153,6 +173,9 @@ func format_prompt(raw_text: String, dev: int = -1) -> String:
 	var out := raw_text
 	for token in table.keys():
 		var path := PROMPT_BASE + str(table[token])
-		var bb := "[img=9x9]%s[/img]" % path
+		var what := StringName(str(token).trim_prefix("{").trim_suffix("}"))
+		# obrazek pasuje tylko do domyslnego przycisku
+		var rebound := _rebound_name(what, use_dev, "")
+		var bb := "(%s)" % rebound if rebound != "" else "[img=9x9]%s[/img]" % path
 		out = out.replace(str(token), bb)
 	return out
