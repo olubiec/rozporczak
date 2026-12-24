@@ -70,7 +70,8 @@ func _physics_process(delta: float) -> void:
 		return
 	# menisk w kacie lisciowym: dom powoli nawilza
 	if player.hydration < player.max_hydration:
-		player.hydration = minf(player.max_hydration, player.hydration + HOME_REGEN * delta)
+		var regen := HOME_REGEN * (Tuning.economy.hunger_regen_mult if GameState.hunger_left > 0.0 else 1.0)
+		player.hydration = minf(player.max_hydration, player.hydration + regen * delta)
 		EventBus.hydration_changed.emit(player.hydration, player.max_hydration)
 	if not GameState.belly.is_empty() and _deposit_cd <= 0.0:
 		_deposit_cd = 1.0

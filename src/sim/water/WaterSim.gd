@@ -261,6 +261,16 @@ func advance_clock(seconds: float) -> void:
 		_col_dry_s[i] += seconds * evaporation_mult
 
 
+## Przespany czas: aktywne kolumny sa zaraz krokowane (i parowanie maja w krokach), reszta rozliczy
+## te sekundy w end_day().
+func skip_clock(seconds: float, dry_seconds: float) -> void:
+	_day_s += seconds
+	_day_dry_s += dry_seconds
+	for i in range(_active_from, _active_to):
+		_col_s[i] += seconds
+		_col_dry_s[i] += dry_seconds
+
+
 ## Rozliczenie doby dla zamrozonej wody: wsiaka w torf i paruje tyle, ile ja ominelo.
 ## Jedno przejscie po mokrych komorkach, raz na dobe; woda daleko nie plynie, tylko ubywa.
 func _catch_up_frozen() -> void:

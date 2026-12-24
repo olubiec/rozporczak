@@ -173,6 +173,7 @@ func _run() -> void:
 	GameState.days = 9
 	GameState.colony = 3
 	GameState.broods.clear()
+	GameState.stall_days = -99  # ten test liczy pelne ceny (cicha pomoc ma osobny w VerifyEconomy)
 	GameState.pantry = {&"algae": 40}
 	WeatherManager.set_phase(WeatherManager.WeatherPhase.DRYING_WARNING)
 	WeatherManager.cycle_phase()
