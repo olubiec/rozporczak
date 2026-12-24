@@ -24,6 +24,8 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var col := AlgaePatch.SEED_WILD if bool(GameState.seedling.get("wild", true)) else AlgaePatch.SEED_OWN
+	if int(GameState.seedling.get("tint", 0)) == 1:
+		col = AlgaePatch.VIOLET_LIGHT
 	draw_line(Vector2(0, 1), Vector2(0, -2), AlgaePatch.GREEN_DARK, 1.0)
 	draw_line(Vector2(0, 0), Vector2(2, -2), AlgaePatch.GREEN, 1.0)
 	draw_rect(Rect2(-1, -4, 2, 2), col)

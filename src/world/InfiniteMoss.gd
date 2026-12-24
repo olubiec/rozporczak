@@ -26,6 +26,7 @@ var _locks := {}            # id -> {rect, reason, pile_only}
 var _next_lock := 1
 var _saved_chunk_edits := {}  # chunk x -> dane z deserialize_terrain() dla chunkow jeszcze nie zbudowanych
 var _select_combo := false
+var _select_down := false     # wcisniecie Select widziane w grze (nie to, ktorym zamknieto mape)
 var _loaded := {}           # wczytany zapis (pusty przy nowej grze)
 var _save_queued := false
 var _shell_hint_at := -1e9
@@ -478,10 +479,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		if jb.button_index == JOY_BUTTON_BACK:
 			if jb.pressed:
 				_select_combo = false
-			elif not _select_combo:
+				_select_down = true
+			elif _select_down and not _select_combo and InputMap.action_has_event(&"map", jb):
+				# Select otwiera mape dopiero po puszczeniu (inaczej nie byloby skrotow); inne
+				# przypisane przyciski obsluguje MapScreen od razu
 				var map := get_tree().get_first_node_in_group(&"map_screen") as MapScreen
 				if map != null:
 					map.open()
+			if not jb.pressed:
+				_select_down = false
 			get_viewport().set_input_as_handled()
 			return
 		if jb.pressed and Input.is_joy_button_pressed(jb.device, JOY_BUTTON_BACK):

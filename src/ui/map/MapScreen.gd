@@ -62,6 +62,12 @@ func is_seen(c: Vector2i) -> bool:
 	return GameState.seen[c.y * _cols + c.x] != 0
 
 
+## Komorka Zrodla albo (-1, -1) w swiecie bez stempli.
+func source_cell() -> Vector2i:
+	var w := _world() as InfiniteMoss
+	return cell_of(w.gen.stamps.source) if w != null and w.gen != null else Vector2i(-1, -1)
+
+
 ## Odslania komorki w promieniu fog_reveal_radius od punktu.
 func reveal(at: Vector2) -> void:
 	if GameState.seen.size() != _cols * _rows:
@@ -181,7 +187,9 @@ func _process(delta: float) -> void:
 
 func _input(e: InputEvent) -> void:
 	if not visible:
-		if e.is_action_pressed(&"map") and not get_tree().paused:
+		# Select zostawiamy swiatu: tam trzymany jest skrotem debug
+		var select := e is InputEventJoypadButton and (e as InputEventJoypadButton).button_index == JOY_BUTTON_BACK
+		if e.is_action_pressed(&"map") and not select and not get_tree().paused:
 			open()
 			get_viewport().set_input_as_handled()
 		return
@@ -230,6 +238,9 @@ class _Sheet extends Node2D:
 			var tun := n as Node2D
 			if m.is_seen(m.cell_of(tun.global_position)):
 				_tun(m.to_screen(Vector2(m.cell_of(tun.global_position))), bool(tun.call(&"is_awake")))
+		var src := m.source_cell()
+		if src.x >= 0 and m.is_seen(src):
+			_source(m.to_screen(Vector2(src)), Stamps.is_source_open())
 		# bonus Swietlika: jedzenie w odslonietych miejscach
 		if GameState.has_boon(&"light"):
 			for n in m.get_tree().get_nodes_in_group(&"food"):
@@ -259,7 +270,8 @@ class _Sheet extends Node2D:
 		var travel := m.travel_target() != Vector2.INF
 		_text(Vector2(8, 172), "[%s] %s  [%s] zoom  [%s] close" % [InputPrompts.button_name(&"interact"),
 				"travel" if travel else "mark", InputPrompts.button_name(&"pierce"),
-				"Select" if InputPrompts.current_device != InputPrompts.DeviceType.KEYBOARD else "M"])
+				KeyBindings.label(&"map", InputPrompts.current_device != InputPrompts.DeviceType.KEYBOARD,
+						int(InputPrompts.current_device))])
 
 	func _text(at: Vector2, s: String) -> void:
 		draw_string(map._font, at + Vector2(1, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("0b0709"))
@@ -282,6 +294,17 @@ class _Sheet extends Node2D:
 		else:
 			draw_line(p + Vector2(-3, -2), p + Vector2(0, 1), Color("ff9a6a"), 1.0)
 			draw_line(p + Vector2(0, 1), p + Vector2(3, -2), Color("ff9a6a"), 1.0)
+
+	## Zrodlo: kropla; zatkane ma na sobie kreske (ksztalt, nie tylko kolor).
+	func _source(p: Vector2, open_: bool) -> void:
+		if not VIEW.has_point(p):
+			return
+		var col := Color("9fe6ee") if open_ else Color("5f8f9a")
+		draw_arc(p, 5.0, 0.0, TAU, 12, Color(col, 0.7), 1.0)
+		draw_circle(p + Vector2(0, 1), 2.0, col)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-2, 1), p + Vector2(0, -3), p + Vector2(2, 1)]), col)
+		if not open_:
+			draw_rect(Rect2(p + Vector2(-4, -1), Vector2(8, 2)), Color("7d8f52"))
 
 	func _tun(p: Vector2, awake: bool) -> void:
 		if not VIEW.has_point(p):

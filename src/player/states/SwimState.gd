@@ -152,6 +152,11 @@ func physics_update(delta: float) -> void:
 			var pull_strength := lerpf(12.0, 34.0, tension)
 			player.velocity += to_anchor.normalized() * pull_strength * delta
 
+	# zalana rynna tez niesie
+	var sliding := player.slide.step(delta)
+	if sliding:
+		player.velocity.x = lerpf(player.velocity.x, player.slide.target_speed(input_vec.x), 1.0 - exp(-Tuning.extras.slide_response * delta))
+
 	var facing_sign := -1.0 if player.facing_left else 1.0
 	var swim_dir := input_vec
 	if swim_dir.length_squared() <= 0.04:
@@ -164,6 +169,9 @@ func physics_update(delta: float) -> void:
 	# prad przechyla cialo o kilka stopni w swoja strone (bez koziolkow)
 	var flow_pitch := clampf(flow.x / maxf(0.1, Tuning.feel.current_tilt_speed), -1.0, 1.0) * deg_to_rad(Tuning.feel.current_tilt_deg)
 	var pitch := clampf(vel_pitch + channel_pitch + grip_pitch + flow_pitch, deg_to_rad(-48.0), deg_to_rad(48.0))
+	if sliding:
+		var lim := deg_to_rad(Tuning.extras.slide_tilt_deg)
+		pitch = clampf(pitch, -lim, lim)
 	player.update_slope_tilt(delta, pitch, 9.0)
 
 	player.play_directional_anim(&"swim")

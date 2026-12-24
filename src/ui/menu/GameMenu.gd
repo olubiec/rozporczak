@@ -147,6 +147,8 @@ func back() -> void:
 			open(_back_to)
 		&"pause":
 			close()
+		&"herbarium":
+			open(_back_to)
 		&"slots":
 			open(&"title")
 
@@ -273,7 +275,16 @@ func _restore_backup() -> void:
 func _build_pause() -> void:
 	_pic("win_pause", Vector2(86 - PAD, 17 - PAD))
 	_label(_root, "PAUSED", Rect2(86, 32, 148, 10), GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	_slats([["Resume", close], ["Options", _open_options], ["New moss", _new_run.bind(false)], ["Main menu", _to_title]], 48.0, 25.0, false)
+	_slats([["Resume", close], ["Options", _open_options], ["Herbarium", _open_herbarium], ["New moss", _new_run.bind(false)], ["Main menu", _to_title]], 46.0, 20.0, false)
+
+
+func _open_herbarium() -> void:
+	_back_to = page
+	open(&"herbarium")
+
+
+func _build_herbarium() -> void:
+	_root.add_child(HerbariumPage.new())
 
 
 func _open_options() -> void:
@@ -368,7 +379,7 @@ func _fill_binds() -> void:
 		c.free()
 	_bind_rows.clear()
 	var pad := InputPrompts.current_device != InputPrompts.DeviceType.KEYBOARD
-	var fixed := [["Move", "L stick / D-pad"], ["Aim brush", "R stick"], ["Map", "Select"], ["Pause", "Start"]] \
+	var fixed := [["Move", "L stick / D-pad"], ["Aim brush", "R stick"], ["Pause", "Start"]] \
 		if pad else [["Aim brush", "Mouse"], ["Pause", "Esc"]]
 	for action in KeyBindings.actions_for(pad):
 		var b := _bind_row(_action_label(action), KeyBindings.full_label(action, pad, int(InputPrompts.current_device)))

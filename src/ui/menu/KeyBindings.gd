@@ -3,7 +3,8 @@ extends RefCounted
 ## Przypisywanie klawiszy i przyciskow pada (AG-14). Kazda akcja ma osobno "klawiature z mysza"
 ## i "pada"; zmiana jednej klasy nie rusza drugiej. Zajety klawisz przechodzi na nowa akcje,
 ## a poprzednia dostaje stary (nic nie zostaje bez przypisania).
-## Na stale: Esc i Start (pauza), Select (mapa i debug), krzyzak i lewa galka (ruch), F1-F12.
+## Na stale: Esc i Start (pauza), krzyzak i lewa galka (ruch), F1-F12. Mape na padzie (domyslnie
+## Select) da sie przepiac; Select trzymany z przyciskiem zostaje skrotem debug wody.
 
 ## [akcja, opis w menu]
 const ACTIONS := [
@@ -12,8 +13,8 @@ const ACTIONS := [
 	[&"map", "Map"], [&"brush_dig", "Dig"], [&"brush_pile", "Pile"], [&"brush_cycle", "Next material"],
 ]
 ## Tych na padzie nie da sie zmienic.
-const PAD_FIXED: Array[StringName] = [&"move_left", &"move_right", &"move_up", &"move_down", &"map"]
-const PAD_RESERVED: Array[int] = [JOY_BUTTON_BACK, JOY_BUTTON_GUIDE, JOY_BUTTON_START,
+const PAD_FIXED: Array[StringName] = [&"move_left", &"move_right", &"move_up", &"move_down"]
+const PAD_RESERVED: Array[int] = [JOY_BUTTON_GUIDE, JOY_BUTTON_START,
 	JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
 const TRIGGER_PRESS := 0.6
 
@@ -101,6 +102,9 @@ static func deserialize(d: Dictionary) -> void:
 			if _from_code(str(c)) != null:
 				codes.append(str(c))
 		if not codes.is_empty():
+			# zapis sprzed przepinania mapy na padzie nie ma jej przycisku: zostaje domyslny
+			if not codes.any(_is_pad):
+				codes.append_array((_defaults[a] as Array[String]).filter(_is_pad))
 			_set_codes(a, codes)
 
 
@@ -119,7 +123,7 @@ static func label(action: StringName, pad: bool, device: int) -> String:
 		"a":
 			return ["L2", "R2"][n - JOY_AXIS_TRIGGER_LEFT] if device != 2 else ["LT", "RT"][n - JOY_AXIS_TRIGGER_LEFT]
 	var xbox := device == 2
-	var names := {0: "A" if xbox else "Cross", 1: "B" if xbox else "Circle", 2: "X" if xbox else "Square",
+	var names := {4: "View" if xbox else "Select", 0: "A" if xbox else "Cross", 1: "B" if xbox else "Circle", 2: "X" if xbox else "Square",
 		3: "Y" if xbox else "Triangle", 7: "L3", 8: "R3", 9: "LB" if xbox else "L1", 10: "RB" if xbox else "R1"}
 	return names.get(n, "Button %d" % n)
 
