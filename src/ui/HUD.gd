@@ -121,6 +121,8 @@ var _toast: Label = null
 var _toast_timer: float = 0.0
 var _toast_queue: Array[Array] = []
 var _burrow_menu: BurrowMenu = null
+## s: tyle komunikaty czekaja (INF przez cala noc, potem czas porannego banera).
+var _toast_hold: float = 0.0
 
 
 func _build_core_loop_hud() -> void:
@@ -140,6 +142,9 @@ func _build_core_loop_hud() -> void:
 		_pits.append(pit)
 
 	var font := load("res://assets/fonts/pixel_8px.fnt") as Font
+	add_to_group(&"hud")
+	EventBus.timelapse_requested.connect(_on_night_started)
+	EventBus.timelapse_finished.connect(_on_night_ended)
 	_season_label = _mk_label(font, Color("F5E6B8"))
 	_season_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_season_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -292,8 +297,19 @@ func _on_great_drought_resolved(r: Dictionary) -> void:
 
 func toast(text: String, col: Color = Color("FFE36E"), dur: float = 3.0) -> void:
 	_toast_queue.append([text, col, dur])
-	if _toast_timer <= 0.0:
+	if _toast_timer <= 0.0 and _toast_hold <= 0.0:
 		_next_toast()
+
+
+## Noc: obrazki i poranny baner maja ekran dla siebie, komunikaty ida po nich.
+func _on_night_started(_exposure: int) -> void:
+	_toast_hold = INF
+	_toast_timer = 0.0
+	_toast.visible = false
+
+
+func _on_night_ended(_blown: bool, _pos: Vector2) -> void:
+	_toast_hold = Tuning.extras.morning_banner_s
 
 
 func _next_toast() -> void:
@@ -311,7 +327,11 @@ func _next_toast() -> void:
 
 
 func _tick_core_hud(delta: float) -> void:
-	if _toast_timer > 0.0:
+	if _toast_hold > 0.0:
+		_toast_hold -= delta
+		if _toast_hold <= 0.0:
+			_next_toast()
+	elif _toast_timer > 0.0:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0:
 			_next_toast()

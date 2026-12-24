@@ -55,6 +55,10 @@ extends Resource
 @export var play_s: float = 2.5
 @export var play_speed_mult: float = 2.2
 
+@export_group("HUD")
+## s: poranny baner po nocy; komunikaty czekaja, az zniknie.
+@export var morning_banner_s: float = 2.6
+
 @export_group("Last drop")
 ## Ulamek wilgoci, od ktorego bije serce, i o ile musi wzrosnac, zeby przyszla ulga poza woda.
 @export var last_drop_ratio: float = 0.1

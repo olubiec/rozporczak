@@ -9,6 +9,8 @@ var _hitstop_until_ms: int = 0
 var _sfx_pool: Array[AudioStreamPlayer] = []
 var _pickup_stream: AudioStream
 var _font: Font
+## Zywe napisy w swiecie: nowy omija te, na ktore by wszedl.
+var _floats: Array[Label] = []
 
 
 func _ready() -> void:
@@ -107,16 +109,42 @@ func float_text(world_pos: Vector2, text: String, color: Color = Color("F5E6B8")
 	l.position = world_pos - Vector2(tw_px * 0.5, 18)
 	# Napis nie moze wyjsc za boczna krawedz ekranu.
 	var view := w.get_viewport().get_canvas_transform().affine_inverse() * w.get_viewport().get_visible_rect()
+	var text_w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+	var half_gap := (tw_px - text_w) * 0.5
+	var top := -INF
 	if view.has_point(world_pos):
-		var text_w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-		var half_gap := (tw_px - text_w) * 0.5
+		# zapas na lot w gore (14 px), zeby napis nie wyszedl nad ekran
+		top = view.position.y + 16.0
 		var lo := view.position.x + 2.0 - half_gap
 		l.position.x = clampf(l.position.x, lo, maxf(lo, view.end.x - 2.0 - tw_px + half_gap))
+		l.position.y = maxf(l.position.y, top)
+	l.position.y = _free_line(Rect2(l.position.x + half_gap, l.position.y, text_w, 10.0), top)
+	l.set_meta(&"ink", Vector2(half_gap, text_w))
+	_floats.append(l)
 	w.add_child(l)
 	var tw := l.create_tween()
 	tw.tween_property(l, "position:y", l.position.y - 14.0, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.5).set_delay(0.55)
 	tw.tween_callback(l.queue_free)
+
+
+## Wysokosc, na ktorej napis nie wchodzi na inne: najpierw wyzej, pod gorna krawedzia ekranu nizej.
+func _free_line(ink: Rect2, top: float) -> float:
+	_floats = _floats.filter(func(f: Variant) -> bool: return is_instance_valid(f) and not f.is_queued_for_deletion())
+	var y := ink.position.y
+	var step := -10.0
+	for _try in 6:
+		var at := Rect2(Vector2(ink.position.x, y), ink.size)
+		var hit := _floats.any(func(f: Label) -> bool:
+			var m: Vector2 = f.get_meta(&"ink")
+			return at.intersects(Rect2(f.position.x + m.x, f.position.y, m.y, 10.0)))
+		if not hit:
+			return y
+		if y + step < top:
+			step = 10.0
+			y = ink.position.y
+		y += step
+	return y
 
 
 ## Ksztalty okruchow: kulka, wlokno (filc), odlamek (kwarc), listek (mech), patyczek (gestwina).

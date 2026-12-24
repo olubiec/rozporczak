@@ -62,7 +62,7 @@ func _on_timelapse_finished(was_blown_away: bool, _target_drop_position: Vector2
 		else:
 			_set_desc(night_text(_report))
 	_flooded_this_cycle = false
-	_hide_timer = 2.6
+	_hide_timer = Tuning.extras.morning_banner_s
 
 
 ## Co sie stalo w nocy: koszt, odrost, pogoda rano.
