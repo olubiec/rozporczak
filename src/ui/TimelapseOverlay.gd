@@ -4,6 +4,7 @@ var _hide_timer: float = 0.0
 var _raw_desc: String = ""
 var _flooded_this_cycle: bool = false
 var _report: Dictionary = {}
+var _night: NightPictures
 
 @onready var banner: NinePatchRect = $Banner
 @onready var title_label: Label = $Banner/TitleLabel
@@ -18,6 +19,8 @@ func _ready() -> void:
 	EventBus.rain_flood_triggered.connect(_on_rain_flood_triggered)
 	EventBus.input_device_changed.connect(_on_input_device_changed)
 	EventBus.night_resolved.connect(func(r: Dictionary) -> void: _report = r)
+	_night = NightPictures.new()
+	add_child(_night)
 
 
 func _process(delta: float) -> void:
@@ -27,19 +30,14 @@ func _process(delta: float) -> void:
 			visible = false
 
 
-func _on_timelapse_requested(exposure_level: int) -> void:
+## Sen (etap 4): lampka gasnie, trzy obrazki nocy, ranek. Baner dopiero na koncu.
+func _on_timelapse_requested(_exposure_level: int) -> void:
 	_hide_timer = 0.0
 	_flooded_this_cycle = false
 	visible = true
-	veil.color = Color(0.18, 0.14, 0.09, 0.38)
-	title_label.text = "SURVIVING IN TUN"
-	match exposure_level:
-		0:
-			_set_desc("Sheltered - wind cannot reach here.")
-		1:
-			_set_desc("Partial cover - gusts shake the moss.")
-		_:
-			_set_desc("Fully exposed - strong winds above!")
+	veil.color = Color(0.03, 0.04, 0.09, 0.0)
+	banner.visible = false
+	_night.start(WeatherManager._timelapse_remaining, veil)
 
 
 func _on_rain_flood_triggered() -> void:
@@ -50,6 +48,8 @@ func _on_rain_flood_triggered() -> void:
 
 func _on_timelapse_finished(was_blown_away: bool, _target_drop_position: Vector2) -> void:
 	visible = true
+	banner.visible = true
+	_night.stop()
 	if was_blown_away:
 		veil.color = Color(0.28, 0.16, 0.08, 0.42)
 		title_label.text = "BLOWN AWAY!"
