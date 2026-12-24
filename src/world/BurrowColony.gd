@@ -13,7 +13,6 @@ const BABY_CRAWL := 4
 ## Na tyle px do przodu sprawdza podloze.
 const BABY_LOOK := 4.0
 const IDLE_ROW := 0
-const MAX_VISIBLE_BABIES := 7
 const MAX_EXUVIAE := 4
 const EGGS_SHOWN := 4
 const WANDER := 46.0
@@ -34,14 +33,16 @@ func _ready() -> void:
 	z_index = -1  # za graczem, przed norka
 	EventBus.colony_changed.connect(_on_colony_changed)
 	EventBus.molted.connect(func(_t, _l): _spawn_exuvia(true))
+	EventBus.tun_awakened.connect(func(_i): _on_colony_changed(GameState.colony, GameState.eggs))
 	_rebuild()
+	add_child(ColonyPlay.new(self))
 
 
 func _rebuild() -> void:
 	for b in _babies:
 		(b["node"] as Node).queue_free()
 	_babies.clear()
-	for i in range(mini(GameState.colony, MAX_VISIBLE_BABIES)):
+	for i in range(mini(GameState.colony, ColonyPlay.baby_cap())):
 		_add_baby(false)
 	for i in range(mini(GameState.instar - 1, MAX_EXUVIAE) - _exuviae.size()):
 		_spawn_exuvia(false)
@@ -173,7 +174,7 @@ func _sync_eggs() -> void:
 
 
 func _on_colony_changed(colony: int, _eggs: int) -> void:
-	var visible_target := mini(colony, MAX_VISIBLE_BABIES)
+	var visible_target := mini(colony, ColonyPlay.baby_cap())
 	while _babies.size() < visible_target:
 		_add_baby(true)
 	while _babies.size() > visible_target:

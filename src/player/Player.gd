@@ -83,6 +83,8 @@ var _tilt_target := 0.0
 var _wet_sheen: float = 0.0
 ## Pedzel (C-02): kopanie i lepienie, ladunek (masa) na grzbiecie.
 var brush: Brush
+## Splyw rynna (PLAN_MVP 5).
+var slide: WaterSlide
 var _land_lock: float = 0.0
 var _tick_start_pos: Vector2 = Vector2.ZERO
 var _last_safe_pos: Vector2 = Vector2.INF
@@ -136,6 +138,9 @@ func _ready() -> void:
 	brush.setup(self)
 	add_child(SeedlingTuft.new(self))
 	add_child(WaterFx.new(self))
+	slide = WaterSlide.new(self)
+	add_child(slide)
+	add_child(LastDrop.new(self))
 	_full_shape = collision_shape.shape
 	_full_shape_y = collision_shape.position.y
 	_squeeze_shape = CapsuleShape2D.new()
@@ -1114,6 +1119,7 @@ func try_plant() -> bool:
 		at = hit["position"]
 	var patch: AlgaePatch = w.call(&"add_patch", at)
 	patch.mass = 1
+	patch.tint = int(GameState.seedling.get("tint", 0))
 	patch._touch()
 	GameState.seedling.clear()
 	Juice.burst(at + Vector2(0, -3), Color("a9c96a"), 8, 24.0)

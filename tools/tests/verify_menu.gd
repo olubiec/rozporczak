@@ -62,12 +62,12 @@ func _run() -> void:
 
 	await _press(&"pause")
 	var b := _buttons(menu)
-	_assert(b.size() == 4 and b[0].has_focus(), "Pause has 4 buttons, first one focused")
-	b[2].grab_focus()
-	b[2].pressed.emit()
-	_assert(b[2].text == "Lose this moss?" and get_tree().paused, "Ending a run asks first")
+	_assert(b.size() == 5 and b[0].has_focus(), "Pause has 5 buttons, first one focused")
+	b[3].grab_focus()
+	b[3].pressed.emit()
+	_assert(b[3].text == "Lose this moss?" and get_tree().paused, "Ending a run asks first")
 	b[0].grab_focus()
-	_assert(b[2].text == "New moss", "Moving away cancels the question")
+	_assert(b[3].text == "New moss", "Moving away cancels the question")
 	b[1].pressed.emit()
 	await get_tree().process_frame
 	_assert(menu.page == &"options" and hud.visible, "Options open from the pause")
@@ -194,7 +194,7 @@ func _rebinding(menu: GameMenu) -> void:
 	_assert(KeyBindings.capture(e, false) == null, "Debug keys cannot be taken")
 	var b := InputEventJoypadButton.new()
 	b.pressed = true
-	for reserved: JoyButton in [JOY_BUTTON_START, JOY_BUTTON_BACK, JOY_BUTTON_DPAD_UP]:
+	for reserved: JoyButton in [JOY_BUTTON_START, JOY_BUTTON_GUIDE, JOY_BUTTON_DPAD_UP]:
 		b.button_index = reserved
 		_assert(KeyBindings.capture(b, true) == null, "Pad button %d is reserved" % reserved)
 	KeyBindings.reset()

@@ -5,16 +5,19 @@ extends Node
 const FEEL_PATH := "res://data/tuning/feel.tres"
 const ECONOMY_PATH := "res://data/tuning/economy.tres"
 const WORLD_PATH := "res://data/tuning/world.tres"
+const EXTRAS_PATH := "res://data/tuning/extras.tres"
 
 var feel: FeelTuning
 var economy: EconomyTuning
 var world: WorldTuning
+var extras: ExtrasTuning
 
 
 func _init() -> void:
 	feel = _load(FEEL_PATH, FeelTuning)
 	economy = _load(ECONOMY_PATH, EconomyTuning)
 	world = _load(WORLD_PATH, WorldTuning)
+	extras = _load(EXTRAS_PATH, ExtrasTuning)
 
 
 func day_length_s() -> float:

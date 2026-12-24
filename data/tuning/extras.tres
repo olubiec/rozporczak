@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="ExtrasTuning" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/tuning/ExtrasTuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")

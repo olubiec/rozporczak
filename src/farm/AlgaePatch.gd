@@ -10,6 +10,10 @@ const GREEN_LIGHT := Color("b9d877")
 const DRY := Color("8c7a4a")
 const SEED_WILD := Color("7fe0c0")
 const SEED_OWN := Color("e6f28a")
+## Odmiana z porannej niespodzianki: ten sam smak, inna barwa (tylko rysunek).
+const VIOLET := Color("9a7fd0")
+const VIOLET_DARK := Color("6a5298")
+const VIOLET_LIGHT := Color("d3bdf5")
 
 var planted := false
 var mass := 2
@@ -20,6 +24,7 @@ var gone := false       # dziki zalazek zjedzony: nie wroci
 var dead := false       # obumarla posadzona: slad na jeden dzien
 var sown := false       # posadzona przez gracza (nie startowa): jej odrost jest czynem
 var guard := false      # dzika od straznika kepek (PatchGuard odtwarza ja po wczytaniu)
+var tint := 0           # 1 = fioletowa odmiana (zalazek z porannej niespodzianki)
 var is_collected: bool:
 	get:
 		return gone or dead or mass <= 0
@@ -75,6 +80,7 @@ func _read(d: Dictionary) -> void:
 	dead = bool(d.dead)
 	sown = bool(d.get("sown", false))
 	guard = bool(d.get("guard", false))
+	tint = int(d.get("tint", 0))
 
 
 func _on_planted(_id: int, pos: Vector2) -> void:
@@ -92,7 +98,7 @@ func harvest_bite() -> void:
 
 func _store() -> void:
 	GameState.patches[_key] = {"planted": planted, "m": mass, "cap": cap, "dry": dry_days, "wet": wet_streak,
-		"gone": gone, "dead": dead, "sown": sown, "guard": guard, "day": int((GameState.patches.get(_key, {}) as Dictionary).get("day", GameState.days))}
+		"gone": gone, "dead": dead, "sown": sown, "guard": guard, "tint": tint, "day": int((GameState.patches.get(_key, {}) as Dictionary).get("day", GameState.days))}
 
 
 func _touch() -> void:
@@ -176,6 +182,8 @@ func _bite(player: Player) -> bool:
 
 func _take() -> void:
 	GameState.seedling = {"wild": not planted}
+	if tint != 0:
+		GameState.seedling["tint"] = tint
 	mass = 0
 	if planted:
 		GameState.patches.erase(_key)
@@ -291,12 +299,12 @@ func _draw() -> void:
 			draw_rect(Rect2(x, -1.0 - fmod(absf(x), 2.0), 1, 1), Color(DRY, 0.7))
 		return
 	var dry := planted and dry_days > 0 and not _moist
-	var base := DRY if dry else GREEN
-	var dark := DRY.darkened(0.3) if dry else GREEN_DARK
-	var light := DRY.lightened(0.2) if dry else GREEN_LIGHT
+	var base := DRY if dry else VIOLET if tint == 1 else GREEN
+	var dark := DRY.darkened(0.3) if dry else VIOLET_DARK if tint == 1 else GREEN_DARK
+	var light := DRY.lightened(0.2) if dry else VIOLET_LIGHT if tint == 1 else GREEN_LIGHT
 	var tall := 1.0 - 0.35 * maxf(0.0, _squash) + 0.3 * maxf(0.0, -_squash)
 	if is_seedling():
-		var col := SEED_OWN if planted else SEED_WILD
+		var col := VIOLET_LIGHT if tint == 1 else SEED_OWN if planted else SEED_WILD
 		var pulse := 0.5 + 0.5 * sin(_t * 3.0)
 		draw_circle(Vector2(0, -4), 3.5 + pulse, Color(col, 0.18))
 		for k in 3:

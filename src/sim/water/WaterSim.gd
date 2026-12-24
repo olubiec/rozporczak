@@ -67,6 +67,9 @@ var _seeded := {}                    # klucze wody startowej juz wlanej (seed_wa
 var _springs := {}                   # klucz -> {id, rate, head}: kamienie rosy (add_spring)
 var _fx := PackedFloat32Array()      # przeplyw ostatniego kroku w prawo (objetosc/krok) -> prad
 var _fy := PackedFloat32Array()      # przeplyw ostatniego kroku w dol
+## Przeplyw w prawo przeniesiony wyrownaniem lustra (krok 6): w plaskiej rynnie to on jest strumieniem.
+## Osobno od _fx, zeby nie zmieniac zachowania wody; czyta go tylko stream_at().
+var _sx := PackedFloat32Array()
 
 
 # --------------------------------------------------------------------------------------
@@ -130,6 +133,8 @@ func _setup(c: int, r: int, org: Vector2, cell_fn: Callable) -> void:
 	_fx.resize(cols * rows)
 	_fy = PackedFloat32Array()
 	_fy.resize(cols * rows)
+	_sx = PackedFloat32Array()
+	_sx.resize(cols * rows)
 	_rain_left = 0.0
 	_day_s = 0.0
 	_day_dry_s = 0.0
@@ -344,6 +349,7 @@ func step(from_col: int = -1, to_col: int = -1) -> void:
 			nv[id0] = v[id0]
 			fx[id0] = 0.0
 			fy[id0] = 0.0
+			_sx[id0] = 0.0
 	var maxflow := 0.0
 	for j in r:
 		var row := j * c
@@ -511,7 +517,10 @@ func step(from_col: int = -1, to_col: int = -1) -> void:
 				var n := i - run_start
 				if n > 1:
 					var avg := run_sum / float(n)
+					var through := 0.0
 					for k in range(run_start, i):
+						through += nv[row2 + k] - avg
+						_sx[row2 + k] = through
 						nv[row2 + k] = avg
 				run_start = -1
 	for j in r:
@@ -1023,6 +1032,25 @@ func current_at(p: Vector2) -> Vector2:
 	var vel := flux / maxf(vol, 1.0) * cell * float(Tuning.feel.water_hz)
 	var cap := Tuning.feel.current_max_ratio * Tuning.feel.swim_speed
 	return vel.limit_length(cap)
+
+
+## Strumien w poziomie (px/s, ze znakiem) w trzech komorkach wokol punktu, bez limitu current_at:
+## przeplyw krawedziowy plus wyrownanie lustra. Dla splywu rynna (WaterSlide).
+func stream_at(p: Vector2) -> float:
+	if cols == 0:
+		return 0.0
+	var c0 := world_to_cell(p)
+	var flux := 0.0
+	var vol := 0.0
+	for di in range(-1, 2):
+		var id := _id(c0 + Vector2i(di, 0))
+		if id < 0 or _solid[id] != AIR:
+			continue
+		flux += _fx[id] + _sx[id]
+		vol += _v[id]
+	if vol < 0.2:
+		return 0.0
+	return flux / maxf(vol, 1.0) * cell * float(Tuning.feel.water_hz)
 
 
 ## Winda: unoszenie w zalanym szybie nad kamieniem rosy (px/s, w gore), 0 poza szybem.
