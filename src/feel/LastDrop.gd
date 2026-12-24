@@ -87,7 +87,9 @@ func update(delta: float, ratio: float, wet: bool, alive: bool = true) -> void:
 func _thump(k: float) -> void:
 	var E: ExtrasTuning = Tuning.extras
 	beat = 1.0
-	FeelDirector.play(&"pile", E.heartbeat_db - (4.0 if _second else 0.0), 0.0, 0.5 if _second else 0.6)
+	# plik heartbeat_loop gra AudioWatcher; synteza tylko, gdy go nie ma
+	if not Sfx.has(&"heartbeat_loop"):
+		FeelDirector.play(&"pile", E.heartbeat_db - (4.0 if _second else 0.0), 0.0, 0.5 if _second else 0.6)
 	FeelDirector.rumble(0.0 if _second else 0.25, 0.0, 0.07)
 	_beat_t = lerpf(E.heartbeat_fast_s, E.heartbeat_slow_s, k) if _second else 0.18
 	_second = not _second

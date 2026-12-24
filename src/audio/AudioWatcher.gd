@@ -72,7 +72,7 @@ func _look() -> void:
 	var flow := WaterSim.current_at(p.global_position + Vector2(0, -4)).length()
 	_want[&"water_trickle_loop"] = clampf(flow / F.audio_trickle_full_speed, 0.0, 1.0)
 	_want[&"slide_loop"] = 1.0 if wet and flow >= F.audio_slide_min_flow and p.velocity.length() >= F.audio_slide_min_speed else 0.0
-	_want[&"heartbeat_loop"] = 1.0 if p.hydration < p.dehydrated_threshold else 0.0
+	_want[&"heartbeat_loop"] = 1.0 if p.hydration <= p.max_hydration * Tuning.extras.last_drop_ratio else 0.0
 	if wet and p.velocity.length() > F.audio_swim_min_speed:
 		_every(&"swim", F.audio_swim_every_s, F.audio_swim_every_s)
 	# po wyjsciu z wody przez chwile kapie

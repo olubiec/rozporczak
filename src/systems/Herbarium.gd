@@ -56,6 +56,7 @@ static func discover(id: StringName, quiet: bool = false) -> bool:
 	var tree := Engine.get_main_loop() as SceneTree
 	var p := tree.get_first_node_in_group(&"player") as Node2D
 	if p != null:
+		Sfx.play(&"herbarium_new")
 		Juice.float_text(p.global_position + Vector2(0, -30), "Herbarium: %s" % CARDS[i][1], Color("cfe8a0"))
 	return true
 
