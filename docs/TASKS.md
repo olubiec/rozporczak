@@ -250,16 +250,4 @@ Dodatkowo:
 
 ### Lista dźwięków (AG-18)
 
-Pliki `assets/audio/sfx/<nazwa>.ogg`, mono, 44,1 kHz, ≤ 0,5 s (ambience osobno), cicha końcówka bez kliku. **Nazwy są kontraktem**: `FeelDirector` szuka dokładnie tych.
-
-| Grupa | Nazwy |
-|---|---|
-| Pędzel | `dig_soft_1..3`, `dig_felt_1..3`, `quartz_bounce_1..2`, `pile_1..3`, `lump_spill` |
-| Odmowy | `refuse`, `belly_empty`, `belly_full` |
-| Woda | `water_breach`, `water_trickle_loop`, `drip_1..3`, `splash_in`, `splash_out` |
-| Glony | `bite_1..4`, `seedling_pick`, `plant`, `patch_die` |
-| Ruch | `land_soft`, `land_hard`, `squeeze` |
-| Dzień | `morning_rain`, `morning_dew`, `wind`, `drying_warn`, `curl_tun`, `wake` |
-| Postęp | `tun_awaken`, `source_unclog`, `drought_start`, `drought_end`, `year_result` |
-| UI | `map_open`, `map_close`, `marker_place`, `ui_click` |
-| Ambience (`assets/audio/ambience/`) | `amb_moss_day.ogg`, `amb_moss_night.ogg`, `amb_rain.ogg` (pętle 30–60 s) |
+Pełna, obowiązująca specyfikacja całego dźwięku (efekty, tło, interfejs, muzyka): [`AUDIO_SPEC.md`](AUDIO_SPEC.md). Muzyka to zadanie **AG-19**.
