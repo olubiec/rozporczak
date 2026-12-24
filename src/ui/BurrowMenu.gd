@@ -151,6 +151,9 @@ func draw_into(c: Control) -> void:
 	# spizarnia z limitem
 	var have := "Pantry %d/%d" % [GameState.pantry_total(), GameState.pantry_cap()]
 	_text(c, Vector2(INSIDE_L, y), have, WARN if GameState.pantry_space() == 0 else INK_DIM)
+	var off := roundi((1.0 - GameState.catchup_factor()) * 100.0)
+	if off > 0:
+		_text_right(c, Vector2(INSIDE_R, y - 11.0 + 33.0), "Moss helps -%d%%" % off, GOOD)
 	var px := INSIDE_L + 68.0
 	for f in FOOD_KEYS:
 		_orb(c, Vector2(px + 4, y + 4), GameState.food_color(f))

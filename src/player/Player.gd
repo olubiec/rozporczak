@@ -979,6 +979,8 @@ func get_speed_multiplier() -> float:
 	var mult := 1.0
 	if hydration < dehydrated_threshold:
 		mult *= dehydrated_speed_multiplier
+	if GameState.hunger_left > 0.0:
+		mult *= Tuning.economy.hunger_speed_mult
 	if surface_tension_timer > 0.0 and not is_in_water():
 		mult *= surface_tension_speed_mult
 	if is_squeezed:

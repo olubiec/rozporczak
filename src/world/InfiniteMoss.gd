@@ -107,6 +107,9 @@ func _ready() -> void:
 		$Gameplay.add_child(tun)
 	_build_stamp_nodes()
 	$Gameplay.add_child(Residents.new())
+	var sky := DroughtSky.new()
+	sky.name = "DroughtSky"
+	add_child(sky)
 
 	# woda komorkowa (C-03): cala kepka, teren probkowany leniwie
 	WaterSim.attach_terrain(self, WorldGen.X_MIN, WorldGen.X_MAX, TerrainChunk.NY)

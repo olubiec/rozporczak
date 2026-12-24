@@ -157,6 +157,8 @@ func _build_core_loop_hud() -> void:
 	_toast.visible = false
 	add_child(_toast)
 
+	add_child(HudIcons.new())
+
 	_burrow_menu = BurrowMenu.new()
 	add_child(_burrow_menu)
 

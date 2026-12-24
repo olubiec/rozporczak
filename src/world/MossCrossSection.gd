@@ -42,6 +42,9 @@ const GRADE_DRYNESS := 0.45
 ## 0 = mokro, 1 = pelna susza. Zmienia sie powoli za pogoda.
 var dryness: float = 0.0
 var _climate_fast: float = 0.0
+## Ustawia DroughtSky: dolna granica suchosci (zapowiedz i susza) oraz zielenienie po ulewie.
+var dryness_floor: float = 0.0
+var greening: bool = false
 
 
 func _ready() -> void:
@@ -141,7 +144,9 @@ func _dryness_target() -> float:
 
 func _update_climate(delta: float) -> void:
 	_climate_fast = maxf(0.0, _climate_fast - delta)
-	var target := _dryness_target()
+	var target := 0.0 if greening else maxf(_dryness_target(), dryness_floor)
+	if greening:
+		_climate_fast = maxf(_climate_fast, 0.1)
 	var secs := Tuning.world.dry_out_s if target > dryness else Tuning.world.soak_s
 	if _climate_fast > 0.0:
 		secs = minf(secs, 2.5)

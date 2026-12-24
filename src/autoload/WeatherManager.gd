@@ -130,11 +130,15 @@ func _evaporate_skipped() -> void:
 	if not WaterSim.is_attached():
 		return
 	var owed := 0.0  # sekundy * mnoznik
+	var skipped := 0.0
 	for phase in range(int(current_phase), 3):
 		var left := _phase_duration_of(phase as WeatherPhase)
 		if phase == int(current_phase):
 			left = maxf(0.0, left - phase_timer)
+		skipped += left
 		owed += left * _evaporation_for(phase as WeatherPhase)
+	# woda daleko od gracza nie jest krokowana: dostaje ten sam czas przy rozliczeniu nocy
+	WaterSim.skip_clock(skipped, owed)
 	if owed <= 0.0:
 		return
 	var steps := 40
@@ -208,6 +212,7 @@ func _complete_rain() -> void:
 func _wake_hungry(p: Player) -> void:
 	if p == null:
 		return
+	GameState.hunger_left = Tuning.economy.hunger_s
 	p.hydration = minf(p.hydration, p.max_hydration * Tuning.economy.hungry_wake_hydration)
 	EventBus.hydration_changed.emit(p.hydration, p.max_hydration)
 	_say("Empty pantry - you wake parched", Color("FF9A6A"))

@@ -19,6 +19,14 @@ extends Resource
 ## Tyle jedzenia zostaje po linieniu, zeby bylo o jedno jajo wiecej (dopiero od 2 jaj).
 @export var egg_surplus: int = 8
 
+@export_group("Catch-up (cicha pomoc dla zablokowanych)")
+## Po tylu dobach bez linienia jedzenie za stadium tanieje o catchup_step, i o kolejny krok co
+## catchup_every_days dob, najmniej do catchup_floor pelnej ceny. Cechy i czyny bez zmian.
+@export var catchup_after_days: int = 5
+@export var catchup_every_days: int = 1
+@export var catchup_step: float = 0.12
+@export var catchup_floor: float = 0.15
+
 @export_group("Colony (PLAN_MVP 3.5)")
 ## Mlode dorasta po tylu dobach; dorosle zbieraja z posadzonych kepek 1 kes co gather_every dob.
 @export var juvenile_rains: int = 3
@@ -32,6 +40,12 @@ extends Resource
 @export var night_cost_player: int = 2
 ## Po nocy z pusta spizarnia gracz budzi sie z taka czescia wilgoci.
 @export var hungry_wake_hydration: float = 0.6
+## Po glodnej nocy przez tyle sekund: wolniejsze pelzanie i slaby menisk w norce; kazdy zjedzony
+## kes skraca to o hunger_bite_relief_s.
+@export var hunger_s: float = 90.0
+@export var hunger_speed_mult: float = 0.8
+@export var hunger_regen_mult: float = 0.2
+@export var hunger_bite_relief_s: float = 30.0
 ## px: tak blisko norki albo zajetej niszy mozna spac.
 @export var sleep_radius: float = 32.0
 @export var drought_cost_player: int = 6

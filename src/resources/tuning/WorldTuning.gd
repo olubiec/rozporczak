@@ -99,6 +99,29 @@ extends Resource
 @export var chamber_glow_px: float = 130.0
 @export var chamber_glow_alpha: float = 0.34
 
+@export_group("Great Drought look (etap 3)")
+## Dzien przed susza i w jej trakcie: dolna granica suchosci, sila pekniec gruntu i mgielki na niebie.
+@export var omen_dryness: float = 0.45
+@export var omen_crack: float = 0.4
+@export var omen_haze: float = 0.22
+@export var drought_dryness: float = 0.85
+@export var drought_crack: float = 1.0
+@export var drought_haze: float = 0.34
+## s: finalowa ulewa i zielenienie swiata po Wielkiej Suszy.
+@export var finale_s: float = 14.0
+
+@export_group("Night & hatching (etap 4)")
+## Ulamek czasu snu, od ktorego zaczyna sie: kazdy z 3 obrazkow i poranek.
+@export var night_beats: Array[float] = [0.18, 0.42, 0.66, 0.86]
+## px: jak mocno drga jajo dzien przed wykluciem.
+@export var egg_tremble_px: float = 1.0
+## Swiezo wyklute mlode idzie za graczem tyle sekund, z ta predkoscia, najdalej tyle px od norki.
+@export var hatch_follow_s: float = 8.0
+@export var hatch_follow_speed: float = 18.0
+@export var hatch_follow_range: float = 70.0
+## HUD: tak dlugo widac ikone odmowy.
+@export var refusal_icon_s: float = 1.6
+
 @export_group("Objects")
 ## Przy norce nie da sie lepic (prostokat wokol norki, px).
 @export var burrow_nopile_size: Vector2 = Vector2(32, 24)

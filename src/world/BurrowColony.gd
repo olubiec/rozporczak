@@ -68,6 +68,13 @@ func _add_baby(pop_in: bool) -> void:
 	var b := {"node": s, "x": x, "target": randf_range(-WANDER, WANDER), "wait": randf_range(0.2, 2.0), "phase": randf() * 9.0, "speed": randf_range(5.0, 9.0)}
 	_babies.append(b)
 	if pop_in:
+		# swiezo wyklute: rodzi sie przy graczu i chwile idzie za nim
+		b["follow"] = Tuning.world.hatch_follow_s
+		var near := _player_x()
+		if not is_nan(near):
+			x = near
+			b["x"] = x
+			s.position.x = roundf(x)
 		var final_scale := s.scale
 		s.scale = Vector2.ZERO
 		var tw := s.create_tween()
@@ -85,6 +92,13 @@ func _process(delta: float) -> void:
 			continue
 		if absf(b["x"] - s.position.x) > 1.0:
 			b["x"] = s.position.x
+		if float(b.get("follow", 0.0)) > 0.0 and not WeatherManager.is_timelapse_active:
+			b["follow"] = float(b["follow"]) - delta
+			var px := _player_x()
+			if not is_nan(px):
+				b["wait"] = 0.0
+				b["speed"] = Tuning.world.hatch_follow_speed
+				b["target"] = px - signf(px - b["x"]) * 10.0 if absf(px - b["x"]) > 10.0 else b["x"]
 		if b["wait"] > 0.0:
 			b["wait"] -= delta
 			s.texture = _baby_tex[int(Time.get_ticks_msec() / 700.0 + b["phase"]) % BABY_IDLE]
@@ -105,6 +119,18 @@ func _process(delta: float) -> void:
 		s.position.x = roundf(b["x"])
 		s.flip_h = dx < 0.0
 		s.texture = _baby_tex[BABY_IDLE + int(b["phase"]) % BABY_CRAWL]
+
+
+## Lokalny x gracza, przyciety do zasiegu mlodych; NAN gdy gracz daleko od norki.
+func _player_x() -> float:
+	var p := get_tree().get_first_node_in_group(&"player") as Node2D
+	if p == null:
+		return NAN
+	var local := to_local(p.global_position)
+	var reach: float = Tuning.world.hatch_follow_range
+	if absf(local.x) > reach * 1.5 or absf(local.y) > 48.0:
+		return NAN
+	return clampf(local.x, -reach, reach)
 
 
 ## Wysokosc podloza (lokalnie) pod x, liczac od wysokosci y. NAN: dziura, sciana albo wnetrze mchu.
@@ -170,6 +196,7 @@ func _sync_eggs() -> void:
 	for i in range(_exuviae.size() - 1, -1, -1):
 		var n := mini(remaining, EGGS_SHOWN)
 		(_exuviae[i] as Exuvia).eggs = n
+		(_exuviae[i] as Exuvia).tremble = n > 0 and not GameState.is_great_drought_next()
 		remaining -= n
 
 

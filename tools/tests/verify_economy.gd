@@ -189,6 +189,32 @@ func _run() -> void:
 	Settings.difficulty = 1
 	check(W.tun2_food <= E.pantry_cap, "Mszarka miesci sie w spizarni")
 
+	print("[cicha pomoc]")
+	GameState.reset_run()
+	GameState.instar = 6
+	GameState.stall_days = E.catchup_after_days
+	var full := GameState.molt_needs(&"belly")
+	check(GameState.catchup_factor() == 1.0 and GameState.eased(E.night_cost_player) == E.night_cost_player, "w terminie pelna cena")
+	GameState.stall_days += 1
+	check(is_equal_approx(GameState.catchup_factor(), 1.0 - E.catchup_step), "potem jeden krok taniej")
+	GameState.stall_days = 200
+	check(is_equal_approx(GameState.catchup_factor(), E.catchup_floor), "nie nizej niz %.2f" % E.catchup_floor)
+	var eased := GameState.molt_needs(&"belly")
+	check(eased.keys() == full.keys() and eased.values().all(func(v): return v >= 1) and int(eased[&"algae"]) < int(full[&"algae"]), "linienie tansze, nic za darmo")
+	GameState.pantry = {&"algae": 3, &"spore": 9}
+	GameState.take_from_pantry(4)
+	check(int(GameState.pantry[&"algae"]) == 0 and int(GameState.pantry[&"spore"]) == 8, "noc je najpierw glony, zarodniki zostaja")
+	GameState.pantry = {&"algae": 99, &"pollen": 99, &"diatom": 99, &"spore": 99}
+	GameState.season = 4
+	GameState.tuns = {1: _tun(), 2: _tun(), 3: _tun()}
+	GameState.mark_deed(&"source_unclogged")
+	var need := GameState.molt_needs(&"belly")
+	var before := GameState.pantry.duplicate()
+	check(GameState.molt(&"belly") and GameState.stall_days == 0, "linienie zeruje licznik")
+	check(need.keys().all(func(f): return int(before[f]) - int(GameState.pantry[f]) == int(need[f])), "placi dokladnie tyle, ile pokazuje norka")
+	GameState.on_rain()
+	check(GameState.stall_days == 1, "doba dolicza sie do licznika")
+
 	print("[stary zapis]")
 	GameState.reset_run()
 	var old := GameState.serialize()
@@ -259,9 +285,11 @@ func _run() -> void:
 		check(avg.stages.has(7) and avg.stages[7] >= 130.0 and avg.stages[7] <= 180.0, "zwykly (seed %d): VII w %d min (130-180)" % [seed_value, int(avg.stages.get(7, -1))])
 	var opt: Dictionary = sim.run(&"optimizer")
 	check(opt.stages.has(7) and opt.stages[7] >= 100.0, "optymalizator: VII w %d min, nie przed 100" % int(opt.stages.get(7, -1)))
-	for seed_value in [1, 2, 3]:
+	var worst := 0.0
+	for seed_value in range(1, 41):
 		var newbie: Dictionary = sim.run(&"new", seed_value)
-		check(newbie.stages.has(7), "nowy gracz dochodzi do VII (seed %d, %d min): nigdy nie utyka" % [seed_value, int(newbie.stages.get(7, -1))])
+		worst = maxf(worst, float(newbie.stages.get(7, 9999.0)))
+	check(worst <= 300.0, "nowy gracz dochodzi do VII w 40 seedach, najgorszy %d min (<= 300)" % int(worst))
 	# M11-E2: wszyscy glodni, pusta spizarnia: dzikie glony i jedna wilgotna grzadka wystarczaja
 	GameState.tuns = {1: _tun(), 2: _tun(), 3: _tun()}
 	for id in GameState.tuns:

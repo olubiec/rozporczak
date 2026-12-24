@@ -53,6 +53,10 @@ var drought_beds: int = 0
 var best_colony: int = 0
 ## Przezyte doby (nie zeruja sie po Wielkiej Suszy, w odroznieniu od rains).
 var days: int = 0
+## Doby od ostatniego linienia: podstawa cichej pomocy (catchup_factor). Zapisywane.
+var stall_days: int = 0
+## Sekundy oslabienia po glodnej nocy. Zapisywane.
+var hunger_left: float = 0.0
 ## Mlode, ktore jeszcze nie zbieraja: [doba wyklucia, ile].
 var broods: Array = []
 var dried_since_molt: bool = false
@@ -82,7 +86,7 @@ var surprise: Dictionary = {}
 const SAVED: Array[StringName] = [&"active_shelter_pos", &"discovered_shelters", &"belly", &"pantry", &"traits", &"instar",
 	&"eggs", &"colony", &"rains", &"season", &"great_drought_at", &"best_colony", &"days", &"broods",
 	&"dried_since_molt", &"eaten", &"broken", &"grow_spots", &"play_time", &"stage_log", &"patches", &"seedling", &"seen", &"map_marks", &"tuns", &"deeds", &"drought_beds",
-	&"herbarium", &"surprise"]
+	&"herbarium", &"surprise", &"stall_days", &"hunger_left"]
 
 
 func _ready() -> void:
@@ -91,6 +95,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	play_time += delta
+	if hunger_left > 0.0:
+		hunger_left = maxf(0.0, hunger_left - delta)
 
 
 func serialize() -> Dictionary:
@@ -173,6 +179,7 @@ func eat(food_id: StringName) -> bool:
 		EventBus.belly_full_bumped.emit()
 		return false
 	belly.append(food_id)
+	hunger_left = maxf(0.0, hunger_left - Tuning.economy.hunger_bite_relief_s)
 	_sync_belly()
 	EventBus.food_eaten.emit(food_id, belly.size(), belly_capacity())
 	return true
@@ -329,7 +336,26 @@ func molt_needs(t: StringName) -> Dictionary:
 	var need: Dictionary = (next_stage().get("food", {}) as Dictionary).duplicate()
 	var food: StringName = TRAITS[t]["food"]
 	need[food] = int(need.get(food, 0)) + molt_cost(t)
+	var ease := catchup_factor()
+	for f in need:
+		need[f] = maxi(1, ceili(float(need[f]) * ease - 0.001))
 	return need
+
+
+## Cicha pomoc (balans): kto dlugo nie linial, placi mniej jedzenia za stadium (cecha i czyny bez
+## zmian). 1.0 = pelna cena.
+func catchup_factor() -> float:
+	var T: EconomyTuning = Tuning.economy
+	var over := stall_days - T.catchup_after_days
+	if over <= 0 or next_stage().is_empty():
+		return 1.0
+	var steps := 1 + (over - 1) / maxi(1, T.catchup_every_days)
+	return maxf(T.catchup_floor, 1.0 - T.catchup_step * steps)
+
+
+## Koszt utrzymania (noc, susza) po cichej pomocy.
+func eased(cost: int) -> int:
+	return ceili(float(cost) * catchup_factor() - 0.001)
 
 
 ## Czyny otwierajace stadium: [{text, done}]. Teksty krotkie: ida do okna norki.
@@ -405,6 +431,7 @@ func molt(t: StringName) -> bool:
 	traits[t] = trait_level(t) + 1
 	_grant(stage)
 	instar += 1
+	stall_days = 0
 	eggs += laid
 	dried_since_molt = false
 	stage_log.append([instar, int(play_time), days])
@@ -460,7 +487,7 @@ func next_drought_at(passed: int) -> int:
 ## Koszt nocy: najpierw gracz, potem domownicy (M7-E3). Na Spokojnym noce sa za darmo.
 func pay_night() -> Dictionary:
 	var free := Tuning.economy.difficulty_night_cost[difficulty()] == 0
-	var want := 0 if free else Tuning.economy.night_cost_player
+	var want := 0 if free else eased(Tuning.economy.night_cost_player)
 	var paid := take_from_pantry(want)
 	feed_residents(free)
 	var hungry_residents := 0
@@ -478,6 +505,7 @@ func on_rain() -> Dictionary:
 	var report := pay_night()
 	rains += 1
 	days += 1
+	stall_days += 1
 	var hatched := 0
 	if not drought:
 		# jaja czekaja na deszcz: w Wielka Susze sie nie klują
@@ -560,22 +588,25 @@ func living_beds() -> int:
 ## Zwraca podsumowanie i rozpoczyna nowy sezon (trudniejszy).
 func resolve_great_drought() -> Dictionary:
 	var T: EconomyTuning = Tuning.economy
-	var paid := take_from_pantry(T.drought_cost_player)
-	var player_fed := paid >= T.drought_cost_player
+	var cost_player := eased(T.drought_cost_player)
+	var cost_resident := eased(T.drought_cost_resident)
+	var cost_young := eased(T.drought_cost_young)
+	var paid := take_from_pantry(cost_player)
+	var player_fed := paid >= cost_player
 	var food := paid
 	var residents_fed := 0
 	for id in tuns:
 		var d: Dictionary = tuns[id]
 		if not bool(d.awake):
 			continue
-		var took := take_from_pantry(T.drought_cost_resident)
+		var took := take_from_pantry(cost_resident)
 		food += took
-		var hungry := took < T.drought_cost_resident
+		var hungry := took < cost_resident
 		residents_fed += int(not hungry)
 		_set_hungry(id, hungry)
 	var survivors := 0
-	while survivors < colony and pantry_total() >= T.drought_cost_young:
-		food += take_from_pantry(T.drought_cost_young)
+	while survivors < colony and pantry_total() >= cost_young:
+		food += take_from_pantry(cost_young)
 		survivors += 1
 	var lost := colony - survivors
 	var beds := living_beds()
@@ -661,14 +692,16 @@ func patch_cap_bonus() -> int:
 	return 0
 
 
-## Bierze do `want` sztuk jedzenia ze spizarni, zaczynajac od najwiekszego zapasu. Zwraca ile wzial.
+## Bierze do `want` sztuk jedzenia ze spizarni: najpierw glony (pospolite), potem najwiekszy zapas,
+## zeby noc i susza nie zjadaly rzadkich zarodnikow. Zwraca ile wzial.
 func take_from_pantry(want: int) -> int:
 	var taken := 0
 	while taken < want:
-		var best: Variant = null
-		for k in pantry:
-			if int(pantry[k]) > 0 and (best == null or int(pantry[k]) > int(pantry[best])):
-				best = k
+		var best: Variant = &"algae" if int(pantry.get(&"algae", 0)) > 0 else null
+		if best == null:
+			for k in pantry:
+				if int(pantry[k]) > 0 and (best == null or int(pantry[k]) > int(pantry[best])):
+					best = k
 		if best == null:
 			break
 		pantry[best] = int(pantry[best]) - 1
@@ -683,7 +716,8 @@ func feed_residents(free: bool = false) -> void:
 	for id in tuns:
 		if not bool(tuns[id].awake):
 			continue
-		var hungry := not free and take_from_pantry(Tuning.world.resident_food) < Tuning.world.resident_food
+		var cost := eased(Tuning.world.resident_food)
+		var hungry := not free and take_from_pantry(cost) < cost
 		_set_hungry(id, hungry)
 
 
@@ -718,6 +752,8 @@ func reset_run() -> void:
 	drought_beds = 0
 	current_strata = &"thicket"
 	days = 0
+	stall_days = 0
+	hunger_left = 0.0
 	broods.clear()
 	dried_since_molt = false
 	eaten.clear()

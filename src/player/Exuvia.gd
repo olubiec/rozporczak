@@ -16,6 +16,29 @@ var eggs := 0:
 	set(v):
 		eggs = v
 		queue_redraw()
+## Jaja drgaja w dzien przed wykluciem; _process dziala tylko wtedy.
+var tremble := false:
+	set(v):
+		tremble = v
+		set_process(v)
+		queue_redraw()
+var _t := 0.0
+
+
+func _ready() -> void:
+	set_process(tremble)
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	queue_redraw()
+
+
+## Przesuniecie i-tego jaja: krotkie serie drgan z przerwami.
+func egg_offset(i: int) -> Vector2:
+	if not tremble or sin(_t * 2.3 + i * 1.7) < 0.3:
+		return Vector2.ZERO
+	return Vector2(roundf(sin(_t * 31.0 + i)) * Tuning.world.egg_tremble_px, 0.0)
 
 
 func _init(dir: float = 1.0) -> void:
@@ -69,6 +92,6 @@ func _draw() -> void:
 		draw_polyline(PackedVector2Array([top, top + Vector2(-1.0 * facing, 3.0 * high), top + Vector2(0.5, 5.5 * high)]),
 				Color(LINE, a * 0.6), 1.0)
 	for i in eggs:
-		var p := Vector2(-4.0 + 4.0 * i, -3.0 - (i % 2))
+		var p := Vector2(-4.0 + 4.0 * i, -3.0 - (i % 2)) + egg_offset(i)
 		draw_circle(p, 1.6, Color(1.0, 0.95, 0.8, 0.95))
 		draw_rect(Rect2(p + Vector2(-1, -1), Vector2(1, 1)), Color.WHITE)
