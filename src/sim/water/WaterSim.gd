@@ -54,6 +54,12 @@ var _terrain: Node = null
 var _active_from := 0
 var _active_to := 0
 var _acc := 0.0
+## Zegar doby do rozliczenia zamrozonej wody: sekundy i sekundy parowania (x mnoznik),
+## calej kepki i te, ktore kazda kolumna spedzila w obszarze aktywnym.
+var _day_s := 0.0
+var _day_dry_s := 0.0
+var _col_s := PackedFloat32Array()
+var _col_dry_s := PackedFloat32Array()
 var _sources: Array[Dictionary] = []
 var _rain_left := 0.0
 var _rain_rate := 0.0
@@ -125,6 +131,12 @@ func _setup(c: int, r: int, org: Vector2, cell_fn: Callable) -> void:
 	_fy = PackedFloat32Array()
 	_fy.resize(cols * rows)
 	_rain_left = 0.0
+	_day_s = 0.0
+	_day_dry_s = 0.0
+	_col_s = PackedFloat32Array()
+	_col_s.resize(cols)
+	_col_dry_s = PackedFloat32Array()
+	_col_dry_s.resize(cols)
 	seeped_total = 0.0
 	evaporated_total = 0.0
 	added_total = 0.0
@@ -237,6 +249,54 @@ func _physics_process(delta: float) -> void:
 			_rain_left -= dv
 			_rain_columns(dv)
 		step()
+		advance_clock(dt)
+
+
+## Czas plynie calej kepce; kolumny aktywne dostaja go od razu (symulacja robi to za nie).
+func advance_clock(seconds: float) -> void:
+	_day_s += seconds
+	_day_dry_s += seconds * evaporation_mult
+	for i in range(_active_from, _active_to):
+		_col_s[i] += seconds
+		_col_dry_s[i] += seconds * evaporation_mult
+
+
+## Rozliczenie doby dla zamrozonej wody: wsiaka w torf i paruje tyle, ile ja ominelo.
+## Jedno przejscie po mokrych komorkach, raz na dobe; woda daleko nie plynie, tylko ubywa.
+func _catch_up_frozen() -> void:
+	var F: FeelTuning = Tuning.feel
+	for i in cols:
+		var missed := maxf(0.0, _day_s - _col_s[i])
+		var missed_dry := maxf(0.0, _day_dry_s - _col_dry_s[i])
+		if missed < 1.0:
+			continue
+		var evap := F.evaporation_per_min * missed_dry / 60.0
+		var cover := 0
+		for j in rows:
+			var id := j * cols + i
+			if _solid[id] != AIR:
+				cover += 1
+				continue
+			var m := _v[id]
+			if m <= 0.0:
+				continue
+			var edges := 0
+			for n: int in [id - cols, id + cols, id - 1, id + 1]:
+				if n >= 0 and n < _v.size() and _solid[n] in [0, 3, 4]:
+					edges += 1
+			var loss := minf(m, F.seep_per_min_per_edge * edges * missed / 60.0)
+			_v[id] -= loss
+			seeped_total += loss
+			if evap > 0.0 and cover < F.cover_cells_no_evap:
+				var gone := minf(_v[id], evap)
+				_v[id] -= gone
+				evap -= gone
+				evaporated_total += gone
+	_day_s = 0.0
+	_day_dry_s = 0.0
+	_col_s.fill(0.0)
+	_col_dry_s.fill(0.0)
+	_mark_render(0, cols)
 
 
 # --------------------------------------------------------------------------------------
@@ -1104,6 +1164,7 @@ func _scan_moist(p: Vector2, use_memory: bool) -> bool:
 
 ## Koniec doby (po policzeniu odrostu): pamiec wilgoci starzeje sie o dzien.
 func end_day() -> void:
+	_catch_up_frozen()
 	var F: FeelTuning = Tuning.feel
 	for id in _wet.size():
 		if _wet[id] > 0:
@@ -1122,6 +1183,7 @@ func serialize() -> Dictionary:
 		"v": _v.duplicate(), "wet": _wet.duplicate(),
 		"sources": _sources.duplicate(true), "seeded": _seeded.keys(), "springs": _springs.duplicate(true),
 		"seeped": seeped_total, "evaporated": evaporated_total, "added": added_total,
+		"day_s": _day_s, "day_dry_s": _day_dry_s, "col_s": _col_s.duplicate(), "col_dry_s": _col_dry_s.duplicate(),
 	}
 
 
@@ -1143,6 +1205,11 @@ func deserialize(d: Dictionary) -> bool:
 	seeped_total = float(d.seeped)
 	evaporated_total = float(d.evaporated)
 	added_total = float(d.added)
+	_day_s = float(d.get("day_s", 0.0))
+	_day_dry_s = float(d.get("day_dry_s", 0.0))
+	if d.has("col_s"):
+		_col_s = (d.col_s as PackedFloat32Array).duplicate()
+		_col_dry_s = (d.col_dry_s as PackedFloat32Array).duplicate()
 	_mark_render(0, cols)
 	return true
 
