@@ -13,6 +13,7 @@ var is_broken: bool = false
 
 
 func _ready() -> void:
+	add_to_group(&"falls")
 	hits_remaining = max_hits
 	var s := load("res://assets/audio/sfx/barrier_break.wav")
 	if s != null:

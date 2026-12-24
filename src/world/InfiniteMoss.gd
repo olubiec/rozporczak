@@ -28,6 +28,10 @@ var _saved_chunk_edits := {}  # chunk x -> dane z deserialize_terrain() dla chun
 var _select_combo := false
 var _loaded := {}           # wczytany zapis (pusty przy nowej grze)
 var _save_queued := false
+var _shell_hint_at := -1e9
+## Wersja generatora w zapisie terenu (2 = stemple).
+const TERRAIN_GEN := 2
+const GLOW_TEXTURE := "res://assets/sprites/vfx/radial_light.png"
 
 
 
@@ -41,6 +45,7 @@ func _ready() -> void:
 		GameState.deserialize(_loaded.game)
 		for k in (_loaded.terrain as Dictionary).get("chunks", {}):
 			_saved_chunk_edits[int(k)] = _loaded.terrain.chunks[k]
+	var old_gen := not _loaded.is_empty() and int((_loaded.terrain as Dictionary).get("gen", 1)) < TERRAIN_GEN
 	var saved_shelter := GameState.active_shelter_pos
 	_resolve_seed()
 	gen = WorldGen.new(world_seed)
@@ -53,13 +58,16 @@ func _ready() -> void:
 
 	# start: najpierw teren pod nogami, dopiero potem logika swiata
 	var spawn := gen.find_spawn()
+	if old_gen:
+		_drop_edits_in_stamps()
 	var start_chunk := floori(spawn.x / TerrainChunk.CHUNK_W)
 	for c in range(start_chunk - 1, start_chunk + 2):
 		var sc := _make_chunk(c)
 		if sc != null:
 			sc.build_all()
 	_last_chunk_x = start_chunk
-	spawn = _settle_spawn(spawn)
+	# start liczony z samego generatora: kopanie przy domu nie przenosi go po wczytaniu
+	spawn = _settle_spawn(spawn, true)
 
 	player = $Gameplay/Player
 	player.global_position = spawn
@@ -88,12 +96,15 @@ func _ready() -> void:
 			home.mass = home.cap
 			home._touch()
 
+	start_ez.name = "HomeExposure"
+	shelter.set_meta(&"zone", start_ez)
 	for id in Tun.ORDER:
 		var tun := Tun.new()
 		tun.id = id
 		tun.name = "Tun%d" % id
-		tun.position = find_hollow(spawn + Tuning.world.tun_offsets[id - 1])
+		tun.position = gen.stamps.chambers[id - 1].floor_point()
 		$Gameplay.add_child(tun)
+	_build_stamp_nodes()
 	$Gameplay.add_child(Residents.new())
 
 	# woda komorkowa (C-03): cala kepka, teren probkowany leniwie
@@ -122,7 +133,16 @@ func _ready() -> void:
 	_make_seed_label()
 	WeatherManager.weather_seed = world_seed
 	if not _loaded.is_empty():
-		_restore(saved_shelter)
+		_restore(saved_shelter, old_gen)
+	if Stamps.is_source_open():
+		_start_source()
+	for c in chunks:
+		var ch: TerrainChunk = chunks[c]
+		if ch.is_done():
+			_on_chunk_ready(ch)
+	_register_burrow(shelter)
+	settle_objects()
+	EventBus.brush_refused.connect(_on_brush_refused)
 	# nowa gra zaczyna sie porannym deszczem; po wczytaniu woda juz jest w zapisie
 	WeatherManager.begin_day(_loaded.is_empty())
 	EventBus.rain_counted.connect(func(_r, _h, _g): request_save())
@@ -142,40 +162,10 @@ func add_patch(p: Vector2) -> AlgaePatch:
 	return patch
 
 
-## Najblizsze `near` sucha komora z podloga i sufitem (deszcz nie pada prosto do srodka).
-## Szuka po generatorze, wiec dziala tez w chunkach jeszcze nie zbudowanych i daje to samo po wczytaniu.
-func find_hollow(near: Vector2) -> Vector2:
-	var best := near
-	for ring in 40:
-		for k in maxi(1, ring * 8):
-			var a := TAU * k / float(maxi(1, ring * 8))
-			var p := (near + Vector2.from_angle(a) * ring * 8.0).round()
-			p.x = clampf(p.x, WorldGen.X_MIN + 40.0, WorldGen.X_MAX - 40.0)
-			p.y = clampf(p.y, 80.0, WorldGen.WORLD_H - 40.0)
-			if _is_hollow(p):
-				return p
-	return best
-
-
-func _is_hollow(p: Vector2) -> bool:
-	var s := gen.surface(p.x)
-	if p.y < s + 24.0:
-		return false
-	for o: Vector2 in [Vector2(0, -3), Vector2(-6, -4), Vector2(6, -4), Vector2(0, -10)]:
-		if gen.density(p.x + o.x, p.y + o.y, s) > 0.0:
-			return false
-	if gen.density(p.x, p.y + 4.0, s) <= 0.0:
-		return false
-	for k in range(2, 7):
-		if gen.density(p.x, p.y - 8.0 * k, s) > 0.0:
-			return true
-	return false
-
-
 ## find_spawn() liczy start przed lukiem nad norka (spawn_overhang_pos), ktory potrafi go zasypac.
 ## Tu sprawdzamy gotowy teren: najblizsze wolne miejsce z podlozem w promieniu 64 px.
-func _settle_spawn(spawn: Vector2) -> Vector2:
-	if _spawn_ok(spawn):
+func _settle_spawn(spawn: Vector2, pristine: bool = false) -> Vector2:
+	if _spawn_ok(spawn, pristine):
 		return spawn
 	var best := spawn
 	var best_d := INF
@@ -183,7 +173,7 @@ func _settle_spawn(spawn: Vector2) -> Vector2:
 		for dx in range(-64, 65, 4):
 			var c := spawn + Vector2(dx, dy)
 			var d := Vector2(dx, dy * 1.5).length()
-			if d < best_d and _spawn_ok(c):
+			if d < best_d and _spawn_ok(c, pristine):
 				best_d = d
 				best = c
 	if best_d == INF:
@@ -191,20 +181,37 @@ func _settle_spawn(spawn: Vector2) -> Vector2:
 	return best
 
 
-func _spawn_ok(p: Vector2) -> bool:
+func _spawn_ok(p: Vector2, pristine: bool = false) -> bool:
+	var dens: Callable = _gen_smooth if pristine else density_smooth
 	for o: Vector2 in [Vector2(0, -5), Vector2(-10, -5), Vector2(10, -5), Vector2(0, -10), Vector2(-8, -1), Vector2(8, -1)]:
-		if density_smooth(p + o) > 0.0:
+		if float(dens.call(p + o)) > 0.0:
 			return false
 	# podloze w zasiegu 16 px pod stopami
 	for k in range(1, 5):
-		if density_smooth(p + Vector2(0, 4.0 * k)) > 0.0:
+		if float(dens.call(p + Vector2(0, 4.0 * k))) > 0.0:
 			return true
 	return false
 
 
-func _restore(shelter_pos: Vector2) -> void:
+## To samo co density_smooth na swiezo zbudowanym chunku (bez edycji gracza).
+func _gen_smooth(p: Vector2) -> float:
+	var g := (p / TerrainChunk.CELL).floor()
+	var t := p / TerrainChunk.CELL - g
+	var v: Array[float] = []
+	for o: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
+		var q := (g + o) * TerrainChunk.CELL
+		v.append(gen.density(q.x, q.y, gen.surface(q.x)))
+	return lerpf(lerpf(v[0], v[1], t.x), lerpf(v[2], v[3], t.x), t.y)
+
+
+func _restore(shelter_pos: Vector2, old_gen: bool) -> void:
 	var p := player as Player
-	p.global_position = _loaded.pos
+	p.global_position = _safe_position(_loaded.pos, old_gen)
+	if old_gen and gen.stamps.covers(shelter_pos, 8.0):
+		shelter_pos = p.spawn_position
+	if old_gen:
+		var keep := GameState.discovered_shelters.filter(func(s: Vector2) -> bool: return not gen.stamps.covers(s, 8.0))
+		GameState.discovered_shelters.assign(keep)
 	p.hydration = float(_loaded.hydration)
 	p.brush.deserialize(_loaded.brush)
 	p._apply_boons()
@@ -216,6 +223,211 @@ func _restore(shelter_pos: Vector2) -> void:
 	WeatherManager.great_drought_active = bool(_loaded.great_drought)
 	WeatherManager.set_phase(int(_loaded.phase) as WeatherManager.WeatherPhase)
 	WeatherManager.phase_timer = float(_loaded.phase_timer)
+
+
+## Stary zapis albo zmieniony swiat: gracz nie moze wstac w skale ani w zamknietej komorze.
+func _safe_position(pos: Vector2, old_gen: bool) -> Vector2:
+	var c0 := floori(pos.x / TerrainChunk.CHUNK_W)
+	for c in range(c0 - 1, c0 + 2):
+		var ch := _make_chunk(c)
+		if ch != null:
+			ch.build_all()
+	var home: Vector2 = player.spawn_position
+	if old_gen and gen.stamps.covers(pos, 12.0):
+		return home
+	if density_smooth(pos + Vector2(0, -5)) <= 0.0:
+		return pos
+	var free := _settle_spawn(pos)  # z edycjami gracza
+	return free if _spawn_ok(free) else home
+
+
+## Edycje sprzed stempli nie moga dziurawic skorup ani stawiac ziemi w komorach.
+func _drop_edits_in_stamps() -> void:
+	for c: int in _saved_chunk_edits:
+		var d: Dictionary = _saved_chunk_edits[c]
+		for part: String in ["e", "t"]:
+			var cells: Dictionary = d.get(part, {})
+			for k in cells.keys():
+				var id := int(k)
+				var at := Vector2(c * TerrainChunk.CHUNK_W + float(id / (TerrainChunk.NY + 1)) * TerrainChunk.CELL,
+						float(id % (TerrainChunk.NY + 1)) * TerrainChunk.CELL)
+				if gen.stamps.covers(at, 8.0):
+					cells.erase(k)
+
+
+# --------------------------------------------------------------------------------------
+# Stemple: poswiata komor, kamien rosy i czop Zrodla
+# --------------------------------------------------------------------------------------
+
+func _build_stamp_nodes() -> void:
+	var st := gen.stamps
+	for c in st.chambers:
+		_make_glow("ChamberGlow%d" % c.id, c.center, Color(1.0, 0.72, 0.28))
+		_dim_if_awake(c.id)
+	# metoda, nie lambda: polaczenie znika razem ze swiatem
+	EventBus.tun_awakened.connect(_dim_if_awake)
+	_make_glow("SourceGlow", st.source, Color(0.45, 0.85, 0.95))
+	var stone := SpringStone.new()
+	stone.name = "SourceStone"
+	stone.position = st.source_outlet()
+	$Gameplay.add_child(stone)
+	var plug := SourcePlug.new()
+	plug.name = "SourcePlug"
+	plug.position = st.plug_rect().get_center() + Vector2(0, -8)
+	plug.unclogged.connect(_on_source_unclogged)
+	$Gameplay.add_child(plug)
+
+
+## Poswiata nad terenem (z = 20), wiec przebija przez filc i widac ja z daleka. Bez logiki na klatke.
+func _make_glow(node_name: String, at: Vector2, col: Color) -> void:
+	var glow := Sprite2D.new()
+	glow.name = node_name
+	glow.texture = load(GLOW_TEXTURE)
+	glow.position = at
+	glow.z_index = 20
+	glow.scale = Vector2.ONE * (Tuning.world.chamber_glow_px / glow.texture.get_width())
+	glow.modulate = Color(col, Tuning.world.chamber_glow_alpha)
+	var m := CanvasItemMaterial.new()
+	m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	glow.material = m
+	$Gameplay.add_child(glow)
+	var tw := glow.create_tween().set_loops()
+	tw.tween_property(glow, "self_modulate:a", 0.55, 1.8).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(glow, "self_modulate:a", 1.0, 1.8).set_trans(Tween.TRANS_SINE)
+
+
+func _dim_if_awake(id: int) -> void:
+	var glow := get_node_or_null("Gameplay/ChamberGlow%d" % id) as Sprite2D
+	if glow != null and bool((GameState.tuns.get(id, {}) as Dictionary).get("awake", false)):
+		glow.modulate.a = Tuning.world.chamber_glow_alpha * 0.35
+
+
+func _on_source_unclogged() -> void:
+	var r := gen.stamps.plug_rect()
+	for c in range(floori(r.position.x / TerrainChunk.CHUNK_W), floori(r.end.x / TerrainChunk.CHUNK_W) + 1):
+		var ch: TerrainChunk = chunks.get(c)
+		if ch != null:
+			ch.set_air(r)
+	WaterSim.on_terrain_changed(r.grow(8.0))
+	_start_source()
+	# slup wody stoi od razu, rynny napelniaja sie same
+	var out := WaterSim.world_to_cell(gen.stamps.source_outlet())
+	for k in Tuning.world.source_head:
+		for di in range(-1, 1):
+			var cell_at := out + Vector2i(di, -k)
+			if not WaterSim.is_solid_cell(cell_at):
+				WaterSim.added_total += 1.0 - WaterSim.volume_at(WaterSim.cell_to_world(cell_at))
+				WaterSim.set_volume(cell_at, 1.0)
+	request_save()
+
+
+func _start_source() -> void:
+	WaterSim.add_spring("source", gen.stamps.source_outlet(), Tuning.world.source_rate, Tuning.world.source_head, true)
+
+
+func _on_brush_refused(pos: Vector2, reason: StringName) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if reason != &"shell" or now - _shell_hint_at < Tuning.world.shell_hint_cooldown_s:
+		return
+	_shell_hint_at = now
+	var hit := gen.stamps.seal_hit(pos, Tuning.feel.brush_radius)
+	var text := "Plugged tight - something sharp could break it" if hit == 4 else "A sealed shell - your claws cannot cut felt yet"
+	EventBus.float_text.emit(pos + Vector2(0, -12), text, Color("c9b79a"))
+
+
+# --------------------------------------------------------------------------------------
+# Przedmioty na ziemi: opadaja, gdy wykopie sie im podloze; przy norce nie da sie lepic
+# --------------------------------------------------------------------------------------
+
+func _on_chunk_ready(ch: TerrainChunk) -> void:
+	var ent := ch.get_node_or_null(^"Entities")
+	if ent == null:
+		return
+	for n in ent.get_children():
+		if n is ShelterSpot:
+			_register_burrow(n)
+	settle_objects(Rect2(ch.position, Vector2(TerrainChunk.CHUNK_W, TerrainChunk.NY * TerrainChunk.CELL)))
+
+
+func _register_burrow(s: ShelterSpot) -> void:
+	var size: Vector2 = Tuning.world.burrow_nopile_size
+	gen.no_pile[s.get_instance_id()] = Rect2(s.global_position + Vector2(-size.x * 0.5, 4.0 - size.y), size)
+
+
+## Sprawdza przedmioty w obszarze (pusty = wszystkie). Wolane po kopaniu i po budowie chunka,
+## nie co klatke.
+func settle_objects(area: Rect2 = Rect2()) -> void:
+	var seen := {}
+	for group: StringName in [&"tuns", &"shelters", &"patches", &"food", &"falls"]:
+		for n: Node2D in get_tree().get_nodes_in_group(group):
+			if seen.has(n) or not is_ancestor_of(n) or n.is_queued_for_deletion():
+				continue
+			seen[n] = true
+			var at: Vector2 = n.get_meta(&"fall_to", n.global_position)
+			if not area.has_area() or area.has_point(at):
+				_settle_object(n)
+
+
+func _ground_under(p: Vector2, depth: int) -> bool:
+	for dx: float in [-3.0, 0.0, 3.0]:
+		if density_smooth(p + Vector2(dx, depth)) > 0.0:
+			return true
+	return false
+
+
+func _settle_object(n: Node2D) -> void:
+	var from := n.global_position
+	for k in range(0, 7):
+		if _ground_under(from, k):
+			_end_fall(n)
+			return
+	var drop := 7
+	while from.y + drop < WorldGen.WORLD_H - 2.0 and not _ground_under(from, drop):
+		drop += 1
+	var to := from + Vector2(0, drop - 1.5)
+	if n.has_meta(&"fall_tween"):
+		if (n.get_meta(&"fall_to") as Vector2).is_equal_approx(to):
+			return
+		(n.get_meta(&"fall_tween") as Tween).kill()
+	if n is ShelterSpot:
+		_move_burrow(n, n.get_meta(&"fall_to", from), to)
+	var tw := n.create_tween()
+	tw.tween_property(n, "global_position", to, sqrt(2.0 * (to.y - from.y) / Tuning.world.object_fall_gravity)) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(_end_fall.bind(n))
+	n.set_meta(&"fall_tween", tw)
+	n.set_meta(&"fall_to", to)
+
+
+func _end_fall(n: Node2D) -> void:
+	if not n.has_meta(&"fall_tween"):
+		return
+	(n.get_meta(&"fall_tween") as Tween).kill()
+	n.remove_meta(&"fall_tween")
+	n.remove_meta(&"fall_to")
+	if n is ShelterSpot:
+		_register_burrow(n)
+		EventBus.active_shelter_changed.emit(GameState.active_shelter_pos)
+
+
+## Zapamietane pozycje norki ida razem z nia (raz, na poczatku upadku).
+func _move_burrow(s: ShelterSpot, from: Vector2, to: Vector2) -> void:
+	for i in GameState.discovered_shelters.size():
+		if GameState.discovered_shelters[i].distance_to(from) < 4.0:
+			GameState.discovered_shelters[i] = to
+	if GameState.active_shelter_pos.distance_to(from) < 4.0:
+		GameState.active_shelter_pos = to
+	# po wczytaniu norka startowa dopisuje swoje miejsce jeszcze raz: bez duplikatow
+	for i in range(GameState.discovered_shelters.size() - 1, -1, -1):
+		if GameState.discovered_shelters.find(GameState.discovered_shelters[i]) != i:
+			GameState.discovered_shelters.remove_at(i)
+	# po wczytaniu norka powstaje w miejscu z generatora i opada tam, gdzie ja zapisano
+	for known in GameState.discovered_shelters:
+		if known.distance_to(to) < 4.0:
+			s.is_claimed = true
+	if s.has_meta(&"zone"):
+		(s.get_meta(&"zone") as Node2D).global_position += to - from
 
 
 ## Autozapis na koncu klatki (kilka zdarzen naraz = jeden zapis).
@@ -404,6 +616,8 @@ func apply_brush(world_pos: Vector2, radius: float, amount: float, max_mat: int,
 			ch.rebuild_dirty()
 	if flipped != 0 or float(st.get("mass", 0.0)) > 0.0:
 		WaterSim.on_terrain_changed(Rect2(world_pos - Vector2(radius, radius), Vector2(radius, radius) * 2.0))
+		if amount < 0.0:
+			settle_objects(Rect2(world_pos, Vector2.ZERO).grow(radius + 24.0))
 	return flipped
 
 
@@ -437,6 +651,8 @@ func unlock_region(id: int) -> void:
 
 ## Powod blokady dla kola pedzla albo &"" gdy wolno.
 func lock_reason(center: Vector2, radius: float, digging: bool) -> StringName:
+	if gen != null and gen.stamps != null and gen.stamps.seal_hit(center, radius) != 0:
+		return &"shell"
 	for id in _locks:
 		var l: Dictionary = _locks[id]
 		if digging and bool(l.pile_only):
@@ -474,7 +690,7 @@ func serialize_terrain() -> Dictionary:
 	var json := {}
 	for c in out:
 		json[str(c)] = out[c]
-	return {"seed": world_seed, "chunks": json}
+	return {"seed": world_seed, "gen": TERRAIN_GEN, "chunks": json}
 
 
 ## Odtwarza edycje (wolac po wczytaniu sceny z tym samym seedem). Nie zbudowane chunki dostana je przy budowie.
@@ -534,6 +750,8 @@ func _stream_chunks(pc: int) -> void:
 		if best == null:
 			return
 		best.advance()
+		if best.is_done():
+			_on_chunk_ready(best)
 
 
 func _apply_ground_dryness(d: float) -> void:
