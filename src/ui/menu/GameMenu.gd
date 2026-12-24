@@ -1,8 +1,9 @@
 class_name GameMenu
 extends CanvasLayer
-## Ekran tytulowy, pauza i opcje. Zyje w HUD, zatrzymuje swiat, gdy jest otwarty.
+## Ekran tytulowy, sloty zapisu, pauza i opcje. Zyje w HUD, zatrzymuje swiat, gdy jest otwarty.
 ## Tytul pokazuje sie nad prawdziwym swiatem, raz po starcie gry (nie po F5/F6 ani w testach).
 ## Sterowanie: strzalki / WSAD / krzyzak / lewa galka, zatwierdz [E]/[Enter]/A, wstecz [Q]/[Esc]/B, zakladki LB/RB.
+## Utrata fokusu i odlaczenie pada w trakcie gry otwieraja pauze.
 
 const KIT := "res://assets/sprites/ui/kit/"
 const ATLAS := "res://assets/sprites/player/tardigrade_sheet.png"
@@ -16,10 +17,10 @@ const EXTRA_KEYS := {&"ui_up": KEY_W, &"ui_down": KEY_S, &"ui_left": KEY_A, &"ui
 ## Godot nie daje ui_accept ani ui_cancel zadnego przycisku pada.
 const EXTRA_BUTTONS := {&"ui_accept": JOY_BUTTON_A, &"ui_cancel": JOY_BUTTON_B}
 const PROMPT_MODES: Array[String] = ["Auto", "PlayStation", "Xbox", "Keyboard"]
-## [opis, klawiatura, pad]; pad jako nazwy z InputPrompts albo gotowy tekst.
-const KEY_LIST := [["Move", "A D W S", "L stick"], ["Aim brush", "Mouse", "R stick"], ["Dig / pile", "LMB / RMB", [&"dig", &"pile"]],
-	["Next material", "Tab", [&"cycle"]], ["Stab food", "F", [&"pierce"]], ["Interact", "E", [&"interact"]],
-	["Curl up", "hold Space", [&"curl"]], ["Sense home", "Q", [&"sense"]], ["Map", "M", "Select"], ["Pause", "Esc", [&"pause"]]]
+const DIFFICULTY := [["Calm", "You dry out slower.\nNights cost no food."],
+	["Normal", "The moss as it is meant to be."],
+	["Harsh", "You dry out faster.\nThe pantry holds less."]]
+const ROMAN: Array[String] = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII"]
 
 static var show_title := true
 
@@ -30,6 +31,11 @@ var _tab_body: VBoxContainer
 var _back_to: StringName = &""
 var _tabs: Array[Button] = []
 var _stick := StickStepper.new()
+## Przypisywanie: akcja, na ktora czeka menu ("" = nie czeka).
+var _listening: StringName = &""
+var _listen_pad := false
+var _bind_rows := {}  # akcja -> Button
+var _bind_list: VBoxContainer
 
 
 func _ready() -> void:
@@ -47,7 +53,10 @@ func _ready() -> void:
 		j.device = -1
 		if not InputMap.action_has_event(a, j):
 			InputMap.action_add_event(a, j)
-	if show_title and _world() == get_tree().current_scene:
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+	EventBus.input_device_changed.connect(_on_device_changed)
+	# nieczytelny zapis zawsze pokazuje tytul z komunikatem, nigdy ciche "New moss"
+	if (show_title or _save_unreadable()) and _world() == get_tree().current_scene:
 		show_title = false
 		open(&"title", false)
 		# swiat dostaje chwile na swiatlo, wode i kamere, zanim stanie pod tytulem
@@ -63,9 +72,38 @@ func _world() -> Node:
 	return get_parent().get_parent()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_auto_pause()
+
+
+func _on_joy_connection_changed(_device: int, connected: bool) -> void:
+	if not connected:
+		_stop_listening()
+		_auto_pause()
+
+
+## Pauza, gdy gracz nagle nie moze grac. Inne ekrany (norka, mapa) same juz stoja.
+func _auto_pause() -> void:
+	if not is_inside_tree() or page != &"" or get_tree().paused:
+		return
+	var world := _world() as InfiniteMoss
+	if world != null:
+		world.save_now()  # przegladarka nie daje znac o zamknieciu karty
+	open(&"pause")
+
+
+func _on_device_changed(_device: int) -> void:
+	if page == &"options" and _listening == &"" and is_instance_valid(_bind_list):
+		_fill_binds()
+
+
 ## Galke obslugujemy sami (przed GUI), zeby jedno wychylenie bylo jednym krokiem.
 func _input(e: InputEvent) -> void:
 	if page == &"":
+		return
+	if _listening != &"":
+		_take_binding(e)
 		return
 	var pad := e as InputEventJoypadButton
 	if _stick.take(e):
@@ -77,7 +115,7 @@ func _input(e: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if page == &"":
+	if page == &"" or _listening != &"":
 		return
 	var s := _stick.step(delta)
 	if s == Vector2i.ZERO:
@@ -109,15 +147,19 @@ func back() -> void:
 			open(_back_to)
 		&"pause":
 			close()
+		&"slots":
+			open(&"title")
 
 
 func open(p: StringName, freeze := true) -> void:
 	page = p
 	visible = true
 	_stick = StickStepper.new()
+	_listening = &""
+	_bind_rows.clear()
 	if freeze:
 		get_tree().paused = true
-	_show_hud(p != &"title" and _back_to != &"title")
+	_show_hud(p != &"title" and p != &"slots" and _back_to != &"title")
 	if _root != null:
 		_root.queue_free()
 	_root = Control.new()
@@ -125,7 +167,7 @@ func open(p: StringName, freeze := true) -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
 	var dim := ColorRect.new()
-	dim.color = Color(0.03, 0.025, 0.04, 0.42 if p == &"title" else 0.6)
+	dim.color = Color(0.03, 0.025, 0.04, 0.42 if p == &"title" else 0.6 if p != &"slots" else 0.7)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(dim)
 	call("_build_" + p)
@@ -156,18 +198,76 @@ func _show_hud(on: bool) -> void:
 
 # ------------------------------------------------------------------ ekrany
 
+func _save_unreadable() -> bool:
+	var st := SaveGame.status()
+	return st == SaveGame.Status.BROKEN or st == SaveGame.Status.NEWER
+
+
 func _build_title() -> void:
 	_back_to = &""
 	var logo := _pic("logo", Vector2(34, 6))
 	var beam := _pic("title_beam", Vector2(0, 50))
 	_root.move_child(logo, beam.get_index())
 	_root.add_child(_bear(Vector2(270, 53)))
-	var items := [["Continue" if SaveGame.exists() else "Play", close], ["Options", _open_options]]
-	if SaveGame.exists():
-		items.insert(1, ["New moss", _new_run.bind(true)])
+	var items := []
+	if _save_unreadable():
+		var why := "is damaged" if SaveGame.status() == SaveGame.Status.BROKEN else "is from a newer game version"
+		_label(_root, "Save in slot %d %s. It was not touched." % [SaveGame.slot, why],
+			Rect2(10, 77, 300, 10), GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		if SaveGame.has_backup():
+			items.append(["Restore backup", _restore_backup])
+		items.append(["Slots", open.bind(&"slots")])
+		items.append(["New moss", _new_run.bind(true)])
+	else:
+		var saved := SaveGame.exists()
+		items.append(["Continue" if saved else "Play", close])
+		if saved:
+			items.append(["New moss", _new_run.bind(true)])
+		items.append(["Slots", open.bind(&"slots")])
+	items.append(["Options", _open_options])
 	if not OS.has_feature("web"):
 		items.append(["Quit", func() -> void: get_tree().quit()])
-	_slats(items, 84.0, 25.0)
+	_slats(items, 89.0, 18.0)
+
+
+func _build_slots() -> void:
+	_label(_root, "SLOTS", Rect2(10, 34, 300, 10), GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var items := []
+	for n in range(1, SaveGame.SLOTS + 1):
+		items.append([slot_text(n), _choose_slot.bind(n)])
+	items.append(["Back", back])
+	_slats(items, 58.0, 24.0, false)
+	_root.find_children("*", "Button", true, false)[SaveGame.slot - 1].grab_focus()
+	_label(_root, "> current slot     [%s] back" % InputPrompts.button_name(&"back"), Rect2(10, 160, 300, 10), DIM, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func slot_text(n: int) -> String:
+	var i := SaveGame.info(n)
+	var what := "empty"
+	match i.status:
+		SaveGame.Status.OK:
+			what = "stage %s, day %d" % [ROMAN[clampi(i.instar, 0, ROMAN.size() - 1)], i.days + 1]
+		SaveGame.Status.BROKEN:
+			what = "damaged"
+		SaveGame.Status.NEWER:
+			what = "newer game"
+	return "%s%d: %s" % ["> " if n == SaveGame.slot else "", n, what]
+
+
+## Inny slot to inny swiat: scena przeladowuje sie i wraca na tytul.
+func _choose_slot(n: int) -> void:
+	if n == SaveGame.slot:
+		back()
+		return
+	get_tree().paused = true  # stary swiat nie moze juz nic zapisac do nowego slotu
+	Settings.set_save_slot(n)
+	_restart(true)
+
+
+func _restore_backup() -> void:
+	get_tree().paused = true
+	SaveGame.restore_backup()
+	_restart(true)
 
 
 func _build_pause() -> void:
@@ -194,13 +294,13 @@ func _build_options() -> void:
 	_root.add_child(_tab_body)
 	var group := ButtonGroup.new()
 	_tabs.clear()
-	for i in 3:
+	for i in 4:
 		var b := Button.new()
-		b.text = ["Sound", "Controls", "Display"][i]
+		b.text = ["Sound", "Controls", "Display", "Game"][i]
 		b.theme_type_variation = &"TabButton"
 		b.toggle_mode = true
 		b.button_group = group
-		b.custom_minimum_size = Vector2(64, 17)
+		b.custom_minimum_size = Vector2(52, 17)
 		tabs.add_child(b)
 		_tabs.append(b)
 		b.focus_entered.connect(_show_tab.bind(i, b))
@@ -229,37 +329,142 @@ func _show_tab(i: int, b: Button) -> void:
 					Juice.tone(0.8 + v * 0.5, -10.0))
 				_row(String(bus) if bus != &"Master" else "Everything", s)
 		1:
-			var p := Button.new()
-			p.text = PROMPT_MODES[int(InputPrompts.override_mode)]
-			var g := GridContainer.new()
-			p.pressed.connect(func() -> void:
-				InputPrompts.set_override_mode(((int(InputPrompts.override_mode) + 1) % PROMPT_MODES.size()) as InputPrompts.OverrideMode, false)
-				p.text = PROMPT_MODES[int(InputPrompts.override_mode)]
-				_fill_keys(g))
-			_row("Button icons", p)
-			g.columns = 2
-			g.add_theme_constant_override("h_separation", 12)
-			g.add_theme_constant_override("v_separation", 0)
-			_tab_body.add_child(g)
-			_fill_keys(g)
+			_build_controls()
 		2:
 			_toggle("Fullscreen", Settings.fullscreen, Settings.set_fullscreen)
 			_toggle("Screen shake", Settings.screen_shake, Settings.set_screen_shake)
 			_toggle("Pad vibration", Settings.vibration, Settings.set_vibration)
+		3:
+			_build_game()
 
 
-## Lista sterowania dla urzadzenia, ktorym gracz wlasnie gra.
-func _fill_keys(g: GridContainer) -> void:
-	for c in g.get_children():
+# ------------------------------------------------------------------ sterowanie
+
+func _build_controls() -> void:
+	var p := Button.new()
+	p.text = PROMPT_MODES[int(InputPrompts.override_mode)]
+	p.pressed.connect(func() -> void:
+		InputPrompts.set_override_mode(((int(InputPrompts.override_mode) + 1) % PROMPT_MODES.size()) as InputPrompts.OverrideMode, false)
+		p.text = PROMPT_MODES[int(InputPrompts.override_mode)]
+		_fill_binds())
+	_row("Button icons", p)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(208, 78)
+	scroll.follow_focus = true
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_tab_body.add_child(scroll)
+	_bind_list = VBoxContainer.new()
+	_bind_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bind_list.add_theme_constant_override("separation", 0)
+	scroll.add_child(_bind_list)
+	_fill_binds()
+
+
+## Przypisania dla urzadzenia, ktorym gracz wlasnie gra.
+func _fill_binds() -> void:
+	var held := get_viewport().gui_get_focus_owner()
+	var held_action: Variant = _bind_rows.find_key(held) if held != null else null
+	for c in _bind_list.get_children():
 		c.free()
+	_bind_rows.clear()
 	var pad := InputPrompts.current_device != InputPrompts.DeviceType.KEYBOARD
-	for k in KEY_LIST:
-		_label(g, k[0], Rect2(0, 0, 100, 0), DIM)
-		var what: Variant = k[2 if pad else 1]
-		if what is Array:
-			var names: Array = (what as Array).map(func(n: StringName) -> String: return InputPrompts.button_name(n))
-			what = " / ".join(PackedStringArray(names))
-		_label(g, what)
+	var fixed := [["Move", "L stick / D-pad"], ["Aim brush", "R stick"], ["Map", "Select"], ["Pause", "Start"]] \
+		if pad else [["Aim brush", "Mouse"], ["Pause", "Esc"]]
+	for action in KeyBindings.actions_for(pad):
+		var b := _bind_row(_action_label(action), KeyBindings.full_label(action, pad, int(InputPrompts.current_device)))
+		b.pressed.connect(_start_listening.bind(action, pad))
+		_bind_rows[action] = b
+	var reset := Button.new()
+	reset.text = "Reset to defaults"
+	reset.flat = true
+	reset.pressed.connect(func() -> void:
+		KeyBindings.reset()
+		Settings.save()
+		_fill_binds()
+		(_bind_list.get_child(0) as Button).grab_focus.call_deferred())
+	_bind_list.add_child(reset)
+	for f in fixed:
+		var h := HBoxContainer.new()
+		_label(h, f[0], Rect2(6, 0, 90, 0), DIM)
+		_label(h, f[1], Rect2(), DIM)
+		_bind_list.add_child(h)
+	if held_action != null and _bind_rows.has(held_action):
+		(_bind_rows[held_action] as Button).grab_focus()
+
+
+func _action_label(action: StringName) -> String:
+	for a in KeyBindings.ACTIONS:
+		if a[0] == action:
+			return a[1]
+	return String(action)
+
+
+## Caly wiersz jest przyciskiem: opis po lewej, przypisanie po prawej.
+func _bind_row(text: String, value: String) -> Button:
+	var b := Button.new()
+	b.flat = true
+	b.custom_minimum_size = Vector2(196, 13)
+	_bind_list.add_child(b)
+	var name_label := _label(b, text, Rect2(6, 2, 100, 10), DIM)
+	b.focus_entered.connect(name_label.add_theme_color_override.bind("font_color", Color("fff6d8")))
+	b.focus_exited.connect(name_label.add_theme_color_override.bind("font_color", DIM))
+	_label(b, value, Rect2(106, 2, 86, 10), Color("f5e6b8"), HORIZONTAL_ALIGNMENT_RIGHT).name = "Value"
+	return b
+
+
+func _start_listening(action: StringName, pad: bool) -> void:
+	_listening = action
+	_listen_pad = pad
+	var value := (_bind_rows[action] as Button).get_node("Value") as Label
+	value.text = "button? [Start]" if pad else "key? [Esc]"
+	value.add_theme_color_override("font_color", GOLD)
+
+
+## Czekajac na klawisz menu nie reaguje na nic innego; Esc i Start anuluja.
+func _take_binding(e: InputEvent) -> void:
+	get_viewport().set_input_as_handled()
+	var key := e as InputEventKey
+	var button := e as InputEventJoypadButton
+	if (key != null and key.pressed and key.physical_keycode == KEY_ESCAPE) \
+			or (key != null and key.pressed and key.keycode == KEY_ESCAPE) \
+			or (button != null and button.pressed and button.button_index == JOY_BUTTON_START):
+		_stop_listening()
+		return
+	var taken := KeyBindings.capture(e, _listen_pad)
+	if taken == null:
+		return
+	KeyBindings.rebind(_listening, taken, _listen_pad)
+	Settings.save()
+	Juice.tone(1.2, -12.0)
+	_stop_listening()
+
+
+func _stop_listening() -> void:
+	if _listening == &"":
+		return
+	var action := _listening
+	_listening = &""
+	_stick = StickStepper.new()
+	_fill_binds()
+	if _bind_rows.has(action):
+		(_bind_rows[action] as Button).grab_focus()
+
+
+# ------------------------------------------------------------------ gra
+
+func _build_game() -> void:
+	var b := Button.new()
+	b.text = DIFFICULTY[Settings.difficulty][0]
+	var about := Label.new()
+	about.text = DIFFICULTY[Settings.difficulty][1]
+	about.add_theme_color_override("font_color", DIM)
+	b.pressed.connect(func() -> void:
+		Settings.set_difficulty((Settings.difficulty + 1) % DIFFICULTY.size())
+		Settings.save()
+		b.text = DIFFICULTY[Settings.difficulty][0]
+		about.text = DIFFICULTY[Settings.difficulty][1])
+	_row("Difficulty", b)
+	_tab_body.add_child(about)
 
 
 ## Nowa kepka kasuje zapis; z tytulu wraca na tytul nowego swiata, z pauzy od razu w gre.

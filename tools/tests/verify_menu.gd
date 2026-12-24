@@ -131,10 +131,145 @@ func _run() -> void:
 		var inv := hud.get_node("InventoryPanel") as NinePatchRect
 		_assert(inv.size.x == inv.texture.get_width() and inv.size.x == 9 + 11 * cap, "Belly twig fits %d slots" % cap)
 	GameState.traits.clear()
+	await _rebinding(menu)
+	await _game_options(menu)
+	await _interruptions(menu)
 	w.free()
 	await _title_start()
+	await _slots_and_broken()
 	print("verify_menu: %d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+func _codes(action: StringName) -> Array:
+	return InputMap.action_get_events(action).map(func(e: InputEvent) -> String: return e.as_text())
+
+
+## Sam pad: opcje, wiersz akcji, A, nowy przycisk.
+func _rebinding(menu: GameMenu) -> void:
+	InputPrompts.set_override_mode(InputPrompts.OverrideMode.PLAYSTATION, false)
+	var interact := _codes(&"interact")
+	var curl := _codes(&"curl")
+	await _pad(JOY_BUTTON_START)
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_A)
+	_assert(menu.page == &"options" and menu._tab == 1, "Pad alone opens the controls tab")
+	var reached := false
+	for i in 8:
+		if menu._bind_rows[&"interact"].has_focus():
+			reached = true
+			break
+		await _pad(JOY_BUTTON_DPAD_DOWN)
+	_assert(reached, "D-pad walks down to the action rows")
+	await _pad(JOY_BUTTON_A)
+	_assert(menu._listening == &"interact", "A starts waiting for a new button")
+	await _pad(JOY_BUTTON_START)
+	_assert(menu._listening == &"" and menu.page == &"options" and _codes(&"interact") == interact, "Start cancels, nothing changes")
+	await _pad(JOY_BUTTON_A)
+	await _pad(JOY_BUTTON_Y)
+	_assert(menu._listening == &"" and InputPrompts.button_name(&"interact") == "Triangle", "Interact moves to Triangle")
+	_assert(InputPrompts.button_name(&"sense") == "Cross", "The action that had it gets the old button")
+	_assert(menu._bind_rows[&"interact"].has_focus(), "Focus stays on the changed row")
+	_assert(not KeyBindings.is_default(&"interact", true) and KeyBindings.is_default(&"interact", false), "Keyboard binding is untouched")
+	var saved := KeyBindings.serialize()
+	var cfg := ConfigFile.new()
+	_assert(cfg.load(Settings.PATH) == OK and cfg.get_value("input", "binds", {}) == saved, "Binding is written to settings.cfg")
+	KeyBindings.reset()
+	_assert(_codes(&"interact") == interact and _codes(&"curl") == curl, "Reset restores the defaults")
+	KeyBindings.deserialize(saved)
+	_assert(InputPrompts.button_name(&"interact") == "Triangle", "Saved binding is applied on the next start")
+
+	KeyBindings.reset()
+	InputPrompts.set_override_mode(InputPrompts.OverrideMode.KEYBOARD, false)
+	var move_pad := InputMap.action_get_events(&"move_left").size()
+	var e := InputEventKey.new()
+	e.physical_keycode = KEY_J
+	e.pressed = true
+	KeyBindings.rebind(&"move_left", KeyBindings.capture(e, false), false)
+	_assert(InputPrompts.button_name(&"interact") == "E" and KeyBindings.label(&"move_left", false, 0) == "J", "Keyboard movement can be rebound")
+	_assert(InputMap.action_get_events(&"move_left").size() == move_pad - 1, "Stick and D-pad stay on movement")
+	e.physical_keycode = KEY_ESCAPE
+	_assert(KeyBindings.capture(e, false) == null, "Escape cannot be taken")
+	e.physical_keycode = KEY_R
+	_assert(KeyBindings.capture(e, false) == null, "Debug keys cannot be taken")
+	var b := InputEventJoypadButton.new()
+	b.pressed = true
+	for reserved: JoyButton in [JOY_BUTTON_START, JOY_BUTTON_BACK, JOY_BUTTON_DPAD_UP]:
+		b.button_index = reserved
+		_assert(KeyBindings.capture(b, true) == null, "Pad button %d is reserved" % reserved)
+	KeyBindings.reset()
+	Settings.save()
+	menu.close()
+	InputPrompts.set_override_mode(InputPrompts.OverrideMode.AUTO, false)
+
+
+func _game_options(menu: GameMenu) -> void:
+	Settings.set_difficulty(1)
+	await _pad(JOY_BUTTON_START)
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_A)
+	for i in 3 - menu._tab:
+		await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_A)
+	_assert(menu._tab == 3 and Settings.difficulty == 2, "Pad switches difficulty to Harsh")
+	await _pad(JOY_BUTTON_A)
+	_assert(Settings.difficulty == 0, "And round to Calm")
+	Settings.set_difficulty(1)
+	Settings.save()
+	menu.close()
+
+
+func _interruptions(menu: GameMenu) -> void:
+	menu.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_assert(menu.page == &"pause" and get_tree().paused, "Losing focus pauses the game")
+	menu.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_assert(menu.page == &"pause", "A second focus loss changes nothing")
+	menu.close()
+	InputPrompts.set_device_type(InputPrompts.DeviceType.PLAYSTATION)
+	Input.joy_connection_changed.emit(0, false)
+	await get_tree().process_frame
+	_assert(menu.page == &"pause" and get_tree().paused, "Unplugging the pad pauses the game")
+	_assert(InputPrompts.current_device == InputPrompts.DeviceType.KEYBOARD, "Prompts switch back to the keyboard")
+	menu.close()
+
+
+func _title_world() -> GameMenu:
+	for i in 70:
+		await get_tree().physics_frame
+	return get_tree().current_scene.get_node("HUD/GameMenu") as GameMenu
+
+
+func _slots_and_broken() -> void:
+	SaveGame.dir = "user://test_menu_slots"
+	DirAccess.make_dir_recursive_absolute(SaveGame.dir)
+	for n in range(1, 4):
+		for suffix: String in ["", ".bak", ".broken"]:
+			DirAccess.remove_absolute(SaveGame.slot_path(n) + suffix)
+	Settings.set_save_slot(1)
+	var f := FileAccess.open(SaveGame.path, FileAccess.WRITE)
+	f.store_string("broken")
+	f.close()
+	GameMenu.show_title = false  # nawet restart bez tytulu musi powiedziec o zapisie
+	InfiniteMoss.pending_seed = 7
+	get_tree().change_scene_to_file("res://src/world/InfiniteMoss.tscn")
+	var menu := await _title_world()
+	var texts := _buttons(menu).map(func(b: Button) -> String: return b.text)
+	_assert(menu.page == &"title" and not texts.has("Play") and not texts.has("Continue"), "A damaged save never just starts a new moss (%s)" % str(texts))
+	_assert(menu.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.contains("damaged")), "The title says the save is damaged")
+	(get_tree().current_scene as InfiniteMoss).save_now()
+	_assert(FileAccess.get_file_as_string(SaveGame.path) == "broken", "Closing the game keeps the damaged file")
+
+	_buttons(menu)[texts.find("Slots")].pressed.emit()
+	await get_tree().process_frame
+	var slots := _buttons(menu)
+	_assert(menu.page == &"slots" and slots.size() == 4 and slots[0].text == "> 1: damaged" and slots[1].text == "2: empty", "Slot list shows what is in each")
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_A)
+	menu = await _title_world()
+	texts = _buttons(menu).map(func(b: Button) -> String: return b.text)
+	_assert(SaveGame.slot == 2 and Settings.save_slot == 2 and texts.has("Play") and menu.page == &"title", "Pad picks slot 2, it starts on the title")
+	_assert(FileAccess.get_file_as_string(SaveGame.slot_path(1)) == "broken", "Switching slots leaves slot 1 alone")
 
 
 func _key(k: Key) -> void:
