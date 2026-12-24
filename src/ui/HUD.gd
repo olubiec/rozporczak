@@ -203,7 +203,8 @@ func _on_food_eaten_tip(_f: StringName, n: int, cap: int) -> void:
 
 
 const WEATHER_LINES := {&"rain": "Morning rain - pools fill up", &"dew": "Morning dew - a little water",
-	&"wind": "Windy day - puddles dry faster"}
+	&"wind": "Windy day - puddles dry faster",
+	&"drought": "No rain - the Great Drought holds"}
 
 
 func _on_weather_revealed(_day: int, kind: StringName) -> void:

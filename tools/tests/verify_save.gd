@@ -33,8 +33,12 @@ func _stages() -> void:
 	var eggs: Array[int] = []
 	var molts := 0
 	for t: StringName in [&"belly", &"belly", &"cuticle", &"cuticle", &"stylets", &"glow"]:
-		GameState.days = 100
 		GameState.season = 4
+		# czyny potrzebne do wszystkich stadiow (PLAN_MVP 3.4)
+		for d: StringName in [&"patch_regrown", &"cyst_cracked", &"source_unclogged"]:
+			GameState.mark_deed(d)
+		for id in Tun.ORDER:
+			GameState.tuns[id] = {"awake": true, "fed": 0, "hungry": false}
 		for f in [&"algae", &"pollen", &"diatom", &"spore"]:
 			GameState.pantry[f] = int(GameState.molt_needs(t).get(f, 0))
 		var before := GameState.eggs
@@ -47,7 +51,7 @@ func _stages() -> void:
 	GameState.instar = 6
 	for f in [&"algae", &"pollen", &"diatom", &"spore"]:
 		GameState.pantry[f] = 100
-	GameState.days = 100
+	GameState.tuns[3] = {"awake": true, "fed": 0, "hungry": false}
 	_assert(GameState.molt_block_reason(&"glow").begins_with("Survive"), "Late instars need a Great Drought survived")
 	GameState.season = 4
 	_assert(GameState.eggs_for_molt(&"glow") == 4, "Full pantry adds an egg")

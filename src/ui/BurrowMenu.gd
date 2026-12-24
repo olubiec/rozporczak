@@ -8,6 +8,7 @@ const PANEL := Rect2(26, 12, 268, 156)
 const PANEL_PAD := Vector2(8, 8)  # zapas plotna w teksturze okna (mech, zywica)
 const INSIDE_L := 44.0
 const INSIDE_R := 276.0
+const FOOD_KEYS: Array[StringName] = [&"algae", &"pollen", &"diatom", &"spore"]
 const INK := Color("F5E6B8")
 const INK_DIM := Color("a58a68")
 const GOLD := Color("ffd77a")
@@ -136,25 +137,35 @@ func _try_molt() -> void:
 # ------------------------------------------------------------------ rysowanie
 
 func draw_into(c: Control) -> void:
-	var y := PANEL.position.y + 14.0
+	var y := PANEL.position.y + 12.0
 	_text(c, Vector2(INSIDE_L, y), "BURROW", GOLD)
 	_text(c, Vector2(INSIDE_L + 46, y), "Instar %d" % GameState.instar, INK)
-	var gd := "GREAT DROUGHT NEXT!" if GameState.is_great_drought_next() else "%d rains to Great Drought" % GameState.rains_left()
-	_text_right(c, Vector2(INSIDE_R, y), gd, WARN if GameState.rains_left() <= 2 else INK_DIM)
-	y += 13.0
+	var left := GameState.rains_left()
+	var gd := "GREAT DROUGHT %d/%d" % [GameState.drought_day(), Tuning.world.great_drought_length] \
+			if GameState.is_great_drought_next() else ("Great Drought tomorrow!" if left == 1 else "%d days to Great Drought" % left)
+	_text_right(c, Vector2(INSIDE_R, y), gd, WARN if left <= 2 else INK_DIM)
+	y += 11.0
 
-	# spizarnia
-	_text(c, Vector2(INSIDE_L, y), "Pantry", INK_DIM)
-	var px := INSIDE_L + 36.0
-	for f in [&"algae", &"pollen", &"diatom", &"spore"]:
+	# spizarnia z limitem
+	var have := "Pantry %d/%d" % [GameState.pantry_total(), GameState.pantry_cap()]
+	_text(c, Vector2(INSIDE_L, y), have, WARN if GameState.pantry_space() == 0 else INK_DIM)
+	var px := INSIDE_L + 68.0
+	for f in FOOD_KEYS:
 		_orb(c, Vector2(px + 4, y + 4), GameState.food_color(f))
-		_text(c, Vector2(px + 11, y), str(int(GameState.pantry.get(f, 0))), INK)
-		px += 26.0
-	_text_right(c, Vector2(INSIDE_R, y), "Colony %d  Eggs %d" % [GameState.colony, GameState.eggs], INK)
-	y += 12.0
+		_text(c, Vector2(px + 10, y), str(int(GameState.pantry.get(f, 0))), INK)
+		px += 24.0
+	if GameState.colony + GameState.eggs > 0:
+		var young := "Young %d" % GameState.colony
+		if GameState.eggs > 0:
+			young += "+%d" % GameState.eggs
+		_text_right(c, Vector2(INSIDE_R, y), young, INK)
+	y += 11.0
+
+	_draw_next_stage(c, y)
+	y += 20.0
 	c.draw_texture_rect(DIVIDER, Rect2(INSIDE_L, y, 48 * 4, 5), true)
 	c.draw_texture_rect_region(DIVIDER, Rect2(INSIDE_L + 192, y, INSIDE_R - INSIDE_L - 192, 5), Rect2(0, 0, INSIDE_R - INSIDE_L - 192, 5))
-	y += 7.0
+	y += 5.0
 
 	# cechy
 	for i in range(GameState.TRAIT_ORDER.size()):
@@ -179,20 +190,54 @@ func draw_into(c: Control) -> void:
 		_text_right(c, Vector2(x + 228, y + 4), cost_txt, GOLD if maxed else (GOOD if can else INK_DIM))
 		if not maxed:
 			_orb(c, Vector2(x + 228 - _w(cost_txt) - 7, y + 8), col)
-		y += 17.0
+		y += 16.0
 
 	# opis wybranej cechy
 	var st: StringName = GameState.TRAIT_ORDER[_sel]
 	var sd: Dictionary = GameState.TRAITS[st]
-	_text(c, Vector2(INSIDE_L, y + 3), str(sd["desc"]).replace("[Q]", "[%s]" % InputPrompts.button_name(&"sense")), INK)
+	_text(c, Vector2(INSIDE_L, y + 2), str(sd["desc"]).replace("[Q]", "[%s]" % InputPrompts.button_name(&"sense")), INK)
 	var hint := GameState.molt_block_reason(st)
 	if hint == "":
 		var laid := GameState.eggs_for_molt(st)
 		hint = "[%s] MOLT" % InputPrompts.button_name(&"interact")
 		if laid > 0:
-			hint += " - %d egg(s) in the old skin" % laid
-	_text(c, Vector2(INSIDE_L, y + 15), hint, GOOD if GameState.can_molt(st) else INK_DIM)
-	_text_right(c, Vector2(INSIDE_R, y + 15), "[%s] back" % InputPrompts.button_name(&"back"), INK_DIM)
+			hint += " - %d egg(s)" % laid
+	_text(c, Vector2(INSIDE_L, y + 12), hint, GOOD if GameState.can_molt(st) else INK_DIM)
+	_text_right(c, Vector2(INSIDE_R, y + 12), "[%s] back" % InputPrompts.button_name(&"back"), INK_DIM)
+
+
+## Czyny i jedzenie nastepnego stadium (razem z kosztem wybranej cechy), kazde z ptaszkiem.
+func _draw_next_stage(c: Control, y: float) -> void:
+	var st := GameState.next_stage()
+	if st.is_empty():
+		_text(c, Vector2(INSIDE_L, y), "Fully grown", GOLD)
+		return
+	var x := INSIDE_L
+	for g in GameState.stage_gates(st):
+		_tick(c, Vector2(x, y), bool(g.done))
+		_text(c, Vector2(x + 9, y), str(g.text), GOOD if bool(g.done) else INK)
+		x += 9.0 + _w(str(g.text)) + 8.0
+	x = INSIDE_L
+	y += 10.0
+	var need := GameState.molt_needs(GameState.TRAIT_ORDER[_sel])
+	for f in FOOD_KEYS:
+		if not need.has(f):
+			continue
+		var got := int(GameState.pantry.get(f, 0))
+		var done := got >= int(need[f])
+		var s := "%d/%d" % [mini(got, int(need[f])), int(need[f])]
+		_tick(c, Vector2(x, y), done)
+		_orb(c, Vector2(x + 12, y + 4), GameState.food_color(f))
+		_text(c, Vector2(x + 18, y), s, GOOD if done else INK)
+		x += 18.0 + _w(s) + 8.0
+
+
+## Kratka 7x7; spelnione dostaje ptaszka.
+func _tick(c: Control, at: Vector2, done: bool) -> void:
+	var p := at.round()
+	c.draw_rect(Rect2(p + Vector2(0.5, 0.5), Vector2(6, 6)), GOOD if done else INK_DIM, false, 1.0)
+	if done:
+		c.draw_polyline(PackedVector2Array([p + Vector2(1, 3), p + Vector2(3, 5), p + Vector2(7, 0)]), GOLD, 1.0)
 
 
 func _w(s: String) -> float:

@@ -25,7 +25,8 @@ const TRAITS := {
 const TRAIT_ORDER: Array[StringName] = [&"belly", &"cuticle", &"stylets", &"glow"]
 
 const BASE_BELLY_SLOTS := 3
-const FIRST_GREAT_DROUGHT_AT := 8
+const DEED_TEXT := {&"patch_regrown": "Let a sown bed regrow", &"cyst_cracked": "Crack a silica cyst",
+	&"source_unclogged": "Unclog the Source"}
 
 var active_shelter_pos: Vector2 = Vector2.ZERO
 var discovered_shelters: Array[Vector2] = []
@@ -45,7 +46,10 @@ var eggs: int = 0
 var colony: int = 0
 var rains: int = 0
 var season: int = 1
-var great_drought_at: int = FIRST_GREAT_DROUGHT_AT
+## Licznik rains, przy ktorym zaczyna sie Wielka Susza tego sezonu (ustawiany w _ready/reset_run).
+var great_drought_at: int = 0
+## Zywe grzadki rano pierwszego dnia Wielkiej Suszy (do karty roku).
+var drought_beds: int = 0
 var best_colony: int = 0
 ## Przezyte doby (nie zeruja sie po Wielkiej Suszy, w odroznieniu od rains).
 var days: int = 0
@@ -73,7 +77,11 @@ var deeds: Dictionary = {}
 ## Wszystko, co idzie do zapisu gry.
 const SAVED: Array[StringName] = [&"active_shelter_pos", &"discovered_shelters", &"belly", &"pantry", &"traits", &"instar",
 	&"eggs", &"colony", &"rains", &"season", &"great_drought_at", &"best_colony", &"days", &"broods",
-	&"dried_since_molt", &"eaten", &"broken", &"grow_spots", &"play_time", &"stage_log", &"patches", &"seedling", &"seen", &"map_marks", &"tuns", &"deeds"]
+	&"dried_since_molt", &"eaten", &"broken", &"grow_spots", &"play_time", &"stage_log", &"patches", &"seedling", &"seen", &"map_marks", &"tuns", &"deeds", &"drought_beds"]
+
+
+func _ready() -> void:
+	great_drought_at = next_drought_at(0)
 
 
 func _process(delta: float) -> void:
@@ -99,9 +107,25 @@ func deserialize(d: Dictionary) -> void:
 			set(k, (d[k] as Dictionary).duplicate(true))
 		else:
 			set(k, d[k])
+	_backfill_old_save()
 	_sync_belly()
 	EventBus.pantry_changed.emit(pantry.duplicate())
 	EventBus.colony_changed.emit(colony, eggs)
+
+
+## Stary zapis: nadmiar w spizarni i kepki zostaja (tylko nie rosna). Tu tylko to, bez czego gracz
+## by utknal: cysta rozbita przed wprowadzeniem czynow i brak sztyletow po IV stadium.
+func _backfill_old_save() -> void:
+	if not broken.is_empty() and deed_count(&"cyst_cracked") == 0:
+		mark_deed(&"cyst_cracked")
+	for i in mini(instar - 1, Tuning.economy.molt_stages.size()):
+		_grant(Tuning.economy.molt_stages[i])
+
+
+func _grant(stage: Dictionary) -> void:
+	var t: StringName = stage.get("grants", &"")
+	if t != &"" and trait_level(t) == 0:
+		traits[t] = 1
 
 
 func mark_deed(deed: StringName) -> void:
@@ -185,15 +209,21 @@ func drop_non_gut_items() -> void:
 	_sync_belly()
 
 
-## Trawienie w norce: brzuch -> spizarnia. Zwraca liste zdeponowanych pokarmow (do efektow).
+## Trawienie w norce: brzuch -> spizarnia. To, co sie nie miesci pod limitem, zostaje w brzuchu.
+## Zwraca liste zdeponowanych pokarmow (do efektow).
 func deposit_belly() -> Array[StringName]:
 	var moved: Array[StringName] = []
+	var kept: Array[StringName] = []
 	for f in belly:
 		var food: Dictionary = FOODS.get(f, {})
+		var value := int(food.get("value", 1))
+		if value > pantry_space():
+			kept.append(f)
+			continue
 		var key: StringName = food.get("store_as", f)
-		pantry[key] = int(pantry.get(key, 0)) + int(food.get("value", 1))
+		pantry[key] = int(pantry.get(key, 0)) + value
 		moved.append(f)
-	belly.clear()
+	belly = kept
 	_sync_belly()
 	if not moved.is_empty():
 		EventBus.pantry_changed.emit(pantry.duplicate())
@@ -201,11 +231,49 @@ func deposit_belly() -> Array[StringName]:
 	return moved
 
 
+## Czy chociaz jeden kes z brzucha zmiesci sie w spizarni.
+func can_deposit() -> bool:
+	for f in belly:
+		if int((FOODS.get(f, {}) as Dictionary).get("value", 1)) <= pantry_space():
+			return true
+	return false
+
+
 func pantry_total() -> int:
 	var t := 0
 	for k in pantry:
 		t += int(pantry[k])
 	return t
+
+
+func awake_residents() -> int:
+	var n := 0
+	for d in tuns.values():
+		n += int(bool(d.get("awake", false)))
+	return n
+
+
+func difficulty() -> int:
+	return clampi(Settings.difficulty, 0, 2)
+
+
+func pantry_cap() -> int:
+	var T: EconomyTuning = Tuning.economy
+	return floori((T.pantry_cap + T.pantry_cap_per_tun * awake_residents()) * T.difficulty_pantry_cap[difficulty()])
+
+
+## Stary zapis moze miec wiecej niz limit: wtedy miejsca jest zero, ale nic nie przepada.
+func pantry_space() -> int:
+	return maxi(0, pantry_cap() - pantry_total())
+
+
+## Dorzuca do spizarni tyle, ile sie zmiesci. Zwraca ile.
+func add_to_pantry(key: StringName, amount: int) -> int:
+	var n := mini(amount, pantry_space())
+	if n > 0:
+		pantry[key] = int(pantry.get(key, 0)) + n
+		EventBus.pantry_changed.emit(pantry.duplicate())
+	return n
 
 
 func _sync_belly() -> void:
@@ -259,17 +327,31 @@ func molt_needs(t: StringName) -> Dictionary:
 	return need
 
 
+## Czyny otwierajace stadium: [{text, done}]. Teksty krotkie: ida do okna norki.
+func stage_gates(stage: Dictionary) -> Array:
+	var out: Array = []
+	var d := int(stage.get("droughts", 0))
+	if d > 0:
+		var text := "Survive a Great Drought" if d == 1 else "Survive %d Great Droughts" % d
+		out.append({"text": text, "done": droughts_survived() >= d})
+	var tun := int(stage.get("tun", 0))
+	if tun > 0:
+		out.append({"text": "Wake %s" % Tun.NAMES[tun], "done": _tun_awake(tun)})
+	var deed: StringName = stage.get("deed", &"")
+	if deed != &"":
+		out.append({"text": DEED_TEXT.get(deed, str(deed)), "done": deed_count(deed) > 0})
+	return out
+
+
 ## Dlaczego nie mozna teraz liniec z cecha t ("" = mozna). Krotko: miesci sie w oknie norki.
 func molt_block_reason(t: StringName) -> String:
 	if next_stage().is_empty():
 		return "Fully grown"
 	if is_trait_maxed(t):
 		return "Trait maxed"
-	var st := next_stage()
-	if droughts_survived() < int(st["droughts"]):
-		return "Survive %d Great Drought(s)" % int(st["droughts"])
-	if days < int(st["rains"]):
-		return "Live through %d more rain(s)" % (int(st["rains"]) - days)
+	for g in stage_gates(next_stage()):
+		if not bool(g.done):
+			return str(g.text)
 	var missing: PackedStringArray = []
 	var need := molt_needs(t)
 	for f in need:
@@ -314,7 +396,9 @@ func molt(t: StringName) -> bool:
 	var laid := eggs_for_molt(t)
 	for f in need:
 		pantry[f] = int(pantry.get(f, 0)) - int(need[f])
+	var stage := next_stage()
 	traits[t] = trait_level(t) + 1
+	_grant(stage)
 	instar += 1
 	eggs += laid
 	dried_since_molt = false
@@ -336,76 +420,203 @@ func rains_left() -> int:
 	return maxi(0, great_drought_at - rains)
 
 
+## Czy biezaca doba (albo nastepna po rozliczeniu) jest doba Wielkiej Suszy.
 func is_great_drought_next() -> bool:
 	return rains >= great_drought_at
 
 
-## Wolane przez WeatherManager po kazdym deszczu (koniec suszy).
-func on_rain() -> void:
+## Ktora doba Wielkiej Suszy trwa (1..length), 0 poza nia.
+func drought_day() -> int:
+	return rains - great_drought_at + 1 if is_great_drought_next() else 0
+
+
+func is_great_drought_over() -> bool:
+	return rains >= great_drought_at + Tuning.world.great_drought_length
+
+
+## Wartosc great_drought_at (liczona w rains) dla najblizszej suszy z kalendarza, gdy za soba jest
+## `passed` dob. Zostaja co najmniej dwie doby: jest kiedy ostrzec.
+func next_drought_at(passed: int) -> int:
+	var W: WorldTuning = Tuning.world
+	var start := 0
+	for d in W.great_drought_days:
+		if d >= passed + 3:
+			start = d
+			break
+	if start == 0:
+		start = W.great_drought_days.back()
+		while start < passed + 3:
+			start += W.great_drought_repeat
+	return start - 1 - passed
+
+
+# ---------------------------------------------------------------- noc
+
+## Koszt nocy: najpierw gracz, potem domownicy (M7-E3). Na Spokojnym noce sa za darmo.
+func pay_night() -> Dictionary:
+	var free := Tuning.economy.difficulty_night_cost[difficulty()] == 0
+	var want := 0 if free else Tuning.economy.night_cost_player
+	var paid := take_from_pantry(want)
+	feed_residents(free)
+	var hungry_residents := 0
+	for d in tuns.values():
+		hungry_residents += int(bool(d.get("awake", false)) and bool(d.get("hungry", false)))
+	return {"free": free, "cost": want, "paid": paid, "hungry": paid < want,
+		"residents": awake_residents(), "residents_hungry": hungry_residents}
+
+
+## Jedna doba mija (przespana albo przezyta): koszt nocy, licznik, wyklucie, wzrost, zbiory mlodych.
+## Wolane przez WeatherManager. Zwraca raport nocy.
+func on_rain() -> Dictionary:
 	var T: EconomyTuning = Tuning.economy
+	var drought := is_great_drought_next()
+	var report := pay_night()
 	rains += 1
 	days += 1
-	var hatched := eggs
-	colony += eggs
-	if eggs > 0:
-		broods.append([days, eggs])
-	eggs = 0
+	var hatched := 0
+	if not drought:
+		# jaja czekaja na deszcz: w Wielka Susze sie nie klują
+		hatched = eggs
+		colony += eggs
+		if eggs > 0:
+			broods.append([days, eggs])
+		eggs = 0
 	best_colony = maxi(best_colony, colony)
-	feed_residents()
 	broods = broods.filter(func(b): return days - int(b[0]) < T.juvenile_rains)
+	var regrown := deed_count(&"patch_regrown")
+	EventBus.grow_cycle_completed.emit()
+	report["regrown"] = deed_count(&"patch_regrown") - regrown
+	var gathered := gather_from_beds()
+	report["hatched"] = hatched
+	report["gathered"] = gathered
+	EventBus.colony_changed.emit(colony, eggs)
+	EventBus.rain_counted.emit(rains, hatched, gathered)
+	return report
+
+
+func young_count() -> int:
 	var young := 0
 	for b in broods:
 		young += int(b[1])
-	# dorosle mlode zbieraja w okolicy norki: 1 kes (glony albo pylek) co gather_every dob
-	var gathered: Dictionary = {}
+	return mini(young, colony)
+
+
+## Dorosle mlode (najwyzej gather_max) skubia Twoje grzadki: 1 kes co gather_every dob na osobnika.
+## Zalazka nie ruszaja, a gdy spizarnia pelna, nie skubia wcale. Bez farmy nie przynosza nic.
+func gather_from_beds() -> Dictionary:
+	var T: EconomyTuning = Tuning.economy
+	var got := 0
 	if days % T.gather_every == 0:
-		for i in range(maxi(0, colony - young)):
-			var f: StringName = &"algae" if (i + days) % 3 != 0 else &"pollen"
-			pantry[f] = int(pantry.get(f, 0)) + 1
-			gathered[f] = int(gathered.get(f, 0)) + 1
-	if not gathered.is_empty():
-		EventBus.pantry_changed.emit(pantry.duplicate())
-	EventBus.colony_changed.emit(colony, eggs)
-	EventBus.rain_counted.emit(rains, hatched, gathered)
+		for i in mini(colony - young_count(), T.gather_max):
+			if pantry_space() <= 0:
+				break
+			var best: AlgaePatch = null
+			for n in get_tree().get_nodes_in_group(&"patches"):
+				var p := n as AlgaePatch
+				if p.planted and not p.dead and not p.is_queued_for_deletion() and p.mass > 1 \
+						and (best == null or p.mass > best.mass):
+					best = p
+			if best == null:
+				break
+			best.harvest_bite()
+			got += add_to_pantry(&"algae", 1)
+	return {&"algae": got} if got > 0 else {}
 
 
-## Wielka Susza: kazdy osobnik (Ty + kolonia) zjada 1 kes ze spizarni. Glodni nie przetrwaja.
+# ---------------------------------------------------------------- grzadki
+
+func bed_limit() -> int:
+	var T: EconomyTuning = Tuning.economy
+	return mini(T.bed_limit_base + T.bed_limit_per_tun * awake_residents(), T.bed_limit_max)
+
+
+## Czy grzadka pod `key` miesci sie w limicie (liczy sie kolejnosc sadzenia). Nadmiarowe nie rosna.
+func bed_grows(key: Vector2i) -> bool:
+	var n := 0
+	for k in patches:
+		var d: Dictionary = patches[k]
+		if bool(d.planted) and not bool(d.dead):
+			if k == key:
+				break
+			n += 1
+	return n < bed_limit()
+
+
+func living_beds() -> int:
+	var n := 0
+	for d in patches.values():
+		n += int(bool(d.planted) and not bool(d.dead) and int(d.m) > 0)
+	return n
+
+
+# ---------------------------------------------------------------- Wielka Susza
+
+## Koniec Wielkiej Suszy: gracz, domownicy i mlode jedza ze spizarni (przespana czy przezyta, tak samo).
 ## Zwraca podsumowanie i rozpoczyna nowy sezon (trudniejszy).
 func resolve_great_drought() -> Dictionary:
-	var need := colony + 1
-	var have := pantry_total()
-	var fed := mini(need, have)
-	var eaten := 0
-	var keys := pantry.keys()
-	keys.sort_custom(func(a, b): return int(pantry[a]) > int(pantry[b]))
-	while eaten < fed:
-		var took := false
-		for k in keys:
-			if eaten < fed and int(pantry[k]) > 0:
-				pantry[k] = int(pantry[k]) - 1
-				eaten += 1
-				took = true
-		if not took:
-			break
-	var survivors := maxi(0, fed - 1)
+	var T: EconomyTuning = Tuning.economy
+	var paid := take_from_pantry(T.drought_cost_player)
+	var player_fed := paid >= T.drought_cost_player
+	var food := paid
+	var residents_fed := 0
+	for id in tuns:
+		var d: Dictionary = tuns[id]
+		if not bool(d.awake):
+			continue
+		var took := take_from_pantry(T.drought_cost_resident)
+		food += took
+		var hungry := took < T.drought_cost_resident
+		residents_fed += int(not hungry)
+		_set_hungry(id, hungry)
+	var survivors := 0
+	while survivors < colony and pantry_total() >= T.drought_cost_young:
+		food += take_from_pantry(T.drought_cost_young)
+		survivors += 1
 	var lost := colony - survivors
+	var beds := living_beds()
 	var result := {
 		"season": season,
 		"colony_before": colony,
 		"survivors": survivors,
 		"lost": lost,
-		"food_eaten": eaten,
+		"food_eaten": food,
 		"instar": instar,
 		"score": survivors * 10 + (instar - 1) * 5 + pantry_total(),
+		"player_fed": player_fed,
+		"beds_before": maxi(drought_beds, beds),
+		"beds_after": beds,
+		"residents_fed": residents_fed,
+		"residents": awake_residents(),
 	}
+	result["hint"] = _drought_hint(result)
+	# umieraja najpierw najmlodsze
+	var drop := lost
+	while drop > 0 and not broods.is_empty():
+		var k := mini(drop, int(broods.back()[1]))
+		broods.back()[1] = int(broods.back()[1]) - k
+		drop -= k
+		if int(broods.back()[1]) <= 0:
+			broods.pop_back()
 	colony = survivors
 	season += 1
 	rains = 0
-	great_drought_at = FIRST_GREAT_DROUGHT_AT + 2 * (season - 1)
+	great_drought_at = next_drought_at(days)
+	drought_beds = 0
 	EventBus.pantry_changed.emit(pantry.duplicate())
 	EventBus.colony_changed.emit(colony, eggs)
 	EventBus.great_drought_resolved.emit(result)
 	return result
+
+
+## Jedna wskazowka: najpierw to, co stracono.
+func _drought_hint(r: Dictionary) -> String:
+	if int(r.beds_after) < int(r.beds_before):
+		return "Sealed basins keep beds wet"
+	if int(r.lost) > 0 or not bool(r.player_fed) or int(r.residents_fed) < int(r.residents):
+		return "Fill the pantry before it starts"
+	if int(r.beds_before) == 0:
+		return "Sow beds beside deep water"
+	return "Your water held. Dig deeper next"
 
 
 func season_drying_multiplier() -> float:
@@ -463,18 +674,23 @@ func take_from_pantry(want: int) -> int:
 
 
 ## Nowa doba: domownicy jedza w kolejnosci obudzenia (M7-E3). Glodny zasypia, ale nie odchodzi (M11-E1).
-func feed_residents() -> void:
+func feed_residents(free: bool = false) -> void:
 	for id in tuns:
-		var d: Dictionary = tuns[id]
-		if not bool(d.awake):
+		if not bool(tuns[id].awake):
 			continue
-		var hungry := take_from_pantry(Tuning.world.resident_food) < Tuning.world.resident_food
-		if hungry != bool(d.hungry):
-			d.hungry = hungry
-			if hungry:
-				EventBus.resident_slept.emit(id)
-			else:
-				EventBus.resident_woke.emit(id)
+		var hungry := not free and take_from_pantry(Tuning.world.resident_food) < Tuning.world.resident_food
+		_set_hungry(id, hungry)
+
+
+func _set_hungry(id: int, hungry: bool) -> void:
+	var d: Dictionary = tuns[id]
+	if hungry == bool(d.hungry):
+		return
+	d.hungry = hungry
+	if hungry:
+		EventBus.resident_slept.emit(id)
+	else:
+		EventBus.resident_woke.emit(id)
 
 
 func set_strata(strata_name: StringName) -> void:
@@ -493,7 +709,8 @@ func reset_run() -> void:
 	colony = 0
 	rains = 0
 	season = 1
-	great_drought_at = FIRST_GREAT_DROUGHT_AT
+	great_drought_at = next_drought_at(0)
+	drought_beds = 0
 	current_strata = &"thicket"
 	days = 0
 	broods.clear()

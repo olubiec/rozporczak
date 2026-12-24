@@ -156,13 +156,18 @@ func _run() -> void:
 	var bed: AlgaePatch = beds[0]
 
 	print("[wzrost]")
+	check(bed.sown and GameState.deed_count(&"patch_regrown") == 0, "posadzona przez gracza, czyn jeszcze nie")
 	_water(bed.global_position.x)
 	_new_day()
-	check(bed.mass == E.patch_planted_cap, "wilgotna doba: rosnie do %d" % E.patch_planted_cap)
-	for i in 4:
+	check(bed.mass == 2 and bed.cap == E.patch_planted_cap, "wilgotna doba: +1 kes")
+	check(GameState.deed_count(&"patch_regrown") == 1, "sama odrosla: czyn zaliczony")
+	_water(bed.global_position.x)
+	_new_day()
+	check(bed.mass == E.patch_planted_cap, "pojemnosc %d" % E.patch_planted_cap)
+	for i in 2:
 		_water(bed.global_position.x)
 		_new_day()
-	check(bed.cap == E.patch_planted_cap_max and bed.mass == bed.cap, "kolejne wilgotne doby: do %d" % E.patch_planted_cap_max)
+	check(bed.cap == E.patch_planted_cap_max and bed.mass == bed.cap, "po %d wilgotnych dobach: %d" % [E.patch_cap_streak, E.patch_planted_cap_max])
 	var saved := GameState.serialize()
 	GameState.patches.clear()
 	GameState.deserialize(saved)
@@ -175,6 +180,66 @@ func _run() -> void:
 	_new_day()
 	await _frames(3)
 	check(not is_instance_valid(bed) and GameState.patches.values().filter(func(d): return d.planted).is_empty(), "slad znika po dobie")
+
+	print("[limit grzadek]")
+	_water(INF)
+	GameState.set_active_shelter(Vector2(0, 0))
+	var near_home: AlgaePatch = add_patch(Vector2(E.home_moist_radius - 1.0, 0))
+	var past_home: AlgaePatch = add_patch(Vector2(-E.home_moist_radius - 2.0, 0))
+	check(near_home.is_moist() and not past_home.is_moist(), "menisk norki siega tylko %d px (D3)" % int(E.home_moist_radius))
+	past_home.queue_free()
+	await _frames(2)
+	GameState.patches.erase(Vector2i(-int(E.home_moist_radius) - 2, 0))
+	var starter_deeds := GameState.deed_count(&"patch_regrown")
+	_new_day()
+	check(near_home.mass == 2 and GameState.deed_count(&"patch_regrown") == starter_deeds, "kepka nieposadzona przez gracza rosnie, ale to nie czyn")
+	var row: Array = [near_home]
+	for i in E.bed_limit_base:
+		row.append(add_patch(Vector2(-200 - 20 * i, 0)))
+	check(GameState.bed_limit() == E.bed_limit_base, "bez beczulek rosnie %d grzadek" % E.bed_limit_base)
+	check(GameState.bed_grows(Vector2i(row[5].position)) and not GameState.bed_grows(Vector2i(row[6].position)), "siodma ponad limit nie rosnie")
+	GameState.tuns = {1: {"awake": true, "fed": 0, "hungry": false}}
+	check(GameState.bed_limit() == E.bed_limit_base + E.bed_limit_per_tun and GameState.bed_grows(Vector2i(row[6].position)), "beczulka daje +%d" % E.bed_limit_per_tun)
+	GameState.tuns = {1: {"awake": true}, 2: {"awake": true}, 3: {"awake": true}}
+	check(GameState.bed_limit() == E.bed_limit_max, "najwyzej %d" % E.bed_limit_max)
+	GameState.tuns.clear()
+	var old: AlgaePatch = row[0]
+	old.mass = 6
+	old.cap = 6
+	old._touch()
+	_new_day()
+	check(old.mass == 6, "stary zapis: nadmiar w kepce zostaje, tylko nie rosnie")
+	for b: AlgaePatch in row:
+		b.queue_free()
+	GameState.patches.clear()
+	await _frames(2)
+
+	print("[straznik kepek]")
+	GameState.set_active_shelter(Vector2(-100, 0))
+	var guard := PatchGuard.new()
+	add_child(guard)
+	await _frames(2)
+	for n in get_tree().get_nodes_in_group(&"patches"):
+		n.queue_free()
+	await _frames(2)
+	GameState.patches.clear()
+	check(guard.living() == 0, "wszystko zjedzone")
+	guard.check()
+	await _frames(2)
+	check(guard.living() == 1, "straznik sadzi jedna po deszczu")
+	var key: Vector2i = GameState.patches.keys()[0]
+	check(bool(GameState.patches[key].guard) and not bool(GameState.patches[key].planted) \
+			and Vector2(key).distance_to(GameState.active_shelter_pos) >= E.patch_guard_home_distance, "dzika, daleko od domu")
+	for n in get_tree().get_nodes_in_group(&"patches"):
+		n.queue_free()
+	await _frames(2)
+	guard.restore()
+	await _frames(2)
+	check(guard._node_at(key) != null, "po wczytaniu wraca w to samo miejsce")
+	for i in E.patch_guard_min:
+		guard.check()
+		await _frames(2)
+	check(guard.living() == E.patch_guard_min, "dosadza tylko do %d" % E.patch_guard_min)
 
 	print("[odrost]")
 	var w1 := _wild(200, 3)

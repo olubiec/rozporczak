@@ -3,7 +3,7 @@ extends CanvasLayer
 ## Karta po Wielkiej Suszy (SPEC §9): co przetrwalo ten rok. Czas stoi; dowolny przycisk akcji
 ## (po krotkiej chwili, zeby nie zamknac jej z rozpedu) zaczyna kolejny sezon.
 
-const PANEL := Rect2(60, 24, 200, 132)
+const PANEL := Rect2(40, 14, 240, 152)
 const GOLD := Color("FFE36E")
 const TEXT := Color("f5e6b8")
 const DIM := Color("c9b79a")
@@ -11,6 +11,7 @@ const DIM := Color("c9b79a")
 var _canvas: _Card
 var _rows: Array = []
 var _title := ""
+var _hint := ""
 var _t := 0.0
 var _font: Font
 
@@ -26,23 +27,23 @@ func _ready() -> void:
 	EventBus.great_drought_resolved.connect(show_result)
 
 
+## Co przetrwalo i dlaczego, plus jedna wskazowka (PLAN_MVP 3.6).
 func show_result(r: Dictionary) -> void:
-	var beds := 0
-	for d in GameState.patches.values():
-		beds += int(bool(d.planted) and not bool(d.dead))
-	var awake := 0
-	for d in GameState.tuns.values():
-		awake += int(bool(d.awake))
+	var lost_beds := int(r["beds_before"]) - int(r["beds_after"])
+	var beds_why := "none sown" if int(r["beds_before"]) == 0 else ("%d dried out" % lost_beds if lost_beds > 0 else "had water")
+	var young_why := "pantry ran short" if int(r["lost"]) > 0 else "all fed"
+	var res_why := "asleep: hungry" if int(r["residents_fed"]) < int(r["residents"]) else "all fed"
 	_title = "YEAR %d SURVIVED" % int(r["season"])
 	_rows = [
-		["Growth stage", "%d" % int(r["instar"])],
-		["Young that lived", "%d of %d" % [int(r["survivors"]), int(r["colony_before"])]],
+		["Beds", "%d of %d - %s" % [int(r["beds_after"]), int(r["beds_before"]), beds_why]],
+		["Young", "%d of %d - %s" % [int(r["survivors"]), int(r["colony_before"]), young_why]],
+		["Residents", "%d of %d - %s" % [int(r["residents_fed"]), int(r["residents"]), res_why]],
+		["You", "fed" if bool(r["player_fed"]) else "went hungry"],
 		["Food left", "%d" % GameState.pantry_total()],
-		["Living beds", "%d" % beds],
-		["Residents awake", "%d of %d" % [awake, Tun.ORDER.size()]],
-		["Water nearby", "%d" % roundi(WaterSim.total_volume())],
+		["Growth stage", "%d" % int(r["instar"])],
 		["Score", "%d" % int(r["score"])],
 	]
+	_hint = str(r["hint"])
 	_t = 0.0
 	visible = true
 	get_tree().paused = true
@@ -82,9 +83,11 @@ class _Card extends Node2D:
 		for i in c._rows.size():
 			if c._t < 0.15 * (i + 1):
 				break
-			var y := PANEL.position.y + 32 + 12 * i
+			var y := PANEL.position.y + 30 + 12 * i
 			_text(Vector2(PANEL.position.x + 10, y), c._rows[i][0], DIM)
 			_text(Vector2(PANEL.position.x, y), c._rows[i][1], TEXT, PANEL.size.x - 10, HORIZONTAL_ALIGNMENT_RIGHT)
+		if c._t > 0.15 * (c._rows.size() + 1):
+			_text(Vector2(PANEL.position.x, PANEL.end.y - 24), c._hint, Color("9fe6ee"), PANEL.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		if c._t > 1.2:
 			_text(Vector2(PANEL.position.x, PANEL.end.y - 6), "[%s] keep playing" % InputPrompts.button_name(&"interact"),
 					GOLD if fmod(c._t, 1.0) < 0.7 else DIM, PANEL.size.x, HORIZONTAL_ALIGNMENT_CENTER)

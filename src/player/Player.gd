@@ -970,7 +970,7 @@ func _plant_block_reason() -> String:
 			planted += 1
 		if not p.gone and p.global_position.distance_to(global_position) < Tuning.economy.plant_min_distance:
 			return "TOO CLOSE"
-	if planted >= Tuning.economy.max_planted:
+	if planted >= GameState.bed_limit():
 		return "TOO MANY BEDS"
 	return ""
 

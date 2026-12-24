@@ -88,7 +88,7 @@ func _ready() -> void:
 			add_patch(Vector2(key))
 	# nowa gra: jedna wlasna kepka przy norce, ktora menisk trzyma przy zyciu
 	if _loaded.is_empty() and GameState.patches.is_empty():
-		var grow_x := spawn.x + 22.0
+		var grow_x := spawn.x + 14.0
 		var grow_fy := gen.floor_below(grow_x, spawn.y - 14.0)
 		if grow_fy > 0.0 and absf(grow_fy - spawn.y) < 16.0:
 			var home := add_patch(Vector2(grow_x, grow_fy))
@@ -148,6 +148,8 @@ func _ready() -> void:
 	EventBus.rain_counted.connect(func(_r, _h, _g): request_save())
 	EventBus.molted.connect(func(_t, _l): request_save())
 	EventBus.belly_deposited.connect(func(_f): request_save())
+	EventBus.tun_awakened.connect(func(_i): request_save())
+	EventBus.night_resolved.connect(func(_r): request_save())
 	print("[InfiniteMoss] seed=", world_seed, " spawn=", spawn)
 
 
@@ -304,6 +306,7 @@ func _dim_if_awake(id: int) -> void:
 
 
 func _on_source_unclogged() -> void:
+	request_save()
 	var r := gen.stamps.plug_rect()
 	for c in range(floori(r.position.x / TerrainChunk.CHUNK_W), floori(r.end.x / TerrainChunk.CHUNK_W) + 1):
 		var ch: TerrainChunk = chunks.get(c)

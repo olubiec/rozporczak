@@ -3,13 +3,13 @@ extends PlayerState
 
 var _drought_wait: float = 0.0
 var _triggered: bool = false
-var _prompt_shown: bool = false
+var _prompt: String = ""
 
 
 func enter(_msg: Dictionary = {}) -> void:
 	_drought_wait = 0.0
 	_triggered = false
-	_prompt_shown = false
+	_prompt = ""
 	if player.rig != null:
 		player.rig.set_curl_target(1.0)
 	player.play_anim(&"tun_idle")
@@ -22,22 +22,41 @@ func exit() -> void:
 	EventBus.interaction_prompt_changed.emit("")
 
 
+## Podpowiedz mowi, czy mozna spac, a jesli nie, to czego brakuje.
 func _try_show_tun_prompt() -> void:
-	if _prompt_shown:
+	if player.rig != null and player.rig.get_curl_amount() < 0.95:
 		return
-	if player.rig == null or player.rig.get_curl_amount() >= 0.95:
-		_prompt_shown = true
-		var msg := "{interact} Wait for rain" if player.get_current_exposure() == 0 else "{interact} Wait out weather"
+	var msg := ""
+	match WeatherManager.sleep_block_reason(player.global_position):
+		&"":
+			msg = "{interact} Sleep till morning"
+		&"light":
+			msg = "Still light - sleep from dusk"
+		_:
+			msg = "Safe tun. Sleep only in a burrow"
+	if msg != _prompt:
+		_prompt = msg
 		EventBus.interaction_prompt_changed.emit(msg)
 
 
 func handle_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"interact") and not _triggered:
-		_triggered = true
-		state_machine.transition_to(&"Timelapse")
+		var why := WeatherManager.sleep_block_reason(player.global_position)
+		if why == &"":
+			_triggered = true
+			state_machine.transition_to(&"Timelapse")
+		else:
+			_refuse(why)
 		return
 	if event.is_action_pressed(&"curl") and WeatherManager.current_phase != WeatherManager.WeatherPhase.DROUGHT:
 		_uncurl()
+
+
+## Zwiniecie w polu chroni, ale nie przewija czasu.
+func _refuse(why: StringName) -> void:
+	Juice.float_text(player.global_position + Vector2(0, -16), "STILL LIGHT" if why == &"light" else "NO BURROW HERE", Color("FF9A6A"))
+	Juice.tone(0.55, -10.0)
+	EventBus.action_refused.emit(player.global_position, why)
 
 
 func physics_update(delta: float) -> void:
@@ -46,7 +65,8 @@ func physics_update(delta: float) -> void:
 	player.update_hydration(delta, true)
 	_try_show_tun_prompt()
 
-	if WeatherManager.current_phase == WeatherManager.WeatherPhase.DROUGHT and not _triggered:
+	if WeatherManager.current_phase == WeatherManager.WeatherPhase.DROUGHT and not _triggered \
+			and WeatherManager.sleep_block_reason(player.global_position) == &"":
 		_drought_wait += delta
 		if _drought_wait >= 2.0:  # GDD: >2 s in TUN during drought -> timelapse
 			_triggered = true

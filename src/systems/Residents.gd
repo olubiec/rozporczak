@@ -7,6 +7,7 @@ var _t := 0.0
 
 func _ready() -> void:
 	z_index = 3
+	add_child(PatchGuard.new())
 
 
 func _process(delta: float) -> void:

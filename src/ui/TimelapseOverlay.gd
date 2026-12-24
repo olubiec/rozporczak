@@ -3,6 +3,7 @@ extends CanvasLayer
 var _hide_timer: float = 0.0
 var _raw_desc: String = ""
 var _flooded_this_cycle: bool = false
+var _report: Dictionary = {}
 
 @onready var banner: NinePatchRect = $Banner
 @onready var title_label: Label = $Banner/TitleLabel
@@ -16,6 +17,7 @@ func _ready() -> void:
 	EventBus.timelapse_finished.connect(_on_timelapse_finished)
 	EventBus.rain_flood_triggered.connect(_on_rain_flood_triggered)
 	EventBus.input_device_changed.connect(_on_input_device_changed)
+	EventBus.night_resolved.connect(func(r: Dictionary) -> void: _report = r)
 
 
 func _process(delta: float) -> void:
@@ -54,13 +56,28 @@ func _on_timelapse_finished(was_blown_away: bool, _target_drop_position: Vector2
 		_set_desc("You wake far from home. Press {sense} to sense burrow.")
 	else:
 		veil.color = Color(0.08, 0.16, 0.14, 0.30)
-		title_label.text = "DEW RETURNS"
+		title_label.text = "MORNING"
 		if _flooded_this_cycle:
 			_set_desc("RAINFALL FLOODED THE HOLLOW - swim upward!")
 		else:
-			_set_desc("Moisture soaked the moss. Algae grew.")
+			_set_desc(night_text(_report))
 	_flooded_this_cycle = false
 	_hide_timer = 2.6
+
+
+## Co sie stalo w nocy: koszt, odrost, pogoda rano.
+func night_text(r: Dictionary) -> String:
+	var food := "The night was kind - no food eaten."
+	if bool(r.get("hungry", false)):
+		food = "Empty pantry - you wake parched."
+	elif int(r.get("paid", 0)) > 0:
+		food = "Night meal: %d from the pantry." % (int(r["paid"]) + int(r["residents"]) - int(r["residents_hungry"]))
+	var morning := "Beds regrew." if int(r.get("regrown", 0)) > 0 else ""
+	if GameState.is_great_drought_next():
+		morning = "Great Drought: no rain."
+	elif GameState.rains_left() == 1:
+		morning = "Great Drought tomorrow!"
+	return food if morning == "" else "%s %s" % [food, morning]
 
 
 func _on_input_device_changed(_device_type: int) -> void:
