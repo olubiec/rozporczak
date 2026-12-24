@@ -35,6 +35,7 @@ var _stick := StickStepper.new()
 var _listening: StringName = &""
 var _listen_pad := false
 var _bind_rows := {}  # akcja -> Button
+var _back_hint: Label
 var _bind_list: VBoxContainer
 
 
@@ -94,8 +95,16 @@ func _auto_pause() -> void:
 
 
 func _on_device_changed(_device: int) -> void:
-	if page == &"options" and _listening == &"" and is_instance_valid(_bind_list):
+	if page != &"options" or _listening != &"":
+		return
+	if is_instance_valid(_back_hint):
+		_back_hint.text = _back_text()
+	if is_instance_valid(_bind_list):
 		_fill_binds()
+
+
+func _back_text() -> String:
+	return "[%s] back" % InputPrompts.button_name(&"back")
 
 
 ## Galke obslugujemy sami (przed GUI), zeby jedno wychylenie bylo jednym krokiem.
@@ -328,7 +337,7 @@ func _build_options() -> void:
 		b.pressed.connect(_show_tab.bind(i, b))
 		if i == _tab:
 			b.grab_focus()
-	_label(_root, "[%s] back" % InputPrompts.button_name(&"back"), Rect2(190, 153, 74, 10), DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+	_back_hint = _label(_root, _back_text(), Rect2(190, 153, 74, 10), DIM, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _show_tab(i: int, b: Button) -> void:
