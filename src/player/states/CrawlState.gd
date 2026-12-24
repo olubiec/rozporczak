@@ -31,6 +31,14 @@ func handle_input(event: InputEvent) -> void:
 
 
 func physics_update(delta: float) -> void:
+	var buffered := player.take_buffered()
+	if buffered != &"":
+		var ev := InputEventAction.new()
+		ev.action = buffered
+		ev.pressed = true
+		handle_input(ev)
+		if state_machine.current_state != self:
+			return
 	if player.is_in_water():
 		state_machine.transition_to(&"Swim")
 		return
@@ -48,7 +56,7 @@ func physics_update(delta: float) -> void:
 	var clinging := player.is_wall_climbing and not player.is_stretching
 	# waska szczelina: spada swobodnie, ale na dnie albo zaklinowany lapie sciane po stronie, w ktora idzie, i wychodzi
 	var turn := clinging and axis_x * player.cling_normal.x > 0.5 and player.can_switch_crevice_wall()
-	if axis_y < 0.25 and (turn or (not clinging and (player.is_on_floor() or player.is_wedged()))):
+	if not player.is_squeezed and axis_y < 0.25 and (turn or (not clinging and (player.is_on_floor() or player.is_wedged()))):
 		var gap := player.detect_crevice()
 		if not gap.is_empty():
 			var right := axis_x > 0.0 or (axis_x == 0.0 and not player.facing_left)
@@ -57,7 +65,7 @@ func physics_update(delta: float) -> void:
 				player.mark_crevice_switch()
 			player.start_cling(n, -signf(n.x))
 			clinging = true
-	if not clinging:
+	if not clinging and not player.is_squeezed:
 		var wall := player.detect_climbable_wall(axis_x)
 		if hold_up and bool(wall.hit):
 			var n: Vector2 = wall.normal
@@ -81,7 +89,7 @@ func physics_update(delta: float) -> void:
 			return
 
 	# siegniecie do sciany nad rozwidleniem: tylko z podloza, zeby nie odlatywal ze sciany w powietrze
-	if hold_up and player.can_reach() and player.is_on_floor():
+	if hold_up and not player.is_squeezed and player.can_reach() and player.floor_recently():
 		var reach := player.detect_reach_wall(axis_x)
 		if bool(reach.hit):
 			player.start_reach(reach.point, reach.normal)

@@ -101,6 +101,8 @@ var _held := 0.0             # kat tulowia, utrzymywany do wyraznej zmiany podlo
 var _turning := false
 var _steep := 0.0            # 0 ziemia, 1 sciana i sufit
 var _hang := 0.0             # 0..1: rozciagniety miedzy podlozem a chwytem nad glowa
+var _squeeze := 0.0          # 0..1: splaszczony w szczelinie
+var _hump := 0.0             # px garbu na nierownym podlozu
 var _t := 0.0
 var _phase := 0.0            # faza chodu 0..1
 var _paddle := 0.0
@@ -297,10 +299,17 @@ func trigger_pierce(duration: float = 0.32) -> void:
 	_pierce_t = duration
 
 
-## Predkosc (px/s) upadku, ktory sie wlasnie skonczyl.
-func notify_landed(impact_speed: float) -> void:
-	if impact_speed >= Tuning.feel.land_squash_speed:
-		add_squash_impulse(-clampf(impact_speed / 80.0, 0.35, 1.8))
+## Predkosc (px/s) i wysokosc (px) upadku, ktory sie wlasnie skonczyl.
+func notify_landed(impact_speed: float, height: float) -> void:
+	var F: FeelTuning = Tuning.feel
+	if impact_speed >= F.land_squash_speed:
+		var k := clampf(inverse_lerp(F.land_squash_min_height, F.land_squash_full_height, height), 0.0, 1.0)
+		add_squash_impulse(-lerpf(0.35, 1.8, k))
+
+
+## Trzeci kes z rzedu: brzuch na chwile jasnieje.
+func flash_belly() -> void:
+	_orbs.flash = 1.0
 
 
 ## Dodatnie = wyzszy i krotszy, ujemne = splaszczony.
@@ -345,7 +354,7 @@ func _update_path() -> void:
 	if _player == null:
 		_path.flat(global_position, Vector2.UP)
 		return
-	var center := _player.global_position + Vector2(0.0, CENTER_Y)
+	var center := _player.global_position + Vector2(0.0, -3.0 if _player.is_squeezed else CENTER_Y)
 	var n := _player.cling_normal if _player.is_wall_climbing else Vector2.UP
 	var free := _mode == &"swim" or _falling or (_player.is_wall_climbing and _player.is_stretching)
 	_hollow_t = maxf(0.0, _hollow_t - get_physics_process_delta_time())
@@ -435,7 +444,7 @@ func _process(delta: float) -> void:
 	_pose_spine(1.0 - exp(-12.0 * delta))
 	_pose_legs(delta)
 	_flush()
-	back_load.show_amount = 1.0 - smoothstep(0.0, 0.22, maxf(_curl, _curl_target))
+	back_load.show_amount = (1.0 - smoothstep(0.0, 0.22, maxf(_curl, _curl_target))) * (1.0 - _squeeze)
 	back_load.update_load(_back_point, _lag, delta)
 	_update_belly_orbs(delta)
 
@@ -470,6 +479,8 @@ func _update_timers(delta: float) -> void:
 	_dry = move_toward(_dry, 1.0 if _dehydrated or _debug == &"dehydrated" else 0.0, delta * 2.0)
 	_steep = move_toward(_steep, smoothstep(-0.9, -0.5, surface_normal().y) if _path.hit else 0.0, delta * 4.0)
 	_hang = move_toward(_hang, 1.0 if _reaching() else 0.0, delta * 4.0)
+	_squeeze = move_toward(_squeeze, 1.0 if _player != null and _player.is_squeezed else 0.0, delta * 7.0)
+	_update_hump(delta)
 	_reach = move_toward(_reach, 1.0 if _edge_reach and _mode == &"idle" else 0.0, delta * 3.0)
 	var air := false
 	if _player != null and not _player.is_wall_climbing and _mode != &"swim":
@@ -484,6 +495,20 @@ func _update_timers(delta: float) -> void:
 			_idle_t = 0.0
 			_next_rear = randf_range(rear_up_delay.x, rear_up_delay.y)
 			_play_oneshot(&"rear_up")
+
+
+## Lekki garb na nierownosciach: tylko rysunek, narasta i opada powoli, zeby nie drzal.
+func _update_hump(delta: float) -> void:
+	var want := 0.0
+	if _mode == &"crawl" and _path.hit and _path.pts.size() > 2 and absf(_speed) > 2.0:
+		var a := _path.at(-9.0)
+		var b := _path.at(9.0)
+		var up := (b - a).orthogonal().normalized()
+		var dev := 0.0
+		for s: float in [-4.5, 0.0, 4.5]:
+			dev = maxf(dev, absf((_path.at(s) - a.lerp(b, (s + 9.0) / 18.0)).dot(up)))
+		want = clampf(dev - 0.6, 0.0, Tuning.feel.crawl_hump_px)
+	_hump = lerpf(_hump, want, 1.0 - exp(-4.0 * delta))
 
 
 func _play_oneshot(anim_name: StringName) -> void:
@@ -547,11 +572,14 @@ func _pose_spine(follow: float) -> void:
 	length *= 1.0 - TURN_FOLD * _bump(turn)
 	length *= 1.0 + 0.16 * _hang
 	length *= 1.0 + 0.10 * _bump(pierce)
+	length *= 1.0 + Tuning.feel.squeeze_stretch * _squeeze
 	length = lerpf(length, TUN_LEN, smoothstep(0.0, 1.0, curl))
 	body.puff = 1.0 - 0.14 * _dry + _sq - 0.10 * _bump(turn) + (0.05 * sin(wake * 40.0) if wake >= 0.0 else 0.0)
+	body.puff *= 1.0 - Tuning.feel.squeeze_flatten * _squeeze
 	body.tun = smoothstep(0.35, 1.0, curl)
 	# oddech: cale cialo osiada o 1 px, rysunek sie nie rozciaga
 	var ride := lerpf(RIDE - (0.9 * smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(_t * 1.9)) if moving < 0.1 and anim == &"idle" else 0.0), 6.5, smoothstep(0.2, 1.0, curl)) + _sq * 14.0 - 2.2 * _dry - HUG * _steep
+	ride = lerpf(ride, Tuning.feel.squeeze_ride, _squeeze)
 	var s0 := _s0()
 	var target := PackedVector2Array()
 	target.resize(TardigradeBody.N)
@@ -572,6 +600,7 @@ func _pose_spine(follow: float) -> void:
 				lift += pow(t + 0.5, 1.5) * 5.5 * _rear_shown * (1.0 + 0.12 * sin(_t * 9.0))
 				lift -= fr * fr * 2.6 * _reach
 				lift -= fr * 1.6 * _bump(pierce)
+				lift += _hump * sin(PI * clampf(t + 0.5, 0.0, 1.0))
 				target[i] = c * 0.25 + n * lerpf(lift, ride, smoothstep(0.0, 0.8, curl)) - _origin
 			var l := 0.0
 			for i in range(1, TardigradeBody.N):
@@ -976,6 +1005,7 @@ func _update_belly_orbs(delta: float) -> void:
 	if not _orbs.visible:
 		return
 	_orbs.pop = maxf(0.0, _orbs.pop - delta * 3.0)
+	_orbs.flash = maxf(0.0, _orbs.flash - delta * 2.5)
 	_orbs.spots.clear()
 	var n := _orbs.colors.size()
 	for i in n:
@@ -989,6 +1019,7 @@ class _BellyOrbs extends Node2D:
 	var colors: Array[Color] = []
 	var spots := PackedVector2Array()
 	var pop := 0.0
+	var flash := 0.0
 
 	func _draw() -> void:
 		for i in mini(colors.size(), spots.size()):
@@ -996,3 +1027,5 @@ class _BellyOrbs extends Node2D:
 			var grow := 1.0 if i == colors.size() - 1 and pop > 0.5 else 0.0
 			draw_rect(Rect2(p - Vector2(grow, grow), Vector2.ONE * (2.0 + grow * 2.0)), colors[i])
 			draw_rect(Rect2(p, Vector2.ONE), colors[i].lightened(0.55))
+			if flash > 0.0:
+				draw_rect(Rect2(p - Vector2.ONE, Vector2.ONE * 4.0), Color(1.0, 0.96, 0.75, flash * 0.6))

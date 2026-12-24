@@ -89,6 +89,16 @@ var _last_safe_pos: Vector2 = Vector2.INF
 var _safe_timer: float = 0.0
 var _path_timer: float = 0.0
 var _bury_check: float = 0.0
+## M1-E2: splaszczony w szczelinie nizszej niz cialo.
+var is_squeezed: bool = false
+var _squeeze_t: float = 0.0
+var _full_shape: Shape2D
+var _full_shape_y: float = -5.0
+var _squeeze_shape: CapsuleShape2D
+var _apex_y: float = INF
+var _off_floor_t: float = 0.0
+var _buffered: StringName = &""
+var _buffered_t: float = 0.0
 
 @onready var visual_root: Node2D = $VisualRoot
 @onready var shadow_sprite: Sprite2D = $VisualRoot/ShadowSprite
@@ -125,6 +135,12 @@ func _ready() -> void:
 	add_child(brush)
 	brush.setup(self)
 	add_child(SeedlingTuft.new(self))
+	add_child(WaterFx.new(self))
+	_full_shape = collision_shape.shape
+	_full_shape_y = collision_shape.position.y
+	_squeeze_shape = CapsuleShape2D.new()
+	_squeeze_shape.radius = Tuning.feel.squeeze_height * 0.5
+	_squeeze_shape.height = (_full_shape as CapsuleShape2D).height
 
 	spawn_position = global_position
 	if GameState.active_shelter_pos == Vector2.ZERO:
@@ -159,6 +175,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			sense_sfx.play()
 		EventBus.shelter_sense_triggered.emit(GameState.active_shelter_pos)
 		_glow_ping()
+	_buffer_input(event)
 	state_machine.process_input(event)
 
 
@@ -192,6 +209,12 @@ func _physics_process(delta: float) -> void:
 	_reach_block = maxf(0.0, _reach_block - delta)
 	_reach_side_lock = maxf(0.0, _reach_side_lock - delta)
 	_crevice_switch_cd = maxf(0.0, _crevice_switch_cd - delta)
+	_off_floor_t = 0.0 if is_on_floor() else _off_floor_t + delta
+	_buffered_t += delta
+	var state_name := state_machine.get_state_name()
+	if state_name != &"Crawl" and state_name != &"Curling" and state_name != &"Tun":
+		_apex_y = global_position.y
+	_update_squeeze(delta, state_name)
 	state_machine.process_physics(delta)
 	_update_tilt(delta)
 	_update_safety(delta)
@@ -213,6 +236,115 @@ func _apply_feel_tuning() -> void:
 
 
 # --------------------------------------------------------------------------------------
+# Wybaczanie wejscia (PLAN_MVP 4.1)
+# --------------------------------------------------------------------------------------
+
+## Przycisk wcisniety w trakcie nakluwania nie przepada: czeka input_buffer_s.
+func _buffer_input(event: InputEvent) -> void:
+	if state_machine.get_state_name() != &"Pierce":
+		return
+	for action: StringName in [&"pierce", &"interact", &"curl"]:
+		if event.is_action_pressed(action):
+			_buffered = action
+			_buffered_t = 0.0
+
+
+## Zwraca i kasuje zapamietany przycisk, jesli jest dosc swiezy; inaczej &"".
+func take_buffered() -> StringName:
+	var a := _buffered
+	_buffered = &""
+	return a if _buffered_t <= Tuning.feel.input_buffer_s else &""
+
+
+## Stoi na ziemi albo zszedl z niej przed chwila (laska przy krawedzi).
+func floor_recently() -> bool:
+	return is_on_floor() or _off_floor_t <= Tuning.feel.edge_grace_s
+
+
+# --------------------------------------------------------------------------------------
+# Ciasna szczelina (M1-E2)
+# --------------------------------------------------------------------------------------
+
+func _set_squeezed(on: bool) -> void:
+	if on == is_squeezed or _squeeze_shape == null:
+		return
+	is_squeezed = on
+	_squeeze_t = 0.0
+	collision_shape.shape = _squeeze_shape if on else _full_shape
+	collision_shape.position.y = -_squeeze_shape.radius if on else _full_shape_y
+	if on:
+		FeelDirector.play(&"creak", -20.0, 0.6)
+
+
+## Czy pelne cialo, lekko uniesione nad podloge, weszloby w teren w miejscu pos + offset.
+func _full_body_blocked(offset: Vector2) -> bool:
+	return _shape_blocked(_full_shape, _full_shape_y, offset)
+
+
+func _shape_blocked(shape: Shape2D, center_y: float, offset: Vector2) -> bool:
+	var q := PhysicsShapeQueryParameters2D.new()
+	q.shape = shape
+	q.transform = Transform2D(collision_shape.rotation, global_position + Vector2(0.0, center_y - 0.6) + offset)
+	q.collision_mask = TERRAIN_WORLD_MASK
+	q.exclude = [get_rid()]
+	return not get_world_2d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+## Splaszczenie ma sens tylko wtedy, gdy przed pyskiem jest miejsce dla plaskiego ciala, a dla pelnego nie.
+func _squeeze_helps(dir: float) -> bool:
+	var ahead := Vector2(dir * Tuning.feel.squeeze_look, 0.0)
+	if not _full_body_blocked(ahead):
+		return false
+	for lift: float in [0.0, -1.5]:
+		if not _shape_blocked(_squeeze_shape, -_squeeze_shape.radius, ahead + Vector2(0.0, lift)):
+			return true
+	return false
+
+
+## Strop nad ktoryms z punktow xs, na tyle wysoko, zeby splaszczony sie zmiescil, ale nizej niz cale cialo.
+func _low_ceiling(xs: Array[float]) -> bool:
+	var F: FeelTuning = Tuning.feel
+	var space := get_world_2d().direct_space_state
+	for x in xs:
+		var from := global_position + Vector2(x, -3.0)
+		var q := PhysicsRayQueryParameters2D.create(from, global_position + Vector2(x, -F.hitbox_height - 0.8), TERRAIN_WORLD_MASK, [get_rid()])
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty() and (hit.normal as Vector2).y > 0.3 and global_position.y - (hit.position as Vector2).y >= F.squeeze_height:
+			return true
+	return false
+
+
+func _update_squeeze(delta: float, state_name: StringName) -> void:
+	if collision_shape.disabled:
+		return
+	_squeeze_t += delta
+	var F: FeelTuning = Tuning.feel
+	if not is_squeezed:
+		if (state_name != &"Crawl" and state_name != &"Swim") or is_wall_climbing:
+			return
+		var axis := Input.get_axis(&"move_left", &"move_right")
+		if absf(axis) < 0.05:
+			return
+		var d := signf(axis)
+		if _low_ceiling([d * 4.0, d * 7.5, d * 9.0]) and _squeeze_helps(d):
+			_set_squeezed(true)
+		return
+	if _squeeze_t < F.squeeze_hold:
+		return
+	# wraca do pelnej wysokosci dopiero, gdy sie zmiesci (nigdy w teren) i nie ma stropu tuz przed pyskiem,
+	# inaczej migotalby na progu
+	var ahead := signf(Input.get_axis(&"move_left", &"move_right"))
+	if ahead != 0.0 and _low_ceiling([ahead * 7.5, ahead * 9.0]) and _squeeze_helps(ahead):
+		return
+	# na zboczu pelne cialo potrzebuje miejsca odrobine wyzej; w szczelinie strop na to nie pozwala
+	for lift: float in [0.0, -1.5, -3.0]:
+		if not _full_body_blocked(Vector2(0.0, lift)):
+			global_position.y += lift
+			_set_squeezed(false)
+			return
+
+
+# --------------------------------------------------------------------------------------
 # Bezpieczenstwo: zasypanie (M1-E3), ostatnia bezpieczna pozycja, ubite sciezki (M1-E9)
 # --------------------------------------------------------------------------------------
 
@@ -230,9 +362,10 @@ func is_buried(at: Vector2 = Vector2.INF) -> bool:
 	if at == Vector2.INF and is_wall_climbing:
 		return float(w.density_smooth(p + Vector2(0, -5))) > 0.0
 	# srodek wolny, a boki w materiale: waska szczelina, nie zasypanie (wyrzucanie w gore dawalo petle)
-	if float(w.density_smooth(p + Vector2(0, -5))) <= 0.0:
+	var y := -3.0 if is_squeezed else -5.0
+	if float(w.density_smooth(p + Vector2(0, y))) <= 0.0:
 		return false
-	return float(w.density_smooth(p + Vector2(-7, -5))) > 0.0 or float(w.density_smooth(p + Vector2(7, -5))) > 0.0
+	return float(w.density_smooth(p + Vector2(-7, y))) > 0.0 or float(w.density_smooth(p + Vector2(7, y))) > 0.0
 
 
 func _is_free(p: Vector2) -> bool:
@@ -278,6 +411,8 @@ func unbury(force: bool = false) -> bool:
 	if best == Vector2.INF:
 		return false
 	global_position = best
+	_set_squeezed(false)
+	_apex_y = best.y
 	velocity = Vector2.ZERO
 	reset_physics_interpolation()
 	if smooth_camera != null:
@@ -324,16 +459,36 @@ func soft_move_and_slide() -> void:
 	var from_y := global_position.y
 	move_and_slide()
 	var on_floor := is_on_floor()
+	_apex_y = minf(_apex_y, global_position.y)
 	var still := not on_floor and fall_speed > 10.0 and global_position.y - from_y < 0.05
 	_wedge_t = _wedge_t + get_physics_process_delta_time() if still else 0.0
 	if on_floor and not _was_on_floor:
+		var height := global_position.y - _apex_y
 		if rig != null:
-			rig.notify_landed(fall_speed)
+			rig.notify_landed(fall_speed, height)
+		_land_dust(height)
 		# M1-E1: twarde ladowanie nie rani, tylko na chwile przyklei
 		if fall_speed > Tuning.feel.land_thud_speed:
 			_land_lock = Tuning.feel.land_lock_time
 			velocity.x = 0.0
 	_was_on_floor = on_floor
+	if on_floor:
+		_apex_y = global_position.y
+
+
+## Obloczek w kolorze podloza, tym wiekszy, im wyzszy spadek.
+func _land_dust(height: float) -> void:
+	var F: FeelTuning = Tuning.feel
+	if height < F.land_dust_height:
+		return
+	var w := _terrain_world()
+	var mat := int(w.material_at(global_position + Vector2(0, 3))) if w != null and w.has_method(&"material_at") else WorldGen.MAT_SOFT
+	var k := clampf(inverse_lerp(F.land_dust_height, F.land_squash_full_height, height), 0.0, 1.0)
+	var col: Color = FeelDirector.CRUMBS[clampi(mat, 0, FeelDirector.CRUMBS.size() - 1)]
+	Juice.burst(global_position, col.lightened(0.15), 3 + roundi(5.0 * k), 14.0 + 20.0 * k)
+	FeelDirector.play(&"pile", lerpf(-24.0, -14.0, k), 0.15)
+	if height >= F.land_heavy_height:
+		FeelDirector.rumble(0.25, 0.0, 0.12)
 
 
 ## Exponential approach: frame-rate independent, eases into the target speed.
@@ -421,6 +576,8 @@ func cling_step(delta: float, want: Vector2) -> bool:
 	_cling_stuck = minf(0.4, _cling_stuck + delta) if blocked else maxf(0.0, _cling_stuck - delta * 0.5)
 	motion_mode = CharacterBody2D.MOTION_MODE_GROUNDED
 	_was_on_floor = true
+	_apex_y = global_position.y
+	_off_floor_t = INF # z chwytu nie ma laski krawedzi, inaczej puszczenie lapaloby od nowa
 	return true
 
 
@@ -464,7 +621,7 @@ func start_cling(n: Vector2, travel: float = 0.0) -> void:
 
 ## Zejscie za krawedz: grunt konczy sie przed pyskiem, a sciana pod nia jest w zasiegu pazurow.
 func can_climb_down_edge() -> bool:
-	if not is_on_floor():
+	if not floor_recently():
 		return false
 	var center := global_position + Vector2(0.0, -5.0)
 	if not _surface.trace(get_world_2d().direct_space_state, [get_rid()], center, Vector2.UP):
@@ -497,7 +654,8 @@ func detect_crevice() -> Dictionary:
 
 ## TUN: swap the 16x11 crawling capsule for an ~11x11 circle that can roll.
 func set_tun_shape(enabled: bool) -> void:
-	if tun_shape == null:
+	# w szczelinie beczulka (11 px) weszlaby w teren: zostaje plaski ksztalt
+	if tun_shape == null or (enabled and is_squeezed):
 		return
 	collision_shape.set_deferred(&"disabled", enabled)
 	tun_shape.set_deferred(&"disabled", not enabled)
@@ -505,6 +663,9 @@ func set_tun_shape(enabled: bool) -> void:
 
 ## Wola TardigradeSprite, gdy blizsza noga staje na podlozu.
 func on_footstep() -> void:
+	if is_on_floor() and is_on_tamped_path():
+		FeelDirector.play(&"rustle", -22.0) # ubita sciezka szelesci inaczej
+		return
 	if crawl_sfx.stream != null and (is_on_floor() or is_wall_climbing):
 		crawl_sfx.pitch_scale = randf_range(0.92, 1.08)
 		crawl_sfx.play()
@@ -818,6 +979,8 @@ func get_speed_multiplier() -> float:
 		mult *= dehydrated_speed_multiplier
 	if surface_tension_timer > 0.0 and not is_in_water():
 		mult *= surface_tension_speed_mult
+	if is_squeezed:
+		mult *= Tuning.feel.squeeze_speed_mult
 	if rig != null:
 		# while the barrel is still unwinding the legs only gradually find grip
 		mult *= 1.0 - clampf(rig.get_curl_amount(), 0.0, 1.0)
@@ -906,10 +1069,19 @@ func update_hydration(delta: float, is_protected: bool = false) -> void:
 		hydration = minf(max_hydration, hydration + rate * delta)
 	elif not is_protected:
 		var mult := WeatherManager.get_drying_multiplier() * get_exposure_drain_multiplier() * GameState.drying_multiplier()
+		mult *= dig_dry_multiplier()
 		hydration = maxf(0.0, hydration - air_drain_rate * mult * delta)
 
 	if not is_equal_approx(prev, hydration):
 		EventBus.hydration_changed.emit(hydration, max_hydration)
+
+
+## Kopanie wysusza szybciej (PLAN_MVP 3.7).
+func dig_dry_multiplier() -> float:
+	var F: FeelTuning = Tuning.feel
+	if brush == null or brush.since_dig > F.dig_dry_window:
+		return 1.0
+	return F.dig_dry_felt_mult if brush.last_dug_mat == WorldGen.MAT_FELT else F.dig_dry_mult
 
 
 ## Najblizsza rzecz w zasiegu (M6-E7: z dwoch kepek zawsze ta blizej srodka ciala).
@@ -935,7 +1107,6 @@ func try_plant() -> bool:
 	var why := _plant_block_reason()
 	if why != "":
 		Juice.float_text(global_position + Vector2(0, -16), why, Color("FF9A6A"))
-		Juice.tone(0.55, -10.0)
 		EventBus.action_refused.emit(global_position, &"no_support")
 		return true
 	var w := _terrain_world()
@@ -979,6 +1150,8 @@ func reset_to_shelter() -> void:
 	var target := GameState.active_shelter_pos
 	if target == Vector2.ZERO:
 		target = spawn_position
+	_set_squeezed(false)
+	_apex_y = target.y
 	global_position = target
 	velocity = Vector2.ZERO
 	surface_tension_timer = 0.0
@@ -1010,6 +1183,8 @@ func reset_to_shelter() -> void:
 
 
 func reset_to_spawn() -> void:
+	_set_squeezed(false)
+	_apex_y = spawn_position.y
 	global_position = spawn_position
 	velocity = Vector2.ZERO
 	surface_tension_timer = 0.0
@@ -1127,11 +1302,15 @@ func _on_interact_area_exited(area: Area2D) -> void:
 
 
 func _refresh_interact_prompt() -> void:
+	var best: Area2D = null
+	var best_d := INF
 	for area in current_interactables:
 		if is_instance_valid(area) and area.monitorable and area.has_method("get_prompt_text"):
-			EventBus.interaction_prompt_changed.emit(str(area.call("get_prompt_text")))
-			return
-	EventBus.interaction_prompt_changed.emit("")
+			var d := area.global_position.distance_squared_to(global_position)
+			if d < best_d:
+				best_d = d
+				best = area
+	EventBus.interaction_prompt_changed.emit(str(best.call("get_prompt_text")) if best != null else "")
 
 
 func _setup_audio() -> void:
