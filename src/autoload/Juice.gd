@@ -102,8 +102,16 @@ func float_text(world_pos: Vector2, text: String, color: Color = Color("F5E6B8")
 	l.add_theme_constant_override("shadow_offset_y", 1)
 	l.z_index = 80
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.size = Vector2(120, 10)
-	l.position = world_pos - Vector2(60, 18)
+	var tw_px := maxf(120.0, _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
+	l.size = Vector2(tw_px, 10)
+	l.position = world_pos - Vector2(tw_px * 0.5, 18)
+	# Napis nie moze wyjsc za boczna krawedz ekranu.
+	var view := w.get_viewport().get_canvas_transform().affine_inverse() * w.get_viewport().get_visible_rect()
+	if view.has_point(world_pos):
+		var text_w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		var half_gap := (tw_px - text_w) * 0.5
+		var lo := view.position.x + 2.0 - half_gap
+		l.position.x = clampf(l.position.x, lo, maxf(lo, view.end.x - 2.0 - tw_px + half_gap))
 	w.add_child(l)
 	var tw := l.create_tween()
 	tw.tween_property(l, "position:y", l.position.y - 14.0, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
