@@ -8,7 +8,6 @@ var world: InfiniteMoss
 var brush: Brush
 var refusals: Array[StringName] = []
 var dug_events := 0
-var eco: Node
 
 
 func check(cond: bool, label: String) -> void:
@@ -21,16 +20,6 @@ func check(cond: bool, label: String) -> void:
 
 
 func _ready() -> void:
-	# udawana ekonomia (AG-03 dostarczy prawdziwa): belly_t + spend_belly_t
-	var src := GDScript.new()
-	src.source_code = "extends Node\nvar belly_t := 100\nfunc spend_belly_t(t: int) -> bool:\n\tif belly_t < t:\n\t\treturn false\n\tbelly_t -= t\n\treturn true\n"
-	src.reload()
-	eco = Node.new()
-	eco.set_script(src)
-	eco.name = "Economy"
-	get_tree().root.add_child.call_deferred(eco)
-	await get_tree().process_frame
-
 	world = (load("res://src/world/InfiniteMoss.tscn") as PackedScene).instantiate()
 	add_child(world)
 	for _k in 3:
@@ -98,25 +87,21 @@ func _dig_rules() -> void:
 	print("[M2] kopanie miekkiego torfu")
 	var soft := _find(WorldGen.MAT_SOFT, p.global_position + Vector2(0, 30))
 	var d0 := world.density_smooth(soft)
-	var belly0: int = eco.belly_t
 	check(brush.dig_stroke(soft), "pociagniecie kopie")
 	check(world.density_smooth(soft) < d0, "gestosc spadla")
 	var got := brush.mass_of(WorldGen.MAT_SOFT)
 	check(got > 0.0 and got <= 3.0, "masa torfu w ladunku (%.2f, male kolo)" % got)
-	check(eco.belly_t == belly0 - Tuning.economy.dig_cost_t, "koszt 0,2 µg z brzucha")
+	check(is_equal_approx(p.dig_dry_multiplier(), Tuning.feel.dig_dry_mult), "kopanie wysusza szybciej (torf)")
+	brush.last_dug_mat = WorldGen.MAT_FELT
+	check(is_equal_approx(p.dig_dry_multiplier(), Tuning.feel.dig_dry_felt_mult), "filc wysusza mocniej")
+	brush.since_dig = Tuning.feel.dig_dry_window + 0.1
+	check(is_equal_approx(p.dig_dry_multiplier(), 1.0), "po kopaniu normalne tempo")
+	brush.since_dig = 0.0
 	check(dug_events == 1, "sygnal brush_dug")
 	check(brush.speed_multiplier() < 0.5, "w trakcie kopania 1/3 predkosci")
 	for _k in 4:
 		brush.dig_stroke(soft)
 	check(world.is_tamped(soft), "wykopana komorka jest ubita (M1-E9)")
-
-	print("[M2-E2] pusty brzuch")
-	eco.belly_t = 1
-	var m0 := brush.carry_mass()
-	var soft2 := _find(WorldGen.MAT_SOFT, soft + Vector2(24, 24))
-	check(not brush.dig_stroke(soft2) and refusals.back() == &"belly_empty", "odmowa belly_empty")
-	check(is_equal_approx(brush.carry_mass(), m0), "bez masy")
-	eco.belly_t = 100
 
 	print("[M2-E1] pelny udzwig: kopanie odrzucone, teren nietkniety")
 	brush.carry[WorldGen.MAT_SOFT] = brush.carry_cap
