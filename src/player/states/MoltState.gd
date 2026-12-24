@@ -124,10 +124,11 @@ func _next() -> void:
 		Step.STIFFEN:
 			step = Step.CRACK
 			Juice.hitstop(0.12, 0.08)
+			FeelDirector.take_large(true) # linienie jest duze: przebicie tuz po nim nie zatrzesie ekranem
 			EventBus.camera_shake.emit(3.0, 0.25)
 			FeelDirector.rumble(0.3, 0.7, 0.2)
 			Juice.burst(player.global_position + Vector2(_dir * 7.0, -9), Color("fff0c2"), 16, 60.0)
-			Juice.tone(1.6, -3.0)
+			FeelDirector.play(&"crack", -4.0)
 		Step.CRACK:
 			step = Step.EMERGE
 			_skin = Exuvia.new(_dir)

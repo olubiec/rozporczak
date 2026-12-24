@@ -14,8 +14,7 @@ extends Node
 ##   carry_cap         udzwig w jednostkach masy; beczulka 1 podnosi do Tuning.economy.carry_mass_tun1
 ##   carry             {material: masa}; carry_mass(), mass_of(mat); zapis serialize()/deserialize()
 ##   carry_changed     sygnal (masa, udzwig) dla HUD; pile_mat + pile_material_changed dla HUD
-##   koszt kopania     /root/Economy: belly_t (int dziesiatych) i spend_belly_t(t) -> bool;
-##                     bez autoloadu Economy kopanie jest darmowe (do czasu AG-03)
+##   koszt kopania     brak: kopanie wysusza szybciej (Player.dig_dry_multiplier, PLAN_MVP 3.7)
 
 signal carry_changed(mass: float, cap: float)
 signal pile_material_changed(mat: int)
@@ -54,6 +53,8 @@ var using_pad := false
 var last_refusal: StringName = &""
 var refusal_time := 0.0
 var since_dig := 99.0
+## Glowny material ostatniego pociagniecia kopania (opor, wysychanie).
+var last_dug_mat := WorldGen.MAT_SOFT
 var enabled := true
 ## Cache statusow z dry-runu dla BrushCursor (odswiezany przy zmianie lub co 0.10 s).
 var dig_state: StringName = &"air"
@@ -180,7 +181,8 @@ func _physics_process(delta: float) -> void:
 	var cadence := Tuning.feel.dig_stroke_time if dig else Tuning.feel.pile_stroke_time
 	_stroke_timer = maxf(cadence, 1.0 / Tuning.feel.max_strokes_per_sec)
 	if dig:
-		dig_stroke(cursor)
+		if dig_stroke(cursor):
+			_stroke_timer *= dig_resistance(last_dug_mat)
 	else:
 		pile_stroke(pile_cursor)
 
@@ -262,7 +264,7 @@ func _raycast_surface(o: Vector2, raw_target: Vector2) -> void:
 			s += RAY_STEP
 		if not found:
 			surface_hit = false
-			cursor = raw_target
+			cursor = _snap_to_solid(o, raw_target)
 			pile_cursor = raw_target
 			return
 		var d_to_target := hit_pt.distance_to(raw_target)
@@ -290,6 +292,20 @@ func _raycast_surface(o: Vector2, raw_target: Vector2) -> void:
 				break
 
 
+## Cel tuz obok materialu (w zasiegu brush_snap_radius) laduje na nim. Tylko dla kopania.
+func _snap_to_solid(o: Vector2, target: Vector2) -> Vector2:
+	var w := _world_node()
+	var reach := (Tuning.feel.brush_reach_pad if using_pad else Tuning.feel.brush_reach) + DIG_SURFACE_OFFSET
+	var r := RAY_STEP
+	while r <= Tuning.feel.brush_snap_radius:
+		for k in 8:
+			var pt := target + Vector2.from_angle(TAU * float(k) / 8.0) * r
+			if pt.distance_to(o) <= reach and float(w.density_smooth(pt)) > 0.0:
+				return pt
+		r += RAY_STEP
+	return target
+
+
 # --------------------------------------------------------------------------------------
 # Pociagniecia (publiczne: testy i ewentualne skrypty samouczka)
 # --------------------------------------------------------------------------------------
@@ -302,6 +318,12 @@ func _ensure_pile_mat() -> void:
 			pile_mat = m
 			pile_material_changed.emit(pile_mat)
 			return
+
+
+## Opor materialu: mnoznik odstepu miedzy pociagnieciami.
+func dig_resistance(mat: int) -> float:
+	var t := Tuning.feel.dig_resistance
+	return t[mat] if mat >= 0 and mat < t.size() else 1.0
 
 
 ## Symulacja (dry-run) pociagniecia kopania: jedno zrodlo prawdy dla kursora i dig_stroke.
@@ -342,10 +364,6 @@ func _dig_plan(pos: Vector2, want_cells: bool = false) -> Dictionary:
 		return {"status": &"air", "amount": amount, "cells": cells}
 	if is_full():
 		return {"status": &"full", "amount": amount, "cells": cells}
-	var cost := Tuning.economy.dig_cost_t
-	var eco := get_node_or_null(^"/root/Economy")
-	if eco != null and int(eco.get(&"belly_t")) < cost:
-		return {"status": &"belly_empty", "amount": amount, "cells": cells}
 	return {"status": &"", "amount": amount, "cells": cells}
 
 
@@ -364,8 +382,6 @@ func dig_stroke(pos: Vector2) -> bool:
 		return _refuse(pos, status)
 	var w := _world_node()
 	var r := Tuning.feel.brush_radius
-	var cost := Tuning.economy.dig_cost_t
-	var eco := get_node_or_null(^"/root/Economy")
 	var amount := float(plan["amount"])
 	var max_mat := WorldGen.MAT_FELT if felt_unlocked else WorldGen.MAT_SOFT
 	var st := {}
@@ -381,8 +397,7 @@ func dig_stroke(pos: Vector2) -> bool:
 		if float(mats[m]) > best:
 			best = float(mats[m])
 			main_mat = m
-	if eco != null and eco.has_method(&"spend_belly_t"):
-		eco.call(&"spend_belly_t", cost)
+	last_dug_mat = main_mat
 	since_dig = 0.0
 	_plan_dirty = true
 	carry_changed.emit(carry_mass(), carry_cap)

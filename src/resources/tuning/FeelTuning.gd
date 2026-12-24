@@ -34,7 +34,8 @@ extends Resource
 @export var swim_min_depth: float = 6.0
 @export var gravity: float = 200.0
 @export var max_fall_speed: float = 130.0
-@export var tamped_path_mult: float = 1.5
+## PLAN_MVP 4.2: ubita sciezka szybsza o 25%.
+@export var tamped_path_mult: float = 1.25
 @export var tamped_path_visits: int = 3
 ## Spowolnienie przy pelnym udzwigu (liniowo od masy niesionej).
 @export var carry_speed_penalty: float = 0.16
@@ -117,3 +118,71 @@ extends Resource
 ## px: tyle nowe cialo wysuwa sie ze starej skory.
 @export var molt_crawl_px: float = 12.0
 @export var molt_zoom: float = 1.3
+
+@export_group("Crawl and fall (PLAN_MVP 4.2)")
+## px: najwiekszy garb tulowia na nierownym podlozu (tylko rysunek).
+@export var crawl_hump_px: float = 1.2
+## px wysokosci spadku: od tej rozplaszcza najslabiej, od tej najmocniej.
+@export var land_squash_min_height: float = 16.0
+@export var land_squash_full_height: float = 72.0
+## px: od tej wysokosci obloczek w kolorze podloza, od tej takze lekka wibracja.
+@export var land_dust_height: float = 14.0
+@export var land_heavy_height: float = 48.0
+
+@export_group("Squeeze (M1-E2)")
+## px: o tyle przed cialem szuka niskiego stropu.
+@export var squeeze_look: float = 2.0
+## s: tyle najkrocej zostaje splaszczony, zeby nie migotal na progu szczeliny.
+@export var squeeze_hold: float = 0.15
+## Rysunek: wydluzenie, splaszczenie (ulamek grubosci) i wysokosc osi nad podlozem w px.
+@export var squeeze_stretch: float = 0.22
+@export var squeeze_flatten: float = 0.32
+@export var squeeze_ride: float = 4.0
+
+@export_group("Input forgiveness (PLAN_MVP 4.1)")
+@export var input_buffer_s: float = 0.12
+## s: tyle po zejsciu z krawedzi mozna jeszcze zlapac sie jej albo siegnac.
+@export var edge_grace_s: float = 0.08
+## px: cel kopania w powietrzu przyciaga do najblizszego materialu.
+@export var brush_snap_radius: float = 6.0
+
+@export_group("Digging feel")
+## Opor i ton wg materialu: soft, felt, quartz, moss, thicket. Opor mnozy odstep pociagniec.
+@export var dig_resistance: PackedFloat32Array = PackedFloat32Array([1.0, 1.0, 1.0, 0.85, 1.2])
+@export var dig_pitch: PackedFloat32Array = PackedFloat32Array([1.0, 0.75, 1.5, 1.25, 0.88])
+## Kopanie wysusza (PLAN_MVP 3.7); filc mocniej.
+@export var dig_dry_mult: float = 1.6
+@export var dig_dry_felt_mult: float = 2.0
+## s po pociagnieciu, przez ktore liczy sie kopanie.
+@export var dig_dry_window: float = 0.45
+
+@export_group("Water feel (M1-E6)")
+@export var bubble_interval: float = 0.45
+@export var bubble_rise_speed: float = 14.0
+@export var bubble_life: float = 1.4
+@export var ring_interval: float = 0.55
+@export var ring_life: float = 0.8
+@export var ring_radius: float = 11.0
+## Prad przechyla plywaka najwyzej o tyle stopni; pelny przechyl przy tej predkosci pradu (px/s).
+@export var current_tilt_deg: float = 6.0
+@export var current_tilt_speed: float = 10.0
+
+@export_group("Dam breach")
+## Objetosc wody przy przebiciu (komorki w poblizu): od tej srednie efekty, od tej duze.
+@export var breach_medium_volume: float = 3.0
+@export var breach_large_volume: float = 8.0
+@export var breach_silence_s: float = 0.1
+@export var breach_rush_rise_s: float = 1.2
+@export var breach_rush_fade_s: float = 1.6
+@export var breach_rush_db: float = -8.0
+## Drganie kamery w px na komorke wody i jego gorna granica.
+@export var breach_shake_per_volume: float = 0.2
+@export var breach_shake_max: float = 3.0
+
+@export_group("Effect weights")
+## s: duzy efekt (drganie, cisza) najwyzej raz na tyle.
+@export var large_effect_cooldown_s: float = 180.0
+## s: ten sam napis odmowy najwyzej raz na tyle.
+@export var refusal_text_gap_s: float = 1.5
+## s: kesy w krotszych odstepach to jedna seria; trzeci daje mlask i blysk brzucha.
+@export var bite_streak_s: float = 1.2

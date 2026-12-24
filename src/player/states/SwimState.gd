@@ -53,6 +53,14 @@ func handle_input(event: InputEvent) -> void:
 
 
 func physics_update(delta: float) -> void:
+	var buffered := player.take_buffered()
+	if buffered != &"":
+		var ev := InputEventAction.new()
+		ev.action = buffered
+		ev.pressed = true
+		handle_input(ev)
+		if state_machine.current_state != self:
+			return
 	var input_vec := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 	var tension := 0.0
 	if not player.is_in_water(2.0):
@@ -153,7 +161,9 @@ func physics_update(delta: float) -> void:
 	var grip_pitch := 0.0
 	if gripping and input_vec.length_squared() < 0.04:
 		grip_pitch = clampf(wrapf(player.water_grip_normal.angle() + PI * 0.5, -PI, PI), deg_to_rad(-30.0), deg_to_rad(30.0)) * 0.5
-	var pitch := clampf(vel_pitch + channel_pitch + grip_pitch, deg_to_rad(-48.0), deg_to_rad(48.0))
+	# prad przechyla cialo o kilka stopni w swoja strone (bez koziolkow)
+	var flow_pitch := clampf(flow.x / maxf(0.1, Tuning.feel.current_tilt_speed), -1.0, 1.0) * deg_to_rad(Tuning.feel.current_tilt_deg)
+	var pitch := clampf(vel_pitch + channel_pitch + grip_pitch + flow_pitch, deg_to_rad(-48.0), deg_to_rad(48.0))
 	player.update_slope_tilt(delta, pitch, 9.0)
 
 	player.play_directional_anim(&"swim")

@@ -111,8 +111,12 @@ func float_text(world_pos: Vector2, text: String, color: Color = Color("F5E6B8")
 	tw.tween_callback(l.queue_free)
 
 
+## Ksztalty okruchow: kulka, wlokno (filc), odlamek (kwarc), listek (mech), patyczek (gestwina).
+enum Shape { DOT, FIBRE, SHARD, LEAF, TWIG }
+
+
 ## Rozprysk kropelek (podniesienie, rozbicie cysty, linienie).
-func burst(world_pos: Vector2, color: Color, count: int = 8, speed: float = 40.0) -> void:
+func burst(world_pos: Vector2, color: Color, count: int = 8, speed: float = 40.0, shape: Shape = Shape.DOT) -> void:
 	var w := _world()
 	if w == null:
 		return
@@ -120,6 +124,7 @@ func burst(world_pos: Vector2, color: Color, count: int = 8, speed: float = 40.0
 		var o := _Orb.new()
 		o.color = color
 		o.radius = 1.0
+		o.shape = shape
 		o.global_position = world_pos
 		o.z_index = 55
 		w.add_child(o)
@@ -153,8 +158,26 @@ func ping(world_pos: Vector2, color: Color, delay: float = 0.0) -> void:
 class _Orb extends Node2D:
 	var color: Color = Color.WHITE
 	var radius: float = 2.0
+	var shape := 0
 
 	func _draw() -> void:
+		match shape:
+			Shape.FIBRE:
+				draw_rect(Rect2(-2, 0, 5, 1), color)
+				draw_rect(Rect2(0, -1, 2, 1), color.lightened(0.3))
+				return
+			Shape.SHARD:
+				draw_colored_polygon(PackedVector2Array([Vector2(0, -2.5), Vector2(2, 1.5), Vector2(-1.5, 1)]), color)
+				draw_rect(Rect2(-1, -1, 1, 1), Color(1, 1, 1, 0.9))
+				return
+			Shape.LEAF:
+				draw_rect(Rect2(-1, -1, 3, 2), color)
+				draw_rect(Rect2(1, -2, 1, 1), color.lightened(0.25))
+				return
+			Shape.TWIG:
+				draw_rect(Rect2(-1, -2, 1, 2), color)
+				draw_rect(Rect2(0, 0, 1, 2), color.darkened(0.25))
+				return
 		draw_circle(Vector2.ZERO, radius + 1.0, Color(color.r * 0.35, color.g * 0.35, color.b * 0.35, 0.8))
 		draw_circle(Vector2.ZERO, radius, color)
 		draw_rect(Rect2(Vector2(-1, -1), Vector2(1, 1)), Color(1, 1, 1, 0.9))

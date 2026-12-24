@@ -1,0 +1,194 @@
+extends Node2D
+## C-11 (PLAN_MVP 4): ciasna szczelina (M1-E2), upadek, wybaczanie wejscia, wagi efektow, seria kesow.
+
+var _fails := 0
+var _checks := 0
+var p: Player
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _assert(ok: bool, what: String) -> void:
+	_checks += 1
+	if ok:
+		print("[PASS] ", what)
+	else:
+		_fails += 1
+		printerr("[FAIL] ", what)
+
+
+func _box(r: Rect2) -> void:
+	var b := StaticBody2D.new()
+	var c := CollisionShape2D.new()
+	var s := RectangleShape2D.new()
+	s.size = r.size
+	c.shape = s
+	c.position = r.get_center()
+	b.add_child(c)
+	add_child(b)
+
+
+func _press(acts: Array) -> void:
+	for a: StringName in [&"move_up", &"move_down", &"move_left", &"move_right"]:
+		if acts.has(a):
+			Input.action_press(a)
+		else:
+			Input.action_release(a)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+		p.hydration = p.max_hydration
+
+
+func _place(at: Vector2) -> void:
+	_press([])
+	p.global_position = at
+	p.velocity = Vector2.ZERO
+	p.is_wall_climbing = false
+	p._set_squeezed(false)
+	p._apex_y = at.y
+	p.state_machine.transition_to(&"Crawl")
+	p.reset_physics_interpolation()
+	p.rig.snap_to_player()
+	await _frames(30)
+
+
+## Czy obecny ksztalt kolizji siedzi w terenie (lekko uniesiony, zeby nie liczyc dotyku podlogi).
+func _clipped() -> bool:
+	var q := PhysicsShapeQueryParameters2D.new()
+	q.shape = p.collision_shape.shape
+	q.transform = p.collision_shape.global_transform.translated(Vector2(0, -0.5))
+	q.collision_mask = 1
+	q.exclude = [p.get_rid()]
+	return not p.get_world_2d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+## Tunel: podloga na y=0, strop od x0 do x0+40 na wysokosci gap. Idzie w strone dir.
+func _gap(x0: float, gap: float) -> void:
+	_box(Rect2(x0 - 100, 0, 240, 20))
+	_box(Rect2(x0, -40, 40, 40 - gap))
+
+
+func _run() -> void:
+	_gap(0.0, 8.0)
+	_gap(400.0, 7.0)
+	_gap(800.0, 5.0)
+	_box(Rect2(1150, 100, 200, 20))
+	p = (load("res://src/player/Player.tscn") as PackedScene).instantiate()
+	add_child(p)
+	WaterSim.detach()
+	await get_tree().process_frame
+
+	for gap_case: Array in [[0.0, 8.0], [400.0, 7.0]]:
+		for dir: float in [1.0, -1.0]:
+			var x0: float = gap_case[0]
+			var start := x0 - 30.0 if dir > 0.0 else x0 + 70.0
+			await _place(Vector2(start, 0))
+			_press([&"move_right" if dir > 0.0 else &"move_left"])
+			var squeezed := false
+			var clipped := 0
+			var fast := 0.0
+			var held := 0
+			for i in 420:
+				await _frames(1)
+				squeezed = squeezed or p.is_squeezed
+				clipped += int(_clipped())
+				held = held + 1 if p.is_squeezed else 0
+				if held > 40: # tempo schodzi lagodnie
+					fast = maxf(fast, absf(p.velocity.x))
+				if (p.global_position.x - (x0 + 20.0)) * dir > 40.0:
+					break
+			var through := (p.global_position.x - (x0 + 20.0)) * dir > 40.0
+			_assert(through and squeezed, "M1-E2: szczelina %d px w strone %d: splaszcza sie i przechodzi (x %.0f)" % [gap_case[1], dir, p.global_position.x])
+			_assert(clipped == 0, "M1-E2: nigdy w terenie (%d taktow)" % clipped)
+			_assert(fast <= p.crawl_speed * Tuning.feel.squeeze_speed_mult + 0.5, "M1-E2: w szczelinie pol tempa (%.1f)" % fast)
+			await _frames(30)
+			_assert(not p.is_squeezed, "M1-E2: za szczelina wraca do pelnej wysokosci")
+
+	# w srodku szczeliny: zawraca, beczulka nie rosnie w strop
+	await _place(Vector2(-30, 0))
+	_press([&"move_right"])
+	for i in 300:
+		await _frames(1)
+		if p.global_position.x > 18.0:
+			break
+	_press([])
+	await _frames(20)
+	_assert(p.is_squeezed, "M1-E2: stoi w szczelinie splaszczony")
+	p.set_tun_shape(true)
+	await _frames(3)
+	_assert(p.tun_shape.disabled and not _clipped(), "M1-E2: beczulka w szczelinie zostaje plaska")
+	p.set_tun_shape(false)
+	_press([&"move_left"])
+	await _frames(240)
+	_assert(p.global_position.x < -12.0 and not p.is_squeezed, "M1-E2: zawraca i wychodzi (x %.0f)" % p.global_position.x)
+
+	await _place(Vector2(770, 0))
+	_press([&"move_right"])
+	await _frames(150)
+	_assert(p.global_position.x < 796.0 and not _clipped(), "M1-E2: szczelina 5 px nieprzechodnia (x %.0f)" % p.global_position.x)
+	_press([&"move_left"])
+	var at := p.global_position.x
+	await _frames(90)
+	_assert(p.global_position.x < at - 15.0, "M1-E2: spod niskiej szczeliny daje sie odejsc")
+
+	# upadek: im wyzej, tym mocniejsze splaszczenie
+	var squash: Array[float] = []
+	for h: float in [4.0, 30.0, 90.0]:
+		await _place(Vector2(1250, 100))
+		p.global_position.y = 100.0 - h
+		p._apex_y = p.global_position.y
+		p._was_on_floor = false
+		p.reset_physics_interpolation()
+		var low := 0.0
+		for i in 120:
+			await get_tree().physics_frame
+			await get_tree().process_frame
+			low = minf(low, p.rig._sq_v)
+		squash.append(low)
+	_assert(squash[0] > -0.01 and squash[1] < -0.05 and squash[2] < squash[1], "splaszczenie zalezy od wysokosci (%s)" % str(squash))
+
+	# bufor 120 ms
+	await _place(Vector2(1250, 100))
+	p._buffered = &"pierce"
+	p._buffered_t = 0.05
+	await _frames(1)
+	_assert(p.state_machine.get_state_name() == &"Pierce", "bufor: swiezy przycisk wykonany po powrocie do pelzania")
+	await _frames(40)
+	p._buffered = &"pierce"
+	p._buffered_t = 0.5
+	await _frames(2)
+	_assert(p.state_machine.get_state_name() == &"Crawl", "bufor: stary przycisk przepada")
+
+	# laska przy krawedzi
+	p._off_floor_t = Tuning.feel.edge_grace_s * 0.5
+	var grace := p.floor_recently()
+	p.global_position.y -= 40.0
+	await _frames(12)
+	_assert(grace and not p.floor_recently(), "laska krawedzi trwa %.2f s" % Tuning.feel.edge_grace_s)
+
+	# duzy efekt najwyzej raz na kilka minut
+	FeelDirector._large_at = -1.0e12
+	_assert(FeelDirector.take_large() and not FeelDirector.take_large(), "duzy efekt ma limit")
+	_assert(FeelDirector.effect(FeelDirector.Weight.LARGE, Vector2.ZERO, Color.WHITE) == FeelDirector.Weight.MEDIUM, "duzy ponad limit schodzi do sredniego")
+
+	# trzeci kes z rzedu
+	FeelDirector._bite_at = -1.0e12
+	for i in 3:
+		EventBus.patch_bitten.emit(1, Vector2.ZERO, 1, 3)
+	_assert(FeelDirector._streak == 3 and p.rig._orbs.flash > 0.0, "trzeci kes: mlask i blysk brzucha")
+
+	# ubita sciezka i przebicie (cisza wraca)
+	_assert(is_equal_approx(Tuning.feel.tamped_path_mult, 1.25), "ubita sciezka o 25% szybsza")
+	var muted := AudioServer.is_bus_mute(0)
+	FeelDirector._set_silence(true)
+	FeelDirector._set_silence(false)
+	_assert(AudioServer.is_bus_mute(0) == muted, "cisza przy przebiciu przywraca glosnosc gracza")
+
+	_press([])
+	print("verify_feel: %d sprawdzen, %d bledow" % [_checks, _fails])
+	get_tree().quit(1 if _fails > 0 else 0)
