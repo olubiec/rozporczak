@@ -55,7 +55,7 @@ func handle_input(event: InputEvent) -> void:
 ## Zwiniecie w polu chroni, ale nie przewija czasu.
 func _refuse(why: StringName) -> void:
 	Juice.float_text(player.global_position + Vector2(0, -16), "STILL LIGHT" if why == &"light" else "NO BURROW HERE", Color("FF9A6A"))
-	Juice.tone(0.55, -10.0)
+	Sfx.play(&"refuse", Juice.tone.bind(0.55, -10.0), Tuning.feel.audio_refuse_gap_s)
 	EventBus.action_refused.emit(player.global_position, why)
 
 

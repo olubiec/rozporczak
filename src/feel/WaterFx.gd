@@ -39,6 +39,7 @@ func _process(delta: float) -> void:
 		if _bubble_t <= 0.0:
 			_bubble_t = F.bubble_interval * randf_range(0.7, 1.4)
 			var head := pos + Vector2(-9.0 if _player.facing_left else 9.0, -7.0)
+			Sfx.play(&"bubble")
 			_bubbles.append({"pos": head + Vector2(randf_range(-2, 2), 0), "age": 0.0, "phase": randf() * TAU})
 		_ring_t -= delta
 		if moving and _ring_t <= 0.0 and is_finite(surf) and pos.y - 12.0 <= surf:

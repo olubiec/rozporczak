@@ -3,9 +3,10 @@
 Dla wykonawcy w Anti-Gravity. Zadania: AG-18 (efekty i tło), AG-19 (muzyka).
 Zastępuje listę dźwięków z `TASKS.md`. **Nazwy plików i długości są kontraktem.**
 
-Stan dziś: gra syntezuje większość dźwięków w kodzie (`FeelDirector`, `Juice.tone`) i ma kilka plików `.wav`.
-Nowych plików jeszcze nie szuka. Podłączenie (plik istnieje → gra plik, brak → stara synteza) to osobna praca
-po stronie kodu. **Nie zmieniaj kodu w `src/`**, dostarczasz tylko pliki w `assets/audio/`.
+Stan dziś: gra szuka plików o nazwach z tej specyfikacji (`src/audio/`). Jest plik → gra plik, brak → stara
+synteza albo `.wav`, a gdzie nic dotąd nie grało, cisza. Braki i format sprawdza `tools/check_audio.sh`.
+`herbarium_new` nie ma jeszcze zdarzenia w grze. **Nie zmieniaj kodu w `src/`**, dostarczasz tylko pliki
+w `assets/audio/`.
 
 ---
 

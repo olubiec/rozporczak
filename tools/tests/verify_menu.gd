@@ -71,7 +71,7 @@ func _run() -> void:
 	b[1].pressed.emit()
 	await get_tree().process_frame
 	_assert(menu.page == &"options" and hud.visible, "Options open from the pause")
-	_assert(menu.find_children("*", "HSlider", true, false).size() == 3, "Three volume sliders")
+	_assert(menu.find_children("*", "HSlider", true, false).size() == 4, "Four volume sliders")
 	await _press(&"ui_cancel")
 	_assert(menu.page == &"pause", "Back from options returns to the pause")
 	menu.open(&"title")

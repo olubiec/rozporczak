@@ -3,9 +3,9 @@ extends Node
 ## i wybrany slot zapisu. Zapis w user://settings.cfg.
 
 const PATH := "user://settings.cfg"
-const BUSES: Array[StringName] = [&"Master", &"Effects", &"Ambience"]
+const BUSES: Array[StringName] = [&"Master", &"Music", &"Effects", &"Ambience"]
 
-var volumes := {&"Master": 1.0, &"Effects": 1.0, &"Ambience": 1.0}
+var volumes := {&"Master": 1.0, &"Music": 1.0, &"Effects": 1.0, &"Ambience": 1.0}
 var screen_shake := true
 var vibration := true
 var fullscreen := false

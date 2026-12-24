@@ -65,14 +65,14 @@ func _ready() -> void:
 	EventBus.brush_piled.connect(_on_piled)
 	EventBus.brush_refused.connect(_on_refused)
 	EventBus.patch_bitten.connect(_on_bitten)
-	EventBus.action_refused.connect(func(_p, _r): play(&"no", -10.0, 0.25))
+	EventBus.action_refused.connect(_on_action_refused)
 	EventBus.water_breach.connect(_on_breach)
-	EventBus.patch_seedling_ready.connect(func(_i, _p): play(&"ready", -16.0, 0.2))
-	EventBus.patch_died.connect(func(_i, _p): play(&"wilt", -12.0, 1.0))
-	EventBus.tun_awakened.connect(func(_i): play(&"wake", -5.0, 0.5); rumble(0.3, 0.6, 0.5))
-	EventBus.resident_slept.connect(func(_i): play(&"sleep", -14.0, 1.0))
-	EventBus.resident_woke.connect(func(_i): play(&"ready", -14.0, 1.0))
-	EventBus.great_drought_started.connect(func(): play(&"gloom", -6.0, 3.0); rumble(0.5, 0.2, 0.8))
+	EventBus.patch_seedling_ready.connect(func(_i, _p): Sfx.play(&"seedling_ready", play.bind(&"ready", -16.0, 0.2), 0.2))
+	EventBus.patch_died.connect(func(_i, _p): Sfx.play(&"patch_die", play.bind(&"wilt", -12.0, 1.0), 1.0))
+	EventBus.tun_awakened.connect(func(_i): Sfx.play(&"tun_awaken", play.bind(&"wake", -5.0, 0.5), 0.5); rumble(0.3, 0.6, 0.5))
+	EventBus.resident_slept.connect(func(_i): Sfx.play(&"resident_sleep", play.bind(&"sleep", -14.0, 1.0), 1.0))
+	EventBus.resident_woke.connect(func(_i): Sfx.play(&"resident_hello", play.bind(&"ready", -14.0, 1.0), 1.0))
+	EventBus.great_drought_started.connect(func(): Sfx.play(&"drought_start", play.bind(&"gloom", -6.0, 3.0), 3.0); rumble(0.5, 0.2, 0.8))
 
 
 func _synth(f0: float, f1: float, dur: float, noise: float, decay: float) -> AudioStreamWAV:
@@ -154,18 +154,20 @@ func _rig() -> TardigradeSprite:
 
 func _on_dug(pos: Vector2, mat: int, _mass: float) -> void:
 	var m := clampi(mat, 0, CRUMBS.size() - 1)
-	if play(&"dig", -13.0, 0.09, Tuning.feel.dig_pitch[m]):
+	var file: StringName = [&"dig_soft", &"dig_felt", &"dig_soft", &"dig_moss", &"dig_moss"][m]
+	if Sfx.play(file, play.bind(&"dig", -13.0, 0.09, Tuning.feel.dig_pitch[m]), 0.09):
 		Juice.burst(pos, CRUMBS[m], 3, 16.0, CRUMB_SHAPES[m])
 
 
 func _on_piled(pos: Vector2, mat: int, _mass: float) -> void:
 	var m := clampi(mat, 0, CRUMBS.size() - 1)
-	if play(&"pile", -14.0, 0.11, Tuning.feel.dig_pitch[m]):
+	if Sfx.play(&"pile", play.bind(&"pile", -14.0, 0.11, Tuning.feel.dig_pitch[m]), 0.11):
 		Juice.burst(pos, CRUMBS[m].darkened(0.2), 2, 9.0, CRUMB_SHAPES[m])
 
 
 func _on_refused(pos: Vector2, reason: StringName) -> void:
-	play(&"no", -10.0, 0.25)
+	var file: StringName = {&"quartz": &"quartz_bounce", &"shell": &"shell_refuse", &"belly_empty": &"belly_empty"}.get(reason, &"refuse")
+	_play_refusal(file)
 	if not REFUSALS.has(reason):
 		return
 	var now := float(Time.get_ticks_msec())
@@ -175,12 +177,27 @@ func _on_refused(pos: Vector2, reason: StringName) -> void:
 	Juice.float_text(pos, REFUSALS[reason], Color("FF9A6A"))
 
 
+## Pelny brzuch i pelna spizarnia maja wlasne pliki; wtedy zwykle "nu-nu" milczy.
+func _on_action_refused(_pos: Vector2, reason: StringName) -> void:
+	if (reason == &"full" and Sfx.has(&"belly_full")) or (reason == &"pantry_full" and Sfx.has(&"pantry_full")):
+		return
+	_play_refusal(&"refuse")
+
+
+func _play_refusal(file: StringName) -> void:
+	Sfx.play(file, play.bind(&"no", -10.0, 0.25), Tuning.feel.audio_refuse_gap_s)
+
+
+func is_breaching() -> bool:
+	return _breach_t >= 0.0
+
+
 func _on_bitten(_id: int, _pos: Vector2, _left: int, _cap: int) -> void:
 	var now := float(Time.get_ticks_msec())
 	_streak = _streak + 1 if now - _bite_at <= Tuning.feel.bite_streak_s * 1000.0 else 1
 	_bite_at = now
 	if _streak == 3:
-		play(&"smack", -8.0)
+		Sfx.play(&"bite_smack", play.bind(&"smack", -8.0))
 		var rig := _rig()
 		if rig != null:
 			rig.flash_belly()
@@ -194,7 +211,7 @@ func _on_breach(pos: Vector2, _volume: float) -> void:
 		_breach_end = maxf(_breach_end, _breach_t + F.breach_rush_fade_s)
 		return
 	if total < F.breach_medium_volume:
-		if play(&"gush", -16.0, 1.2):
+		if Sfx.play(&"water_breach", play.bind(&"gush", -16.0, 1.2), 1.2, -8.0):
 			Juice.burst(pos, Color("9fe6ee"), 5, 30.0)
 		return
 	_breach_pos = pos
@@ -206,9 +223,11 @@ func _on_breach(pos: Vector2, _volume: float) -> void:
 	var weight := Weight.LARGE if total >= F.breach_large_volume else Weight.MEDIUM
 	get_tree().create_timer(F.breach_silence_s, false, false, true).timeout.connect(func() -> void:
 		_set_silence(false)
-		_rush.volume_db = -40.0
-		_rush.play()
-		play(&"gush", -10.0)
+		# plik water_breach niesie caly przelew, wiec syntetyczny szum wtedy nie startuje
+		Sfx.play(&"water_breach", func() -> void:
+			_rush.volume_db = -40.0
+			_rush.play()
+			play(&"gush", -10.0))
 		effect(weight, pos, Color("9fe6ee"), minf(F.breach_shake_max, total * F.breach_shake_per_volume)))
 
 

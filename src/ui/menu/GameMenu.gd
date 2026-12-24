@@ -141,6 +141,9 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func back() -> void:
+	if page == &"options" or page == &"slots" or page == &"pause":
+		Sfx.play(&"ui_back")
+		Sfx.mute_for(&"ui_click", 0.1)
 	match page:
 		&"options":
 			Settings.save()
@@ -152,6 +155,7 @@ func back() -> void:
 
 
 func open(p: StringName, freeze := true) -> void:
+	var fresh := page == &""
 	page = p
 	visible = true
 	_stick = StickStepper.new()
@@ -171,10 +175,15 @@ func open(p: StringName, freeze := true) -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(dim)
 	call("_build_" + p)
-	Juice.tone(0.8, -14.0)
+	Sfx.play(&"menu_open" if fresh else &"ui_click", Juice.tone.bind(0.8, -14.0), 0.1)
+	Sfx.mute_for(&"ui_move", 0.1) # sam fokus przy otwarciu nie stuka
+	MusicDirector.set_title(p == &"title" or p == &"slots" or _back_to == &"title")
 
 
 func close() -> void:
+	if page != &"":
+		Sfx.play(&"menu_close")
+	MusicDirector.set_title(false)
 	page = &""
 	_back_to = &""
 	visible = false
@@ -326,7 +335,7 @@ func _show_tab(i: int, b: Button) -> void:
 				s.value = Settings.volumes[bus]
 				s.value_changed.connect(func(v: float) -> void:
 					Settings.set_volume(bus, v)
-					Juice.tone(0.8 + v * 0.5, -10.0))
+					Sfx.play(&"ui_slider", Juice.tone.bind(0.8 + v * 0.5, -10.0), Tuning.feel.audio_ui_gap_s))
 				_row(String(bus) if bus != &"Master" else "Everything", s)
 		1:
 			_build_controls()
@@ -435,7 +444,7 @@ func _take_binding(e: InputEvent) -> void:
 		return
 	KeyBindings.rebind(_listening, taken, _listen_pad)
 	Settings.save()
-	Juice.tone(1.2, -12.0)
+	Sfx.play(&"ui_click", Juice.tone.bind(1.2, -12.0), Tuning.feel.audio_ui_gap_s)
 	_stop_listening()
 
 
@@ -528,7 +537,7 @@ func _slats(items: Array, y: float, step: float, hang := true) -> void:
 		for st in [["normal", ""], ["hover", "_focus"], ["focus", "_focus"], ["pressed", "_press"]]:
 			b.add_theme_stylebox_override(st[0], _slat_box("slat_%d%s" % [i % SLATS, st[1]]))
 		b.mouse_entered.connect(b.grab_focus)
-		b.focus_entered.connect(func() -> void: Juice.tone(1.1, -18.0))
+		b.focus_entered.connect(func() -> void: Sfx.play(&"ui_move", Juice.tone.bind(1.1, -18.0), Tuning.feel.audio_ui_gap_s))
 		var act: Callable = items[i][1]
 		if act.get_method() == &"_new_run":
 			b.pressed.connect(func() -> void:
@@ -575,7 +584,8 @@ func _toggle(text: String, on: bool, apply: Callable) -> void:
 	var c := CheckButton.new()
 	c.button_pressed = on
 	c.toggled.connect(apply)
-	c.toggled.connect(func(v: bool) -> void: Juice.tone(1.2 if v else 0.8, -12.0))
+	c.toggled.connect(func(v: bool) -> void:
+		Sfx.play(&"ui_toggle_on" if v else &"ui_toggle_off", Juice.tone.bind(1.2 if v else 0.8, -12.0)))
 	_row(text, c)
 
 

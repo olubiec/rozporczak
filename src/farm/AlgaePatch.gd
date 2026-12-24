@@ -157,7 +157,7 @@ func _bite(player: Player) -> bool:
 	_squash = 1.0
 	_lean = signf(player.global_position.x - global_position.x) if player != null else 0.0
 	Juice.burst(global_position + Vector2(0, -5), GREEN_LIGHT, 5, 22.0)
-	Juice.tone(0.85 + 0.12 * _bites_in_row, -9.0)
+	Sfx.play(&"bite", Juice.tone.bind(0.85 + 0.12 * _bites_in_row, -9.0))
 	if player != null:
 		Juice.fly_orb(global_position + Vector2(0, -6), player, GREEN)
 	EventBus.patch_bitten.emit(hash(_key), global_position, mass, cap)
@@ -168,7 +168,7 @@ func _bite(player: Player) -> bool:
 		dead = true
 	elif mass == 1:
 		EventBus.patch_seedling_ready.emit(hash(_key), global_position)
-		Juice.tone(1.7, -12.0)
+		Sfx.play(&"seedling_ready", Juice.tone.bind(1.7, -12.0), 0.2)
 	_touch()
 	EventBus.interaction_prompt_changed.emit(get_prompt_text())
 	return true
@@ -183,7 +183,7 @@ func _take() -> void:
 	else:
 		gone = true
 		_touch()
-	Juice.tone(1.4, -8.0)
+	Sfx.play(&"seedling_pick", Juice.tone.bind(1.4, -8.0))
 	Juice.float_text(global_position + Vector2(0, -10), "SEEDLING", SEED_OWN)
 	EventBus.interaction_prompt_changed.emit("")
 

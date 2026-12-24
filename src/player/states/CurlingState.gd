@@ -7,8 +7,9 @@ var _elapsed: float = 0.0
 func enter(_msg: Dictionary = {}) -> void:
 	_elapsed = 0.0
 	player.play_anim(&"curl_in")
-	if player.curl_sfx.stream != null:
-		player.curl_sfx.play()
+	Sfx.play(&"curl_tun", func() -> void:
+		if player.curl_sfx.stream != null:
+			player.curl_sfx.play())
 	EventBus.curl_progress_changed.emit(0.0)
 
 

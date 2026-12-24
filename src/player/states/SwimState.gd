@@ -27,10 +27,11 @@ func enter(_msg: Dictionary = {}) -> void:
 		player.shadow_sprite.visible = false
 	player.set_surface_tension_film(false, Vector2.ZERO, 0.0)
 	player.play_directional_anim(&"swim")
-	var splash := load("res://assets/audio/sfx/water_splash.wav")
-	if splash != null:
-		player.splash_sfx.stream = splash
-		player.splash_sfx.play()
+	Sfx.play(&"splash_in", func() -> void:
+		var splash := load("res://assets/audio/sfx/water_splash.wav")
+		if splash != null:
+			player.splash_sfx.stream = splash
+			player.splash_sfx.play(), 0.15)
 
 
 func exit() -> void:

@@ -186,3 +186,49 @@ extends Resource
 @export var refusal_text_gap_s: float = 1.5
 ## s: kesy w krotszych odstepach to jedna seria; trzeci daje mlask i blysk brzucha.
 @export var bite_streak_s: float = 1.2
+
+@export_group("Audio (docs/AUDIO_SPEC.md)")
+## Pliki maja glosnosc wpisana w probki (AUDIO_SPEC §3.4, §4, §5), wiec domyslnie 0 dB.
+@export var audio_sfx_db: float = 0.0
+@export var music_db: float = 0.0
+@export var music_sting_db: float = 0.0
+@export var amb_db: float = 0.0
+@export var audio_sfx_voices: int = 12
+@export var audio_max_copies: int = 3
+@export var audio_pitch_jitter: float = 0.06
+## s: najkrotszy odstep miedzy dzwiekami interfejsu i miedzy "nu-nu" odmowy.
+@export var audio_ui_gap_s: float = 0.04
+@export var audio_refuse_gap_s: float = 0.25
+## Muzyka: takt przy 72 BPM, obieg, przerwa z samym tlem (takty), przenikanie.
+@export var music_bar_samples: int = 147000
+@export var music_sample_rate: int = 44100
+@export var music_fade_bars: float = 1.0
+@export var music_cycle_bars: int = 32
+@export var music_rest_bars_min: int = 8
+@export var music_rest_bars_max: int = 16
+@export var music_home_radius: float = 96.0
+## s przed koncem doby: dochodzi mus_dusk i nocne tlo.
+@export var music_dusk_s: float = 60.0
+@export var music_duck_db: float = -8.0
+@export var music_duck_fade_s: float = 0.25
+@export var amb_duck_db: float = -4.0
+@export var amb_fade_s: float = 3.0
+@export var audio_burrow_radius: float = 32.0
+## Dzwieki bez sygnalu (AudioWatcher): co ile sprawdzac, progi i odstepy w sekundach.
+@export var audio_watch_s: float = 0.2
+@export var audio_loop_fade_s: float = 0.6
+@export var audio_trickle_full_speed: float = 8.0
+@export var audio_slide_min_flow: float = 6.0
+@export var audio_slide_min_speed: float = 8.0
+@export var audio_swim_min_speed: float = 4.0
+@export var audio_swim_every_s: float = 0.45
+@export var audio_drip_min_s: float = 0.25
+@export var audio_drip_max_s: float = 0.6
+@export var audio_wind_min_s: float = 5.0
+@export var audio_wind_max_s: float = 11.0
+@export var audio_home_radius: float = 56.0
+@export var audio_hello_gap_s: float = 20.0
+@export var audio_chirp_min_s: float = 3.0
+@export var audio_chirp_max_s: float = 8.0
+@export var audio_egg_min_s: float = 4.0
+@export var audio_egg_max_s: float = 9.0

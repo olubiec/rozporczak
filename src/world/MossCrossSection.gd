@@ -69,6 +69,7 @@ func _process(delta: float) -> void:
 	_update_strata_from_player(false)
 	_update_sense_arrow(delta)
 	_update_wind_volume(delta)
+	_update_ambience_cover(delta)
 	_update_climate(delta)
 
 
@@ -198,4 +199,17 @@ func _update_wind_volume(delta: float) -> void:
 		target_db = -22.0 if exp_lvl >= 1 else -34.0
 	elif WeatherManager.current_phase == WeatherManager.WeatherPhase.DROUGHT:
 		target_db = -6.0 if exp_lvl == 2 else (-14.0 if exp_lvl == 1 else -28.0)
+	if MusicDirector.ambience.covers():
+		target_db = -80.0
 	wind_player.volume_db = move_toward(wind_player.volume_db, target_db, 28.0 * delta)
+
+
+## Gdy tlo ma plik amb_* dla tej sytuacji, stary wav mchu cichnie (i wraca, gdy pliku nie ma).
+func _update_ambience_cover(delta: float) -> void:
+	if ambience_player == null:
+		return
+	var covered: bool = MusicDirector.ambience.covers()
+	if not ambience_player.has_meta(&"base_db"):
+		ambience_player.set_meta(&"base_db", ambience_player.volume_db)
+	var target: float = -80.0 if covered else float(ambience_player.get_meta(&"base_db"))
+	ambience_player.volume_db = move_toward(ambience_player.volume_db, target, 28.0 * delta)

@@ -64,7 +64,7 @@ func on_pierced(_player: Player) -> void:
 		return
 	if GameState.trait_level(&"stylets") <= 0:
 		_shake = 1.0
-		Juice.tone(0.5, -9.0)
+		Sfx.play(&"refuse", Juice.tone.bind(0.5, -9.0), Tuning.feel.audio_refuse_gap_s)
 		Juice.hitstop(0.03)
 		if _hint_cd <= 0.0:
 			_hint_cd = 1.5
@@ -77,7 +77,7 @@ func on_pierced(_player: Player) -> void:
 	sprite.frame = 1
 	Juice.hitstop(0.09, 0.03)
 	Juice.burst(global_position + Vector2(0, -6), Color("e8fafc"), 16, 70.0)
-	Juice.tone(1.6, -4.0)
+	Sfx.play(&"cyst_crack", Juice.tone.bind(1.6, -4.0))
 	EventBus.camera_shake.emit(3.0, 0.25)
 	Juice.float_text(global_position + Vector2(0, -12), "CRACKED!", Color("6FF0D8"))
 	var parent := get_parent()

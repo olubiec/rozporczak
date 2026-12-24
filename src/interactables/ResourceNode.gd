@@ -98,7 +98,7 @@ func on_pierced(player: Player) -> void:
 		# pelny brzuch: kes sie odbija, gracz dostaje jasny sygnal "wracaj do norki"
 		_bump = 1.0
 		Juice.float_text(global_position, "BELLY FULL", Color("FF9A6A"))
-		Juice.tone(0.55, -10.0)
+		Sfx.play(&"belly_full", Juice.tone.bind(0.55, -10.0), Tuning.feel.audio_refuse_gap_s)
 		return
 	is_collected = true
 	if not one_shot:
@@ -107,7 +107,9 @@ func on_pierced(player: Player) -> void:
 	Juice.hitstop(0.045)
 	Juice.burst(global_position + Vector2(0, -6), col, 6, 30.0)
 	var fill := float(GameState.belly.size()) / float(maxi(1, GameState.belly_capacity()))
-	Juice.tone(0.9 + 0.5 * fill, -6.0)
+	var file: StringName = {&"pollen": &"pickup_pollen", &"gold_pollen": &"pickup_pollen",
+			&"diatom": &"pickup_diatom", &"spore": &"pickup_spore"}.get(food, &"bite")
+	Sfx.play(file, Juice.tone.bind(0.9 + 0.5 * fill, -6.0))
 	var label := "+2 GOLD" if food == &"gold_pollen" else "+1"
 	if GameState.is_belly_full():
 		label += "  FULL!"

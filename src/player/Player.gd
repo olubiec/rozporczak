@@ -171,8 +171,9 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"sense"):
-		if sense_sfx.stream != null:
-			sense_sfx.play()
+		Sfx.play(&"sense_pulse", func() -> void:
+			if sense_sfx.stream != null:
+				sense_sfx.play())
 		EventBus.shelter_sense_triggered.emit(GameState.active_shelter_pos)
 		_glow_ping()
 	_buffer_input(event)
@@ -273,7 +274,7 @@ func _set_squeezed(on: bool) -> void:
 	collision_shape.shape = _squeeze_shape if on else _full_shape
 	collision_shape.position.y = -_squeeze_shape.radius if on else _full_shape_y
 	if on:
-		FeelDirector.play(&"creak", -20.0, 0.6)
+		Sfx.play(&"squeeze", FeelDirector.play.bind(&"creak", -20.0, 0.6), 0.6)
 
 
 ## Czy pelne cialo, lekko uniesione nad podloge, weszloby w teren w miejscu pos + offset.
@@ -486,7 +487,8 @@ func _land_dust(height: float) -> void:
 	var k := clampf(inverse_lerp(F.land_dust_height, F.land_squash_full_height, height), 0.0, 1.0)
 	var col: Color = FeelDirector.CRUMBS[clampi(mat, 0, FeelDirector.CRUMBS.size() - 1)]
 	Juice.burst(global_position, col.lightened(0.15), 3 + roundi(5.0 * k), 14.0 + 20.0 * k)
-	FeelDirector.play(&"pile", lerpf(-24.0, -14.0, k), 0.15)
+	Sfx.play(&"land_hard" if height >= F.land_heavy_height else &"land_soft",
+			FeelDirector.play.bind(&"pile", lerpf(-24.0, -14.0, k), 0.15), 0.15)
 	if height >= F.land_heavy_height:
 		FeelDirector.rumble(0.25, 0.0, 0.12)
 
@@ -663,12 +665,7 @@ func set_tun_shape(enabled: bool) -> void:
 
 ## Wola TardigradeSprite, gdy blizsza noga staje na podlozu.
 func on_footstep() -> void:
-	if is_on_floor() and is_on_tamped_path():
-		FeelDirector.play(&"rustle", -22.0) # ubita sciezka szelesci inaczej
-		return
-	if crawl_sfx.stream != null and (is_on_floor() or is_wall_climbing):
-		crawl_sfx.pitch_scale = randf_range(0.92, 1.08)
-		crawl_sfx.play()
+	Sfx.footstep(self)
 
 
 func update_slope_tilt(delta: float, target_angle: float, weight: float = 10.0) -> void:
@@ -1029,17 +1026,21 @@ func play_anim(anim_name: StringName) -> void:
 		rig.set_anim_state(anim_name)
 
 
+func _play_tension_sfx() -> void:
+	if splash_sfx.stream != null:
+		var tension_stream := load("res://assets/audio/sfx/surface_tension.wav")
+		if tension_stream != null:
+			splash_sfx.stream = tension_stream
+			splash_sfx.play()
+
+
 func trigger_surface_tension_exit() -> void:
 	surface_tension_timer = surface_tension_delay
 	_wet_sheen = 1.0
 	if surface_drops != null:
 		surface_drops.restart()
 		surface_drops.emitting = true
-	if splash_sfx.stream != null:
-		var tension_stream := load("res://assets/audio/sfx/surface_tension.wav")
-		if tension_stream != null:
-			splash_sfx.stream = tension_stream
-			splash_sfx.play()
+	Sfx.play(&"splash_out", _play_tension_sfx, 0.15)
 
 
 func trigger_surface_tension_snap(exit_dir: Vector2 = Vector2.UP) -> void:
@@ -1047,11 +1048,7 @@ func trigger_surface_tension_snap(exit_dir: Vector2 = Vector2.UP) -> void:
 	if surface_drops != null:
 		surface_drops.restart()
 		surface_drops.emitting = true
-	if splash_sfx.stream != null:
-		var tension_stream := load("res://assets/audio/sfx/surface_tension.wav")
-		if tension_stream != null:
-			splash_sfx.stream = tension_stream
-			splash_sfx.play()
+	Sfx.play(&"splash_out", _play_tension_sfx, 0.15)
 	var dir := exit_dir.normalized() if exit_dir.length_squared() > 0.01 else Vector2.UP
 	velocity += dir * 22.0
 	if dir.y < -0.1 or absf(dir.x) > 0.1:
@@ -1121,7 +1118,7 @@ func try_plant() -> bool:
 	GameState.seedling.clear()
 	Juice.burst(at + Vector2(0, -3), Color("a9c96a"), 8, 24.0)
 	Juice.float_text(at + Vector2(0, -12), "PLANTED", Color("e6f28a"))
-	Juice.tone(1.2, -6.0)
+	Sfx.play(&"plant", Juice.tone.bind(1.2, -6.0))
 	EventBus.patch_planted.emit(hash(Vector2i(at.round())), at)
 	return true
 

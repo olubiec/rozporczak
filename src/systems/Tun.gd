@@ -72,7 +72,7 @@ func interact(_player: Player) -> void:
 		return
 	if id != 2:
 		Juice.float_text(global_position + Vector2(0, -12), hint(), Color("c9b79a"))
-		Juice.tone(0.7, -12.0)
+		Sfx.play(&"refuse", Juice.tone.bind(0.7, -12.0), Tuning.feel.audio_refuse_gap_s)
 		return
 	# M10-E2: wplaty czesciowe sie kumuluja
 	var need: int = Tuning.world.tun2_food - fed()
@@ -83,7 +83,7 @@ func interact(_player: Player) -> void:
 	_data().fed = fed() + given
 	Juice.float_text(global_position + Vector2(0, -12), "%d/%d" % [fed(), Tuning.world.tun2_food], Color("FFE36E"))
 	Juice.burst(global_position + Vector2(0, -5), Color("9cc86a"), 8, 26.0)
-	Juice.tone(1.1, -8.0)
+	Sfx.play(&"deposit", Juice.tone.bind(1.1, -8.0))
 	if fed() >= Tuning.world.tun2_food:
 		awaken()
 

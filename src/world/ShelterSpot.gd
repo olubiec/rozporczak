@@ -79,7 +79,7 @@ func _physics_process(delta: float) -> void:
 		elif not _full_told:
 			_full_told = true
 			Juice.float_text(global_position + Vector2(0, -16), "PANTRY FULL", Color("FF9A6A"))
-			Juice.tone(0.55, -10.0)
+			Sfx.play(&"pantry_full", Juice.tone.bind(0.55, -10.0), Tuning.feel.audio_refuse_gap_s)
 			EventBus.action_refused.emit(global_position, &"pantry_full")
 
 
@@ -94,7 +94,7 @@ func _deposit(player: Player) -> void:
 		var col := GameState.food_color(f)
 		var pitch := 1.0 + 0.12 * i
 		Juice.fly_orb(from, global_position + Vector2(0, -4), col, 0.09 * i, func():
-			Juice.tone(pitch, -7.0)
+			Sfx.play(&"deposit", Juice.tone.bind(pitch, -7.0))
 			Juice.burst(global_position + Vector2(0, -4), col, 4, 18.0))
 	var msg := "+%d STORED" % value
 	if not GameState.belly.is_empty():
@@ -105,7 +105,7 @@ func _deposit(player: Player) -> void:
 	get_tree().create_timer(0.09 * foods.size() + 0.4).timeout.connect(func():
 		Juice.float_text(global_position + Vector2(0, -16), msg, Color("FFE36E"))
 		if GameState.can_molt_any():
-			Juice.tone(1.8, -4.0))
+			Sfx.play(&"seedling_ready", Juice.tone.bind(1.8, -4.0), 0.2))
 
 
 func _process(delta: float) -> void:

@@ -76,7 +76,7 @@ func open() -> void:
 	_root.scale = Vector2(1, 0.9)
 	_root.pivot_offset = Vector2(160, 90)
 	create_tween().tween_property(_root, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	Juice.tone(0.8, -10.0)
+	Sfx.play(&"menu_open", Juice.tone.bind(0.8, -10.0))
 	_canvas.queue_redraw()
 
 
@@ -84,6 +84,7 @@ func close() -> void:
 	if not is_open:
 		return
 	is_open = false
+	Sfx.play(&"menu_close")
 	visible = false
 	get_tree().paused = false
 
@@ -120,7 +121,7 @@ func _input(event: InputEvent) -> void:
 
 func _move(d: int) -> void:
 	_sel = posmod(_sel + d, GameState.TRAIT_ORDER.size())
-	Juice.tone(1.1, -14.0)
+	Sfx.play(&"ui_move", Juice.tone.bind(1.1, -14.0), Tuning.feel.audio_ui_gap_s)
 	_canvas.queue_redraw()
 
 
@@ -128,8 +129,9 @@ func _try_molt() -> void:
 	var t: StringName = GameState.TRAIT_ORDER[_sel]
 	if not GameState.can_molt(t):
 		_deny = 0.35
-		Juice.tone(0.5, -8.0)
+		Sfx.play(&"refuse", Juice.tone.bind(0.5, -8.0), Tuning.feel.audio_refuse_gap_s)
 		return
+	Sfx.play(&"ui_click")
 	close()
 	GameState.molt(t)
 

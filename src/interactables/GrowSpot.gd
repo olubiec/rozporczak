@@ -30,8 +30,7 @@ func interact(player: Player) -> void:
 			if GameState.consume_item(&"algae", 1):
 				stage = Stage.PLANTED
 				_sync_visual()
-				if sfx.stream != null:
-					sfx.play()
+				Sfx.play(&"plant", _play_sfx)
 				EventBus.interaction_prompt_changed.emit("Algae planted - wait for moisture cycle")
 			else:
 				EventBus.interaction_prompt_changed.emit("Need algae to plant")
@@ -42,14 +41,18 @@ func interact(player: Player) -> void:
 			EventBus.hydration_changed.emit(player.hydration, player.max_hydration)
 			stage = Stage.EMPTY
 			_sync_visual()
-			if sfx.stream != null:
-				sfx.play()
+			Sfx.play(&"deposit", _play_sfx, 0.2)
 			# plon: 1 glon zasiany -> 2 glony do spizarni (uprawa sie oplaca, ale wolno)
 			GameState.add_to_pantry(&"algae", HARVEST)
 			Juice.burst(global_position + Vector2(0, -6), Color("7EA84E"), 10, 36.0)
 			Juice.float_text(global_position, "+%d ALGAE  +MOISTURE" % HARVEST, Color("9CF29A"))
-			Juice.tone(1.3, -6.0)
+			Sfx.play(&"deposit", Juice.tone.bind(1.3, -6.0), 0.2)
 			EventBus.interaction_prompt_changed.emit("Hydration restored!")
+
+
+func _play_sfx() -> void:
+	if sfx.stream != null:
+		sfx.play()
 
 
 func get_prompt_text() -> String:

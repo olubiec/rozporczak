@@ -31,7 +31,9 @@ func enter(msg: Dictionary = {}) -> void:
 	player.play_anim(&"idle")
 	if player.smooth_camera != null:
 		_zoom = player.smooth_camera.zoom
-	Juice.tone(0.6, -14.0)
+	# fraza sting_molt (MusicDirector na sygnale molted) zastepuje tony
+	if not MusicDirector.has_sting(&"sting_molt"):
+		Juice.tone(0.6, -14.0)
 
 
 func exit() -> void:
@@ -90,7 +92,7 @@ func physics_update(delta: float) -> void:
 			var pair := int(k * 4.0)
 			if pair > _pairs:
 				_pairs = pair
-				Juice.tone(0.75 + 0.12 * pair, -12.0)
+				Sfx.play(&"molt_crack", Juice.tone.bind(0.75 + 0.12 * pair, -12.0))
 				if rig != null:
 					rig.add_squash_impulse(0.35)
 		Step.SETTLE:
@@ -128,7 +130,7 @@ func _next() -> void:
 			EventBus.camera_shake.emit(3.0, 0.25)
 			FeelDirector.rumble(0.3, 0.7, 0.2)
 			Juice.burst(player.global_position + Vector2(_dir * 7.0, -9), Color("fff0c2"), 16, 60.0)
-			FeelDirector.play(&"crack", -4.0)
+			Sfx.play(&"molt_crack", FeelDirector.play.bind(&"crack", -4.0))
 		Step.CRACK:
 			step = Step.EMERGE
 			_skin = Exuvia.new(_dir)
@@ -142,7 +144,8 @@ func _next() -> void:
 			step = Step.SETTLE
 			if rig != null:
 				create_tween().tween_property(rig, "modulate", Color.WHITE, Tuning.feel.molt_settle_s)
-			Juice.tone(0.5, -12.0)
+			if not MusicDirector.has_sting(&"sting_molt"):
+				Juice.tone(0.5, -12.0)
 		Step.SETTLE:
 			step = Step.SHAKE
 			_announce()
@@ -156,7 +159,8 @@ func _announce() -> void:
 	var nm := str(GameState.TRAITS[_trait]["name"]).to_upper()
 	Juice.float_text(player.global_position + Vector2(0, -16), "%s %s" % [nm, ROMAN[clampi(_level, 0, 5)]], Color("FFE36E"))
 	Juice.burst(player.global_position + Vector2(0, -8), Color("ffc860"), 10, 36.0)
-	Juice.tone(2.0, -6.0)
+	if not MusicDirector.has_sting(&"sting_molt"):
+		Juice.tone(2.0, -6.0)
 	if player.rig != null:
 		player.rig.add_squash_impulse(1.0)
 

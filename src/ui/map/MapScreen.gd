@@ -85,7 +85,7 @@ func open() -> void:
 	_center = Vector2(cell_of(p.global_position))
 	visible = true
 	get_tree().paused = true  # M12-E4: czas stoi, skubanie i kopanie sie urywaja
-	Juice.tone(0.7, -12.0)
+	Sfx.play(&"map_open", Juice.tone.bind(0.7, -12.0))
 	_canvas.queue_redraw()
 
 
@@ -94,7 +94,7 @@ func close() -> void:
 		return
 	visible = false
 	get_tree().paused = false
-	Juice.tone(0.6, -14.0)
+	Sfx.play(&"map_close", Juice.tone.bind(0.6, -14.0))
 
 
 func _build_image() -> void:
@@ -120,13 +120,13 @@ func toggle_mark() -> void:
 	for k in GameState.map_marks.size():
 		if Vector2(GameState.map_marks[k] - at).length() <= 3.0:
 			GameState.map_marks.remove_at(k)
-			Juice.tone(0.8, -12.0)
+			Sfx.play(&"marker_remove", Juice.tone.bind(0.8, -12.0))
 			return
 	GameState.map_marks.append(at)
 	# M12-E2: nowy znacznik zastepuje najstarszy
 	while GameState.map_marks.size() > Tuning.world.max_markers:
 		GameState.map_marks.pop_front()
-	Juice.tone(1.3, -10.0)
+	Sfx.play(&"marker_place", Juice.tone.bind(1.3, -10.0))
 
 
 ## Szybka podroz (nagroda Swietlika): celownik przy odwiedzonej norce.
@@ -150,7 +150,7 @@ func _travel(to: Vector2) -> void:
 	if p.smooth_camera != null:
 		p.smooth_camera.sync_to_target()
 	p.unbury.call_deferred()
-	Juice.tone(1.8, -6.0)
+	Sfx.play(&"ui_click", Juice.tone.bind(1.8, -6.0))
 
 
 ## Przyblizony czas drogi do aktywnej norki (w linii prostej, z zapasem na omijanie).
@@ -196,7 +196,7 @@ func _input(e: InputEvent) -> void:
 			toggle_mark()
 	elif e.is_action_pressed(&"pierce"):
 		_zoom = (_zoom + 1) % ZOOMS.size()
-		Juice.tone(1.0, -14.0)
+		Sfx.play(&"ui_click", Juice.tone.bind(1.0, -14.0))
 	# mapa zjada wszystko, zeby nic nie ruszylo sie pod spodem
 	get_viewport().set_input_as_handled()
 

@@ -38,7 +38,7 @@ func on_pierced(_player: Player) -> void:
 	if Stamps.is_source_open():
 		return
 	if GameState.trait_level(&"stylets") <= 0:
-		Juice.tone(0.5, -9.0)
+		Sfx.play(&"refuse", Juice.tone.bind(0.5, -9.0), Tuning.feel.audio_refuse_gap_s)
 		if _hint_cd <= 0.0:
 			_hint_cd = Tuning.world.shell_hint_cooldown_s
 			Juice.float_text(global_position + Vector2(0, -12), "TOO HARD", Color("BFE3EA"))
@@ -49,7 +49,8 @@ func on_pierced(_player: Player) -> void:
 	Juice.hitstop(0.12, 0.03)
 	Juice.burst(global_position, Color("c0582a"), 18, 80.0)
 	Juice.burst(global_position + Vector2(0, -8), Color("bceef2"), 30, 110.0)
-	Juice.tone(0.45, -2.0)
+	Sfx.play(&"source_unclog", Juice.tone.bind(0.45, -2.0))
+	MusicDirector.sting(&"sting_source")
 	Juice.float_text(global_position + Vector2(0, -20), "THE SPRING FLOWS!", Color("9fe6ee"))
 	EventBus.camera_shake.emit(5.0, 0.7)
 	unclogged.emit()

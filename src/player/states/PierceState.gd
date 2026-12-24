@@ -16,8 +16,9 @@ func enter(_msg: Dictionary = {}) -> void:
 	if player.rig != null:
 		player.rig.trigger_pierce(0.32)
 	player.pierce_hitbox.monitoring = true
-	if player.pierce_sfx.stream != null:
-		player.pierce_sfx.play()
+	Sfx.play(&"pierce", func() -> void:
+		if player.pierce_sfx.stream != null:
+			player.pierce_sfx.play())
 
 
 func exit() -> void:

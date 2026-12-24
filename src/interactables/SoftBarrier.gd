@@ -48,7 +48,7 @@ func _break_barrier() -> void:
 	body_shape.set_deferred("disabled", true)
 	hit_shape.set_deferred("disabled", true)
 	visible = false
-	if break_sfx.stream != null:
+	if not Sfx.play(&"barrier_break") and break_sfx.stream != null:
 		break_sfx.play()
 		await break_sfx.finished
 	queue_free()

@@ -26,6 +26,8 @@ InputPrompts="*res://src/autoload/InputPrompts.gd"
 Juice="*res://src/autoload/Juice.gd"
 Settings="*res://src/autoload/Settings.gd"
 FeelDirector="*res://src/feel/FeelDirector.gd"
+Sfx="*res://src/audio/Sfx.gd"
+MusicDirector="*res://src/audio/MusicDirector.gd"
 PlayLog="*res://src/systems/PlayLog.gd"
 
 [display]
