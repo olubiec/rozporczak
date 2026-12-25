@@ -6,7 +6,8 @@
 #   tools/run_tests.sh Save Menu     tylko VerifySave i VerifyMenu
 #
 # Zmienne: GODOT (plik wykonywalny, domyślnie "godot"), TEST_DATA_DIR (katalog na user://,
-# domyślnie tymczasowy, żeby nie ruszyć zapisu gracza), TEST_TIMEOUT (sekundy na test, 600).
+# domyślnie tymczasowy, żeby nie ruszyć zapisu gracza), TEST_TIMEOUT (sekundy na test, 600),
+# JOBS (ile testów naraz, domyślnie liczba rdzeni, najwyżej 4).
 set -u
 
 GODOT="${GODOT:-godot}"
@@ -44,8 +45,11 @@ else
 	tests=("$ROOT"/tools/tests/*.tscn)
 fi
 
-failed=()
-for path in "${tests[@]}"; do
+JOBS="${JOBS:-$(nproc 2>/dev/null || echo 1)}"
+[ "$JOBS" -gt 4 ] && JOBS=4
+
+run_one() {
+	local path="$1" name log code
 	name="$(basename "$path" .tscn)"
 	log="$DATA/$name.log"
 	# każdy test dostaje czyste user://
@@ -53,13 +57,26 @@ for path in "${tests[@]}"; do
 		"res://tools/tests/$name.tscn" >"$log" 2>&1
 	code=$?
 	if [ "$code" -ne 0 ] || grep -qE "FAIL|SCRIPT ERROR" "$log"; then
-		failed+=("$name")
+		: >"$DATA/$name.failed"
 		echo "FAIL $name (kod $code)"
 		grep -E -A3 "FAIL|SCRIPT ERROR" "$log" | head -40
 		[ "$code" -eq 124 ] && echo "  przekroczony limit ${TEST_TIMEOUT} s"
 	else
 		echo "ok   $name"
 	fi
+}
+
+rm -f "$DATA"/*.failed
+for path in "${tests[@]}"; do
+	while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do sleep 0.2; done
+	run_one "$path" &
+done
+wait
+
+failed=()
+for path in "${tests[@]}"; do
+	name="$(basename "$path" .tscn)"
+	[ -e "$DATA/$name.failed" ] && failed+=("$name")
 done
 
 if [ "${#failed[@]}" -gt 0 ]; then
