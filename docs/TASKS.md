@@ -61,7 +61,7 @@ Granica, która pozwala pracować równolegle bez kolizji.
    - **Woda dla farm i norek (AG-02, AG-05):** kamienie rosy z generatora (`TerrainChunk.springs`, `WaterSim.add_spring/has_spring`) dają stałą wodę; gracz doprowadza ją kanałami. Prąd: `WaterSim.current_at(p)`, winda: `WaterSim.lift_at(p)`. Sprajt kamienia: `spring_stone.png` (na razie rysowany w `src/world/gen/SpringStone.gd`).
    - **Deszcz (AG-04):** `WaterSim.add_rain(Tuning.world.rain_volume, Tuning.world.rain_duration_s)` pada stopniowo (krople na ekranie, `WaterSim.is_raining()`); `settle()` dolewa resztę od razu.
    - Odmowy pędzla (`EventBus.brush_refused`): `&"quartz"`, `&"felt_locked"`, `&"belly_empty"`, `&"self"`, `&"no_support"`, `&"empty_hands"`, `&"full"`, `&"no_room"` oraz `reason` z `lock_region`.
-   - **Sterowanie** (pad PS3 / układ SDL): lewa gałka/krzyżak ruch, prawa gałka celowanie (8 kierunków tuż przy ciele), R2 kopie, L2 lepi, R3 zmiana materiału (klawiatura Tab / kółko myszy), □/R1 dźgnięcie, × interakcja, ○/L1 zwinięcie, △ zmysł. Debug: Select sam = pogoda (F11), Select+× deszcz (F7), Select+□ settle (F8), Select+△ parowanie (F9), Select+○ odkop gracza. Każda nowa akcja AG musi mieć klawisz **i** przycisk pada (AG-14 dostanie przypisywanie).
+   - **Sterowanie** (pad PS3 / układ SDL): lewa gałka/krzyżak ruch, prawa gałka celowanie (8 kierunków tuż przy ciele), R2 kopie, L2 lepi, R3 zmiana materiału (klawiatura Tab / kółko myszy), □/R1 dźgnięcie, × interakcja, ○/L1 zwinięcie, △ zmysł. Select sam = mapa, Select+○ uwalnia gracza, który utknął. Skróty robocze działają tylko w edytorze i tylko z Shiftem: F1 pora dnia, F5 nowa mapa, F6 ta sama mapa od nowa, F7 deszcz, F8 settle, F9 parowanie. Każda nowa akcja AG musi mieć klawisz **i** przycisk pada (AG-14 dostanie przypisywanie).
 5. **Bramka feelu:** funkcja AG jest „Done”, gdy przejdą jej testy **i** Claude wykona przegląd feelu (C-11). Przegląd może dodać zadanie `C-xx` (feel) albo wrócić zadanie `AG-xx` z listą poprawek.
 6. Status zadań aktualizujemy w tym pliku: `[ ]` → `[~]` (w toku) → `[x]`.
 
@@ -91,7 +91,7 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
 - [x] **C-03 Woda** (etap 1, SPEC §4–5)
   - Gotowe: autoload `WaterSim` (`src/sim/water/WaterSim.gd`), `WaterRenderer.gd`, `water_cells.gdshader`, test `VerifyWater.tscn` (30 asercji).
   - Dla AG: `add_rain(objętość na kolumnę)`, `add_source(komórka, na minutę)`, `volume_in_rect`, `is_moist` (stan bieżący), `was_moist_today` + `end_day()` (odrost w nocy, M5-E2), `settle()`, `serialize/deserialize`. Parowanie włącza `WaterSim.evaporation_mult` (1 w Wysychaniu, × `wind_evap_mult` przy wietrze).
-  - Debug w grze: F7 deszcz, F8 settle, F9 parowanie (na padzie Select + ×/□/△).
+  - Debug w edytorze: Shift+F7 deszcz, Shift+F8 settle, Shift+F9 parowanie.
   - Jedna fizyka wody: baseny, kieszenie i szyby z generatora są wlewane do `WaterSim` (`TerrainChunk.water_seeds` → `WaterSim.seed_water`, raz na grę, klucze w zapisie). Stara powódź (`RainFloodArea`) usunięta; deszcz po timelapsie to `WaterSim.add_rain`. `WaterZone` zostaje tylko w starej scenie `MossCrossSection` (AG-08).
   - Kamienie rosy (źródła z ciśnieniem, winda), prąd (`current_at`), test w `VerifyWater` (45 asercji).
   - Render: lustro także na spływającej wodzie (jasna krawędź, odblaski), cienka woda na terenie to warstwa przylegająca do zbocza (gęstość terenu w teksturze), lustro interpolowane między kolumnami (spływ jest skosem), przejście między krokami symulacji (bez skoków co 50 ms).
@@ -99,14 +99,16 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - `src/sim/water/WaterSim.gd`, `WaterRenderer.gd`, `assets/shaders/water_cells.gdshader`: spływ, wyrównywanie, wsiąkanie, parowanie, zamrażanie chunków, `settle()`, wilgoć.
   - Przebicie tamy ≤ 1 s (M4-E3).
   - Test `verify_water.gd`: zachowanie objętości (M4-E1), oscylacje, wodospad, `settle` vs na żywo (M9-E6), wydajność.
-- [~] **C-04 Ubite ścieżki** (etap 1, M1-E9): bit w danych chunka (`TerrainChunk.tamped`), bonus 1,25×, zapis w `serialize_terrain()`. Zostało: subtelny ślad na terenie (C-11).
+- [~] **C-04 Ubite ścieżki** (etap 1, M1-E9): bit w danych chunka (`TerrainChunk.tamped`), bonus 1,25×, zapis w `serialize_terrain()`.
+  > GOTOWE DO PRZEGLĄDU: ścieżka powstaje po 3 różnych dniach i zostawia złotawy ślad (`PathTrace.gd`), test `VerifyPolish`.
 - [~] **C-05 Warstwa feelu** (etap 1, rośnie z każdym etapem)
   > GOTOWE DO PRZEGLĄDU: `src/feel/` (ściśnięcie, spłaszczenie przy upadku, efekty wody, ostatnia kropla), test `VerifyFeel`.
   - `src/feel/FeelDirector.gd` podpięty pod sygnały §17. Dla każdego: dźwięk, cząstki, hitstop, drganie kamery.
   - Limity drgań i błysków, żeby nie męczyły.
 - [ ] **C-06 Skubanie: dotyk** (etap 1, po AG-02)
   - Kadencja kęsu, drgnięcie i kurczenie kępki (shader deformacji `algae_shrink.gdshader`), zabarwienie brzucha, prezentacja wyboru zalążka bez okienek.
-- [ ] **C-07 Kamera** (etap 1): look-ahead w stronę kursora pędzla, płynne opadanie w wykop (M2-E8), limity świata, przejście do mapy (etap 3).
+- [~] **C-07 Kamera** (etap 1): look-ahead w stronę kursora pędzla, płynne opadanie w wykop (M2-E8), limity świata, przejście do mapy (etap 3).
+  > GOTOWE DO PRZEGLĄDU: kamera wyprzedza kierunek ruchu (`camera_look` w `FeelTuning`). Nie patrzy za kursorem pędzla, żeby celowanie myszą było spokojne.
 - [~] **C-08 Dźwięk: miks i timing** (etap 1–2)
   > GOTOWE DO PRZEGLĄDU: autoloady `Sfx` i `MusicDirector` (`src/audio/`), dźwięki tymczasowe; docelowe według [`AUDIO_SPEC.md`](AUDIO_SPEC.md). Miksu nikt jeszcze nie słuchał.
   - Dźwięk w 1 klatce, wariacje ±6%, limit 3 instancji, ducking ambience przy wodzie.
@@ -117,7 +119,8 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   > GOTOWE DO PRZEGLĄDU: `tools/sim/EconomySim.tscn` i nowa ekonomia z [`PLAN_MVP.md`](PLAN_MVP.md). Symulator nie liczy terenu, dojść ani śmierci.
   - `tools/sim/economy_sim.gd` headless: 12 dni różnymi strategiami (spam snu, tylko dzikie, siedzenie w domu, optymalna farma).
   - Sprawdza M9-E1, M11-E2 i W1; stroi `economy.tres`.
-- [ ] **C-11 Przegląd feelu** (koniec każdego etapu): każde zadanie AG z bramki feelu, z listą poprawek.
+- [~] **C-11 Przegląd feelu** (koniec każdego etapu): każde zadanie AG z bramki feelu, z listą poprawek.
+  > Pełny audyt i plan: [`AUDYT.md`](AUDYT.md). Ręcznej gry człowieka nadal brakuje.
 - [ ] **C-12 Momenty** (etap 2–4), choreografia chwil, które mają zostać w pamięci:
   - pierwsza woda w moim kanale;
   - pierwszy odrost (raport nocy jako mała animacja, nie tabela);

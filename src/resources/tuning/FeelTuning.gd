@@ -48,6 +48,12 @@ extends Resource
 @export var squeeze_speed_mult: float = 0.5
 @export var unbury_radius: float = 24.0
 @export var surface_tension_delay: float = 0.28
+## Ile wilgoci (z ok. 100) traci sie na sekunde w wilgotnej fazie; mnozniki pory dnia w WorldTuning.
+@export var air_drain_rate: float = 1.25
+## Kamera wyprzedza ruch o tyle px (poziomo, pionowo), gdy trwa dluzej niz look_delay; look_speed w px/s.
+@export var camera_look: Vector2 = Vector2(26.0, 12.0)
+@export var camera_look_delay_s: float = 0.35
+@export var camera_look_speed: float = 14.0
 @export var water_exit_speed_mult: float = 0.3
 @export var current_max_ratio: float = 0.55
 

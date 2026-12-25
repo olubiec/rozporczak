@@ -60,12 +60,13 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"debug_weather"):
+	if debug_keys_on(event) and event.is_action_pressed(&"debug_weather"):
 		WeatherManager.cycle_phase()
-	elif event.is_action_pressed(&"debug_reset"):
-		GameState.reset_run()
-		WeatherManager.set_phase(WeatherManager.WeatherPhase.HUMID)
-		player.reset_to_spawn()
+
+
+## Skroty robocze dzialaja tylko w edytorze i tylko z Shiftem: przypadkowy klawisz nie rusza gry.
+static func debug_keys_on(event: InputEvent) -> bool:
+	return OS.is_debug_build() and event is InputEventKey and (event as InputEventKey).shift_pressed
 
 
 func _process(delta: float) -> void:

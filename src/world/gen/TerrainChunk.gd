@@ -12,7 +12,13 @@ const NX := 32
 const NY := 95
 const CHUNK_W := 256.0
 const DEPTH_PX := 17.0
-const STAGES := 5
+const STAGES := 10
+## Na tyle pionowych pasow dzieli sie przeliczenie wody nowego chunka (jeden pas na krok).
+const WATER_SLICES := 8
+const POOL_TRIES := 9
+const POOLS_MAX := 2
+## Od tego etapu kroki sa grube (woda, obiekty): swiat robi najwyzej jeden taki na klatke.
+const HEAVY_STAGE := 4
 const COLLISION_THICKNESS := 7.0
 const BLOCK := 8
 const BX := 4   # NX / BLOCK
@@ -58,6 +64,10 @@ var _det_root: Node2D
 var edits := {}
 ## Ubite sciezki (C-04, M1-E9): indeks probki -> TAMPED_BIT albo licznik wizyt (dzien << 4 | n).
 var tamped := {}
+var _path_trace: PathTrace
+var _water_slice := 0
+var _pool_try := 0
+var _pools := 0
 const TAMPED_BIT := -1
 var _pending_edits := {}
 var _disp: FastNoiseLite
@@ -113,7 +123,28 @@ func advance() -> void:
 			_build_bridges()
 			stage += 1
 		4:
-			_build_entities()
+			if _resample_water_slice():
+				stage += 1
+		5:
+			if _pool_try == 0:
+				_build_waters()
+			if _build_pool_step():
+				stage += 1
+		6:
+			_build_dew()
+			stage += 1
+		7:
+			_build_shelters()
+			stage += 1
+		8:
+			_build_glow()
+			stage += 1
+		9:
+			_build_food()
+			_path_trace = PathTrace.new()
+			_path_trace.chunk = self
+			_path_trace.z_index = 1
+			add_child(_path_trace)
 			stage += 1
 
 
@@ -601,6 +632,8 @@ func apply_brush(world_center: Vector2, radius: float, amount: float, max_mat: i
 					edits[id] = _dens[id]
 					tamped[id] = TAMPED_BIT
 					flipped += 1
+	if not dry_run and _path_trace != null and not tamped.is_empty():
+		_path_trace.touch()
 	return flipped
 
 
@@ -687,6 +720,13 @@ func is_tamped_local(lp: Vector2) -> bool:
 	return int(tamped.get(_idx(i, j), 0)) == TAMPED_BIT
 
 
+func has_ground_below(i: int, j: int, reach: int) -> bool:
+	for d in range(1, reach + 1):
+		if j + d <= NY and _dens[_idx(i, j + d)] > 0.0:
+			return true
+	return false
+
+
 ## Wizyta gracza w probce: 3 wizyty w roznych dniach ubijaja sciezke.
 func visit_local(lp: Vector2, day: int, needed: int) -> void:
 	var i := clampi(int(roundf(lp.x / CELL)), 0, NX)
@@ -703,6 +743,8 @@ func visit_local(lp: Vector2, day: int, needed: int) -> void:
 		return
 	n += 1
 	tamped[id] = TAMPED_BIT if n >= needed else ((day << 4) | n)
+	if n >= needed and _path_trace != null:
+		_path_trace.touch()
 
 
 ## Zapis gry (AG-06): edycje gestosci, materialy edytowanych probek, ubite sciezki.
@@ -957,10 +999,17 @@ func _seed_water(key: String, world_poly: PackedVector2Array) -> void:
 		WaterSim.seed_water(key, world_poly)
 
 
-func _build_entities() -> void:
-	# siatka wody mogla byc probkowana z generatora, zanim chunk mial luki i edycje
-	if WaterSim.is_attached():
-		WaterSim.on_terrain_changed(Rect2(position, Vector2(CHUNK_W, NY * CELL)))
+## Siatka wody mogla byc probkowana z generatora, zanim chunk mial luki i edycje.
+func _resample_water_slice() -> bool:
+	if not WaterSim.is_attached():
+		return true
+	var w := CHUNK_W / float(WATER_SLICES)
+	WaterSim.on_terrain_changed(Rect2(position + Vector2(w * _water_slice, 0.0), Vector2(w, NY * CELL)))
+	_water_slice += 1
+	return _water_slice >= WATER_SLICES
+
+
+func _build_waters() -> void:
 	_register_springs()
 	for k in springs:
 		var stone := SpringStone.new()
@@ -981,7 +1030,6 @@ func _build_entities() -> void:
 	_entities = Node2D.new()
 	_entities.name = "Entities"
 	add_child(_entities)
-	var x0 := position.x
 
 	# strefy ekspozycji (jak w starym poziomie): Korona odslonieta, Gestwina czesciowo, Podloze schronione
 	var bands := [[0.0, WorldGen.CANOPY_Y, 2], [WorldGen.CANOPY_Y, WorldGen.SUBSTRATE_Y, 1], [WorldGen.SUBSTRATE_Y, 760.0, 0]]
@@ -990,18 +1038,21 @@ func _build_entities() -> void:
 		z.exposure = int(b[2])
 		z.zone_size = Vector2(CHUNK_W + 12.0, float(b[1]) - float(b[0]))
 
-	# baseny wody w jaskiniach
-	var pools := 0
-	for _a in range(9):
-		if pools >= 2:
-			break
-		var x := x0 + _rng.randf_range(10.0, CHUNK_W - 10.0)
-		var y0 := _rng.randf_range(420.0, 715.0)
-		var poly := _find_pool(x, y0, 110.0, 26.0)
-		if poly.size() >= 4:
-			_seed_water("p%d_%d" % [cx, pools], poly)
-			pools += 1
 
+## Baseny wody w jaskiniach: jedna proba na krok, bo zalanie duzej jaskini trwa kilka ms.
+func _build_pool_step() -> bool:
+	var x := position.x + _rng.randf_range(10.0, CHUNK_W - 10.0)
+	var y0 := _rng.randf_range(420.0, 715.0)
+	var poly := _find_pool(x, y0, 110.0, 26.0)
+	if poly.size() >= 4:
+		_seed_water("p%d_%d" % [cx, _pools], poly)
+		_pools += 1
+	_pool_try += 1
+	return _pool_try >= POOL_TRIES or _pools >= POOLS_MAX
+
+
+func _build_dew() -> void:
+	var x0 := position.x
 	# kieszenie wodne / krople rosy na powierzchni (1-2 na chunk)
 	var first_water_local := Vector2.INF
 	var surface_pools_target := _rng.randi_range(1, 2)
@@ -1075,6 +1126,10 @@ func _build_entities() -> void:
 	var wind_pos := first_water_local if first_water_local != Vector2.INF else Vector2(CHUNK_W * 0.5, gen.surface(wx) - 22.0)
 	_add_entity(WIND_SCENE, wind_pos)
 
+
+func _build_shelters() -> void:
+	var x0 := position.x
+
 	# miekka bariera w waskim gardle jaskini
 	if _rng.randf() < 0.4:
 		for _a in range(12):
@@ -1115,6 +1170,9 @@ func _build_entities() -> void:
 			sp.set_meta(&"zone", ez)
 			break
 
+
+func _build_glow() -> void:
+	var x0 := position.x
 	# swiecace zarodniki grzybni na sufitach i podlodze jaskin
 	var spores := 0
 	for _a in range(16):
@@ -1139,6 +1197,9 @@ func _build_entities() -> void:
 	# Podloze: krzemionkowe okrzemki na dnie jaskin (budulec Krzemionkowych Sztyletow)
 	_scatter_band(ResourceNode.ResourceType.DIATOM, _rng.randi_range(1, 3), WorldGen.THICKET_END_Y, 715.0, 30.0)
 
+
+func _build_food() -> void:
+	var x0 := position.x
 	# rzadka cysta krzemionkowa: widoczny lup, ktory otworza dopiero twarde sztylety
 	if _rng.randf() < 0.3:
 		for _a in range(14):

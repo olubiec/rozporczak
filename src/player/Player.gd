@@ -34,7 +34,7 @@ extends CharacterBody2D
 @export_group("Biology & Hydration")
 @export var max_hydration: float = 100.0
 @export var water_regen_rate: float = 25.0
-@export var air_drain_rate: float = 1.8
+@export var air_drain_rate: float = 1.25
 @export var dehydrated_threshold: float = 25.0
 @export var dehydrated_speed_multiplier: float = 0.60
 
@@ -237,6 +237,7 @@ func _apply_feel_tuning() -> void:
 	gravity = F.gravity
 	max_fall_speed = F.max_fall_speed
 	surface_tension_delay = F.surface_tension_delay
+	air_drain_rate = F.air_drain_rate
 	surface_tension_speed_mult = F.water_exit_speed_mult
 	floor_max_angle = deg_to_rad(F.climb_max_free_angle_deg)
 
@@ -446,8 +447,7 @@ func _update_safety(delta: float) -> void:
 
 
 func _current_day() -> int:
-	var dc := get_node_or_null(^"/root/DayCycle")
-	return int(dc.get(&"day")) if dc != null else 0
+	return GameState.days
 
 
 func is_on_tamped_path() -> bool:

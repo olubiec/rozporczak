@@ -63,8 +63,6 @@ func _ready() -> void:
 		# swiat dostaje chwile na swiatlo, wode i kamere, zanim stanie pod tytulem
 		for i in SETTLE_FRAMES:
 			await get_tree().process_frame
-			if i == 0 and page == &"title":
-				_show_hud(false)  # napis z numerem mapy powstaje po HUD
 		if page != &"":
 			get_tree().paused = true
 
@@ -174,7 +172,7 @@ func open(p: StringName, freeze := true) -> void:
 	_bind_rows.clear()
 	if freeze:
 		get_tree().paused = true
-	_show_hud(p != &"title" and p != &"slots" and _back_to != &"title")
+	_show_hud(p == &"pause")  # inne okna sa szerokie: HUD przebijalby spod nich
 	if _root != null:
 		_root.queue_free()
 	_root = Control.new()
@@ -211,9 +209,6 @@ func _show_hud(on: bool) -> void:
 	var player := _world().get_node_or_null("Gameplay/Player") as Player
 	if player != null and player.brush != null:
 		player.brush.enabled = on
-	var world := _world() as InfiniteMoss
-	if world != null:
-		world.show_seed(on)
 
 
 # ------------------------------------------------------------------ ekrany
@@ -295,6 +290,9 @@ func _build_pause() -> void:
 	_pic("win_pause", Vector2(86 - PAD, 17 - PAD))
 	_label(_root, "PAUSED", Rect2(86, 32, 148, 10), GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	_slats([["Resume", close], ["Options", _open_options], ["Herbarium", _open_herbarium], ["New moss", _new_run.bind(false)], ["Main menu", _to_title]], 46.0, 20.0, false)
+	var world := _world() as InfiniteMoss
+	if world != null:
+		_label(_root, "map %d" % world.world_seed, Rect2(10, 166, 300, 10), DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _open_herbarium() -> void:

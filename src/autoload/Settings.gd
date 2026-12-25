@@ -14,7 +14,16 @@ var difficulty := 1
 var save_slot := 1
 
 
+## F11 przelacza pelny ekran w kazdej chwili, takze w menu.
+func _input(e: InputEvent) -> void:
+	var k := e as InputEventKey
+	if k != null and k.pressed and not k.echo and k.keycode == KEY_F11:
+		set_fullscreen(not fullscreen)
+		save()
+
+
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	KeyBindings.capture_defaults()
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) == OK:

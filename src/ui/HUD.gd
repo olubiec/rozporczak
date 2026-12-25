@@ -158,7 +158,9 @@ func _build_core_loop_hud() -> void:
 	_toast.offset_left = -130.0
 	_toast.offset_right = 130.0
 	_toast.offset_top = 44.0
-	_toast.offset_bottom = 54.0
+	_toast.offset_bottom = 56.0
+	_toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_toast.add_theme_stylebox_override("normal", _backing())
 	_toast.visible = false
 	add_child(_toast)
 
@@ -194,19 +196,29 @@ func _build_core_loop_hud() -> void:
 	EventBus.great_drought_resolved.connect(_on_great_drought_resolved)
 	_refresh_season()
 	# onboarding: cel widoczny od pierwszej sekundy
-	toast("Stab food with [%s] to fill your belly" % InputPrompts.button_name(&"pierce"), Color("F5E6B8"), 4.0)
-	toast("Bring a full belly home to MOLT and grow", Color("FFE36E"), 4.0)
+	_start_tips.call_deferred()  # po wczytaniu zapisu: kto juz to widzial, nie widzi drugi raz
 	EventBus.food_eaten.connect(_on_food_eaten_tip)
 	EventBus.weather_phase_changed.connect(_on_phase_tip)
 
 
-var _tip_full_shown: bool = false
+## Podpowiedz raz na przebieg gry. False, gdy juz byla.
+func tip(id: StringName, text: String, col := Color("F5E6B8"), dur := 4.0) -> bool:
+	if GameState.tips.has(id):
+		return false
+	GameState.tips[id] = true
+	toast(text, col, dur)
+	return true
+
+
+func _start_tips() -> void:
+	tip(&"food", "Stab food with [%s] to fill your belly" % InputPrompts.button_name(&"pierce"))
+	tip(&"molt", "Bring a full belly home to MOLT and grow", Color("FFE36E"))
 
 
 func _on_food_eaten_tip(_f: StringName, n: int, cap: int) -> void:
-	if n >= cap and not _tip_full_shown:
-		_tip_full_shown = true
-		toast("Belly full! Head home - [%s] senses the burrow" % InputPrompts.button_name(&"sense"), Color("FFE36E"), 3.5)
+	tip(&"dig", "Hold [%s] to dig, [%s] to build" % [InputPrompts.button_name(&"dig"), InputPrompts.button_name(&"pile")])
+	if n >= cap:
+		tip(&"full", "Belly full! Head home - [%s] senses the burrow" % InputPrompts.button_name(&"sense"), Color("FFE36E"), 3.5)
 
 
 const WEATHER_LINES := {&"rain": "Morning rain - pools fill up", &"dew": "Morning dew - a little water",
@@ -216,7 +228,9 @@ const WEATHER_LINES := {&"rain": "Morning rain - pools fill up", &"dew": "Mornin
 
 func _on_weather_revealed(_day: int, kind: StringName) -> void:
 	_refresh_season()
-	toast(str(WEATHER_LINES.get(kind, "")), Color("9fe6ee"), 3.0)
+	if _day > 0:  # pierwszego ranka pierwszenstwo maja podpowiedzi
+		toast(str(WEATHER_LINES.get(kind, "")), Color("9fe6ee"), 3.0)
+		tip(&"map", "[%s] opens the map" % KeyBindings.label(&"map", InputPrompts.current_device != InputPrompts.DeviceType.KEYBOARD, int(InputPrompts.current_device)))
 
 
 func _on_phase_tip(phase: int) -> void:
@@ -224,9 +238,20 @@ func _on_phase_tip(phase: int) -> void:
 		return
 	match phase:
 		WeatherManager.WeatherPhase.DRYING_WARNING:
-			toast("Drying! Canopy pollen turns GOLD (x2)... risk it?", Color("FFC860"), 3.5)
+			if not tip(&"drying", "Drying! Canopy pollen turns GOLD (x2)... risk it?", Color("FFC860")):
+				toast("Dusk - pollen turns gold", Color("FFC860"), 2.0)
 		WeatherManager.WeatherPhase.DROUGHT:
-			toast("Drought! Curl up [%s] in shelter or dry out" % InputPrompts.button_name(&"curl"), Color("FF7A4A"), 3.5)
+			if not tip(&"drought", "Drought! Curl up [%s] in shelter or dry out" % InputPrompts.button_name(&"curl"), Color("FF7A4A")):
+				toast("Drought! Get home", Color("FF7A4A"), 2.0)
+
+
+## Ciemny podklad pod tekst: czyta sie na jasnym i na ciemnym mchu.
+func _backing() -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.04, 0.03, 0.05, 0.72)
+	s.set_corner_radius_all(2)
+	s.anti_aliasing = false
+	return s
 
 
 func _mk_label(font: Font, col: Color) -> Label:
@@ -318,11 +343,15 @@ func _next_toast() -> void:
 		return
 	var t: Array = _toast_queue.pop_front()
 	_toast.text = t[0]
+	# podklad tak szeroki jak tekst
+	var half := ceilf(_toast.get_theme_font(&"font").get_string_size(_toast.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x * 0.5) + 5.0
+	_toast.offset_left = -half
+	_toast.offset_right = half
 	_toast.add_theme_color_override("font_color", t[1])
 	_toast_timer = t[2]
 	_toast.visible = true
 	_toast.scale = Vector2(1.0, 0.2)
-	_toast.pivot_offset = Vector2(130, 5)
+	_toast.pivot_offset = Vector2(half, 6)
 	create_tween().tween_property(_toast, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
@@ -335,6 +364,10 @@ func _tick_core_hud(delta: float) -> void:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0:
 			_next_toast()
+	if _hydration_ratio < 0.4:
+		tip(&"thirst", "Drying out! Drink from a pool or rest at home", Color("9fe6ee"))
+	if not GameState.seedling.is_empty():
+		tip(&"plant", "Plant the seedling near water with [%s]" % InputPrompts.button_name(&"interact"), Color("9CF29A"))
 	if _belly_view != null:
 		_belly_view.danger = _hydration_ratio < 0.3 and not GameState.belly.is_empty()
 
@@ -402,4 +435,4 @@ func _render_prompt() -> void:
 	if _raw_prompt == "":
 		prompt_label.text = ""
 	else:
-		prompt_label.text = "[right]%s[/right]" % InputPrompts.format_prompt(_raw_prompt)
+		prompt_label.text = "[right][bgcolor=#0a080db8] %s [/bgcolor][/right]" % InputPrompts.format_prompt(_raw_prompt)

@@ -38,6 +38,7 @@ var _lean := 0.0
 var _t := 0.0
 var _moist := false
 var _moist_t := 0.0
+var _seen: VisibleOnScreenNotifier2D
 
 
 func _ready() -> void:
@@ -53,6 +54,9 @@ func _ready() -> void:
 	shape.position = Vector2(0, -4)
 	add_child(shape)
 	z_index = 2
+	_seen = VisibleOnScreenNotifier2D.new()
+	_seen.rect = Rect2(-16, -24, 32, 32)
+	add_child(_seen)
 	_key = Vector2i(global_position.round())
 	_t = randf() * TAU
 	if GameState.patches.has(_key):
@@ -212,7 +216,8 @@ func _process(delta: float) -> void:
 		_moist = is_moist()
 	if _nibbler != null:
 		_nibble(delta)
-	queue_redraw()
+	if _seen.is_on_screen():
+		queue_redraw()
 
 
 func _nibble(delta: float) -> void:

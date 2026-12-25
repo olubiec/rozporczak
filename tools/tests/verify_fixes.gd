@@ -108,8 +108,8 @@ func _run_tests() -> void:
 	_assert(eyes[0] > eyes[1] and eyes[1] > eyes[2] and eyes[2] > 0.5, "Eye is visible in every zone, brightest light = darkest eye")
 
 	# 2c. Deszcz po timelapsie idzie do WaterSim (jedna fizyka wody, bez starej powodzi)
-	var spawned := world.try_spawn_rain_flood(player)
-	_assert(spawned and WaterSim.is_raining(), "try_spawn_rain_flood starts WaterSim rain")
+	WaterSim.add_rain(Tuning.world.rain_volume, Tuning.world.rain_duration_s)
+	_assert(WaterSim.is_raining(), "add_rain starts WaterSim rain")
 	_assert(world.get_node_or_null("RainFloodWater") == null, "No legacy RainFloodWater node")
 
 	# 2d. Woda startowa chunkow jest w WaterSim, nie w statycznych WaterZone

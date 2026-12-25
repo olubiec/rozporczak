@@ -12,7 +12,9 @@ func enter(msg: Dictionary = {}) -> void:
 		EventBus.timelapse_finished.connect(_on_timelapse_finished)
 	var duration := float(msg.get("duration", 3.5))
 	var force_blow := int(msg.get("force_blow_away", -1))
-	WeatherManager.start_timelapse(player.get_current_exposure(), duration, force_blow)
+	# w norce i zajetej niszy wiatr nikogo nie porywa, nawet gdy strefa oslony jest wezsza niz miejsce do spania
+	var exposure := 0 if WeatherManager.is_in_shelter(player.global_position) else player.get_current_exposure()
+	WeatherManager.start_timelapse(exposure, duration, force_blow)
 
 
 func exit() -> void:
@@ -41,10 +43,7 @@ func _on_timelapse_finished(was_blown_away: bool, target_drop_position: Vector2)
 		GameState.set_strata(&"thicket")
 		player.hydration = maxf(player.hydration, 45.0)
 		EventBus.hydration_changed.emit(player.hydration, player.max_hydration)
-	elif not WeatherManager.great_drought_active:
-		var scene := get_tree().current_scene
-		if scene != null and scene.has_method(&"try_spawn_rain_flood"):
-			scene.call(&"try_spawn_rain_flood", player)
+	# wode poranka daje WeatherManager.begin_day wedlug pogody (deszcz, rosa, wiatr), nic ponad to
 
 	if player.is_in_water():
 		state_machine.transition_to(&"Swim")

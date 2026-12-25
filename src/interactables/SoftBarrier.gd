@@ -5,6 +5,7 @@ extends StaticBody2D
 
 var hits_remaining: int = 3
 var is_broken: bool = false
+var _key := Vector2i.ZERO  # miejsce z generatora: przeszkoda moze opasc, a pamiec zostaje
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var body_shape: CollisionShape2D = $CollisionShape2D
@@ -14,6 +15,11 @@ var is_broken: bool = false
 
 func _ready() -> void:
 	add_to_group(&"falls")
+	_key = Vector2i(global_position.round())
+	if GameState.barriers.has(_key):
+		is_broken = true
+		queue_free()
+		return
 	hits_remaining = max_hits
 	var s := load("res://assets/audio/sfx/barrier_break.wav")
 	if s != null:
@@ -42,6 +48,7 @@ func apply_pierce() -> void:
 
 func _break_barrier() -> void:
 	is_broken = true
+	GameState.barriers[_key] = true
 	Juice.burst(global_position + Vector2(0, -16), Color("b07a48"), 14, 60.0)
 	Juice.float_text(global_position + Vector2(0, -20), "SHORTCUT!", Color("F5E6B8"))
 	EventBus.camera_shake.emit(3.0, 0.25)

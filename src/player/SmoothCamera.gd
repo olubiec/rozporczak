@@ -17,6 +17,11 @@ var _curr_target_pos: Vector2 = Vector2.ZERO
 var _smooth_pos: Vector2 = Vector2.ZERO
 var _snapped_pos: Vector2 = Vector2.ZERO
 var _anchor: Vector2 = Vector2.ZERO
+## Wyprzedzenie w strone ruchu (C-07) i czas trwania ruchu w tej samej stronie, osobno dla osi.
+var _look: Vector2 = Vector2.ZERO
+var _speed: Vector2 = Vector2.ZERO
+var _dir: Vector2 = Vector2.ZERO
+var _dir_t: Vector2 = Vector2.ZERO
 
 
 var _shake_amp: float = 0.0
@@ -40,13 +45,30 @@ func _ready() -> void:
 	sync_to_target()
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if _target == null or not is_instance_valid(_target):
 		return
 	_prev_target_pos = _curr_target_pos
 	_curr_target_pos = _target.global_position
 	if _prev_target_pos.distance_squared_to(_curr_target_pos) > 1024.0:
 		_prev_target_pos = _curr_target_pos
+		_look = Vector2.ZERO
+		_speed = Vector2.ZERO
+	_update_look(delta)
+
+
+## Kto stoi, temu kamera nie odjezdza: wyprzedzenie zmienia sie tylko w ruchu, wiec celowanie jest spokojne.
+func _update_look(delta: float) -> void:
+	var F: FeelTuning = Tuning.feel
+	_speed = _speed.lerp((_curr_target_pos - _prev_target_pos) / delta, 1.0 - exp(-8.0 * delta))
+	for ax in 2:
+		if absf(_speed[ax]) < 6.0:
+			continue
+		var d := signf(_speed[ax])
+		_dir_t[ax] = _dir_t[ax] + delta if d == _dir[ax] else 0.0
+		_dir[ax] = d
+		if _dir_t[ax] >= F.camera_look_delay_s:
+			_look[ax] = move_toward(_look[ax], d * F.camera_look[ax], F.camera_look_speed * delta)
 
 
 func _process(delta: float) -> void:
@@ -59,7 +81,7 @@ func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
 	var frac: float = clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
 	var interp_pos: Vector2 = _prev_target_pos.lerp(_curr_target_pos, frac)
-	var desired: Vector2 = interp_pos + target_offset
+	var desired: Vector2 = interp_pos + target_offset + _look
 	var dx: float = desired.x - _smooth_pos.x
 	if absf(dx) > deadzone_x:
 		var target_x: float = desired.x - signf(dx) * deadzone_x
@@ -107,6 +129,8 @@ func sync_to_target() -> void:
 		return
 	_prev_target_pos = _target.global_position
 	_curr_target_pos = _target.global_position
+	_look = Vector2.ZERO
+	_speed = Vector2.ZERO
 	_smooth_pos = _clamp_to_limits(_curr_target_pos + target_offset)
 	_snapped_pos = _smooth_pos.round()
 	_anchor = _anchor_now()

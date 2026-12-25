@@ -70,7 +70,7 @@ func _run() -> void:
 	_assert(b[3].text == "New moss", "Moving away cancels the question")
 	b[1].pressed.emit()
 	await get_tree().process_frame
-	_assert(menu.page == &"options" and hud.visible, "Options open from the pause")
+	_assert(menu.page == &"options" and not hud.visible, "Options open from the pause and cover the HUD")
 	_assert(menu.find_children("*", "HSlider", true, false).size() == 4, "Four volume sliders")
 	await _press(&"ui_cancel")
 	_assert(menu.page == &"pause", "Back from options returns to the pause")
@@ -190,8 +190,10 @@ func _rebinding(menu: GameMenu) -> void:
 	_assert(InputMap.action_get_events(&"move_left").size() == move_pad - 1, "Stick and D-pad stay on movement")
 	e.physical_keycode = KEY_ESCAPE
 	_assert(KeyBindings.capture(e, false) == null, "Escape cannot be taken")
-	e.physical_keycode = KEY_R
+	e.physical_keycode = KEY_F1
 	_assert(KeyBindings.capture(e, false) == null, "Debug keys cannot be taken")
+	e.physical_keycode = KEY_R
+	_assert(KeyBindings.capture(e, false) != null, "R is an ordinary key: it no longer wipes the run")
 	var b := InputEventJoypadButton.new()
 	b.pressed = true
 	for reserved: JoyButton in [JOY_BUTTON_START, JOY_BUTTON_GUIDE, JOY_BUTTON_DPAD_UP]:

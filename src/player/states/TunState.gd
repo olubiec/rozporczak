@@ -33,7 +33,7 @@ func _try_show_tun_prompt() -> void:
 		&"light":
 			msg = "Still light - sleep from dusk"
 		_:
-			msg = "Safe tun. Sleep only in a burrow"
+			msg = "{curl} Uncurl - sleep only in a burrow"
 	if msg != _prompt:
 		_prompt = msg
 		EventBus.interaction_prompt_changed.emit(msg)
@@ -48,7 +48,8 @@ func handle_input(event: InputEvent) -> void:
 		else:
 			_refuse(why)
 		return
-	if event.is_action_pressed(&"curl") and WeatherManager.current_phase != WeatherManager.WeatherPhase.DROUGHT:
+	# rozwinac sie mozna zawsze; w Suszy tylko przyciskiem, zeby sam ruch nie wyrzucil z oslony
+	if event.is_action_pressed(&"curl"):
 		_uncurl()
 
 
@@ -96,6 +97,10 @@ func _roll(delta: float) -> void:
 			var n := player.get_floor_normal()
 			var tangent := Vector2(-n.y, n.x)
 			var along := Vector2.DOWN.dot(tangent) * player.gravity * player.tun_roll_gravity
+			# przy norce kulka lezy w dolku: nie stoczy sie poza miejsce do spania
+			if WeatherManager.is_in_shelter(player.global_position):
+				along = 0.0
+				player.velocity.x = 0.0
 			player.velocity.x += tangent.x * along * delta
 			player.velocity.x = move_toward(player.velocity.x, 0.0, player.tun_roll_friction * delta)
 			player.velocity.x = clampf(player.velocity.x, -player.tun_max_roll_speed, player.tun_max_roll_speed)

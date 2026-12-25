@@ -193,8 +193,8 @@ func is_breaching() -> bool:
 
 
 func _on_bitten(_id: int, _pos: Vector2, _left: int, _cap: int) -> void:
-	var now := float(Time.get_ticks_msec())
-	_streak = _streak + 1 if now - _bite_at <= Tuning.feel.bite_streak_s * 1000.0 else 1
+	var now := GameState.play_time * 1000.0  # stoi w pauzie
+	_streak = _streak + 1 if absf(now - _bite_at) <= Tuning.feel.bite_streak_s * 1000.0 else 1
 	_bite_at = now
 	if _streak == 3:
 		Sfx.play(&"bite_smack", play.bind(&"smack", -8.0))

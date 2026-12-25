@@ -46,14 +46,15 @@ func stop() -> void:
 
 
 func _bed_fate() -> StringName:
-	var any := false
+	# suchosc wygrywa: gracz ma zobaczyc grzadke, ktora wymaga wody
+	var wet := false
 	for n in get_tree().get_nodes_in_group(&"patches"):
 		var p := n as AlgaePatch
 		if p.planted and not p.dead:
-			any = true
-			if p.is_moist():
-				return &"bed_grows"
-	return &"bed_dries" if any else &"bare"
+			if not p.is_moist():
+				return &"bed_dries"
+			wet = true
+	return &"bed_grows" if wet else &"bare"
 
 
 func _meal() -> StringName:

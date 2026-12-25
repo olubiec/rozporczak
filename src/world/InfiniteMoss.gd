@@ -1,13 +1,15 @@
 class_name InfiniteMoss
 extends MossCrossSection
 ## Nieskonczony swiat z seeda. Chunki 256 px sa generowane wokol gracza i zwalniane za jego plecami.
-## Seed: argument `-- seed=123` w linii polecen, Shift+F5 losuje nowy swiat, Shift+F6 restartuje ten sam (oba kasuja zapis).
+## Seed: argument `-- seed=123` w linii polecen, w edytorze Shift+F5 losuje nowy swiat, Shift+F6 restartuje ten sam (oba kasuja zapis). Numer mapy stoi w pauzie.
 
 const MOSS_WORLD_SHADER := "res://assets/shaders/organic_moss_world.gdshader"
 const PORE_DEPTH_SHADER := "res://assets/shaders/pore_depth.gdshader"
 const LOAD_RADIUS := 3
 const UNLOAD_RADIUS := 6
 const FRAME_BUDGET_USEC := 4500
+## Gruby krok budowy zaczyna sie tylko w klatce, w ktorej nic jeszcze nie zrobiono.
+const HEAVY_START_USEC := 500
 
 ## Ustawiane przed przeladowaniem sceny (F5/F6). 0 = losowy.
 static var pending_seed: int = 0
@@ -20,8 +22,6 @@ var _trunk_material: ShaderMaterial
 var _depth_backdrop: Polygon2D
 var _last_chunk_x: int = 99999
 var _terrain: Node2D
-var _seed_label: Label
-var _seed_label_time: float = 6.0
 var _locks := {}            # id -> {rect, reason, pile_only}
 var _next_lock := 1
 var _saved_chunk_edits := {}  # chunk x -> dane z deserialize_terrain() dla chunkow jeszcze nie zbudowanych
@@ -138,7 +138,6 @@ func _ready() -> void:
 
 	_build_depth_backdrop()
 	super._ready()
-	_make_seed_label()
 	WeatherManager.weather_seed = world_seed
 	if not _loaded.is_empty():
 		_restore(saved_shelter, old_gen)
@@ -511,14 +510,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if jb.pressed and Input.is_joy_button_pressed(jb.device, JOY_BUTTON_BACK):
 			_select_combo = true
-			match jb.button_index:
-				JOY_BUTTON_A: _debug_rain()       # krzyzyk
-				JOY_BUTTON_X: _debug_settle()     # kwadrat
-				JOY_BUTTON_Y: _debug_evap()       # trojkat
-				JOY_BUTTON_B: _debug_unstuck()    # kolko
+			if jb.button_index == JOY_BUTTON_B:
+				_debug_unstuck()  # ratunek dla gracza, ktory utknal
 			get_viewport().set_input_as_handled()
 			return
-	if event is InputEventKey and event.pressed and not event.echo:
+	if debug_keys_on(event) and event.pressed and not event.echo:
 		if event.keycode == KEY_F5 and event.shift_pressed:
 			var rng := RandomNumberGenerator.new()
 			rng.randomize()
@@ -614,11 +610,6 @@ func _process(delta: float) -> void:
 	WaterSim.set_focus(player.global_position.x)
 	_follow_camera()
 	_update_depth_backdrop()
-	if _seed_label != null:
-		_seed_label_time -= delta
-		if _seed_label_time <= 0.0:
-			_seed_label.queue_free()
-			_seed_label = null
 
 
 ## Pedzel terenu w swiecie: dotyka wszystkich chunkow w zasiegu (probki na szwach sa wspolne).
@@ -757,14 +748,6 @@ func material_at(p: Vector2) -> int:
 	return gen.material_at(p.x, p.y, gen.surface(p.x))
 
 
-## Deszcz po timelapsie (TimelapseState): woda spada do symulacji jak kazdy deszcz.
-func try_spawn_rain_flood(_target_player: Player) -> bool:
-	if not WaterSim.is_attached():
-		return false
-	WaterSim.add_rain(Tuning.world.rain_volume, Tuning.world.rain_duration_s)
-	return true
-
-
 func _stream_chunks(pc: int) -> void:
 	var t0 := Time.get_ticks_usec()
 	while Time.get_ticks_usec() - t0 < FRAME_BUDGET_USEC:
@@ -777,9 +760,14 @@ func _stream_chunks(pc: int) -> void:
 				best = ch
 		if best == null:
 			return
+		var heavy := best.stage >= TerrainChunk.HEAVY_STAGE
+		if heavy and Time.get_ticks_usec() - t0 > HEAVY_START_USEC:
+			return
 		best.advance()
 		if best.is_done():
 			_on_chunk_ready(best)
+		if heavy:
+			return
 
 
 func _apply_ground_dryness(d: float) -> void:
@@ -818,22 +806,3 @@ func _update_depth_backdrop() -> void:
 	var c := cam.get_screen_center_position().round()
 	_depth_backdrop.global_position = c
 	(_depth_backdrop.material as ShaderMaterial).set_shader_parameter(&"cam", c)
-
-
-func show_seed(on: bool) -> void:
-	if _seed_label != null:
-		_seed_label.visible = on
-
-
-func _make_seed_label() -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = 70
-	add_child(layer)
-	_seed_label = Label.new()
-	_seed_label.text = "Seed: %d" % world_seed
-	_seed_label.add_theme_font_size_override("font_size", 8)
-	_seed_label.add_theme_font_override("font", load("res://assets/fonts/pixel_8px.fnt"))
-	_seed_label.modulate = Color(1, 1, 1, 0.6)
-	_seed_label.position = Vector2(36, 3)
-	layer.add_child(_seed_label)
-	_seed_label.tree_exited.connect(func(): layer.queue_free())

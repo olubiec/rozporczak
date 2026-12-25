@@ -63,6 +63,10 @@ var dried_since_molt: bool = false
 ## Zebrane kesy (klucz miejsca -> doba) i rozbite cysty: swiat pamieta je takze po wczytaniu.
 var eaten: Dictionary = {}
 var broken: Dictionary = {}
+## Przebite miekkie przeszkody (osobno od cyst: rozbita cysta to czyn).
+var barriers: Dictionary = {}
+## Podpowiedzi juz pokazane w tym przebiegu.
+var tips: Dictionary = {}
 var grow_spots: Dictionary = {}
 var play_time: float = 0.0
 ## Kepki glonow, ktorych stan rozni sie od nietknietych (klucz = pozycja), i zalazek w pyszczku.
@@ -85,7 +89,7 @@ var surprise: Dictionary = {}
 ## Wszystko, co idzie do zapisu gry.
 const SAVED: Array[StringName] = [&"active_shelter_pos", &"discovered_shelters", &"belly", &"pantry", &"traits", &"instar",
 	&"eggs", &"colony", &"rains", &"season", &"great_drought_at", &"best_colony", &"days", &"broods",
-	&"dried_since_molt", &"eaten", &"broken", &"grow_spots", &"play_time", &"stage_log", &"patches", &"seedling", &"seen", &"map_marks", &"tuns", &"deeds", &"drought_beds",
+	&"dried_since_molt", &"eaten", &"broken", &"barriers", &"tips", &"grow_spots", &"play_time", &"stage_log", &"patches", &"seedling", &"seen", &"map_marks", &"tuns", &"deeds", &"drought_beds",
 	&"herbarium", &"surprise", &"stall_days", &"hunger_left"]
 
 
@@ -758,6 +762,8 @@ func reset_run() -> void:
 	dried_since_molt = false
 	eaten.clear()
 	broken.clear()
+	barriers.clear()
+	tips.clear()
 	grow_spots.clear()
 	patches.clear()
 	seedling.clear()
