@@ -22,6 +22,12 @@ var leg_dir := PackedVector4Array()
 const SWAY_CUT := Vector2(7.5, 7.5)
 var sway := PackedFloat32Array([0.0, 0.0, 0.0])
 var side := 1.0
+## Zwrot: kat kazdego odcinka (cos, sin), kierunek grzbietu, glebokosc osi i nog w strone widza.
+var turning := false
+var yaw := PackedVector2Array()
+var ups := PackedVector2Array()
+var depth := PackedFloat32Array()
+var leg_depth := PackedVector2Array()
 var puff := 1.0
 var tun := 0.0
 var mat: ShaderMaterial
@@ -37,6 +43,10 @@ func _init() -> void:
 	spine.resize(N)
 	legs.resize(8)
 	leg_dir.resize(8)
+	yaw.resize(N)
+	ups.resize(N)
+	depth.resize(N)
+	leg_depth.resize(8)
 
 
 func _draw() -> void:
@@ -60,6 +70,12 @@ func flush() -> void:
 	mat.set_shader_parameter(&"sway", Vector3(sway[0], sway[1], sway[2]))
 	mat.set_shader_parameter(&"side", side)
 	mat.set_shader_parameter(&"puff", puff)
+	mat.set_shader_parameter(&"turning", turning)
+	if turning:
+		mat.set_shader_parameter(&"yaw", yaw)
+		mat.set_shader_parameter(&"ups", ups)
+		mat.set_shader_parameter(&"depth", depth)
+		mat.set_shader_parameter(&"leg_depth", leg_depth)
 	mat.set_shader_parameter(&"tun", tun)
 
 
@@ -77,6 +93,8 @@ func _sway_at(u: float) -> float:
 
 ## Kierunek grzbietu w punkcie u.
 func up_at(u: float) -> Vector2:
+	if turning:
+		return ups[clampi(roundi(u * float(N - 1)), 0, N - 1)]
 	var i := clampi(int(u * float(N - 1)), 1, N - 2)
 	var d := (spine[i + 1] - spine[i - 1]).normalized()
 	return Vector2(d.y, -d.x) * side

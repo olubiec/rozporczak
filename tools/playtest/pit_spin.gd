@@ -33,6 +33,7 @@ func _run() -> void:
 	var n := _arg("n", 60)
 	var trace := _arg("trace", 0) > 0
 	var bad := 0
+	var worst := 0.0
 	for k in range(from, from + n):
 		var rng := RandomNumberGenerator.new()
 		rng.seed = k
@@ -68,7 +69,7 @@ func _run() -> void:
 			await get_tree().physics_frame
 			await get_tree().process_frame
 			p.hydration = p.max_hydration
-			var axis := ((p.rig.body.spine[12] - p.rig.body.spine[0]) * p.rig._drawn_face).angle()
+			var axis := ((p.rig.line[12] - p.rig.line[0]) * p.rig._drawn_face).angle()
 			if i > 360:
 				spin += absf(angle_difference(oa, axis))
 				tilt += absf(angle_difference(ot, p.visual_root.rotation))
@@ -78,11 +79,13 @@ func _run() -> void:
 			oa = axis
 			ot = p.visual_root.rotation
 			op = p.global_position
+		if moved < 20.0:
+			worst = maxf(worst, maxf(spin, tilt))
 		# w miejscu: obrot bez przejscia drogi
 		if (spin > 1.6 or tilt > 1.6) and moved < 20.0:
 			bad += 1
 			print("KRECI SIE seed %d  cialo %.2f  pochylenie %.2f  droga %.1f" % [k, spin, tilt, moved])
 		b.queue_free()
 	_press([])
-	print("PitSpin: %d z %d dolkow" % [bad, n])
+	print("PitSpin: %d z %d dolkow, najwiecej %.2f" % [bad, n, worst])
 	get_tree().quit()

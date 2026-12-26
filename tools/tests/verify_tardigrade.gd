@@ -91,8 +91,7 @@ func _walk(n: int, acts: Array, shot_every: int = 12) -> Dictionary:
 			else:
 				feet.erase(k)
 		if p.is_wall_climbing:
-			var body := p.rig.body
-			var dir := (body.spine[9] - body.spine[3]).normalized() * p.rig._drawn_face
+			var dir := (p.rig.line[9] - p.rig.line[3]).normalized() * p.rig._drawn_face
 			ang += absf(rad_to_deg(dir.angle_to(SurfacePath.tangent(p.rig.surface_normal()))))
 			cnt += 1
 		else:
@@ -106,6 +105,12 @@ func _walk(n: int, acts: Array, shot_every: int = 12) -> Dictionary:
 			g.convert(Image.FORMAT_RGB8)
 			_shots.append(g)
 	return {"slip": slip, "angle": ang / maxf(1.0, cnt), "dist": dist, "gone": gone}
+
+
+
+## Polozenie pyska wzgledem ogona wzdluz podloza: przechodzi plynnie przez zero.
+func _turn_axis(rig: TardigradeSprite) -> float:
+	return (rig.body.spine[12] - rig.body.spine[0]).dot(SurfacePath.tangent(rig.surface_normal()))
 
 
 func _run() -> void:
@@ -224,7 +229,7 @@ func _run() -> void:
 		for i in 90:
 			await get_tree().physics_frame
 			p.hydration = p.max_hydration
-			var sp := p.rig.body.spine
+			var sp := p.rig.line
 			for k in range(1, 12):
 				bend = maxf(bend, absf((sp[k] - sp[k - 1]).angle_to(sp[k + 1] - sp[k])))
 	_assert(bend < 0.4, "cialo nie lamie sie w rogu (najwieksze zgiecie %.2f rad)" % bend)
@@ -333,7 +338,7 @@ func _run() -> void:
 		await get_tree().physics_frame
 		await get_tree().process_frame
 		p.hydration = p.max_hydration
-		var axis := ((p.rig.body.spine[12] - p.rig.body.spine[0]) * p.rig._drawn_face).angle()
+		var axis := ((p.rig.line[12] - p.rig.line[0]) * p.rig._drawn_face).angle()
 		# ostatnie 2 s: kierunek juz sie nie zmienia, wiec cialo powinno lezec spokojnie
 		if i > 300:
 			spin += absf(angle_difference(old_axis, axis))
@@ -342,6 +347,71 @@ func _run() -> void:
 		old_tilt = p.visual_root.rotation
 	_press([])
 	_assert(spin < 0.6 and tilt < 0.6, "zaglebienie: bez fikolkow (cialo %.2f rad, pochylenie %.2f rad w 1 s)" % [spin, tilt])
+
+	# 9f. zwrot (C-16): kolejne odcinki od glowy, bez lustra w jednej klatce i bez dlugich nog
+	for wall: bool in [false, true]:
+		await _place(Vector2(-30 if not wall else HALF - 14.0, HALF))
+		await _walk(60 if not wall else 110, [&"move_right"] if not wall else [&"move_right", &"move_up"])
+		var leap := 0.0
+		var leg_max := 0.0
+		var lead := true
+		var frames := 0
+		var x0 := _turn_axis(p.rig)
+		_press([&"move_left"] if not wall else [&"move_down"])
+		for i in 60:
+			await get_tree().physics_frame
+			p.hydration = p.max_hydration
+			if p.rig.turning():
+				frames += 1
+				var yaw := p.rig._yaw
+				lead = lead and absf(yaw[12] - p.rig._yaw_goal()) <= absf(yaw[0] - p.rig._yaw_goal()) + 0.001
+				for k in 8:
+					var lg := p.rig.body.legs[k]
+					leg_max = maxf(leg_max, Vector2(lg.x - lg.z, lg.y - lg.w).length() - p.rig._leg_reach(p.rig._legs[k]))
+			var x1 := _turn_axis(p.rig)
+			leap = maxf(leap, absf(x1 - x0))
+			x0 = x1
+		var where := "na scianie" if wall else "na ziemi"
+		_assert(frames > 8 and frames < 40, "zwrot %s: trwa %d klatek" % [where, frames])
+		_assert(lead, "zwrot %s: glowa przed zadem" % where)
+		_assert(leap < 7.0, "zwrot %s: pysk nie przeskakuje (%.1f px na klatke z 21)" % [where, leap])
+		_assert(leg_max < 0.1, "zwrot %s: noga nie dluzsza niz w chodzie (+%.1f px)" % [where, leg_max])
+	# szarpniecie: zmiana zdania po kilku klatkach obraca tylko glowe
+	await _place(Vector2(-20, HALF))
+	await _walk(60, [&"move_right"])
+	var rear := 0.0
+	var head := 0.0
+	await _walk(6, [&"move_left"])
+	_press([&"move_right"])
+	for i in 40:
+		await get_tree().physics_frame
+		rear = maxf(rear, p.rig._yaw[0])
+		head = maxf(head, p.rig._yaw[12])
+	_assert(head > 0.05 and rear < 0.2 and not p.rig.turning() and p.rig._drawn_face == 1.0,
+		"szarpniecie: rusza sie glowa (%.2f), a nie zad (%.2f)" % [head, rear])
+
+	# 9g. losowe gorki (C-16): brzuch przy ziemi, stopy na ziemi, kat bez szarpniec
+	var fit := preload("res://tools/playtest/ground_fit.gd")
+	var hill_rng := RandomNumberGenerator.new()
+	hill_rng.seed = 7
+	var hill := fit.hills(hill_rng, 6000.0, 9)
+	add_child(fit.body_of(hill))
+	await _place(hill[0] + Vector2(20, -1))
+	var seen := fit.fresh()
+	_press([&"move_right"])
+	for i in 420:
+		await get_tree().physics_frame
+		p.hydration = p.max_hydration
+		if p.global_position.x < hill[-1].x - 12.0:
+			fit.sample(p.rig, hill, seen)
+	_press([])
+	var belly := fit.stats(seen.belly)
+	var feet := fit.stats(seen.feet)
+	var axis_turn := fit.stats(seen.turn)
+	_assert(p.global_position.x > hill[0].x + 120.0, "gorki: idzie (%.0f px)" % (p.global_position.x - hill[0].x))
+	_assert(belly.y < 2.8, "gorki: brzuch nie wisi (95%% klatek do %.1f px od normy)" % belly.y)
+	_assert(feet.y < 1.0, "gorki: stojace stopy na ziemi (95%% do %.1f px)" % feet.y)
+	_assert(axis_turn.z < 11.0, "gorki i zalamania: cialo obraca sie plynnie (najwiecej %.1f st. na klatke)" % axis_turn.z)
 
 	# 9e. dolki, w ktorych zejscie za krawedz prowadzilo z powrotem na dno i tak w kolko (tools/playtest/PitSpin)
 	for k: int in [65, 103]:

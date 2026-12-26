@@ -82,7 +82,11 @@ func _run() -> void:
 	for i in 60:
 		await get_tree().physics_frame
 	await _strip("zawracanie w ruchu, co 2 takty", [&"move_left"], 2)
-	await _strip("nerwowe lewo", [&"move_right"], 2)
+	await _strip("z powrotem w prawo, co 2 takty", [&"move_right"], 2)
+	_press([&"move_left"])
+	for i in 7:
+		await get_tree().physics_frame
+	await _strip("szarpniecie: lewo na 7 taktow i znow prawo", [&"move_right"], 1)
 	await _place(Vector2(408, 56))
 	await _strip("gorki 1", [&"move_right"], 14)
 	await _strip("gorki 2", [&"move_right"], 14)
@@ -92,6 +96,14 @@ func _run() -> void:
 	await _strip("zawracanie na scianie", [&"move_down"], 3)
 	await _place(Vector2(130, -60))
 	await _strip("krawedz: z gory na sciane", [&"move_left", &"move_down"], 9)
+	await _place(Vector2(-60, 60))
+	await _strip("ruszanie", [&"move_right"], 2)
+	await _strip("zatrzymanie", [], 2)
+	p.global_position = Vector2(-60, 20)
+	p.velocity = Vector2.ZERO
+	while not p.is_on_floor() or p.global_position.y < 55.0:
+		await get_tree().physics_frame
+	await _strip("ladowanie", [], 1)
 	_press([])
 	var sheet := Image.create(CELL.x * COLS, CELL.y * _rows.size(), false, Image.FORMAT_RGB8)
 	for i in _rows.size():

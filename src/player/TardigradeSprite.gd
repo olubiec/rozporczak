@@ -20,6 +20,10 @@ const TUN_LEN := 6.5
 const RIDE := 9.0            # os ciala nad podlozem
 const HUG := 1.0             # na scianie i pod sufitem brzuch blizej podloza
 const CENTER_Y := -5.0       # srodek kapsuly gracza wzgledem jego pozycji
+const FLOOR_FIND := 14.0     # px w dol od srodka ciala: tak daleko szuka podlogi przy siegnieciu
+const FLOOR_RIDE := 7.6
+const NOSE := 5.0            # px osi od sciany, ktorej siega; dziala tylko tak blisko chwytu:
+const NOSE_NEAR := 10.0
 const HIP: Array[float] = [-9.5, -3.0, 4.0, 9.0]
 const FOOT: Array[float] = [-11.5, -1.5, 5.5, 10.5]
 ## Fala od tylu do przodu: ostatnia para staje i dopiero wtedy rusza trzecia, po 1/3 cyklu druga i pierwsza.
@@ -29,29 +33,39 @@ const LIFT := 1.7            # stopa w kroku odrywa sie od ziemi, a noga zostaje
 const SLIDE := 1.4
 const SLIDE_PART := 0.4
 const CALM_BEND := 1.5       # mniejszych zgiec podloza tulow nie powtarza
-const CALM_TURN := 0.14      # rad: o tyle podloze moze sie przechylic, zanim tulow sie ruszy
+const CALM_TURN := 0.05      # rad: o tyle podloze moze sie przechylic, zanim tulow sie ruszy
 const FAR_SHIFT := 3.4       # dalsza para nog widoczna w przerwach miedzy blizszymi
 const FAR_FRONT := 1.6       # pierwsza dalsza noga blizej, inaczej sterczy przed pyskiem jak traba
 const FRONT_TUCK := 2.0      # pierwsza para w chodzie staje blizej brody
 ## Ostatnia para jest narysowana do tylu i tak pracuje: stopa zostaje za biodrem, nigdy nie wchodzi pod brzuch.
 const HIND_TUCK := 1.7
 const HIND_LIFT := 1.2       # krotki krok, wiec i nizszy
+const HIND_BEHIND := 4.0     # px: a dalej za nim takze, inaczej wyglada jak ogon
 const HIND_AHEAD := 2.2      # px: stopa dalej przed biodrem robi krok poza kolejnoscia
 ## Czesc cyklu, przez ktora stopa stoi. Ostatnia para stoi krocej, wiec cialo nie zostawia jej za soba.
 const DUTY: Array[float] = [0.44, 0.61, 0.61, 0.61]
 const CYCLE := 12.0          # px drogi na pelny cykl krokow
 const SNAP := 0.65           # px: tyle musi uciec srodek, zeby rysunek przeskoczyl o piksel
 const SETTLE := 0.9          # px: mniejszych zmian podloza obrys nie powtarza
+const SETTLE_WALK := 0.5     # w marszu dokladniej idzie za podlozem
 const FOOT_H := 1.4
 const HOLD_LEN := 7.5         # przy siegnieciu tylna noga puszcza podloze, zanim sie rozciagnie
 ## Tulow w chodzie: raz na dwa cykle krokow (ok. raz na sekunde) osiada zad, potem barki z glowa, o 1 px.
 ## Srodek i skora stoja, wiec faldy nie migocza.
 const FLOW_LOW: Array[Vector2] = [Vector2(0.05, 0.45), Vector2.ZERO, Vector2(0.5, 0.9)]
-const SHAPE_HOLD := 0.14     # s: po zmianie obrysu tyle stoi, chyba ze podloze ucieklo daleko
+const SHAPE_HOLD := 0.35     # s: po zmianie obrysu tyle stoi, chyba ze podloze ucieklo daleko
+const SHAPE_HOLD_WALK := 0.06 # w marszu krocej; pchanie w miejscu to nie marsz
+const WALK_SPEED := 6.0      # px/s
 const SHAPE_FAR := 2.2
+const LEAN_STOP := 0.85      # rad: noga nie wychyla sie dalej od pionu grzbietu, inaczej ciagnie sie jak ogon
+const LEAN_HIND := 0.7
 const SLIP_LIMIT := 4.4      # stopa dalej od swojego miejsca: krok poza kolejnoscia, noga sie nie ciagnie
-const TURN_TIME := 0.30
-const TURN_FOLD := 0.46       # o tyle krotsze jest cialo w polowie zwrotu (widac je wtedy od przodu)
+## Zwrot: cialo jest bryla, stopy i biodra stoja po obu stronach osi (px w strone widza i od niego).
+const HIP_SIDE := 3.6
+const FOOT_SIDE := 4.6
+const LEG_FRONT := 6.0       # noga blizsza widza rysuje sie przed bokiem tulowia
+const TURN_REACH := 7.0       # w obrocie noga nie wyciaga sie w bok, tylko robi krok
+const TURN_SHADE := 0.45     # cos kata: dopiero przy takim ustawieniu bokiem dalsza noga jest w cieniu
 const ONESHOTS := {&"rear_up": 1.9, &"rehydrate": 1.1}
 const MODES: Array[StringName] = [
 	&"idle", &"crawl", &"swim", &"pierce", &"curl_in", &"tun_idle", &"dehydrated",
@@ -94,7 +108,9 @@ var _edge_reach := false
 var _reach := 0.0
 var _air_t := 0.0
 var _falling := false
-var _turn_t := 1.0
+var _turn_t := 1.0           # postep zwrotu, 1 = nie zawraca
+var _yaw := PackedFloat32Array()    # 0 = przodem w strone stycznej, 1 = w druga; osobno kazdy odcinek, 12 = glowa
+var _along := PackedFloat32Array()  # px od srodka ciala wzdluz podloza, po obrocie
 var _drawn_face := 1.0
 var _roll := 0.0
 var _held := 0.0             # kat tulowia, utrzymywany do wyraznej zmiany podloza
@@ -114,6 +130,9 @@ var _moved := Vector2.ZERO    # przesuniecie ciala w tej klatce
 var _speed := 0.0            # wygladzona predkosc wzdluz podloza
 var _sq := 0.0               # sprezystosc: ladowanie, mlaski pedzla
 var _sq_v := 0.0
+var _sq_back := 0.0         # to samo dla zadu, chwile pozniej: laduje przod, potem tyl
+var _slow := 0.0            # wolniej wygladzona predkosc: roznica = ruszanie albo hamowanie
+var _pull := 0.0            # > 0 rusza: przod wyciaga sie pierwszy, < 0 staje: zad dochodzi
 var _lag := 0.0              # bezwladnosc zawartosci brzucha i ladunku, px
 var _lag_v := 0.0
 var _gut := Color(0, 0, 0, 0)
@@ -124,6 +143,7 @@ var _spine := PackedVector2Array()  # wzgledem _origin
 var _shape := PackedVector2Array()  # to samo, ale trzymane do wyraznej zmiany podloza
 var _curl_shown := 0.0        # zwiniecie i stanie deba takze z podgladu w panelu
 var _rear_shown := 0.0
+var line := PackedVector2Array()    # os ciala jak do chodu, zanim zwrot ustawi odcinki pod katem
 var _legs: Array[Leg] = []
 
 
@@ -135,7 +155,24 @@ class Leg:
 	var swing := -1.0        # -1 = stoi, 0..1 = w kroku
 	var was_swing := false
 	var fits := false        # po postawieniu noga siegala do ziemi
+	var yaw := Vector2.RIGHT # kat tulowia przy tej nodze (cos, sin)
+	var face := 1.0
 	var pick := 0.0          # przesuniecie kroku na miejsce, do ktorego noga siega
+
+	func trade(o: Leg) -> void:
+		var a := [pos, from, swing, was_swing, fits, pick]
+		pos = o.pos
+		from = o.from
+		swing = o.swing
+		was_swing = o.was_swing
+		fits = o.fits
+		pick = o.pick
+		o.pos = a[0]
+		o.from = a[1]
+		o.swing = a[2]
+		o.was_swing = a[3]
+		o.fits = a[4]
+		o.pick = a[5]
 
 
 func _ready() -> void:
@@ -158,6 +195,10 @@ func _ready() -> void:
 	_next_rear = randf_range(rear_up_delay.x, rear_up_delay.y)
 	_spine.resize(TardigradeBody.N)
 	_shape.resize(TardigradeBody.N)
+	_yaw.resize(TardigradeBody.N)
+	_along.resize(TardigradeBody.N)
+	line.resize(TardigradeBody.N)
+	_face_now()
 	EventBus.belly_synced.connect(func(whose: int, _c: Color) -> void:
 		if _player != null and whose == _player.slot:
 			_refresh_belly_orbs(true))
@@ -176,12 +217,14 @@ func snap_to_player() -> void:
 		return
 	_sq = 0.0
 	_sq_v = 0.0
+	_sq_back = 0.0
+	_slow = 0.0
+	_pull = 0.0
 	_lag = 0.0
 	_lag_v = 0.0
 	_roll = 0.0
 	_pierce_t = 0.0
-	_turn_t = 1.0
-	_drawn_face = face
+	_face_now()
 	_curl = _curl_target
 	_last_center = Vector2.INF
 	_update_path()
@@ -205,7 +248,108 @@ func set_facing(dir: Vector2) -> void:
 func set_face(s: float) -> void:
 	if s != face:
 		face = s
-		_turn_t = 0.0
+		_turn_t = 0.0 # takze gdy obrocila sie dopiero glowa: wraca plynnie
+
+
+func _yaw_goal() -> float:
+	return 0.0 if face > 0.0 else 1.0
+
+
+## Bez obrotu: cale cialo od razu patrzy tam, gdzie face.
+func _face_now() -> void:
+	_yaw.fill(_yaw_goal())
+	_turn_t = 1.0
+	_drawn_face = face
+
+
+func turning() -> bool:
+	return _turn_t < 1.0
+
+
+## Glowa obraca sie pierwsza i ciagnie za soba reszte, odcinek po odcinku. Zmiana zdania w polowie
+## zawraca sama glowe: zad nie zdazyl sie ruszyc.
+func _update_turn(delta: float) -> void:
+	var F: FeelTuning = Tuning.feel
+	var last := TardigradeBody.N - 1
+	if _debug == &"turn":
+		var q := _shot(&"turn", _turn_time() * (1.0 + F.turn_lag), 0.0, false)
+		for i in TardigradeBody.N:
+			_yaw[i] = clampf(q * (1.0 + F.turn_lag) - F.turn_lag * float(last - i) / float(last), 0.0, 1.0)
+			if face < 0.0:
+				_yaw[i] = 1.0 - _yaw[i]
+		_turn_t = minf(q, 0.99)
+	elif turning():
+		if _curl > 0.5:
+			_face_now()
+		else:
+			var goal := _yaw_goal()
+			var step := delta / _turn_time()
+			var gap := F.turn_lag / float(last)
+			var there := _yaw[last] == goal
+			_yaw[last] = move_toward(_yaw[last], goal, step)
+			for i in range(last - 1, -1, -1):
+				if there:
+					_yaw[i] = move_toward(_yaw[i], goal, step)
+				_yaw[i] = clampf(_yaw[i], _yaw[i + 1] - gap, _yaw[i + 1] + gap)
+			_turn_t = 1.0 if _yaw[0] == goal and _yaw[last] == goal else minf(0.99, 1.0 - absf(goal - _yaw[0]))
+	var now := 1.0 if _yaw[6] < 0.5 else -1.0
+	if now != _drawn_face:
+		# os liczymy od ogona do pyska: srodek minal pol obrotu, wiec konce zamieniaja sie miejscami
+		_drawn_face = now
+		_spine.reverse()
+		_shape.reverse()
+
+
+func _turn_time() -> float:
+	var F: FeelTuning = Tuning.feel
+	return lerpf(F.turn_time, F.turn_time_run, clampf(absf(_speed) / F.turn_run_speed, 0.0, 1.0))
+
+
+## Kat odcinka u: (cos, sin). (1, 0) wzdluz stycznej, (0, 1) pyskiem do widza.
+func _yaw_at(u: float) -> Vector2:
+	var x := clampf(u, 0.0, 1.0) * float(TardigradeBody.N - 1)
+	var i := mini(int(x), TardigradeBody.N - 2)
+	return Vector2.from_angle(PI * smoothstep(0.0, 1.0, lerpf(_yaw[i], _yaw[i + 1], x - float(i))))
+
+
+## Miejsce na ciele (px od srodka do pyska) -> px wzdluz podloza po obrocie.
+func _turned(along: float) -> float:
+	if not turning():
+		return along * _drawn_face
+	var half := LEN * 0.5
+	var x := (clampf(along, -half, half) / LEN + 0.5) * float(TardigradeBody.N - 1)
+	var i := mini(int(x), TardigradeBody.N - 2)
+	return lerpf(_along[i], _along[i + 1], x - float(i)) + (along - clampf(along, -half, half)) * _yaw_at(along / LEN + 0.5).x
+
+
+## Zwrot: uklada os na tej samej linii podloza, ale kazdy odcinek pod wlasnym katem.
+func _pose_turn(length: float) -> void:
+	var last := TardigradeBody.N - 1
+	line = body.spine.duplicate()
+	body.turning = turning()
+	var seg := LEN / float(last)
+	_along[6] = 0.0
+	body.depth[6] = 0.0
+	for i in TardigradeBody.N:
+		body.yaw[i] = _yaw_at(float(i) / float(last))
+	for i in range(7, TardigradeBody.N):
+		var d := (body.yaw[i] + body.yaw[i - 1]) * 0.5 * seg
+		_along[i] = _along[i - 1] + d.x
+		body.depth[i] = body.depth[i - 1] + d.y
+	for i in range(5, -1, -1):
+		var d := (body.yaw[i] + body.yaw[i + 1]) * 0.5 * seg
+		_along[i] = _along[i + 1] - d.x
+		body.depth[i] = body.depth[i + 1] - d.y
+	if not body.turning:
+		return
+	for i in TardigradeBody.N:
+		var x := _along[i] * _drawn_face / LEN * float(last) + 6.0
+		var k := clampi(int(floorf(x)), 0, last - 1)
+		var a := maxi(k - 1, 0)
+		var b := mini(k + 2, last)
+		var dir := (line[b] - line[a]).normalized()
+		body.ups[i] = Vector2(dir.y, -dir.x) * _drawn_face
+		body.spine[i] = line[k] + (line[k + 1] - line[k]) * (x - float(k))
 
 
 func set_anim_state(anim_name: StringName) -> void:
@@ -359,6 +503,8 @@ func _physics_process(_delta: float) -> void:
 
 
 var _hollow_t := 0.0
+var _floor_n := Vector2.ZERO  # podloga pod cialem w czasie siegania, ZERO = brak
+var _floor_at := Vector2.ZERO
 
 
 func _update_path() -> void:
@@ -381,6 +527,31 @@ func _update_path() -> void:
 		_path.hit = true
 		return
 	_path.flat(center - surface_normal_free() * RIDE, surface_normal_free())
+	_floor_n = Vector2.ZERO
+	if _reaching() and _player.is_inside_tree():
+		var q := PhysicsRayQueryParameters2D.create(center, center + Vector2.DOWN * FLOOR_FIND, SurfacePath.MASK, [_player.get_rid()])
+		var h := _player.get_world_2d().direct_space_state.intersect_ray(q)
+		if not h.is_empty() and (h.normal as Vector2).y < -0.5:
+			_floor_n = h.normal
+			_floor_at = h.position
+
+
+## Siegniecie z ziemi: cialo wygina sie od podlogi w gore, a nie lezy w niej prosto w strone chwytu.
+func _over_floor(p: PackedVector2Array) -> void:
+	if _reaching():
+		# pysk opiera sie o sciane przy chwycie, a nie wchodzi w nia
+		var rn := _player.reach_normal
+		for i in range(7, TardigradeBody.N):
+			var d := p[i] + _origin - _player.reach_hold
+			var deep := NOSE - d.dot(rn)
+			if deep > 0.0 and absf(d.dot(rn.orthogonal())) < NOSE_NEAR:
+				p[i] += rn * deep
+	if _floor_n == Vector2.ZERO:
+		return
+	for i in TardigradeBody.N:
+		var low := FLOOR_RIDE - (p[i] + _origin - _floor_at).dot(_floor_n)
+		if low > 0.0:
+			p[i] += _floor_n * low
 
 
 ## Linia podloza pod cialem sklada sie (szczelina, ciasny dolek): konce tulowia wypadaja obok siebie,
@@ -467,18 +638,7 @@ func _process(delta: float) -> void:
 
 func _update_timers(delta: float) -> void:
 	_pierce_t = maxf(0.0, _pierce_t - delta)
-	_turn_t = minf(1.0, _turn_t + delta / TURN_TIME)
-	if _turn_t >= 0.5 and _drawn_face != face:
-		_drawn_face = face
-		# obrot w miejscu: tylna noga staje sie przednia, stopy zostaja tam, gdzie staly
-		for i in [0, 1, 4, 5]:
-			var a := _legs[i]
-			var b := _legs[(i / 4) * 4 + 3 - (i % 4)]
-			var p := a.pos
-			a.pos = b.pos
-			b.pos = p
-			a.swing = -1.0
-			b.swing = -1.0
+	_update_turn(delta)
 	if _oneshot != &"":
 		_oneshot_t += delta
 		if _oneshot_t >= float(ONESHOTS[_oneshot]):
@@ -538,6 +698,11 @@ func _update_springs(delta: float, moved: Vector2) -> void:
 	var v := moved.dot(SurfacePath.tangent(surface_normal())) / maxf(delta, 0.001)
 	var prev := _speed
 	_speed = lerpf(_speed, v, 1.0 - exp(-14.0 * delta))
+	var F: FeelTuning = Tuning.feel
+	_sq_back = lerpf(_sq_back, _sq, 1.0 - exp(-delta / maxf(0.001, F.land_rear_delay)))
+	_slow = lerpf(_slow, _speed, 1.0 - exp(-delta / maxf(0.001, F.start_pull_time)))
+	var gain := (absf(_speed) - absf(_slow)) / F.start_pull_speed
+	_pull = 0.0 if turning() or _mode != &"crawl" and _mode != &"idle" else clampf(gain, -1.0, 1.0)
 	_lag_v += clampf(-(_speed - prev) * _drawn_face * 0.5, -6.0, 6.0) + (-65.0 * _lag - 10.0 * _lag_v) * delta
 	_lag = clampf(_lag + _lag_v * delta, -1.0, 1.0)
 
@@ -573,7 +738,6 @@ func _shot(anim_name: StringName, length: float, time: float, active: bool) -> f
 func _pose_spine(follow: float) -> void:
 	var anim := current_anim()
 	var curl := _bump(fmod(_debug_t * 0.4, 1.0)) if _debug == &"curl_in" else 1.0 if _debug == &"tun_idle" else _curl
-	var turn := _shot(&"turn", TURN_TIME, _turn_t * TURN_TIME, _turn_t < 1.0)
 	var pierce := _shot(&"pierce", _pierce_len, _pierce_len - _pierce_t, _pierce_t > 0.0)
 	var rear := _shot(&"rear_up", 1.9, _oneshot_t, _oneshot == &"rear_up")
 	_curl_shown = curl
@@ -585,18 +749,18 @@ func _pose_spine(follow: float) -> void:
 	var swim := anim == &"swim" or anim == &"fall"
 	var length := LEN
 	length *= 1.0 - _sq * 0.9
-	length *= 1.0 - TURN_FOLD * _bump(turn)
 	length *= 1.0 + 0.16 * _hang
+	length += _pull * Tuning.feel.start_pull_px
 	length *= 1.0 + 0.10 * _bump(pierce)
 	length *= 1.0 + Tuning.feel.squeeze_stretch * _squeeze
 	length = lerpf(length, TUN_LEN, smoothstep(0.0, 1.0, curl))
-	body.puff = 1.0 - 0.14 * _dry + _sq - 0.10 * _bump(turn) + (0.05 * sin(wake * 40.0) if wake >= 0.0 else 0.0)
+	body.puff = 1.0 - 0.14 * _dry + _sq + (0.05 * sin(wake * 40.0) if wake >= 0.0 else 0.0)
 	body.puff *= 1.0 - Tuning.feel.squeeze_flatten * _squeeze
 	body.tun = smoothstep(0.35, 1.0, curl)
 	# oddech: cale cialo osiada o 1 px, rysunek sie nie rozciaga
 	var ride := lerpf(RIDE - (0.9 * smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(_t * 1.9)) if moving < 0.1 and anim == &"idle" else 0.0), 6.5, smoothstep(0.2, 1.0, curl)) + _sq * 14.0 - 2.2 * _dry - HUG * _steep
 	ride = lerpf(ride, Tuning.feel.squeeze_ride, _squeeze)
-	var s0 := _s0()
+	var s0 := _s0() + absf(_pull) * Tuning.feel.start_pull_px * 0.5 * _drawn_face
 	var target := PackedVector2Array()
 	target.resize(TardigradeBody.N)
 	if _anchored() and _path.pts.size() > 2:
@@ -616,6 +780,7 @@ func _pose_spine(follow: float) -> void:
 				lift += pow(t + 0.5, 1.5) * 5.5 * _rear_shown * (1.0 + 0.12 * sin(_t * 9.0))
 				lift -= fr * fr * 2.6 * _reach
 				lift -= fr * 1.6 * _bump(pierce)
+				lift += (_sq_back - _sq) * 14.0 * (0.5 - t)
 				lift += _hump * sin(PI * clampf(t + 0.5, 0.0, 1.0))
 				target[i] = c * 0.25 + n * lerpf(lift, ride, smoothstep(0.0, 0.8, curl)) - _origin
 			var l := 0.0
@@ -633,15 +798,14 @@ func _pose_spine(follow: float) -> void:
 			var t := float(i) / 12.0 - 0.5
 			var wave := (sin(TAU * (_paddle - t * 0.8)) * 0.7 * absf(t) * 2.0) if swim else 0.0
 			target[i] = f * t * length + n * (0.4 - 1.6 * t * t + wave)
+		_over_floor(target)
 	if curl > 0.6:
 		# beczulka toczy sie wokol wlasnego srodka w 8 krokach
 		var mid := target[6]
 		for i in TardigradeBody.N:
 			target[i] = mid + (target[i] - mid).rotated(snappedf(_roll, TAU / Tuning.feel.tun_roll_steps))
 		follow = 1.0
-	if _drawn_face != body.side:
-		follow = 1.0 # polowa zwrotu: os odwraca kierunek
-	elif follow < 1.0:
+	if follow < 1.0:
 		# podloze nagle pod innym katem (rog, chwyt, spadek): cialo obraca sie, a nie przeskakuje
 		var was := _spine[12] - _spine[0]
 		var want := target[12] - target[0]
@@ -661,10 +825,11 @@ func _pose_spine(follow: float) -> void:
 	if curl < 0.6:
 		_limit_bend(body.spine, length)
 	# miekki tulow: zad osiada, gdy ostatnia para idzie, potem srodek, na koncu barki z glowa
-	_flow = move_toward(_flow, moving if _anchored() and curl < 0.1 else 0.0, get_process_delta_time() * 5.0)
+	_flow = move_toward(_flow, moving if _anchored() and curl < 0.1 and not turning() else 0.0, get_process_delta_time() * 5.0)
 	for k in 3:
 		body.sway[k] = -1.0 if _flow > 0.4 and _breath > FLOW_LOW[k].x and _breath < FLOW_LOW[k].y else 0.0
 	body.side = _drawn_face
+	_pose_turn(length)
 	body.mat.set_shader_parameter(&"stylet", 3.4 * _bump(pierce))
 	body.mat.set_shader_parameter(&"dry", _dry)
 
@@ -675,7 +840,8 @@ func _settle(now: bool) -> void:
 	for i in TardigradeBody.N:
 		far = maxf(far, _shape[i].distance_to(_spine[i]))
 	_shape_t += get_process_delta_time()
-	if now or far > SHAPE_FAR or (far > SETTLE and _shape_t > SHAPE_HOLD):
+	var walks := absf(_slow) > WALK_SPEED
+	if now or far > SHAPE_FAR or (far > (SETTLE_WALK if walks else SETTLE) and _shape_t > (SHAPE_HOLD_WALK if walks else SHAPE_HOLD)):
 		_shape_t = 0.0
 		_shape = _spine.duplicate()
 	# srodek osi na pelnym pikselu: inaczej rysunek jest probkowany na krawedziach i pysk sie znieksztalca
@@ -703,7 +869,7 @@ func _smooth_axis(p: PackedVector2Array) -> void:
 func _hold_angle(p: PackedVector2Array) -> void:
 	var a := (p[12] - p[0]).angle()
 	var off := angle_difference(_held, a)
-	if absf(off) > 0.6 or _turn_t < 1.0:
+	if absf(off) > 0.6:
 		_held = a
 		_turning = false
 		return
@@ -809,7 +975,12 @@ func _far_shift(l: Leg) -> float:
 
 
 func _foot_s(l: Leg) -> float:
-	return _s0() + (FOOT[l.k] + _far_shift(l)) * _drawn_face
+	return _s0() + _turned(FOOT[l.k]) + _far_shift(l) * l.yaw.x + _side_shift(l, FOOT_SIDE)
+
+
+## Od przodu lapy stoja po obu stronach ciala; bokiem para nachodzi na siebie.
+func _side_shift(l: Leg, by: float) -> float:
+	return (by if l.far else -by) * l.yaw.y * l.face
 
 
 func _leg_reach(l: Leg) -> float:
@@ -818,7 +989,7 @@ func _leg_reach(l: Leg) -> float:
 
 ## Nad dolkiem noga nie wisi i nie sunie w powietrzu: staje obok, tam, gdzie siega. Szuka najpierw w strone tulowia.
 func _reachable(l: Leg, fs: float, hip: Vector2) -> float:
-	var inward := -_drawn_face if l.k >= 2 else _drawn_face
+	var inward := -l.face if l.k >= 2 else l.face
 	var best := 0.0
 	var least := INF
 	for o: float in ([0.0, -1.5, 1.0] if l.k == 0 else [0.0, 1.5, -1.5, 3.0]):
@@ -833,6 +1004,7 @@ func _reachable(l: Leg, fs: float, hip: Vector2) -> float:
 
 
 func _pose_legs(delta: float) -> void:
+	var F: FeelTuning = Tuning.feel
 	var anim := current_anim()
 	var grip := _anchored() and _curl_shown < 0.3 and anim != &"fall" and anim != &"swim"
 	var hide := clampf(1.0 - _curl_shown * 2.4, 0.0, 1.0)
@@ -841,12 +1013,22 @@ func _pose_legs(delta: float) -> void:
 	var stepping := 0
 	for l in _legs:
 		stepping += int(l.swing >= 0.0)
+		l.yaw = _yaw_at(HIP[l.k] / LEN + 0.5)
+	for k in 4:
+		# blizsza lapa zostaje tam, gdzie stala, a po pol obrotu jest juz po dalszej stronie
+		if signf(_legs[k].yaw.x) != _legs[k].face and _legs[k].yaw.x != 0.0:
+			_legs[k].trade(_legs[k + 4])
+			for l: Leg in [_legs[k], _legs[k + 4]]:
+				l.face = signf(l.yaw.x)
+	var turn := turning()
 	for i in 8:
 		var l := _legs[i]
-		var u := clampf((HIP[l.k] + _far_shift(l)) / LEN + 0.5, 0.02, 0.98)
+		var u := clampf((HIP[l.k] + (0.0 if turn else _far_shift(l))) / LEN + 0.5, 0.02, 0.98)
 		var up := body.up_at(u)
-		var fwd := Vector2(-up.y, up.x) * _drawn_face
+		var fwd := Vector2(-up.y, up.x) * l.face
 		var hip := body.axis_at(u) - up * 1.8
+		if turn:
+			hip += fwd * l.face * (_far_shift(l) * l.yaw.x + _side_shift(l, HIP_SIDE))
 		var foot := Vector2.ZERO
 		if _reaching():
 			foot = _reach_foot(l, hip, up, fwd, delta)
@@ -857,20 +1039,22 @@ func _pose_legs(delta: float) -> void:
 			var fs := _foot_s(l)
 			var v := 22.0 if _debug == &"crawl" else spd
 			if l.k == 3:
-				fs -= (FRONT_TUCK + (0.8 if l.far else 0.0)) * _drawn_face * clampf(v / 8.0, 0.0, 1.0)
+				fs -= (FRONT_TUCK + (0.8 if l.far else 0.0)) * l.yaw.x * clampf(v / 8.0, 0.0, 1.0)
 			elif l.k == 0:
-				fs += HIND_TUCK * _drawn_face * clampf(v / 8.0, 0.0, 1.0)
+				fs += HIND_TUCK * l.yaw.x * clampf(v / 8.0, 0.0, 1.0)
 			var rest := _path.at(fs) + _path.normal_at(fs) * FOOT_H
 			var pair := _legs[(i + 4) % 8]
 			var gap := l.pos.distance_to(hip + _origin) - _leg_reach(l)
 			var off := (l.pos - rest).length()
 			if l.swing < 0.0:
 				var go := in_swing and not l.was_swing and spd > 2.0
-				go = go or off > SLIP_LIMIT or (l.k == 0 and spd > 2.0 and (l.pos - _origin - hip).dot(fwd) > HIND_AHEAD)
+				go = go or off > SLIP_LIMIT or (l.k == 0 and spd > 2.0 and ((l.pos - _origin - hip).dot(fwd) > HIND_AHEAD or (l.pos - _origin - hip).dot(fwd) < -HIND_BEHIND))
 				# para rusza razem; noga, ktora przestala siegac, robi krok zamiast sunac nad ziemia
 				go = go or (spd > 2.0 and off > 1.5 and ((pair.swing >= 0.0 and pair.swing < 0.2) or (l.fits and gap > 1.0)))
 				# po zatrzymaniu nogi po kolei wracaja pod cialo
 				go = go or (spd < 2.0 and off > 2.2 and stepping < 2)
+				if turn:
+					go = stepping < F.turn_steps_at_once and off > F.turn_step_px or gap > -1.0 and off > 1.0 or off > SLIP_LIMIT
 				if _debug == &"crawl":
 					go = in_swing and not l.was_swing
 				if go:
@@ -880,16 +1064,18 @@ func _pose_legs(delta: float) -> void:
 					stepping += 1
 			l.was_swing = in_swing
 			if l.swing >= 0.0:
-				l.swing += delta * maxf(v / ((1.0 - DUTY[l.k]) * CYCLE), 3.5)
+				l.swing += delta * maxf(v / ((1.0 - DUTY[l.k]) * CYCLE), F.turn_step_rate if turn else 3.5)
 				l.from += _moved # noga w kroku jest juz niesiona przez cialo, nie zostaje za nim
 				# stojaca stopa nie jedzie z cialem: cala droga podparcia to krok
 				var ahead := CYCLE * DUTY[l.k] * 0.5 * clampf(v / 8.0, 0.0, 1.0) * signf(_speed if _debug == &"" else _drawn_face)
+				if turn: # predkosc jeszcze pamieta stary kierunek
+					ahead = absf(ahead) * 0.5 * face
 				var ts := fs + ahead + l.pick
 				var to := _path.at(ts) + _path.normal_at(ts) * FOOT_H
-				if l.k == 0: # na zgieciu podloza punkt chwytu ucieka pod brzuch: noga staje blizej zadu
+				if l.k == 0 and not turn: # na zgieciu podloza punkt chwytu ucieka pod brzuch: noga staje blizej zadu
 					var under := (to - _origin - hip).dot(fwd) - HIND_AHEAD + 0.8
 					if under > 0.0:
-						ts -= minf(under, 5.0) * _drawn_face
+						ts -= minf(under, 5.0) * l.face
 						to = _path.at(ts) + _path.normal_at(ts) * FOOT_H
 				var q := minf(l.swing, 1.0)
 				# najpierw w gore, potem do przodu, na koncu w dol: stopa nie szoruje po ziemi
@@ -926,9 +1112,15 @@ func _pose_legs(delta: float) -> void:
 		if below < 1.5:
 			foot -= up * (1.5 - below)
 		var d := foot - hip
-		var reach := _leg_reach(l)
+		var reach := minf(_leg_reach(l), TURN_REACH) if turn else _leg_reach(l)
 		if d.length() > reach:
 			foot = hip + d.normalized() * reach
+		if not _reaching():
+			d = foot - hip
+			var out := d.angle_to(-up)
+			var stop := LEAN_HIND if l.k == 0 else LEAN_STOP
+			if absf(out) > stop:
+				foot = hip + d.rotated(out - signf(out) * stop)
 		if l.far:
 			foot += up * 0.9
 		foot = hip.lerp(foot, hide)
@@ -941,7 +1133,15 @@ func _pose_legs(delta: float) -> void:
 		var lean := atan2((foot - hip).dot(fwd), maxf((foot - hip).dot(-up), 0.1)) - atan2(rest.z - rest.x, rest.w - rest.y)
 		var turn_by := signf(lean) * maxf(0.0, absf(lean) - 0.75)
 		var toe := fwd * cos(turn_by) + up * sin(turn_by)
-		body.leg_dir[i] = Vector4(toe.x, toe.y, hide, 0.0)
+		body.leg_dir[i] = Vector4(toe.x, toe.y, hide, l.face)
+		if turn:
+			body.leg_depth[i] = Vector2(_depth_at(u) + (-LEG_FRONT if l.far else LEG_FRONT) * absf(l.yaw.x), 1.0 if l.far and absf(l.yaw.x) > TURN_SHADE else 0.0)
+
+
+func _depth_at(u: float) -> float:
+	var x := clampf(u, 0.0, 1.0) * float(TardigradeBody.N - 1)
+	var i := mini(int(x), TardigradeBody.N - 2)
+	return lerpf(body.depth[i], body.depth[i + 1], x - float(i))
 
 
 func _flush() -> void:
@@ -1017,7 +1217,7 @@ func _refresh_belly_orbs(pop: bool) -> void:
 
 
 func _update_belly_orbs(delta: float) -> void:
-	_orbs.visible = _player != null and not _orbs.colors.is_empty() and _curl < 0.1 and not _dehydrated
+	_orbs.visible = _player != null and not turning() and not _orbs.colors.is_empty() and _curl < 0.1 and not _dehydrated
 	if not _orbs.visible:
 		return
 	_orbs.pop = maxf(0.0, _orbs.pop - delta * 3.0)

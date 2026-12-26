@@ -19,6 +19,24 @@ extends Resource
 @export var bridge_turn_rate: float = 26.0
 ## 1/s: jak szybko rysunek ciala uklada sie w linie siegniecia (zwykle 12).
 @export var reach_pose_rate: float = 24.0
+@export_group("Turn (C-16)")
+## s: obrot jednego odcinka ciala z miejsca i z rozpedu; pelna predkosc rozpedu w px/s.
+@export var turn_time: float = 0.24
+@export var turn_time_run: float = 0.32
+@export var turn_run_speed: float = 30.0
+## O ile czesci obrotu zad zostaje za glowa.
+@export var turn_lag: float = 0.5
+## Kroki w obrocie: ile lap naraz w powietrzu, od ilu px stopa sie przestawia, ile krokow na sekunde robi jedna lapa.
+@export var turn_steps_at_once: int = 4
+@export var turn_step_px: float = 1.8
+@export var turn_step_rate: float = 11.0
+@export_group("Start, stop, landing (C-16)")
+## px: o tyle wydluza sie cialo przy ruszaniu i skraca przy hamowaniu; pelny efekt przy takiej zmianie predkosci (px/s).
+@export var start_pull_px: float = 1.8
+@export var start_pull_speed: float = 10.0
+## s: jak dlugo trwa wyciagniecie; o ile pozniej niz przod ugina sie zad przy ladowaniu.
+@export var start_pull_time: float = 0.22
+@export var land_rear_delay: float = 0.07
 @export_group("Blocked way")
 ## s pchania bez ruchu, po ktorych widac, co zawadza; promien podswietlonej krawedzi (px).
 @export var block_hint_delay: float = 0.3
