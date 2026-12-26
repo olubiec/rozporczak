@@ -1,0 +1,101 @@
+extends Node2D
+## Paski klatek ruchu niesporczaka: zawracanie, gorki, narozniki. Do oceny animacji (C-16).
+##   xvfb-run godot --fixed-fps 60 --path . --resolution 320x180 res://tools/dev/MoveStrips.tscn -- <plik.png>
+
+const CELL := Vector2i(64, 52)
+const COLS := 14
+const HILLS: Array[Vector2] = [Vector2(400, 60), Vector2(430, 44), Vector2(460, 60), Vector2(474, 48), Vector2(490, 48),
+	Vector2(504, 62), Vector2(520, 62), Vector2(540, 40), Vector2(556, 40), Vector2(580, 60), Vector2(640, 60)]
+
+var p: Player
+var _rows: Array[Image] = []
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _ground(points: PackedVector2Array) -> void:
+	var b := StaticBody2D.new()
+	var c := CollisionPolygon2D.new()
+	c.polygon = points
+	b.add_child(c)
+	var v := Polygon2D.new()
+	v.polygon = points
+	v.color = Color("2e4a3a")
+	b.add_child(v)
+	add_child(b)
+
+
+func _press(acts: Array) -> void:
+	for a: StringName in [&"move_up", &"move_down", &"move_left", &"move_right"]:
+		if acts.has(a):
+			Input.action_press(a)
+		else:
+			Input.action_release(a)
+
+
+func _place(at: Vector2) -> void:
+	_press([])
+	p.global_position = at
+	p.velocity = Vector2.ZERO
+	p.is_wall_climbing = false
+	p.state_machine.transition_to(&"Crawl")
+	p.reset_physics_interpolation()
+	p.rig.snap_to_player()
+	for i in 30:
+		await get_tree().physics_frame
+
+
+## Jeden pasek: COLS klatek co `step` taktow, przy klawiszach `acts`.
+func _strip(title: String, acts: Array, step: int) -> void:
+	_press(acts)
+	var row := Image.create(CELL.x * COLS, CELL.y, false, Image.FORMAT_RGB8)
+	for i in COLS:
+		for k in step:
+			await get_tree().physics_frame
+			p.hydration = p.max_hydration
+		await RenderingServer.frame_post_draw
+		var im := get_viewport().get_texture().get_image()
+		im.convert(Image.FORMAT_RGB8)
+		var at := Vector2i(get_viewport().get_canvas_transform() * (p.global_position + Vector2(0, -5))) - CELL / 2
+		at = at.clamp(Vector2i.ZERO, im.get_size() - CELL)
+		row.blit_rect(im, Rect2i(at, CELL), Vector2i(i * CELL.x, 0))
+	_rows.append(row)
+	print("pasek ", _rows.size(), ": ", title)
+
+
+func _run() -> void:
+	RenderingServer.set_default_clear_color(Color("0b1512"))
+	_ground([Vector2(-200, 60), Vector2(200, 60), Vector2(200, 160), Vector2(-200, 160)])
+	_ground([Vector2(100, -60), Vector2(200, -60), Vector2(200, 60), Vector2(100, 60)])
+	var hills := PackedVector2Array(HILLS)
+	hills.append_array([Vector2(640, 160), Vector2(400, 160)])
+	_ground(hills)
+	p = load("res://src/player/Player.tscn").instantiate()
+	add_child(p)
+	WaterSim.detach()
+	p.smooth_camera.limit_left = -10000
+	p.smooth_camera.limit_top = -10000
+	await _place(Vector2(-40, 60))
+	_press([&"move_right"])
+	for i in 60:
+		await get_tree().physics_frame
+	await _strip("zawracanie w ruchu, co 2 takty", [&"move_left"], 2)
+	await _strip("nerwowe lewo", [&"move_right"], 2)
+	await _place(Vector2(408, 56))
+	await _strip("gorki 1", [&"move_right"], 14)
+	await _strip("gorki 2", [&"move_right"], 14)
+	await _strip("gorki, zawracanie na zboczu", [&"move_left"], 2)
+	await _place(Vector2(80, 60))
+	await _strip("ziemia na sciane", [&"move_right", &"move_up"], 5)
+	await _strip("zawracanie na scianie", [&"move_down"], 3)
+	await _place(Vector2(130, -60))
+	await _strip("krawedz: z gory na sciane", [&"move_left", &"move_down"], 9)
+	_press([])
+	var sheet := Image.create(CELL.x * COLS, CELL.y * _rows.size(), false, Image.FORMAT_RGB8)
+	for i in _rows.size():
+		sheet.blit_rect(_rows[i], Rect2i(Vector2i.ZERO, _rows[i].get_size()), Vector2i(0, i * CELL.y))
+	sheet.resize(sheet.get_width() * 2, sheet.get_height() * 2, Image.INTERPOLATE_NEAREST)
+	sheet.save_png(OS.get_cmdline_user_args()[0])
+	get_tree().quit()

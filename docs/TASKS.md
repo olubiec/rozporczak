@@ -10,6 +10,32 @@ Zadania `C-xx` robi Claude (feel, fizyka, płynność, gra we dwoje), `AG-xx` ro
 
 - [ ] **C-09 Test frajdy**: nowa osoba gra 3 minuty bez pomocy. Czy sama kopie kanał, widzi wodę i skubie kępkę? Pytanie na koniec: „chcesz grać dalej?”. Miary: [`LOOPS.md`](LOOPS.md#co-mierzyć-na-playteście).
 - [ ] **Test sprzętu**: prawdziwy pad, zwykła karta graficzna, plik Windows, przeglądarka. Tego nie da się sprawdzić automatycznie.
+- [ ] **C-16 Animacja ruchu: zawracanie, obracanie, dopasowanie do terenu** (uwaga gracza po teście: „często mega słabo to wygląda”). Kod: `TardigradeSprite.gd`, `TardigradeBody.gd`. Podgląd klatek przed i po: `tools/dev/MoveStrips.tscn`.
+
+  Co widać dziś na klatkach:
+  - **Zawracanie:** ciało kurczy się do połowy długości, w jednej klatce zamienia się w lustrzane odbicie i znów rośnie (`TURN_TIME`, `TURN_FOLD`). Wygląda jak zgnieciona kulka, a nie obrót.
+  - **Zawracanie na zboczu:** noga zostaje w starym miejscu i sterczy w powietrzu jak kij.
+  - **Górki i dołki:** tułów przechyla się w całości jak huśtawka. Na szczycie i nad dołkiem brzuch wisi, a część stóp nie dotyka ziemi.
+  - **Ziemia → ściana i krawędź → ściana:** kąt ciała przeskakuje w 2–3 klatkach, tył nie nadąża za przodem.
+  - **Zawracanie na ścianie:** to samo skurczenie co na ziemi, z nogami w powietrzu.
+
+  Etapy, po kolei (każdy osobny commit i pasek klatek do oceny):
+  1. [ ] **Zawracanie na ziemi.** Najpierw głowa patrzy w nową stronę, potem przód ciała, na końcu zad. W środku obrotu widać pysk od przodu (nowa poza), a nie skrócony bok. Trzy długości: szybkie szarpnięcie klawiszem = sam ruch głowy, zwykłe zawrócenie, zawrócenie z rozpędu z krótkim zaparciem łap. Sterowanie reaguje od razu, animacja goni ruch.
+  2. [ ] **Nogi w obrocie.** Łapy przestawiają się małymi krokami, para po parze. Żadna noga nie jest dłuższa niż w chodzie; za daleka stopa puszcza podłoże i robi krok.
+  3. [ ] **Dopasowanie do terenu.** Przód, środek i zad niezależnie idą za podłożem: na górce grzbiet się wygina, w dołku ciało siada, brzuch nie wisi. Stopy szukają ziemi pod sobą, na szczycie i nad wgłębieniem też. Dotyczy także wejścia do norki i wąskich przejść.
+  4. [ ] **Narożniki i obracanie.** Ziemia → ściana → sufit i krawędź → ściana: głowa wchodzi pierwsza, reszta przechodzi przez kąt jak gąsienica, w stałym tempie, bez przeskoku kąta.
+  5. [ ] **Zawracanie na ścianie i pod sufitem** tą samą metodą co na ziemi: zawsze trzymają co najmniej dwie pary łap.
+  6. [ ] **Ruszanie, zatrzymanie, lądowanie.** Przy ruszaniu najpierw wyciąga się przód, po zatrzymaniu zad dochodzi, przy lądowaniu łapy uginają się po kolei.
+
+  Zrobione, gdy (nowe asercje w `VerifyTardigrade`, liczone na losowych górkach):
+  - w obrocie ciało nigdy nie jest krótsze niż ok. 75% długości, chyba że widać pozę od przodu, i nie ma klatki z nagłym lustrzanym odbiciem;
+  - stojąca stopa leży na podłożu z dokładnością do 1 px, a noga nie jest dłuższa niż w chodzie;
+  - prześwit pod brzuchem na górkach i w dołkach mieści się w granicach z płaskiej ziemi (±2 px);
+  - kąt ciała nie zmienia się w narożniku szybciej niż ustalony limit;
+  - żaden stary test ruchu nie traci: brak drgań, fikołków (`PitSpin`) i pułapek (`MoveFuzz`);
+  - gracz obejrzał i zaakceptował paski lub krótki film.
+
+  Liczby (czasy, limity) trafiają do `FeelTuning.gd`. Pozę „od przodu” najpierw próbujemy z obecnej skóry; jeśli wyjdzie słabo, zamawiamy klatkę jako zadanie graficzne AG.
 - [~] **AG-18 Dźwięki, AG-19 Muzyka**: pliki według [`AUDIO_SPEC.md`](AUDIO_SPEC.md). Gra sama je podchwyci. Listę braków pokazuje `tools/check_audio.sh`.
   > GOTOWE DO PRZEGLĄDU: 174 pliki OGG (92/92 grup AUDIO_SPEC) w `assets/audio/` + `CREDITS.md`.
 
