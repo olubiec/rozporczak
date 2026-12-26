@@ -192,6 +192,21 @@ extends Resource
 @export var breach_shake_per_volume: float = 0.2
 @export var breach_shake_max: float = 3.0
 
+@export_group("Moments (C-12)")
+## Zblizenie kamery w waznej chwili i jego czasy (s).
+@export var moment_zoom: float = 1.2
+@export var moment_in_s: float = 0.7
+@export var moment_hold_s: float = 1.4
+@export var moment_out_s: float = 1.1
+## px: dalej niz tyle od gracza chwila sie nie liczy, bo by jej nie zobaczyl.
+@export var moment_reach: float = 130.0
+
+@export_group("Nibbling (C-06)")
+## Kepka kurczy sie o tyle kesow na sekunde (rosnie tak samo).
+@export var patch_shrink_speed: float = 6.0
+## px: drzenie nitek tuz przed oderwaniem kesa.
+@export var patch_tug_px: float = 1.6
+
 @export_group("Effect weights")
 ## s: duzy efekt (drganie, cisza) najwyzej raz na tyle.
 @export var large_effect_cooldown_s: float = 180.0

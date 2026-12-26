@@ -28,7 +28,7 @@ Przytulna gra 2D (side-view, `320x180`) w mikroskali: niesporczak w skończonej,
 │   ├── autoload/       # EventBus, GameState, WeatherManager, WebBridge
 │   ├── interactables/  # Zasoby, miękkie bariery, miejsca wzrostu
 │   ├── player/         # Player, StateMachine, TardigradeSprite i stany ruchu
-│   ├── resources/      # Definicje danych (ItemData)
+│   ├── resources/      # Liczby gry (Tuning)
 │   ├── ui/             # HUD, norka, timelapse i menu gry (menu/)
 │   └── world/          # InfiniteMoss, MossCrossSection, OrganicMass, woda, generator (gen/)
 └── tools/

@@ -19,6 +19,7 @@ var chunks := {}
 var terrain_material: ShaderMaterial
 var _trunk_material: ShaderMaterial
 var _depth_backdrop: Polygon2D
+var moments: Moments
 var view: SmoothView         # null = rysowanie po staremu, na calych pikselach
 var _last_chunk_x: int = 99999
 var _terrain: Node2D
@@ -160,6 +161,8 @@ func _ready() -> void:
 	EventBus.belly_deposited.connect(func(_f): request_save())
 	EventBus.tun_awakened.connect(func(_i): request_save())
 	EventBus.night_resolved.connect(func(_r): request_save())
+	moments = Moments.new(player as Player)
+	add_child(moments)
 	print("[InfiniteMoss] seed=", world_seed, " spawn=", spawn)
 
 

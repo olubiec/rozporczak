@@ -989,7 +989,9 @@ func get_speed_multiplier() -> float:
 	if GameState.hunger_left > 0.0:
 		mult *= Tuning.economy.hunger_speed_mult
 	if surface_tension_timer > 0.0 and not is_in_water():
-		mult *= surface_tension_speed_mult
+		# M1-E6: tafla puszcza stopniowo, bez szarpniecia na koncu
+		var held := surface_tension_timer / maxf(0.01, surface_tension_delay)
+		mult *= lerpf(1.0, surface_tension_speed_mult, smoothstep(0.0, 1.0, held))
 	if is_squeezed:
 		mult *= Tuning.feel.squeeze_speed_mult
 	if rig != null:

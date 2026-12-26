@@ -78,7 +78,7 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
 - [~] **C-01 Ruch** (etap 1, SPEC §1)
   - Gotowe: liczby z `Tuning.feel` (prędkości, grawitacja, 62°), lądowanie z blokadą 0,15 s (M1-E1), odkopywanie (M1-E3: `Player.unbury()`, sprawdzane co 0,1 s, ostatnia bezpieczna pozycja), start nigdy w materiale (`InfiniteMoss._settle_spawn`), ciężar grudek −4%/szt., kopanie 1/3 prędkości, ubita ścieżka 1,5×, pad na równi z klawiaturą (M1-E8: wygrywa ostatnie urządzenie przy celowaniu).
   - Prąd wody z symulacji (M1-E7), pływanie z chwytem 18 px/s i w toni 12 px/s, płytka woda to brodzenie, winda nad kamieniem rosy.
-  - Zostało (nie blokuje AG): ściśnięcie w szczelinie (M1-E2), dopieszczenie przejścia ląd–woda (M1-E6).
+  > GOTOWE DO PRZEGLĄDU: ściśnięcie w szczelinie (M1-E2) i przejście ląd–woda (M1-E6) zrobione, test `VerifyFeel`.
   - Test: `VerifyBrush.tscn` (start i odkopywanie).
   - Po teście gracza: chwyt w szczelinie tylko między prawdziwymi ścianami (bardziej strome niż 62°). W dołku w kształcie V niesporczak nie przerzuca się już między zboczami (test w `VerifyTardigrade`). Do sprawdzenia: zgłoszone zacinanie gry, nie udało się go odtworzyć.
   - Po teście na padzie: łagodniejsze spadanie (200 px/s², limit 130), spłaszczenie dopiero od 80 px/s, sięganie z 24×20 na 20×17 px (przy 18×16 test wspinaczki `VerifyNet` nie przechodzi). A/B działają w menu, B w norce zamyka zamiast linieć, gałka w menu robi jeden krok na wychylenie (`StickStepper`), lista sterowania i podpowiedzi pokazują przyciski pada.
@@ -105,7 +105,8 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   > GOTOWE DO PRZEGLĄDU: `src/feel/` (ściśnięcie, spłaszczenie przy upadku, efekty wody, ostatnia kropla), test `VerifyFeel`.
   - `src/feel/FeelDirector.gd` podpięty pod sygnały §17. Dla każdego: dźwięk, cząstki, hitstop, drganie kamery.
   - Limity drgań i błysków, żeby nie męczyły.
-- [ ] **C-06 Skubanie: dotyk** (etap 1, po AG-02)
+- [~] **C-06 Skubanie: dotyk** (etap 1, po AG-02)
+  > GOTOWE DO PRZEGLĄDU: nitki drżą przed oderwaniem kęsa, kępka kurczy się i rośnie płynnie, brzuch barwi się od jedzenia. Bez osobnego shadera: kępka jest rysowana z kodu.
   - Kadencja kęsu, drgnięcie i kurczenie kępki (shader deformacji `algae_shrink.gdshader`), zabarwienie brzucha, prezentacja wyboru zalążka bez okienek.
 - [~] **C-07 Kamera** (etap 1): look-ahead w stronę kursora pędzla, płynne opadanie w wykop (M2-E8), limity świata, przejście do mapy (etap 3).
   > GOTOWE DO PRZEGLĄDU: kamera wyprzedza kierunek ruchu (`camera_look` w `FeelTuning`). Nie patrzy za kursorem pędzla, żeby celowanie myszą było spokojne.
@@ -121,7 +122,8 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - Sprawdza M9-E1, M11-E2 i W1; stroi `economy.tres`.
 - [~] **C-11 Przegląd feelu** (koniec każdego etapu): każde zadanie AG z bramki feelu, z listą poprawek.
   > Pełny audyt i plan: [`AUDYT.md`](AUDYT.md). Ręcznej gry człowieka nadal brakuje.
-- [ ] **C-12 Momenty** (etap 2–4), choreografia chwil, które mają zostać w pamięci:
+- [~] **C-12 Momenty** (etap 2–4), choreografia chwil, które mają zostać w pamięci:
+  > GOTOWE DO PRZEGLĄDU: `src/feel/Moments.gd` (zbliżenie kamery, słowa za pierwszym razem), test `VerifyFeel`. Koniec Wielkiej Suszy: `DroughtSky` i `YearCard`.
   - pierwsza woda w moim kanale;
   - pierwszy odrost (raport nocy jako mała animacja, nie tabela);
   - przebudzenie beczułki;
@@ -139,7 +141,8 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
 
 ### Etap 1
 
-- [ ] **AG-01 Porządki, część 1** (po C-00)
+- [x] **AG-01 Porządki, część 1** (po C-00)
+  > ZROBIONE INACZEJ: usunięte `BuildMoss`, `build_moss_cross_section`, `ClimbableStem`, `CozyLamp`, `ItemData` (nic ich nie używało). `MossCrossSection` zostaje jako klasa bazowa `InfiniteMoss`, `SoftBarrier` i `GrowSpot` są w świecie i mają testy.
   - Usunąć `src/world/MossCrossSection.*`, `src/world/OrganicMass.*` (najpierw odpiąć od `TerrainDetailer`), `tools/build_moss_cross_section.gd`, `tools/BuildMoss.tscn`.
   - Przepisać `tools/tests/verify_mvp.gd` na scenę `InfiniteMoss`.
   - Usunąć `GrowSpot.*` i `SoftBarrier.*` po AG-02.
@@ -179,7 +182,8 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - `src/ui/HUD.*`: ikona pogody, pasek fazy, spiżarnia w domu, podpowiedzi, ikony odmów (M15-E1).
   - Nowy wygląd HUD („Próchno”) jest zrobiony; ikony odmów (`no_*`), pogody i mapy leżą w `assets/sprites/ui/kit/`, jeszcze niepodpięte.
   - Usunąć `TimelapseOverlay.*`.
-- [ ] **AG-08 Porządki, część 2**
+- [x] **AG-08 Porządki, część 2**
+  > ODWOŁANE: linienie, kolonia, norka, cysty i strefy ekspozycji zostały w grze zgodnie z [`PROGRESSION.md`](PROGRESSION.md) i [`PLAN_MVP.md`](PLAN_MVP.md), więc nie ma czego usuwać.
   - Usunąć `BurrowColony.gd`, `BurrowMenu.gd`, `WindDropPoint.*`, `SilicaCyst.gd`, `WaterZone.*` (z `MossCrossSection`, `WebBridge`, `record_features`), `ExposureZone.*`, stare sygnały EventBus (kolonia, linienie, wiatr, timelapse), części `GameState.gd`, `verify_core_loop.gd`.
   - Każde usunięcie najpierw `grep` po odwołaniach.
 
@@ -212,7 +216,7 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   > GOTOWE DO PRZEGLĄDU: tytuł, pauza, opcje, przypisanie klawiszy i pada, 3 sloty, poziom trudności, suwak muzyki; test `VerifyMenu`. Fizycznego pada nie sprawdzono.
   - Działa: tytuł, pauza (Esc / Start), opcje (głośności, ikony przycisków, pełny ekran, drgania): `src/ui/menu/GameMenu.gd`, `src/autoload/Settings.gd`, test `VerifyMenu`.
 - [~] **AG-15 Testy i CI**: `tools/run_tests.sh` uruchamia wszystkie `tools/tests/*.tscn` headless i zwraca kod błędu. Workflow GitHub Actions z Godot 4.7 headless.
-  > GOTOWE DO PRZEGLĄDU: `tools/run_tests.sh`, `.github/workflows/tests.yml`. Wyniku CI na GitHubie nie sprawdzono; `VerifyNet`, `VerifyNight` i pomiar czasu w `VerifyWater` bywają niestabilne.
+  > GOTOWE DO PRZEGLĄDU: `tools/run_tests.sh`, `.github/workflows/tests.yml`. CI na GitHubie przechodzi (25 grudnia 2026); `VerifyNet`, `VerifyNight` i pomiar czasu w `VerifyWater` bywają niestabilne.
 - [~] **AG-16 Eksport**: presety web (z `WebBridge.gd`) i desktop (Windows, Linux). Rozmiar web < 30 MB.
   > GOTOWE DO PRZEGLĄDU: presety w `export_presets.cfg`. Builda Windows nikt nie uruchomił.
 

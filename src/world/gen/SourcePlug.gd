@@ -54,6 +54,7 @@ func on_pierced(_player: Player) -> void:
 	Juice.float_text(global_position + Vector2(0, -20), "THE SPRING FLOWS!", Color("9fe6ee"))
 	EventBus.camera_shake.emit(5.0, 0.7)
 	unclogged.emit()
+	EventBus.source_unclogged.emit(global_position)
 
 
 ## Splatane wlokna czopa (teren pod spodem jest filcem, tu tylko wezel, ktory widac).

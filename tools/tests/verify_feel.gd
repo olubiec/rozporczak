@@ -189,6 +189,52 @@ func _run() -> void:
 	FeelDirector._set_silence(false)
 	_assert(AudioServer.is_bus_mute(0) == muted, "cisza przy przebiciu przywraca glosnosc gracza")
 
+	await _moments()
+
 	_press([])
 	print("verify_feel: %d sprawdzen, %d bledow" % [_checks, _fails])
 	get_tree().quit(1 if _fails > 0 else 0)
+
+
+## C-12 i C-06: pierwszy odrost dostaje chwile raz, kepka kurczy sie plynnie; M1-E6: tafla puszcza stopniowo.
+func _moments() -> void:
+	await _place(Vector2(1250, 100))
+	GameState.tips.clear()
+	GameState.deeds.clear()
+	var m := Moments.new(p)
+	add_child(m)
+	var bed := AlgaePatch.new()
+	bed.planted = true
+	bed.sown = true
+	bed.mass = 3
+	bed.wet_streak = 1
+	bed.position = p.global_position + Vector2(30, 0)
+	add_child(bed)
+	EventBus.night_resolved.emit({})
+	await _frames(3)
+	_assert(not GameState.tips.has(&"first_regrowth"), "noc bez odrostu to jeszcze nie chwila")
+	GameState.mark_deed(&"patch_regrown")
+	EventBus.night_resolved.emit({})
+	await _frames(20)
+	_assert(GameState.tips.has(&"first_regrowth") and p.smooth_camera.zoom.x > 1.0, "pierwszy odrost: kamera podchodzi")
+	await _frames(int(60.0 * (Tuning.feel.moment_in_s + Tuning.feel.moment_hold_s + Tuning.feel.moment_out_s)) + 20)
+	_assert(is_equal_approx(p.smooth_camera.zoom.x, 1.0), "kamera wraca")
+	GameState.mark_deed(&"patch_regrown")
+	EventBus.night_resolved.emit({})
+	await _frames(20)
+	_assert(is_equal_approx(p.smooth_camera.zoom.x, 1.0), "drugi odrost juz bez zblizenia")
+	bed.mass = 1
+	await get_tree().process_frame
+	_assert(bed._shown > 1.0, "kepka kurczy sie plynnie, nie skokiem")
+	await _frames(40)
+	_assert(is_equal_approx(bed._shown, 1.0), "i dochodzi do prawdziwej masy")
+	p.hydration = p.max_hydration
+	GameState.hunger_left = 0.0
+	p.surface_tension_timer = 0.0
+	var free := p.get_speed_multiplier()
+	p.surface_tension_timer = p.surface_tension_delay
+	var held := p.get_speed_multiplier()
+	p.surface_tension_timer = p.surface_tension_delay * 0.5
+	var half := p.get_speed_multiplier()
+	p.surface_tension_timer = 0.0
+	_assert(held < free * 0.35 and half > held and half < free, "M1-E6: tafla puszcza stopniowo (%.2f, %.2f, %.2f)" % [held, half, free])

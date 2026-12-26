@@ -34,6 +34,8 @@ var _nibbler: Player = null
 var _bite_t := 0.0
 var _bites_in_row := 0
 var _squash := 0.0
+var _shown := -1.0      # masa na rysunku: dogania prawdziwa, wiec kepka kurczy sie plynnie
+var _tug := 0.0         # 0..1: ile brakuje do oderwania kesa
 var _lean := 0.0
 var _t := 0.0
 var _moist := false
@@ -200,6 +202,12 @@ func _take() -> void:
 	EventBus.interaction_prompt_changed.emit("")
 
 
+## Pierwszy odrost (Moments): kepka przeciaga sie i blyszczy.
+func greet() -> void:
+	_squash = -1.0
+	Juice.burst(global_position + Vector2(0, -8), GREEN_LIGHT, 14, 34.0)
+
+
 func _refuse(text: String) -> void:
 	_squash = 0.4
 	Juice.float_text(global_position + Vector2(0, -10), text, Color("FF9A6A"))
@@ -210,6 +218,8 @@ func _process(delta: float) -> void:
 	_t += delta
 	_squash = move_toward(_squash, 0.0, delta * 4.0)
 	_lean = move_toward(_lean, 0.0, delta * 3.0)
+	_tug = move_toward(_tug, 0.0, delta * 6.0)
+	_shown = float(mass) if _shown < 0.0 else move_toward(_shown, float(mass), delta * Tuning.feel.patch_shrink_speed)
 	_moist_t -= delta
 	if _moist_t <= 0.0:
 		_moist_t = 0.5 + randf() * 0.2
@@ -232,6 +242,7 @@ func _nibble(delta: float) -> void:
 	_bite_t += delta
 	# zalazek zjada sie dluzej i osobnym przytrzymaniem, zeby nie zniknal z rozpedu
 	var need: float = Tuning.economy.seed_eat_time if is_seedling() else Tuning.economy.bite_time
+	_tug = _bite_t / need
 	if _bite_t < need:
 		return
 	_bite_t = 0.0
@@ -318,11 +329,14 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2(-1, -6 * tall), Vector2(2, 2)), col)
 		draw_rect(Rect2(Vector2(-1, -6 * tall), Vector2(1, 1)), Color(1, 1, 1, 0.5 + 0.5 * pulse))
 		return
-	var n := clampi(3 + mass * 2, 5, 15)
-	for k in n:
-		var f := float(k) / float(n - 1) - 0.5
-		var h := (4.0 + float(mini(mass, 6)) * 1.1 - absf(f) * 5.0 + float((k * 7) % 3)) * tall
-		var sway := sin(_t * (1.6 + 0.2 * (k % 3)) + k) * (0.4 if dry else 1.0) + _lean * 3.0
+	var shown := maxf(1.0, _shown if _shown >= 0.0 else float(mass))
+	var n := clampf(3.0 + shown * 2.0, 5.0, 15.0)
+	for k in ceili(n):
+		var f := minf(float(k) / (n - 1.0), 1.0) - 0.5
+		# ostatnia nitka chowa sie w podloze, zamiast zniknac
+		var grown := clampf(n - float(k), 0.0, 1.0)
+		var h := (4.0 + minf(shown, 6.0) * 1.1 - absf(f) * 5.0 + float((k * 7) % 3)) * tall * grown
+		var sway := sin(_t * (1.6 + 0.2 * (k % 3)) + k) * (0.4 if dry else 1.0) + _lean * 3.0 + sin(_t * 46.0 + k) * _tug * _tug * Tuning.feel.patch_tug_px
 		var root := Vector2(f * 9.0, 0.0)
 		var mid := root + Vector2(f * 2.0 + sway * 0.4, -h * 0.55)
 		var tip := root + Vector2(f * 4.0 + sway, -h)

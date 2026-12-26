@@ -34,6 +34,7 @@ signal pantry_changed_ug(tenths: int, cap_tenths: int)
 
 # Tuns & residents (AG)
 signal tun_condition_met(tun_id: int)
+signal source_unclogged(pos: Vector2)
 signal tun_awakened(tun_id: int)
 signal resident_slept(tun_id: int)
 signal resident_woke(tun_id: int)
