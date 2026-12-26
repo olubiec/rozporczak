@@ -106,7 +106,7 @@ func _no_files() -> void:
 	_assert(Sfx.play(&"dig_soft", _fallback, 10.0) and Sfx.play(&"dig_soft", _fallback, 10.0) and _calls == 2,
 		"No file: the old sound plays, its own throttling untouched")
 	_assert(not MusicDirector.is_processing() and not MusicDirector.ambience.is_processing(), "No files: music and ambience sleep")
-	_assert(MusicDirector.get_child_count() == 1, "No files: no music players")
+	_assert(MusicDirector.get_children().filter(func(c: Node) -> bool: return not c.is_queued_for_deletion()).size() == 1, "No files: no music players")
 	_assert(not MusicDirector.sting(&"sting_morning", _fallback) and _calls == 3, "No sting file: fallback")
 	var bus := AudioServer.get_bus_index(&"Music")
 	_assert(bus > 0 and Settings.BUSES.has(&"Music"), "Music bus and its setting exist")

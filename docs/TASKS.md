@@ -10,7 +10,8 @@ Zadania `C-xx` robi Claude (feel, fizyka, płynność, gra we dwoje), `AG-xx` ro
 
 - [ ] **C-09 Test frajdy**: nowa osoba gra 3 minuty bez pomocy. Czy sama kopie kanał, widzi wodę i skubie kępkę? Pytanie na koniec: „chcesz grać dalej?”. Miary: [`LOOPS.md`](LOOPS.md#co-mierzyć-na-playteście).
 - [ ] **Test sprzętu**: prawdziwy pad, zwykła karta graficzna, plik Windows, przeglądarka. Tego nie da się sprawdzić automatycznie.
-- [ ] **AG-18 Dźwięki, AG-19 Muzyka**: pliki według [`AUDIO_SPEC.md`](AUDIO_SPEC.md). Gra sama je podchwyci. Listę braków pokazuje `tools/check_audio.sh`.
+- [~] **AG-18 Dźwięki, AG-19 Muzyka**: pliki według [`AUDIO_SPEC.md`](AUDIO_SPEC.md). Gra sama je podchwyci. Listę braków pokazuje `tools/check_audio.sh`.
+  > GOTOWE DO PRZEGLĄDU: 174 pliki OGG (92/92 grup AUDIO_SPEC) w `assets/audio/` + `CREDITS.md`.
 
 ## Potem
 
