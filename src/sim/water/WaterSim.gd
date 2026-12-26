@@ -1474,6 +1474,29 @@ func is_submerged(p: Vector2) -> bool:
 	return p.y > surface_y_at(p)
 
 
+## Y prawdziwego lustra nad p, czyli granicy z powietrzem. INF, gdy nad woda jest sufit albo p nie jest w wodzie.
+## surface_y_at staje na pierwszej niepelnej komorce, a w pradzie i w babelkach takie bywaja gleboko pod woda.
+func open_surface_y(p: Vector2) -> float:
+	var c := world_to_cell(p)
+	if c.x < 0 or c.x >= cols or c.y < 0 or c.y >= rows or _solid[c.y * cols + c.x] != AIR:
+		return INF
+	var v := _read_v()
+	if v[c.y * cols + c.x] < 0.05:
+		return INF
+	var j := c.y
+	while j > 0:
+		var up := (j - 1) * cols + c.x
+		if _solid[up] != AIR:
+			return INF
+		if v[up] < 0.5 and j >= 2 and (_solid[up - cols] != AIR or (v[up] >= 0.05 and j >= 3 and _solid[up - 2 * cols] != AIR)):
+			return INF # szpara na jedna komorke pod sufitem to jeszcze nie lustro
+		if v[up] < 0.5 and (j < 2 or v[up - cols] < 0.5):
+			var top := v[j * cols + c.x]
+			return origin.y + (float(j) + 1.0 - top) * cell if v[up] < 0.05 else origin.y + (float(j) - v[up]) * cell
+		j -= 1
+	return INF
+
+
 ## Wilgoc biezaca: w promieniu moist_radius_cells stoi woda >= moist_min_volume (SPEC §5).
 func is_moist(p: Vector2) -> bool:
 	return _scan_moist(p, false)

@@ -240,7 +240,30 @@ func snap_to_player() -> void:
 
 # ---------------------------------------------------------------- API gracza
 
+## Dokad patrzy cialo na rysunku wzdluz podloza (+1 / -1).
+func heading() -> float:
+	return _drawn_face
+
+
+var _flipping := false
+
+
+## Przewrot z sufitu na nogi: od polowy obrotu lewo i prawo sa zamienione, wiec cialo skreca w locie.
+func start_flip() -> void:
+	_flipping = true
+	set_face(-face)
+
+
+## Os ciala obraca sie razem z przewrotem, zamiast go gonic.
+func add_flip(angle: float, more: bool) -> void:
+	_flipping = more
+	for i in TardigradeBody.N:
+		_spine[i] = _spine[6] + (_spine[i] - _spine[6]).rotated(angle) if i != 6 else _spine[6]
+
+
 func set_facing(dir: Vector2) -> void:
+	if _flipping:
+		return
 	var a := dir.dot(SurfacePath.tangent(surface_normal()))
 	if absf(a) <= 0.25 * dir.length() or absf(a) < 0.05:
 		return
@@ -515,7 +538,7 @@ func _update_path() -> void:
 		return
 	var center := _player.global_position + Vector2(0.0, CENTER_Y)
 	var n := _player.cling_normal if _player.is_wall_climbing else Vector2.UP
-	var free := _mode == &"swim" or _falling or (_player.is_wall_climbing and _player.is_stretching)
+	var free := _mode == &"swim" or _falling or _flipping or (_player.is_wall_climbing and _player.is_stretching)
 	_hollow_t = maxf(0.0, _hollow_t - get_physics_process_delta_time())
 	if not free and _player.is_inside_tree() \
 			and _path.trace(_player.get_world_2d().direct_space_state, [_player.get_rid()], center, n):
@@ -530,7 +553,7 @@ func _update_path() -> void:
 		return
 	_path.flat(center - surface_normal_free() * RIDE, surface_normal_free())
 	_floor_n = Vector2.ZERO
-	if _reaching() and _player.is_inside_tree():
+	if (_reaching() or _flipping) and _player.is_inside_tree():
 		var q := PhysicsRayQueryParameters2D.create(center, center + Vector2.DOWN * FLOOR_FIND, SurfacePath.MASK, [_player.get_rid()])
 		var h := _player.get_world_2d().direct_space_state.intersect_ray(q)
 		if not h.is_empty() and (h.normal as Vector2).y < -0.5:

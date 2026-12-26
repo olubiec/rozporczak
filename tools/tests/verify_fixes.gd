@@ -209,6 +209,18 @@ func _run_tests() -> void:
 			filled_above += 1
 	_assert(filled_above >= 2, "Walled spring shaft fills >= 2 cells above outlet (%d filled)" % filled_above)
 
+	# 2h. Blona wynurzania tylko przy prawdziwym lustrze: nie pod sufitem i nie przy bablu pod woda (M4-E11)
+	WaterSim.attach_grid(12, 20, Vector2.ZERO, func(i: int, j: int) -> int:
+		return WorldGen.MAT_QUARTZ if j == 18 or (j == 6 and i < 5) else WaterSim.AIR)
+	for j in range(4, 18):
+		for i in 12:
+			if not WaterSim.is_solid_cell(Vector2i(i, j)):
+				WaterSim.set_volume(Vector2i(i, j), 1.0)
+	WaterSim.set_volume(Vector2i(8, 10), 0.2)
+	var deep := WaterSim.cell_to_world(Vector2i(8, 14))
+	_assert(absf(WaterSim.open_surface_y(deep) - WaterSim.cell * 4.0) < 0.6, "babel pod woda to nie lustro (%.1f)" % WaterSim.open_surface_y(deep))
+	_assert(not is_finite(WaterSim.open_surface_y(WaterSim.cell_to_world(Vector2i(2, 14)))), "sufit nad woda to nie lustro")
+
 	for node in world.find_children("*", "AudioStreamPlayer", true, false):
 		var ap := node as AudioStreamPlayer
 		ap.stop()

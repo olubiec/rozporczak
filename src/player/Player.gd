@@ -226,7 +226,9 @@ func _process(delta: float) -> void:
 	if not is_in_water() and _wet_sheen > 0.0:
 		_wet_sheen = maxf(0.0, _wet_sheen - delta / 1.5)
 	if rig != null:
-		rig.set_water_tint(is_in_water(), get_water_surface_y(), _wet_sheen)
+		# pod sufitem i w babelkach cale cialo jest pod woda, a nie do polowy
+		var wet := is_in_water()
+		rig.set_water_tint(wet, get_water_surface_y() if not wet or open_water_above() else global_position.y - 40.0, _wet_sheen)
 
 
 ## Przesuniecie miedzy pozycja z fizyki a tym, co widac (interpolacja fizyki). Node2D nie udostepnia
@@ -484,7 +486,9 @@ func _update_tilt(delta: float) -> void:
 		return
 	if is_stretching or rig == null:
 		return
-	if rig.has_surface() and (is_on_floor() or is_wall_climbing):
+	if _flip_left != 0.0 and not is_wall_climbing:
+		_flip_step(delta) # zaczety przewrot konczy sie takze na ziemi
+	elif rig.has_surface() and (is_on_floor() or is_wall_climbing):
 		# kat liczony od nowa dopiero po ruszeniu: stojac w zalamaniu promienie trafialy raz w jeden,
 		# raz w drugi bok i cialo sie kiwalo
 		if global_position.distance_squared_to(_tilt_at) > 0.25:
@@ -493,7 +497,35 @@ func _update_tilt(delta: float) -> void:
 		update_slope_tilt(delta, _tilt_target, 12.0)
 	else:
 		_tilt_at = Vector2.INF
-		update_slope_tilt(delta, 0.0, 7.0)
+		if not _flip_step(delta):
+			update_slope_tilt(delta, 0.0, 7.0)
+
+
+var _flip_left := 0.0  # rad do konca przewrotu, ze znakiem
+var _flip_rate := 0.0
+
+
+## Spadek do gory nogami: jeden rowny przewrot na nogi, gotowy przed ladowaniem, zawsze w te sama strone
+## (zad pierwszy). Glowa skreca przy tym na druga strone, wiec dalej patrzy tam, dokad szedl.
+func _flip_step(delta: float) -> bool:
+	var F: FeelTuning = Tuning.feel
+	if _flip_left == 0.0:
+		if absf(_raw_slope_tilt) < F.flip_from:
+			return false
+		var way := rig.heading() if absf(_raw_slope_tilt) > PI - 0.5 else -signf(_raw_slope_tilt)
+		_flip_left = way * fposmod(-_raw_slope_tilt * way, TAU)
+		var hit := SurfacePath._ray(get_world_2d().direct_space_state, [get_rid()], global_position, global_position + Vector2(0.0, 80.0))
+		var h: float = 80.0 if hit.is_empty() else maxf(0.0, hit.position.y - global_position.y)
+		_flip_rate = absf(_flip_left) / clampf(sqrt(2.0 * h / gravity), F.flip_time_min, F.flip_time_max)
+		rig.start_flip()
+	var step := signf(_flip_left) * minf(absf(_flip_left), _flip_rate * delta)
+	_flip_left -= step
+	if absf(_flip_left) < 0.001:
+		_flip_left = 0.0
+	_raw_slope_tilt = wrapf(_raw_slope_tilt + step, -PI, PI)
+	visual_root.rotation = _raw_slope_tilt
+	rig.add_flip(step, _flip_left != 0.0)
+	return true
 
 
 ## Chwyt pazurami: ruch po dowolnej powierzchni, takze do gory nogami.
@@ -953,7 +985,23 @@ func detect_submerged_surface() -> Dictionary:
 ## W wodzie = woda siega swim_min_depth nad stopy. Plytka, splywajaca woda to brodzenie (Crawl),
 ## a nie plywanie, ktore szarpie przy kazdym ubytku warstwy.
 func is_in_water(hysteresis: float = 0.0) -> bool:
-	return not current_water_zones.is_empty() or WaterSim.is_submerged(global_position - Vector2(0.0, maxf(0.5, Tuning.feel.swim_min_depth - hysteresis)))
+	if not current_water_zones.is_empty():
+		return true
+	var at := global_position - Vector2(0.0, maxf(0.5, Tuning.feel.swim_min_depth - hysteresis))
+	if WaterSim.is_submerged(at):
+		return true
+	# babel albo dziura w pradzie: nad nia dalej stoi woda
+	var up := Vector2(0.0, -WaterSim.cell)
+	if WaterSim.volume_at(at + up) >= 0.5 and WaterSim.volume_at(at + up * 2.0) >= 0.5:
+		return true
+	# przy samej scianie srodek ciala wypada w komorce terenu: pytamy obok, inaczej wynurzalby sie na dnie
+	return WaterSim.is_solid_cell(WaterSim.world_to_cell(at)) \
+			and (WaterSim.is_submerged(at + Vector2(WaterSim.cell, 0.0)) or WaterSim.is_submerged(at - Vector2(WaterSim.cell, 0.0)))
+
+
+## Czy nad cialem jest lustro z powietrzem, przez ktore grzbiet moze wystawac.
+func open_water_above() -> bool:
+	return not current_water_zones.is_empty() or is_finite(WaterSim.open_surface_y(global_position + Vector2(0.0, -4.0)))
 
 
 func get_water_surface_y() -> float:

@@ -126,8 +126,9 @@ func _run() -> void:
 	await _frames(40)
 	Input.action_release(&"interact")
 	check(k2.mass == 3, "pelny brzuch: skubanie sie nie zaczyna (M6-E1)")
-	k.on_pierced(p)
-	check(bool(GameState.seedling.get("wild", false)) and k.gone, "dzgniecie zabiera zalazek takze z pelnym brzuchem")
+	check(k.get_prompt_text().contains("take") and not k.get_prompt_text().contains("eat"), "zalazek ma jedna podpowiedz: zabierz")
+	k.interact(p)
+	check(bool(GameState.seedling.get("wild", false)) and k.gone, "interakcja zabiera zalazek takze z pelnym brzuchem")
 	k2.mass = 1
 	GameState.belly.clear()
 	k2.on_pierced(p)

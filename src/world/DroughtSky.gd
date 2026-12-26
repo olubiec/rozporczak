@@ -36,6 +36,7 @@ func _ready() -> void:
 	_sprouts.scale_amount_max = 2.0
 	EventBus.weather_revealed.connect(func(_d, _k): refresh())
 	EventBus.great_drought_started.connect(refresh)
+	EventBus.weather_phase_changed.connect(func(_p: int): refresh())
 	EventBus.great_drought_resolved.connect(func(_r): start_finale())
 	refresh()
 
@@ -77,12 +78,18 @@ func start_finale() -> void:
 	_sprouts.emitting = true
 
 
+## Dzien suszy jest zloty i jasny, a dopiero zmierzch brunatny: ranek musi byc widac.
+func _daylight() -> bool:
+	return WeatherManager.current_phase == WeatherManager.WeatherPhase.HUMID
+
+
 func _enter(m: Mode) -> void:
 	mode = m
 	var world := get_parent() as MossCrossSection
 	if world != null:
 		var W: WorldTuning = Tuning.world
-		world.dryness_floor = W.omen_dryness if m == Mode.OMEN else W.drought_dryness if m == Mode.DROUGHT else 0.0
+		world.dryness_floor = W.omen_dryness if m == Mode.OMEN else (W.drought_day_dryness if _daylight() else W.drought_dryness) if m == Mode.DROUGHT else 0.0
+		world.day_light = W.drought_day_light if m == Mode.DROUGHT and _daylight() else 1.0
 		world.greening = m == Mode.FINALE
 	set_process(true)
 
@@ -98,7 +105,7 @@ func _process(delta: float) -> void:
 			haze = W.omen_haze
 			crack = W.omen_crack
 		Mode.DROUGHT:
-			haze = W.drought_haze
+			haze = W.drought_day_haze if _daylight() else W.drought_haze
 			crack = W.drought_crack
 		Mode.FINALE:
 			finale_left -= delta

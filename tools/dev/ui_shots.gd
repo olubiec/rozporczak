@@ -48,6 +48,10 @@ func _run() -> void:
 	await _snap("options_game")
 	await _key(KEY_Q)
 	await _snap("title_back")
+	menu.open(&"guide")
+	await _snap("guide")
+	(menu.find_children("*", "GuidePage", true, false)[0] as GuidePage).show_page(5, 0)
+	await _snap("guide_beds")
 	menu.close()
 	for i in 30:
 		await get_tree().process_frame

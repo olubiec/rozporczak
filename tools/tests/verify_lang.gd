@@ -91,7 +91,12 @@ func _run() -> void:
 	for n: String in Tun.NAMES.values():
 		tables.append_array(["Wake " + n, n + "'s old chamber"])
 	tables.append(BUILT[2] % Tun.NAMES[1])
-	for k: String in ["rain", "dew", "wind", "drought", "HUMID", "DRYING", "DROUGHT", "GREAT DROUGHT", "Auto", "Full", "Light", "Keyboard"]:
+	for s: Array in Tutorial.STEPS:
+		tables.append_array([s[1], s[2]] if s[2] != "" else [s[1]])
+	tables.append_array(Tutorial.NOTES.values())
+	for t: Array in GuidePage.TOPICS:
+		tables.append_array([t[0]] + t[1])
+	for k: String in ["rain", "dew", "wind", "drought", "HUMID", "DRYING", "DROUGHT", "GREAT DROUGHT", "DRY DAY", "DUSK", "Auto", "Full", "Light", "Keyboard"]:
 		tables.append(k)
 	for s: Variant in tables:
 		count += 1
@@ -118,7 +123,7 @@ func _run() -> void:
 	check(bad.is_empty(), "czcionka ma wszystkie litery, wstawki sie zgadzaja %s" % str(bad))
 
 	print("[szerokosci]")
-	var limits := {"slaty menu": [104.0, ["Play", "Continue", "New moss", "Slots", "Options", "Quit", "Restore backup", "Resume", "Moss Book",
+	var limits := {"slaty menu": [104.0, ["Play", "Continue", "New moss", "Slots", "Options", "Quit", "Restore backup", "Resume", "Moss Book", "Guide",
 			"Two players", "Main menu", "Lose moss?", "Same screen", "Host on LAN", "Join on LAN", "Play alone", "Leave"]],
 		"zakladki opcji": [48.0, ["Sound", "Controls", "Display", "Game"]],
 		"zakladki ksiegi": [44.0, HerbariumPage.TABS.values()],
@@ -135,7 +140,7 @@ func _run() -> void:
 			check(over.is_empty(), "%s: %s %s" % [lang, what, over.map(func(s: String) -> String: return "%s=%d" % [_pl(s), _w(_pl(s))])])
 	TranslationServer.set_locale("pl")
 	var wide: Array[String] = []
-	var pages := Herbarium.CARDS.map(func(c: Array) -> String: return c[4])
+	var pages := Herbarium.CARDS.map(func(c: Array) -> String: return c[4]) + Tutorial.NOTES.values() + Tutorial.STEPS.map(func(s: Array) -> String: return s[1])
 	for k: String in _keys:
 		if not k in pages and not k.contains("\n") and _w(_pl(k).replace("[%s]", "[Trójkąt]")) > 312.0:
 			wide.append("%s=%d" % [_pl(k), _w(_pl(k))])
@@ -157,6 +162,31 @@ func _run() -> void:
 				low.append("%s=%d" % [Herbarium.CARDS[i][0], page.text_bottom()])
 		check(low.is_empty(), "%s: opisy koncza sie w ramie %s" % [lang, str(low)])
 		page.queue_free()
+
+	print("[poradnik i samouczek]")
+	for lang: String in Loc.LANGUAGES:
+		TranslationServer.set_locale(lang)
+		for dev in [InputPrompts.DeviceType.KEYBOARD, InputPrompts.DeviceType.PLAYSTATION]:
+			InputPrompts.set_device_type(dev)
+			var guide := GuidePage.new()
+			add_child(guide)
+			await get_tree().process_frame
+			var low: Array[String] = []
+			for i in GuidePage.TOPICS.size():
+				for k in GuidePage.TOPICS[i][1].size():
+					guide.show_page(i, k)
+					await get_tree().process_frame
+					if guide.text_bottom() > 158.0:
+						low.append("%s %d=%d" % [GuidePage.TOPICS[i][0], k + 1, guide.text_bottom()])
+					if guide._body.text.contains("{"):
+						low.append("niewstawione: " + guide._body.text)
+			guide.queue_free()
+			var pad: bool = dev != InputPrompts.DeviceType.KEYBOARD
+			var long := (Tutorial.STEPS.map(func(s: Array) -> String: return s[2] if pad and s[2] != "" else s[1]) + Tutorial.NOTES.values()).filter(func(s: String) -> bool:
+				var said := Tutorial.fill(s)
+				return said.contains("{") or Tutorial.split_rows(said, _font, Tutorial.BOX.size.x - 10.0).size() > 4)
+			check(low.is_empty() and long.is_empty(), "%s, urzadzenie %d: strony mieszcza sie w ramie, kroki w 4 wierszach %s %s" % [lang, dev, low, long])
+	InputPrompts.set_device_type(InputPrompts.DeviceType.KEYBOARD)
 
 	print("[powrot]")
 	Settings.set_language("en")

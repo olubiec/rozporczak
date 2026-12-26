@@ -158,6 +158,10 @@ func is_moist() -> bool:
 func interact(player: Player) -> void:
 	if is_collected:
 		return
+	# zalazek sie zabiera; zjesc go mozna dopiero, gdy pyszczek niesie juz inny
+	if is_seedling() and GameState.seedling.is_empty():
+		_take()
+		return
 	if GameState.is_belly_full():
 		_refuse("BELLY FULL")
 		EventBus.belly_full_bumped.emit()
@@ -278,8 +282,7 @@ func get_prompt_text() -> String:
 		return ""
 	var wet := "" if not planted else Loc.t("  (moist)" if _moist else "  (dry!)")
 	if is_seedling():
-		var take := Loc.t("  {pierce} take") if GameState.seedling.is_empty() else ""
-		return Loc.t("Seedling: hold {interact} eat%s%s") % [take, wet]
+		return Loc.t("{interact} take the seedling%s" if GameState.seedling.is_empty() else "Mouth full: hold {interact} to eat it%s") % wet
 	return Loc.t("hold {interact} nibble%s") % wet
 
 

@@ -14,6 +14,8 @@ var vibration := true
 var fullscreen := false
 ## Kamera i postac przesuwaja sie o ulamki piksela (SmoothView).
 var smooth_motion := true
+## Samouczek i wyjasnienia przy pierwszym spotkaniu.
+var tutorial := true
 ## Limit klatek: 0 = tyle, ile odswieza monitor.
 var frame_rate := 0
 const FRAME_RATES: Array[int] = [0, 120, 60]
@@ -62,6 +64,7 @@ func _ready() -> void:
 		difficulty = clampi(int(cfg.get_value("game", "difficulty", 1)), 0, 2)
 		save_slot = clampi(int(cfg.get_value("game", "slot", 1)), 1, SaveGame.SLOTS)
 		language = str(cfg.get_value("game", "language", ""))
+		tutorial = bool(cfg.get_value("game", "tutorial", true))
 		if language in Loc.LANGUAGES:
 			TranslationServer.set_locale(language)
 		var binds: Variant = cfg.get_value("input", "binds", {})
@@ -182,6 +185,7 @@ func save() -> void:
 	cfg.set_value("game", "difficulty", difficulty)
 	cfg.set_value("game", "slot", save_slot)
 	cfg.set_value("game", "language", language)
+	cfg.set_value("game", "tutorial", tutorial)
 	cfg.set_value("input", "binds", KeyBindings.serialize())
 	cfg.save(PATH)
 

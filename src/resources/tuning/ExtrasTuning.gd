@@ -58,6 +58,9 @@ extends Resource
 @export_group("HUD")
 ## s: poranny baner po nocy; komunikaty czekaja, az zniknie.
 @export var morning_banner_s: float = 2.6
+## Samouczek: s wyjasnienia na ekranie i px marszu, po ktorych krok "idz" jest zrobiony.
+@export var tutorial_note_s: float = 11.0
+@export var tutorial_walk_px: float = 40.0
 
 @export_group("Last drop")
 ## Ulamek wilgoci, od ktorego bije serce, i o ile musi wzrosnac, zeby przyszla ulga poza woda.

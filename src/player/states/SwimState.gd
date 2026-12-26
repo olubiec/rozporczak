@@ -89,11 +89,14 @@ func physics_update(delta: float) -> void:
 	else:
 		_exit_timer = -1.0
 		_last_surface_y = player.get_water_surface_y()
+		var open_y := WaterSim.open_surface_y(player.global_position + Vector2(0.0, -4.0))
+		if is_finite(open_y):
+			_last_surface_y = minf(_last_surface_y, open_y)
 		_last_water_left = player.get_water_surface_point_at(player.global_position.x - 14.0)
 		_last_water_right = player.get_water_surface_point_at(player.global_position.x + 14.0)
 		var body_top_y := player.global_position.y - 12.0
 		var protrude := _last_surface_y - body_top_y
-		var valid_surface := _last_surface_y < 90000.0 and player.global_position.y >= _last_surface_y - 10.0
+		var valid_surface := _last_surface_y < 90000.0 and player.open_water_above() and player.global_position.y >= _last_surface_y - 10.0
 		if not valid_surface:
 			_partial_film = false
 		elif protrude > 0.0:

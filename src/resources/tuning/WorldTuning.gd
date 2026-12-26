@@ -117,6 +117,10 @@ extends Resource
 @export var drought_dryness: float = 0.85
 @export var drought_crack: float = 1.0
 @export var drought_haze: float = 0.34
+## To samo za dnia: jasno i zloto, zeby poranek w suszy byl porankiem.
+@export var drought_day_dryness: float = 0.5
+@export var drought_day_haze: float = 0.3
+@export var drought_day_light: float = 1.45
 ## s: finalowa ulewa i zielenienie swiata po Wielkiej Suszy.
 @export var finale_s: float = 14.0
 

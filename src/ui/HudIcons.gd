@@ -63,6 +63,8 @@ func _process(delta: float) -> void:
 	sleep_hint = _sleep_line()
 	hungry = GameState.hunger_left > 0.0
 	home_s = _home_seconds()
+	if home_s >= 0:
+		get_tree().call_group(&"tutorial", &"tell", &"way")
 	if was != [home_s, hungry, sleep_hint, fresh] or hungry:
 		queue_redraw()
 

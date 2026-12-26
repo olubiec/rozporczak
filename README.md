@@ -27,7 +27,7 @@ Przytulna gra 2D w mikroskali: niesporczak w kępce mchu. Glony rosną tylko tam
 | Pauza | `Esc` | Start |
 | Pełny ekran | `F11` | |
 
-Klawisze można zmienić w opcjach. Gra we dwoje: pauza → **Two players** (opis: [`docs/COOP.md`](docs/COOP.md)).
+Jak grać, krok po kroku: [`docs/PORADNIK.md`](docs/PORADNIK.md). Klawisze można zmienić w opcjach. Gra we dwoje: pauza → **Two players** (opis: [`docs/COOP.md`](docs/COOP.md)).
 
 ## Co gdzie leży
 

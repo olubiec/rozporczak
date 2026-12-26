@@ -24,6 +24,10 @@ extends Resource
 @export var turn_time: float = 0.24
 @export var turn_time_run: float = 0.32
 @export var turn_run_speed: float = 30.0
+## Spadek z sufitu: od jakiego przechylu (rad) robi przewrot na nogi i ile s on trwa (krotszy przy niskim suficie).
+@export var flip_from: float = 1.9
+@export var flip_time_min: float = 0.16
+@export var flip_time_max: float = 0.34
 ## O ile czesci obrotu zad zostaje za glowa.
 @export var turn_lag: float = 0.5
 ## Kroki w obrocie: ile lap naraz w powietrzu, od ilu px stopa sie przestawia, ile krokow na sekunde robi jedna lapa.

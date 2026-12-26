@@ -58,6 +58,7 @@ Zadania `C-xx` robi Claude (feel, fizyka, płynność, gra we dwoje), `AG-xx` ro
 
 | | Zadanie | Gdzie | Test |
 |---|---|---|---|
+| [~] | C-01 Szósty przegląd: samouczek i poradnik, czytelna Wielka Susza, przewrót z sufitu, jedna decyzja przy sadzonce, bez błony wody pod wodą | `Tutorial.gd`, `GuidePage.gd`, `Player.gd`, `WaterSim.gd`, `DroughtSky.gd`, `YearCard.gd` | `VerifyGuide`, `VerifyFixes`, `VerifyFarm`; podgląd: `tools/playtest/FilmTour` |
 | [~] | C-01 Piąty przegląd: polska wersja, 10 tysięcy węzłów mniej, płynna kamera zawsze, F3 z nazwą winnego, noc i susza bez księżyca i słońca | `Loc.gd`, `pl.po`, `TerrainChunk.gd`, `FrameWatch.gd`, `NightPictures.gd`, `DroughtSky.gd` | `VerifyLang`, `VerifySmooth`, `VerifyNight`; podgląd: `tools/dev/FrameProbe` |
 | [~] | C-01 Czwarty przegląd: kopanie bez zacięć, lżejszy obraz w dużym oknie, Moss Book z zakładkami i znacznikiem nowości | `WaterSim.gd`, `SmoothView.gd`, `HerbariumPage.gd`, `HudIcons.gd` | `VerifyExtras`, `VerifyWater`, `VerifySmooth`; pomiary: `tools/playtest/{LateFrames,GpuBench,Soak}` |
 | [~] | C-01 Trzeci przegląd: płynna kamera, pewny chwyt i krawędzie, krótszy zasięg, bez spłaszczania, woda ułożona przed wejściem w kadr | `SmoothCamera.gd`, `CrawlState.gd`, `Player.gd`, `WaterSim.gd` | `VerifyFeel`, `VerifyPolish`, `VerifyTardigrade`; pomiary: `tools/playtest/{RideProbe,WaterArrive,PitSpin}` |

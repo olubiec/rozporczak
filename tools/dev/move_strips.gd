@@ -78,6 +78,10 @@ func _run() -> void:
 	p.smooth_camera.limit_right = 10000
 	p.smooth_camera.limit_left = -10000
 	p.smooth_camera.limit_top = -10000
+	if OS.get_cmdline_user_args().size() > 1:
+		await _ceilings()
+		_save()
+		return
 	await _place(Vector2(-40, 60))
 	_press([&"move_right"])
 	for i in 60:
@@ -116,6 +120,36 @@ func _run() -> void:
 	while not p.is_on_floor() or p.global_position.y < 55.0:
 		await get_tree().physics_frame
 	await _strip("ladowanie", [], 1)
+	_save()
+
+
+## Ziemia - sciana - sufit i z powrotem na ziemie, na wysokosc korytarza h.
+func _ceilings() -> void:
+	var x := 2000.0
+	for h: float in [22.0, 34.0, 60.0]:
+		_ground([Vector2(x, 0), Vector2(x + 160, 0), Vector2(x + 160, 60), Vector2(x, 60)])
+		_ground([Vector2(x + 120, -h), Vector2(x + 160, -h), Vector2(x + 160, 0), Vector2(x + 120, 0)])
+		_ground([Vector2(x, -h - 40), Vector2(x + 160, -h - 40), Vector2(x + 160, -h), Vector2(x, -h)])
+		await _place(Vector2(x + 100, 0))
+		await _strip("h=%d: ziemia, sciana, sufit" % h, [&"move_right", &"move_up"], 5)
+		await _strip("h=%d: dalej" % h, [&"move_up"] if h > 50.0 else [&"move_left", &"move_up"], 5)
+		_press([&"move_left"])
+		for i in 40:
+			await get_tree().physics_frame
+		await _strip("h=%d: puszcza sie sufitu w dol" % h, [&"move_down"], 3)
+		if h > 30.0 and h < 50.0:
+			# drugi raz na sufit, tym razem schodzi po scianie, a pod koniec spada zwijajac sie
+			await _place(Vector2(x + 105, 0))
+			_press([&"move_right", &"move_up"])
+			for i in 170:
+				await get_tree().physics_frame
+			await _strip("zejscie z sufitu po scianie", [&"move_right"], 6)
+			await _strip("i na ziemie", [&"move_down"], 6)
+			await _strip("i dalej", [&"move_left"], 6)
+		x += 400.0
+
+
+func _save() -> void:
 	_press([])
 	var sheet := Image.create(CELL.x * COLS, CELL.y * _rows.size(), false, Image.FORMAT_RGB8)
 	for i in _rows.size():

@@ -38,7 +38,7 @@ Scena główna: `src/world/InfiniteMoss.tscn`. Prawie każdy skrypt ma na górze
 | `src/resources/tuning/` | wszystkie liczby gry z domyślnymi wartościami | `FeelTuning.gd`, `EconomyTuning.gd`, `WorldTuning.gd`, `ExtrasTuning.gd`, `CoopTuning.gd` |
 | `src/feel/` | efekty i odczucia: słuchają sygnałów, nie zmieniają stanu gry | `FeelDirector.gd`, `Moments.gd` |
 | `src/audio/` | efekty, tło, muzyka | `Sfx.gd`, `MusicDirector.gd` |
-| `src/ui/` | HUD, noc, karta roku; w `menu/` menu, w `map/` mapa, w `herbarium/` księga mchu | `HUD.gd`, `menu/GameMenu.gd` |
+| `src/ui/` | HUD, samouczek (`Tutorial.gd`), noc, karta roku; w `menu/` menu, w `map/` mapa, w `herbarium/` księga mchu i poradnik | `HUD.gd`, `menu/GameMenu.gd` |
 | `src/coop/` | gra we dwoje (sekcja 6) | `Coop.gd` |
 
 **Płynny obraz.** `SmoothView.gd` składa trzy obrazki na widok (świat, postać, to, co ją zasłania) z ułamkiem piksela i obsługuje dwa widoki naraz. Nowy węzeł świata dostaje warstwę sam, wyjątek ustawia meta `view_bits`. Barwy (`atmosphere_grade.gdshader`) liczą się na tych małych obrazkach, a winieta to gotowa tekstura: żaden shader czytający ekran nie powinien działać na pełnym oknie.

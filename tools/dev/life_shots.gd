@@ -73,6 +73,58 @@ func _run() -> void:
 				break
 		await _wait(240)
 		await _snap("5morning")
+	if "mornings" in what:
+		# sen w przeddzien Wielkiej Suszy i kazdej jej nocy: jak wyglada ranek i poludnie
+		GameState.pantry[&"algae"] = 20
+		WeatherManager.auto_cycle = true
+		await _go(home + Vector2(0, -4))
+		GameState.rains = GameState.great_drought_at - 1
+		WeatherManager.begin_day()
+		for d in 4:
+			WeatherManager.set_phase(WeatherManager.WeatherPhase.DROUGHT)
+			await _wait(30)
+			_hold(&"curl", true)
+			for i in 240:
+				if WeatherManager.is_timelapse_active:
+					break
+				await get_tree().physics_frame
+			_hold(&"curl", false)
+			if not WeatherManager.is_timelapse_active:
+				print("MORNING nie zasnal, stan ", p.state_machine.get_state_name())
+				break
+			while WeatherManager.is_timelapse_active:
+				await get_tree().process_frame
+			for k in 3:
+				for i in [90, 130, 130][k]:
+					await get_tree().process_frame
+				if get_tree().paused:
+					_hold(&"interact", true)
+					_hold(&"interact", false)
+				await _snap("m%d%d" % [d, k])
+				print("MORNING d%d.%d phase=%d gd=%s rains=%d/%d dry=%.2f st=%s" % [d, k, WeatherManager.current_phase, WeatherManager.great_drought_active, GameState.rains, GameState.great_drought_at, _w.dryness, p.state_machine.get_state_name()])
+	if "season" in what:
+		# ostatnia noc Wielkiej Suszy: sen, karta roku i pierwszy ranek nowego roku
+		GameState.pantry[&"algae"] = 6
+		WeatherManager.auto_cycle = true
+		await _go(home + Vector2(0, -4))
+		GameState.rains = GameState.great_drought_at + Tuning.world.great_drought_length - 1
+		WeatherManager.begin_day()
+		WeatherManager.set_phase(WeatherManager.WeatherPhase.DROUGHT)
+		await _wait(60)
+		_hold(&"curl", true)
+		await _wait(110)
+		_hold(&"curl", false)
+		for k in 14:
+			var info := "%d %s paused=%s card=%s tl=%s phase=%d dry=%.2f" % [k, p.state_machine.get_state_name(), get_tree().paused, _w.get_node("HUD").find_child("YearCard", true, false).visible,
+				WeatherManager.is_timelapse_active, WeatherManager.current_phase, _w.dryness]
+			print("SEASON ", info)
+			await _snap("s%02d" % k)
+			if k == 7:
+				_hold(&"interact", true)
+				await get_tree().process_frame
+				_hold(&"interact", false)
+			for i in 60:
+				await get_tree().process_frame
 	if "drought" in what:
 		await _go(home + Vector2(40, -8))
 		GameState.rains = GameState.great_drought_at

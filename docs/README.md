@@ -1,10 +1,11 @@
 # Dokumentacja
 
-Osiem plików obowiązuje. Reszta to materiały do wglądu.
+Dziewięć plików obowiązuje. Reszta to materiały do wglądu.
 
 | Chcę wiedzieć… | Plik |
 |---|---|
 | o czym jest ta gra | [`VISION.md`](VISION.md) |
+| jak grać: cel, sterowanie, wszystkie mechaniki | [`PORADNIK.md`](PORADNIK.md) |
 | co jest do zrobienia i kto to robi | [`TASKS.md`](TASKS.md) |
 | jak dokładnie działa dana mechanika | [`SPEC.md`](SPEC.md) |
 | dlaczego tak, a nie inaczej (wytyczne W1–W11, miary testu) | [`LOOPS.md`](LOOPS.md) |
@@ -19,4 +20,4 @@ Osiem plików obowiązuje. Reszta to materiały do wglądu.
 
 **Gdy dokumenty się różnią:** liczby bierz z `src/resources/tuning/`, zasady z `SPEC.md`.
 
-**Porządek:** gdy plan jest wykonany, przenieś go do `_archiwum/plany/`, a to, co z niego obowiązuje, dopisz do jednego z ośmiu plików.
+**Porządek:** gdy plan jest wykonany, przenieś go do `_archiwum/plany/`, a to, co z niego obowiązuje, dopisz do jednego z dziewięciu plików.

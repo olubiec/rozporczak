@@ -12,7 +12,7 @@ const CARDS := [
 	[&"algae", "Green algae", "Soft threads. The belly's first friend.", &"food",
 		"Grows in tufts close to water. Every molt asks for it, so it is never wasted. A wild tuft eaten to the end never comes back. Leave the last bite."],
 	[&"seedling", "Seedling", "The last bite can grow again.", &"food",
-		"When one bite is left on a tuft, stab it to carry the seedling. Plant it on wet peat near water. Each night it grows a little. Kept dry for days it dies."],
+		"When one bite is left on a tuft, you can take it: that is a seedling. Plant it on wet peat near water. Each night it grows a little. Kept dry for days it dies."],
 	[&"violet", "Violet algae", "A rain-borne colour. It tastes green.", &"food",
 		"A rare tint of the common algae, carried in by morning rain. Plant its seedling and your whole bed turns violet. It feeds just like the green one."],
 	[&"pollen", "Pollen", "Blown down from far above.", &"food",

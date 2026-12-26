@@ -164,6 +164,11 @@ func back() -> void:
 		&"herbarium":
 			open(_back_to)
 			_root.find_children("*", "Button", true, false)[2].grab_focus()
+		&"guide":
+			open(_back_to)
+			for b: Button in _root.find_children("*", "Button", true, false):
+				if b.text == "Guide":
+					b.grab_focus()
 		&"slots":
 			open(&"title")
 		&"together":
@@ -251,9 +256,10 @@ func _build_title() -> void:
 			items.append(["New moss", _new_run.bind(true)])
 		items.append(["Slots", open.bind(&"slots")])
 	items.append(["Options", _open_options])
+	items.append(["Guide", _open_guide])
 	if not OS.has_feature("web"):
 		items.append(["Quit", func() -> void: get_tree().quit()])
-	_slats(items, 89.0, 18.0)
+	_slats(items, 87.0, 15.0)
 
 
 func _build_slots() -> void:
@@ -299,10 +305,10 @@ func _restore_backup() -> void:
 func _build_pause() -> void:
 	_pic("win_pause", Vector2(86 - PAD, 17 - PAD))
 	_label(_root, "PAUSED", Rect2(86, 32, 148, 10), GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	var items := [["Resume", close], ["Options", _open_options], ["Moss Book", _open_herbarium], ["Two players", open.bind(&"together")]]
+	var items := [["Resume", close], ["Options", _open_options], ["Moss Book", _open_herbarium], ["Guide", _open_guide], ["Two players", open.bind(&"together")]]
 	if Coop.mode != Coop.Mode.GUEST:  # gosc nie rusza swojego zapisu z cudzego swiata
 		items.append_array([["New moss", _new_run.bind(false)], ["Main menu", _to_title]])
-	_slats(items, 46.0, 17.0, false)
+	_slats(items, 45.0, 15.0, false)
 	var fresh := GameState.herbarium_new.size()
 	if fresh > 0:
 		var book := _root.find_children("*", "Button", true, false)[2] as Button
@@ -395,6 +401,15 @@ func _on_lan_failed(reason: String) -> void:
 func _open_herbarium() -> void:
 	_back_to = page
 	open(&"herbarium")
+
+
+func _open_guide() -> void:
+	_back_to = page
+	open(&"guide")
+
+
+func _build_guide() -> void:
+	_root.add_child(GuidePage.new())
 
 
 func _build_herbarium() -> void:
@@ -616,6 +631,11 @@ func _build_game() -> void:
 		lang.text = Loc.NAMES[Loc.current()]
 		_back_hint.text = _back_text())
 	_row("Language", lang)
+	_toggle("Tutorial", Settings.tutorial, func(on: bool) -> void:
+		Settings.tutorial = on
+		if on:
+			Tutorial.restart()
+		Settings.save())
 
 
 ## Nowa kepka kasuje zapis; z tytulu wraca na tytul nowego swiata, z pauzy od razu w gre.

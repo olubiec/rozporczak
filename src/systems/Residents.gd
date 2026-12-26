@@ -15,6 +15,7 @@ var _was_away := false
 
 
 func _ready() -> void:
+	add_to_group(&"residents")
 	z_index = 3
 	add_child(PatchGuard.new())
 	add_child(MorningSurprise.new())
@@ -43,6 +44,9 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+signal residents_greeted
+
+
 ## Powrot z daleka: domownicy sie ciesza (raz na powrot).
 func greet_check(distance: float, delta: float) -> void:
 	var E: ExtrasTuning = Tuning.extras
@@ -53,6 +57,7 @@ func greet_check(distance: float, delta: float) -> void:
 		_was_away = false
 		if GameState.awake_residents() > 0:
 			_greet_t = E.greet_s
+			residents_greeted.emit()
 			Juice.tone(1.5, -16.0)
 
 

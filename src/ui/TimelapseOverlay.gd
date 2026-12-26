@@ -74,7 +74,7 @@ func night_text(r: Dictionary) -> String:
 		food = Loc.t("Night meal: %d from the pantry.") % (int(r["paid"]) + int(r["residents"]) - int(r["residents_hungry"]))
 	var morning := "Beds regrew." if int(r.get("regrown", 0)) > 0 else ""
 	if GameState.is_great_drought_next():
-		morning = "Great Drought: no rain."
+		morning = Loc.t("Drought: day %d of %d.") % [GameState.drought_day(), Tuning.world.great_drought_length]
 	elif GameState.rains_left() == 1:
 		morning = "Great Drought tomorrow!"
 	return food if morning == "" else "%s %s" % [Loc.t(food), Loc.t(morning)]

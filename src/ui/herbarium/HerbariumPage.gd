@@ -154,7 +154,7 @@ func _build_list() -> void:
 		b.position = LIST.position + Vector2(0, ROW * n)
 		b.add_theme_font_size_override("font_size", 8)
 		for st: String in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
-			b.add_theme_stylebox_override(st, _box(st == "focus" or st == "pressed"))
+			b.add_theme_stylebox_override(st, row_box(st == "focus" or st == "pressed"))
 		b.add_theme_color_override("font_color", TEXT if known else Color("7a6350"))
 		b.add_theme_color_override("font_focus_color", GOLD if known else DIM)
 		b.add_theme_color_override("font_hover_color", GOLD if known else DIM)
@@ -260,7 +260,7 @@ func _label(text: String, r: Rect2, col: Color, wrap := false) -> Label:
 	return l
 
 
-func _box(lit: bool) -> StyleBoxFlat:
+static func row_box(lit: bool) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = Color("4a2f1f") if lit else Color(0, 0, 0, 0)
 	s.content_margin_left = 5

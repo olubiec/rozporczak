@@ -84,8 +84,10 @@ func _on_hydration_changed(current: float, max_value: float) -> void:
 
 
 func _on_weather_phase_changed(phase: int) -> void:
-	weather_icon.texture = load(KIT + str(CORES.get(phase, "core_humid")) + ".png")
-	(weather_ring.material as ShaderMaterial).set_shader_parameter(&"tint", RING_COLORS.get(phase, RING_COLORS[0]))
+	# w Wielkiej Suszy takze w dzien jest sucho
+	var look := maxi(phase, 1) if WeatherManager.great_drought_active else phase
+	weather_icon.texture = load(KIT + str(CORES.get(look, "core_humid")) + ".png")
+	(weather_ring.material as ShaderMaterial).set_shader_parameter(&"tint", RING_COLORS.get(look, RING_COLORS[0]))
 	var label_txt := Loc.t(WeatherManager.get_phase_label())
 	weather_label.text = label_txt
 	# Keep WeatherPanel snugly fitted to text width (no wasted blank box)
@@ -164,6 +166,7 @@ func _build_core_loop_hud() -> void:
 	_toast.visible = false
 	add_child(_toast)
 
+	add_child(Tutorial.new()) # pod ikonami odmowy i napisem o spaniu
 	add_child(HudIcons.new())
 	add_child(PartnerHud.new())
 
@@ -193,7 +196,7 @@ func _build_core_loop_hud() -> void:
 	EventBus.colony_changed.connect(func(_c, _e): _refresh_season())
 	EventBus.weather_revealed.connect(_on_weather_revealed)
 	EventBus.rain_counted.connect(_on_rain_counted)
-	EventBus.great_drought_started.connect(func(): toast("THE GREAT DROUGHT! Get home and curl up.", Color("FF9A6A"), 4.5))
+	EventBus.great_drought_started.connect(func(): toast("THE GREAT DROUGHT has begun", Color("FF9A6A"), 4.5))
 	EventBus.great_drought_resolved.connect(_on_great_drought_resolved)
 	_refresh_season()
 	# onboarding: cel widoczny od pierwszej sekundy
@@ -206,7 +209,7 @@ func _build_core_loop_hud() -> void:
 		else:
 			tip(&"blocked_hard", "Pale edge is too hard. Look for another way", Color("bfe6ff")))
 	EventBus.patch_seedling_ready.connect(func(_i: int, _p: Vector2) -> void:
-		tip(&"last_bite", Loc.t("One bite left: a seedling. Stab it with [%s] to carry it") % InputPrompts.button_name(&"pierce"), Color("9CF29A")))
+		tip(&"last_bite", Loc.t("One bite left: a seedling. Press [%s] to take it, or let it regrow") % InputPrompts.button_name(&"interact"), Color("9CF29A")))
 
 
 ## Podpowiedz raz na przebieg gry. False, gdy juz byla.
@@ -219,30 +222,39 @@ func tip(id: StringName, text: String, col := Color("F5E6B8"), dur := 4.0) -> bo
 
 
 func _start_tips() -> void:
+	if Settings.tutorial:
+		return # te same rzeczy, po kolei, mowi Tutorial
 	tip(&"food", Loc.t("Stab food with [%s] to fill your belly") % InputPrompts.button_name(&"pierce"))
 	tip(&"molt", "Bring food home. The burrow shows how to MOLT", Color("FFE36E"))
 
 
 func _on_food_eaten_tip(_f: StringName, n: int, cap: int) -> void:
-	tip(&"dig", Loc.t("Hold [%s] to dig, [%s] to build") % [InputPrompts.button_name(&"dig"), InputPrompts.button_name(&"pile")])
+	if not Settings.tutorial:
+		tip(&"dig", Loc.t("Hold [%s] to dig, [%s] to build") % [InputPrompts.button_name(&"dig"), InputPrompts.button_name(&"pile")])
 	if n >= cap:
 		tip(&"full", Loc.t("Belly full! Head home - [%s] senses the burrow") % InputPrompts.button_name(&"sense"), Color("FFE36E"), 3.5)
 
 
 const WEATHER_LINES := {&"rain": "Morning rain - pools fill up", &"dew": "Morning dew - a little water",
-	&"wind": "Windy day - puddles dry faster",
-	&"drought": "No rain - the Great Drought holds"}
+	&"wind": "Windy day - puddles dry faster"}
 
 
 func _on_weather_revealed(_day: int, kind: StringName) -> void:
+	_on_weather_phase_changed(int(WeatherManager.current_phase))
 	_refresh_season()
 	if _day > 0:  # pierwszego ranka pierwszenstwo maja podpowiedzi
-		toast(str(WEATHER_LINES.get(kind, "")), Color("9fe6ee"), 3.0)
+		if GameState.drought_day() > 0:
+			toast(Loc.t("Day %d of %d of the Great Drought: no rain") % [GameState.drought_day(), Tuning.world.great_drought_length], Color("FFC860"), 3.0)
+		else:
+			toast(str(WEATHER_LINES.get(kind, "")), Color("9fe6ee"), 3.0)
 		tip(&"map", Loc.t("[%s] opens the map") % KeyBindings.label(&"map", InputPrompts.current_device != InputPrompts.DeviceType.KEYBOARD, int(InputPrompts.current_device)))
 
 
 func _on_phase_tip(phase: int) -> void:
 	if WeatherManager.great_drought_active:
+		# susza tez ma zmierzch i noc: bez tego nie wiadomo, kiedy mozna spac
+		if phase != WeatherManager.WeatherPhase.HUMID:
+			toast(Loc.t("Dusk. In a burrow hold [%s] to sleep") % InputPrompts.button_name(&"curl"), Color("FFC860"), 3.0)
 		return
 	match phase:
 		WeatherManager.WeatherPhase.DRYING_WARNING:
@@ -285,7 +297,7 @@ func _notification(what: int) -> void:
 func _refresh_season() -> void:
 	if _season_label == null:
 		return
-	var rain_txt := Loc.t("GREAT DROUGHT") if GameState.is_great_drought_next() \
+	var rain_txt := Loc.t("Drought %d/%d") % [GameState.drought_day(), Tuning.world.great_drought_length] if GameState.is_great_drought_next() \
 			else Loc.t("Day %d/%d %s") % [GameState.rains + 1, GameState.great_drought_at + 1, Loc.t(WeatherManager.weather_kind)]
 	var col_txt := ""
 	if GameState.colony > 0 or GameState.eggs > 0:
@@ -382,7 +394,7 @@ func _tick_core_hud(delta: float) -> void:
 			_next_toast()
 	if _hydration_ratio < 0.4:
 		tip(&"thirst", "Drying out! Drink from a pool or rest at home", Color("9fe6ee"))
-	if not GameState.seedling.is_empty():
+	if not GameState.seedling.is_empty() and not Settings.tutorial:
 		tip(&"plant", Loc.t("Plant the seedling near water with [%s]") % InputPrompts.button_name(&"interact"), Color("9CF29A"))
 	if _belly_view != null:
 		_belly_view.danger = _hydration_ratio < 0.3 and not GameState.belly.is_empty()

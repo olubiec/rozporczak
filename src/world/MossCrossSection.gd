@@ -44,6 +44,9 @@ var dryness: float = 0.0
 var _climate_fast: float = 0.0
 ## Ustawia DroughtSky: dolna granica suchosci (zapowiedz i susza) oraz zielenienie po ulewie.
 var dryness_floor: float = 0.0
+## Jasnosc dnia Wielkiej Suszy (1 = zwykla), ustawia DroughtSky.
+var day_light: float = 1.0
+var _light_now: float = 1.0
 var greening: bool = false
 
 
@@ -159,7 +162,8 @@ func _update_climate(delta: float) -> void:
 	var to_thicket := smoothstep(CANOPY_Y_THRESHOLD - 60.0, CANOPY_Y_THRESHOLD + 60.0, y)
 	var to_substrate := smoothstep(SUBSTRATE_Y_THRESHOLD - 60.0, SUBSTRATE_Y_THRESHOLD + 60.0, y)
 	var c: Color = _key3(STRATA_MODS[0]).lerp(_key3(STRATA_MODS[1]), to_thicket).lerp(_key3(STRATA_MODS[2]), to_substrate)
-	canvas_modulate.color = c
+	_light_now = lerpf(_light_now, day_light, 1.0 - exp(-1.2 * delta))
+	canvas_modulate.color = Color(c.r * _light_now, c.g * _light_now, c.b * _light_now)
 	var shaft_mat := light_shafts.material as ShaderMaterial if light_shafts != null else null
 	if shaft_mat != null:
 		shaft_mat.set_shader_parameter(&"ray_color", _key3(SHAFT_COLORS))

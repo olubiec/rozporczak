@@ -267,9 +267,9 @@ func get_drying_multiplier() -> float:
 func get_phase_label() -> String:
 	match current_phase:
 		WeatherPhase.HUMID:
-			return "HUMID"
+			return "DRY DAY" if great_drought_active else "HUMID"
 		WeatherPhase.DRYING_WARNING:
-			return "DRYING"
+			return "DUSK" if great_drought_active else "DRYING"
 		WeatherPhase.DROUGHT:
 			return "GREAT DROUGHT" if great_drought_active else "DROUGHT"
 	return "HUMID"

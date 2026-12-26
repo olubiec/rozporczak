@@ -104,6 +104,7 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
   - Strome zbocze (62–78°) na drodze: wchodzi na nie samym klawiszem w bok. W locie, z klawiszem w stronę ściany, łapie ją.
   - Zaczęte sięgnięcie kończy się samo, a przeciwny klawisz zawraca na własną ścianę.
 - **M1-E11:** kamera. Podąża na sprężynie bez szarpnięć: płynność jest ważniejsza niż trzymanie misia dokładnie na środku. Wychyla się w stronę marszu dopiero po `camera_look_delay_s` stałego ruchu, więc dreptanie w miejscu jej nie rusza.
+- **M1-E12:** spadek z sufitu. Miś robi jeden równy przewrót w jedną stronę (`flip_time_min`–`flip_time_max`, zależnie od wysokości), kończy go na nogach i patrzy tam, dokąd szedł.
 - **M1-E5:** krawędź świata: ściana kwarcu, nieprzekopywalna. Kamera nie pokazuje nic poza x ∈ [−1536, 1536].
 - **M1-E6:** przejście ląd–woda nie może szarpać. Prędkość jest interpolowana przez 0,28 s (napięcie powierzchniowe), a po wyjściu z wody dostajemy 0,3× przez tę chwilę.
 - **M1-E7:** prąd wody (`WaterSim.current_at`, z przepływu w symulacji) ma najwyżej 0,55 prędkości pływania z chwytem. Z chwytem pcha 20% siły, w toni 50%, więc pod prąd **zawsze** da się płynąć. Płytka spływająca woda nie wciąga w pływanie.
@@ -189,6 +190,7 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
 - **M4-E6:** woda nie wypływa poza świat: krawędzie i dno są szczelne.
 - **M4-E7:** gracz nie wypiera wody i nie zajmuje objętości.
 - **M4-E8:** Źródło [MVP] dodaje stałą objętość na minutę, ale tylko gdy jego komórka wylotu nie jest pełna. Nie może zalać świata w nieskończoność.
+- **M4-E11:** błona wynurzania i „wyjście z wody” działają tylko przy prawdziwym lustrze: nad nim jest powietrze i co najmniej 2 komórki wolnego miejsca. Sufit, bąbel i szczelina to nie lustro.
 
 ## 5. Wilgoć [VS]
 
@@ -220,17 +222,17 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
   - kęs 1 µg co 0,5 s trafia do brzucha;
   - kępka kurczy się proporcjonalnie (skala i liczba nitek).
 - **Zalążek:**
-  - gdy kępka ma ≤ 20% capu (min. 1 µg), skubanie się zatrzymuje i pojawia się wybór:
-    - **zjeść** (jeszcze raz przytrzymać): kępka ginie na zawsze;
+  - gdy kępka ma ≤ 20% capu (min. 1 µg), skubanie się zatrzymuje, a podpowiedź mówi jedno: zabierz.
+    - **zabrać** (nowe naciśnięcie interakcji albo dźgnięcie): zalążek w pyszczku;
     - **zostawić** (odejść): odrośnie;
-    - **zabrać** (osobny klawisz): zalążek w pyszczku.
+    - **zjeść** (przytrzymać interakcję) da się tylko, gdy pyszczek niesie już inny zalążek: kępka ginie na zawsze.
 - **Sadzenie:**
   - zalążek w pyszczku plus interakcja na powierzchni miękkiego torfu z powietrzem nad nią;
   - kępka powstaje z masą 1 µg i capem 8.
 
 **Przypadki brzegowe:**
 - **M6-E1:** pełny brzuch: skubanie się nie zaczyna, brzuch na sprajcie się wybrzusza, dźwięk „pełny”. Zabranie zalążka dalej działa.
-- **M6-E2:** w pyszczku mieści się **1 zalążek**. Gdy gracz ma już jeden, opcja „zabrać” jest wyłączona.
+- **M6-E2:** w pyszczku mieści się **1 zalążek**. Gdy gracz ma już jeden, podpowiedź zmienia się z „weź” na „przytrzymaj, by zjeść”.
 - **M6-E3:** sadzenie bliżej niż 16 px od innej kępki, na filcu lub kwarcu, albo pod wodą głębszą niż 1 komórka: odmowa z podpowiedzią dlaczego (ikona w miejscu sadzenia).
 - **M6-E4:** wykopanie podłoża spod kępki nie niszczy jej. Kępka odpada jako zalążek (niesiony, jeśli pyszczek wolny; inaczej leży jako przedmiot do podniesienia przez 1 dzień, potem ginie).
 - **M6-E5:** zalążek w pyszczku przy śnie lub tun: wysycha i ginie. Ostrzeżenie pojawia się w momencie wejścia do schronu, a sen trzeba potwierdzić drugi raz.
@@ -387,6 +389,8 @@ Dar „filc” otwiera skorupy komór 2 i 3.
 **Przypadki brzegowe:**
 - **M13-E1:** gracz, który przespał całą suszę, ma wynik zgodny z prawdą (zwykle słaby), ale bez kary poza wynikiem.
 - **M13-E2:** gracz bez żadnej beczułki w dniu 10 nadal dostaje suszę. Ekran wyniku ma wtedy jedną podpowiedź („szczelne misy trzymają wodę”).
+- **M13-E3:** susza ma wyglądać na trwające dni, a nie na zawieszoną grę. HUD pokazuje „Susza 1/3”, dzień ma tabliczkę „SUCHY DZIEŃ” i jasne, złote światło (`drought_day_*`), a zmierzch zapowiada komunikat, że można już spać.
+- **M13-E4:** kartę roku zamyka każdy przycisk.
 
 ## 14. Zapis [VS]
 
@@ -424,6 +428,8 @@ Dar „filc” otwiera skorupy komór 2 i 3.
 - **M15-E2:** daltonizm: stan wilgotna / sucha na mapie i kępkach rozróżniony też kształtem (krople / spękania), nie tylko kolorem.
 - **M15-E3:** język. Gra jest po angielsku i po polsku; na start bierze język systemu, potem wybór z Opcje → Gra → Język. Logo MOSSBEAR zawsze zostaje angielskie. Każdy tekst musi mieć tłumaczenie i zmieścić się w swojej ramce w obu językach (`VerifyLang`).
 - **M15-E4:** wolne klatki. Tryb Auto wyłącza najwyżej poświatę i smugi światła. Płynnej kamery nie wyłącza nigdy, bo bez niej obraz skacze po całych pikselach. Gdy klatki zjada procesor, a nie karta, grafiki nie rusza. F3 podaje czasy, nazwę karty i jedno zdanie, co spowalnia.
+- **M15-E5:** samouczek (`Tutorial.gd`). Jeden cel naraz, zalicza go zrobienie rzeczy, a nie przeczytanie. O zmierzchu pierwszeństwo ma sen. Pierwsze spotkanie z czymś niejasnym (susza, licznik drogi, serduszka, obudzony śpiący, jaja) dostaje jedno wyjaśnienie na świat. Stan jest w zapisie, wyłącznik w Opcje → Gra.
+- **M15-E6:** poradnik (`GuidePage.gd`) jest w pauzie i w menu głównym, cały odkryty od początku. Liczby bierze z `Tuning`.
 
 ## 16. Audio [VS]
 
