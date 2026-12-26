@@ -17,6 +17,7 @@ Zadania `C-xx` robi Claude (feel, fizyka, płynność, gra we dwoje), `AG-xx` ro
 
 - [ ] **C-15 Gra we dwoje, dalej**: 15 minut we dwie osoby na jednym ekranie, potem decyzja według [`COOP.md`](COOP.md#następne-kroki).
 - [ ] **AG-17 Grafika**: rzeczy rysowane na razie z kodu, które warto zastąpić obrazkami: beczułki i domownicy, kępki glonów, kamień rosy, Źródło. Styl: [`ART_BIBLE.md`](ART_BIBLE.md).
+- [ ] **C-16 Trailer i krótkie filmy**: scenariusze i kolejność prac w [`marketing/TRAILER.md`](marketing/TRAILER.md). Najpierw decyzje z sekcji 8, potem tryb filmowy w `tools/dev/`.
 - [ ] **C-11 Przegląd feelu**: po teście z ludźmi przejść listę poniżej i zamknąć albo poprawić.
 
 ## Zrobione, czeka na ocenę

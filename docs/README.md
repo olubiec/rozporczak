@@ -15,6 +15,7 @@ Osiem plików obowiązuje. Reszta to materiały do wglądu.
 
 - [`research/`](research/): biologia niesporczaków, skala, filmy i badania.
 - `images/`: podgląd obecnego interfejsu.
+- [`marketing/`](marketing/TRAILER.md): plan trailera i krótkich filmów, zasady anty-AI, scenariusze.
 - [`../_archiwum/`](../_archiwum/README.md): stare rzeczy, czyli wykonane plany, koncepty i poprzednie wersje grafiki. **Nie obowiązują.**
 
 **Gdy dokumenty się różnią:** liczby bierz z `src/resources/tuning/`, zasady z `SPEC.md`.
