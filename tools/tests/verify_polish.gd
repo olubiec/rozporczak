@@ -215,4 +215,4 @@ func _building() -> void:
 	var worst := 0
 	for st: int in best:
 		worst = maxi(worst, best[st])
-	check(worst < 16667, "najdluzszy krok budowy miesci sie w klatce (%.1f ms)" % (worst / 1000.0))
+	check(worst < 8333, "najdluzszy krok budowy miesci sie w klatce (%.1f ms)" % (worst / 1000.0))

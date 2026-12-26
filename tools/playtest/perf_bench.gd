@@ -1,6 +1,6 @@
 extends Node
 ## Koszt CPU jednej klatki (fizyka + proces, bez GPU) w typowych sytuacjach. Z --fixed-fps silnik nie
-## czeka na zegar, wiec czas miedzy klatkami to czysta praca. Budzet na 60 kl./s to 16,7 ms.
+## czeka na zegar, wiec czas miedzy klatkami to czysta praca. Budzet na 120 kl./s to 8,3 ms.
 ##   godot --headless --fixed-fps 60 --path . res://tools/playtest/PerfBench.tscn -- seed=5
 
 var world: InfiniteMoss
@@ -33,8 +33,8 @@ func _measure(label: String, frames: int, each: Callable = Callable()) -> void:
 	var sum := 0
 	for v in t:
 		sum += v
-	var late := t.filter(func(v: int) -> bool: return v > 16667).size()
-	print("PERF %-22s avg %5.2f  p50 %5.2f  p95 %5.2f  p99 %5.2f  max %6.2f ms  >16.7ms: %d/%d" % [label, sum / 1000.0 / frames, t[frames / 2] / 1000.0, t[int(frames * 0.95)] / 1000.0, t[int(frames * 0.99)] / 1000.0, t[-1] / 1000.0, late, frames])
+	var late := t.filter(func(v: int) -> bool: return v > 8333).size()
+	print("PERF %-22s avg %5.2f  p50 %5.2f  p95 %5.2f  p99 %5.2f  max %6.2f ms  >8.3ms: %d/%d" % [label, sum / 1000.0 / frames, t[frames / 2] / 1000.0, t[int(frames * 0.95)] / 1000.0, t[int(frames * 0.99)] / 1000.0, t[-1] / 1000.0, late, frames])
 
 
 func _run() -> void:

@@ -7,9 +7,8 @@ const MOSS_WORLD_SHADER := "res://assets/shaders/organic_moss_world.gdshader"
 const PORE_DEPTH_SHADER := "res://assets/shaders/pore_depth.gdshader"
 const LOAD_RADIUS := 3
 const UNLOAD_RADIUS := 6
-const FRAME_BUDGET_USEC := 4500
-## Gruby krok budowy zaczyna sie tylko w klatce, w ktorej nic jeszcze nie zrobiono.
-const HEAVY_START_USEC := 500
+## Kroki budowy trwaja ok. TerrainChunk.SLICE_USEC, wiec klatka dostaje najwyzej budzet + jeden krok.
+const FRAME_BUDGET_USEC := 1500
 
 ## Ustawiane przed przeladowaniem sceny (F5/F6). 0 = losowy.
 static var pending_seed: int = 0
@@ -20,6 +19,7 @@ var chunks := {}
 var terrain_material: ShaderMaterial
 var _trunk_material: ShaderMaterial
 var _depth_backdrop: Polygon2D
+var view: SmoothView         # null = rysowanie po staremu, na calych pikselach
 var _last_chunk_x: int = 99999
 var _terrain: Node2D
 var _locks := {}            # id -> {rect, reason, pile_only}
@@ -150,6 +150,9 @@ func _ready() -> void:
 	_register_burrow(shelter)
 	settle_objects()
 	EventBus.brush_refused.connect(_on_brush_refused)
+	if get_tree().current_scene == self:
+		Settings.smooth_motion_changed.connect(refresh_view)
+		refresh_view()
 	# nowa gra zaczyna sie porannym deszczem; po wczytaniu woda juz jest w zapisie
 	WeatherManager.begin_day(_loaded.is_empty())
 	EventBus.rain_counted.connect(func(_r, _h, _g): request_save())
@@ -749,6 +752,9 @@ func material_at(p: Vector2) -> int:
 
 
 func _stream_chunks(pc: int) -> void:
+	# krok wody (co trzecia klatka fizyki) i budowa terenu nie wpadaja w te sama klatke, chyba ze klatki sa dluzsze niz tyk wody
+	if WaterSim.last_step_frame == Engine.get_process_frames() and Engine.get_frames_per_second() > 2.0 * Tuning.feel.water_hz:
+		return
 	var t0 := Time.get_ticks_usec()
 	while Time.get_ticks_usec() - t0 < FRAME_BUDGET_USEC:
 		var best: TerrainChunk = null
@@ -760,14 +766,9 @@ func _stream_chunks(pc: int) -> void:
 				best = ch
 		if best == null:
 			return
-		var heavy := best.stage >= TerrainChunk.HEAVY_STAGE
-		if heavy and Time.get_ticks_usec() - t0 > HEAVY_START_USEC:
-			return
 		best.advance()
 		if best.is_done():
 			_on_chunk_ready(best)
-		if heavy:
-			return
 
 
 func _apply_ground_dryness(d: float) -> void:
@@ -782,6 +783,23 @@ func _follow_camera() -> void:
 		var p := get_node_or_null(n) as Node2D
 		if p != null:
 			p.global_position.x = px
+
+
+## Wlacza albo wylacza plynny obraz (Settings.smooth_motion). Testy i narzedzia wolaja to same.
+func refresh_view(force_on: bool = false) -> void:
+	var on := Settings.smooth_motion or force_on
+	(player as Player).smooth_camera.sub_pixel = on
+	if on == (view != null):
+		return
+	if not on:
+		remove_child(view)
+		view.queue_free()
+		view = null
+		return
+	_depth_backdrop.set_meta(&"view_bits", SmoothView.backdrop_bit(0))
+	view = SmoothView.new(self)
+	add_child(view)
+	view.set_views([player as Player] as Array[Player], [Rect2(Vector2.ZERO, SmoothView.SCREEN)] as Array[Rect2])
 
 
 ## Glebia za siecia: jeden prostokat za kamera, warstwy splotu i paralakse liczy shader.

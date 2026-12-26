@@ -24,6 +24,11 @@ var _dir: Vector2 = Vector2.ZERO
 var _dir_t: Vector2 = Vector2.ZERO
 
 
+## Rozmiar kadru; zero = caly ekran. Mniejszy przy podzielonym ekranie.
+var view_size := Vector2.ZERO
+## Ulamek piksela zostaje w pozycji (SmoothView go rysuje). false = cale piksele, w parze z rysunkiem postaci.
+var sub_pixel := false
+
 var _shake_amp: float = 0.0
 var _shake_left: float = 0.0
 var _shake_total: float = 0.0
@@ -104,7 +109,7 @@ func _process(delta: float) -> void:
 		_shake_left = maxf(0.0, _shake_left - dt)
 		var k := _shake_amp * (_shake_left / maxf(0.001, _shake_total))
 		shake_off = Vector2(randf_range(-k, k), randf_range(-k, k))
-	global_position = _snapped_pos + shake_off.round()
+	global_position = _smooth_pos + shake_off if sub_pixel else _snapped_pos + shake_off.round()
 
 
 ## Kamera przeskakuje o piksel w tej samej klatce co rysunek gracza. Inaczej postac drga na ekranie w te i z powrotem.
@@ -139,7 +144,7 @@ func sync_to_target() -> void:
 
 
 func _clamp_to_limits(pos: Vector2) -> Vector2:
-	var vp_size := get_viewport_rect().size
+	var vp_size := view_size if view_size != Vector2.ZERO else get_viewport_rect().size
 	if vp_size.x <= 0.0 or vp_size.y <= 0.0:
 		vp_size = Vector2(320.0, 180.0)
 	var half_vp := (vp_size * 0.5) / Vector2(maxf(0.001, zoom.x), maxf(0.001, zoom.y))

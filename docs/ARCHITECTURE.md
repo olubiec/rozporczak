@@ -4,7 +4,8 @@ Kod podzielony jest na małe, modularne skrypty bez sztywnych ścieżek między 
 
 ## 1. Ustawienia projektu (`project.godot`)
 - **Viewport:** `320 x 180`, Window Override: `1280 x 720` (x4 w oknie) lub pełny ekran `1920 x 1080` (x6).
-- **Stretch Mode:** `viewport`, **Aspect:** `keep`, **Scale Mode:** `integer`.
+- **Stretch Mode:** `viewport`, **Aspect:** `keep`, **Scale Mode:** `integer`. Przy włączonym płynnym ruchu `SmoothView` przełącza okno na `canvas_items`: świat nadal powstaje w 320×180, ale składany jest w rozdzielczości okna.
+- **Klatki:** cel 120 na sekundę (8,3 ms), fizyka 60 Hz z interpolacją. Limit w opcjach (`Settings.frame_rate`).
 - **Rendering -> Textures -> Default Texture Filter:** `Nearest`.
 - **Rendering -> Environment -> Default Clear Color:** `#080E0B`.
 - **Physics 2D -> Default Gravity:** `280.0` (skalibrowana pod skalę `320x180` i mikroskopową lekkość).
@@ -25,6 +26,7 @@ Kod podzielony jest na małe, modularne skrypty bez sztywnych ścieżek między 
 | Ścieżka | Rola |
 |---|---|
 | `src/world/InfiniteMoss.tscn/.gd` | Główna scena: buduje chunki kępki, kamera, `apply_brush`, `density_at`, `material_at` |
+| `src/world/SmoothView.gd` | Płynny obraz: trzy obrazki na widok (świat, postać, to co ją zasłania) składane z ułamkiem piksela; obsługuje dwa widoki naraz. Nowy węzeł świata dostaje warstwę sam, wyjątek ustawia meta `view_bits` |
 | `src/world/gen/WorldGen.gd` | Funkcje świata z seeda: `density`, `material_at`, `biome_at`, granice kępki |
 | `src/world/gen/TerrainChunk.gd` | Chunk 256×760 px: próbki gęstości i materiału, marching squares, bloki, pędzel, `edits` |
 | `src/world/gen/TerrainDetailer.gd` | Detale na krawędziach (fyloidy, ryzoidy, kamyki) |

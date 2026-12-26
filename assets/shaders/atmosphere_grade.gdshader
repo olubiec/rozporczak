@@ -18,6 +18,7 @@ uniform float dryness : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 vignette_color : source_color = vec4(0.020, 0.043, 0.047, 1.0); // #050B0C
 uniform float vignette_strength : hint_range(0.0, 1.0) = 0.55;
 uniform float vignette_inner : hint_range(0.0, 1.0) = 0.52;
+uniform float pixel_size = 1.0; // px okna na piksel gry (SmoothView)
 uniform float vignette_outer : hint_range(0.3, 1.5) = 1.02;
 
 float bayer4(vec2 p) {
@@ -50,7 +51,7 @@ void fragment() {
 	uv.x *= 1.25;
 	float dist = length(uv) * 1.4;
 	float v = smoothstep(vignette_inner, vignette_outer, dist);
-	vec2 px = floor(FRAGCOORD.xy);
+	vec2 px = floor(FRAGCOORD.xy / pixel_size);
 	float q = floor(v * 4.0 + bayer4(px) * 0.999) / 4.0;
 	c = mix(c, vignette_color.rgb, q * vignette_strength);
 

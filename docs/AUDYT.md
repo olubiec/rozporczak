@@ -67,7 +67,25 @@ Wszystkie punkty 1–16 są w grze. Pilnuje ich test `VerifyPolish`.
 
 Do oceny ręką: czy wilgoć nie jest teraz zbyt łagodna, jak daleko kamera wyprzedza ruch i czy ślad ścieżki jest dość widoczny. Liczby są w `FeelTuning.gd`: `air_drain_rate`, `camera_look`, `camera_look_speed`.
 
-## 5. Poza zakresem
+## 5. Płynność, runda druga (120 klatek)
+
+Cel: gra projektowana pod **120 klatek na sekundę** (8,3 ms na klatkę), minimum 60. Ustawienie „Frame rate” w opcjach: Monitor (domyślnie, powyżej 170 Hz co drugie odświeżenie), 120 albo 60.
+
+| Praca procesora na klatkę, `PerfBench` bez karty graficznej | Przed (60 kl./s) | Po (120 kl./s) |
+|---|---|---|
+| Wczytanie świata | 2708 ms | ok. 1300 ms |
+| Chodzenie: średnio / najgorsza | 3,5 / 16,3 ms | 2,1 / 7,8 ms |
+| Kopanie: najgorsza | – | 8,3 ms |
+| Późna gra: najgorsza | 14,5 ms | 7,7 ms |
+| Krok wody | 2,9 ms | 2,2 ms |
+
+- Budowa terenu jest pocięta na kawałki po ok. 1,2 ms i omija klatki, w których liczy się woda. Świat z tego samego ziarna jest identyczny jak przed zmianą (porównane skróty dla dwóch ziaren).
+- **Płynny ruch** (`SmoothView.gd`): kamera i postać przesuwają się o ułamki piksela, a grafika zostaje pikselowa. Da się wyłączyć („Smooth motion”).
+- Animacje liczą się w każdej klatce z czasu, nie z listy klatek, więc przy 120 klatkach są gładsze bez rysowania nowych obrazków. Skokowo zostały celowo: tło paralaksy (całe piksele), mrugające piksele i kursor pędzla (siatka świata).
+
+Nie sprawdzono: prawdziwej karty graficznej, telefonu, Steam Decka ani przeglądarki.
+
+## 6. Poza zakresem
 
 - **Telefony i sterowanie dotykiem.** Gra nie ma przycisków dotykowych. To osobne zadanie i decyzja gracza.
 - **Muzyka i tło dźwiękowe.** Pliki powstają osobno według `AUDIO_SPEC.md`.

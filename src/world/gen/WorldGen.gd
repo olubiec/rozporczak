@@ -270,23 +270,34 @@ func _net_fuse(region: float) -> float:
 ## (cienkie nitki w tle), ktore wizualnie wiaza pasma w jedna siec i nie blokuja drogi.
 func net_bridges(x0: float, x1: float) -> Array:
 	var out: Array = []
-	for cj in range(int(150.0 / NET_H), int(WORLD_H / NET_H) + 1):
-		for ci in range(int(floorf(x0 / NET_W)) - 1, int(ceilf(x1 / NET_W)) + 1):
-			var a := _net_site(ci, cj)
-			var pa := _net_unwarp(Vector2(a.x, a.y))
-			if pa.x < x0 or pa.x >= x1:
+	for cj in net_bridge_rows():
+		out.append_array(net_bridges_in_row(x0, x1, cj))
+	return out
+
+
+func net_bridge_rows() -> Array:
+	return range(int(150.0 / NET_H), int(WORLD_H / NET_H) + 1)
+
+
+## Jeden rzad sieci (chunk buduje je po kawalku).
+func net_bridges_in_row(x0: float, x1: float, cj: int) -> Array:
+	var out: Array = []
+	for ci in range(int(floorf(x0 / NET_W)) - 1, int(ceilf(x1 / NET_W)) + 1):
+		var a := _net_site(ci, cj)
+		var pa := _net_unwarp(Vector2(a.x, a.y))
+		if pa.x < x0 or pa.x >= x1:
+			continue
+		var odd := cj & 1
+		for nb: Vector2i in [Vector2i(ci + 1, cj), Vector2i(ci + odd, cj + 1), Vector2i(ci + odd - 1, cj + 1)]:
+			var b := _net_site(nb.x, nb.y)
+			var pb := _net_unwarp(Vector2(b.x, b.y))
+			var mid := (pa + pb) * 0.5
+			var depth := mid.y - surface(mid.x)
+			if depth < 14.0 or not in_bounds(mid.x):
 				continue
-			var odd := cj & 1
-			for nb: Vector2i in [Vector2i(ci + 1, cj), Vector2i(ci + odd, cj + 1), Vector2i(ci + odd - 1, cj + 1)]:
-				var b := _net_site(nb.x, nb.y)
-				var pb := _net_unwarp(Vector2(b.x, b.y))
-				var mid := (pa + pb) * 0.5
-				var depth := mid.y - surface(mid.x)
-				if depth < 14.0 or not in_bounds(mid.x):
-					continue
-				if density(mid.x, mid.y, mid.y - depth) > 0.0:
-					continue
-				out.append([pa, pb, hash2(ci * 3 + nb.x, cj * 5 + nb.y, world_seed + 77)])
+			if density(mid.x, mid.y, mid.y - depth) > 0.0:
+				continue
+			out.append([pa, pb, hash2(ci * 3 + nb.x, cj * 5 + nb.y, world_seed + 77)])
 	return out
 
 

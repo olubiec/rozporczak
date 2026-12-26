@@ -1,0 +1,237 @@
+class_name SmoothView
+extends Node
+## Plynny obraz przy zachowaniu pikseli. Swiat rysuje sie w 320x180 na siatce pikseli, jak dotad, ale
+## gotowe obrazki skladane sa dopiero w rozdzielczosci okna, z ulamkiem piksela. Dzieki temu kamera i
+## postac przesuwaja sie w kazdej klatce, a nie skokiem o caly piksel.
+##
+## Jedno plotno (World2D), trzy obrazki na widok:
+##   world  wszystko do wysokosci gracza   przesuniecie = ulamek kamery
+##   actor  sama postac                    przesuniecie = ulamek kamery i ulamek postaci
+##   front  to, co zaslania postac         przesuniecie = ulamek kamery
+## Dwa widoki naraz daja podzielony ekran (gra we dwoje). Bez tego wezla gra rysuje sie po staremu.
+
+## Warstwa domyslna: HUD i menu. Okno rysuje tylko ja, a swiat trafia do niego jako gotowy obrazek.
+const SCREEN_UI := 1
+const FRONT := 8
+const WORLD := 64
+const ALL := 0xFFFFE
+## Zapas pikseli wokol widoku: tyle najwyzej wychodzi suma ulamkow kamery i postaci.
+const MARGIN := 2
+const SCREEN := Vector2(320, 180)
+## Od tej wysokosci (z_index) rzecz rysuje sie przed graczem (Gameplay ma 1).
+const FRONT_Z := 2
+const LAYER := 1
+
+class View:
+	var player: Player
+	var rect := Rect2(Vector2.ZERO, SCREEN)
+	var ports: Array[SubViewport] = []
+	var pics: Array[Picture] = []
+
+class Picture:
+	extends Node2D
+	var tex: Texture2D
+	var dest := Rect2()
+	var src := Rect2()
+
+	func _draw() -> void:
+		if dest.has_area():
+			draw_texture_rect_region(tex, dest, src)
+
+var world: InfiniteMoss
+var views: Array[View] = []
+## false: calkowite piksele (tylko podzielony ekran), true: ulamki.
+var smooth := true
+
+var _layer: CanvasLayer
+var _queue: Array[Node] = []
+var _line: ColorRect
+
+
+static func actor_bit(slot: int) -> int:
+	return 2 << slot
+
+
+static func backdrop_bit(slot: int) -> int:
+	return 16 << slot
+
+
+func _init(w: InfiniteMoss) -> void:
+	world = w
+	name = "SmoothView"
+	process_priority = 1000 # po kamerze i po rysunku postaci
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func _ready() -> void:
+	_layer = CanvasLayer.new()
+	_layer.layer = LAYER
+	add_child(_layer)
+	_line = ColorRect.new()
+	_line.color = Color("0a0806")
+	_line.visible = false
+	_line.z_index = 1
+	_layer.add_child(_line)
+	get_tree().node_added.connect(_on_node_added)
+	_sort(world, 0, 0)
+	var win := get_window()
+	win.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	win.snap_2d_transforms_to_pixel = false
+	win.canvas_cull_mask = SCREEN_UI
+	RenderingServer.viewport_set_environment_mode(win.get_viewport_rid(), RenderingServer.VIEWPORT_ENVIRONMENT_DISABLED)
+	_set_dither_scale()
+	win.size_changed.connect(_set_dither_scale)
+
+
+func _exit_tree() -> void:
+	get_tree().node_added.disconnect(_on_node_added)
+	var win := get_window()
+	win.size_changed.disconnect(_set_dither_scale)
+	win.canvas_cull_mask = 0xFFFFFFFF
+	RenderingServer.viewport_set_environment_mode(win.get_viewport_rid(), RenderingServer.VIEWPORT_ENVIRONMENT_INHERIT)
+	win.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+	win.snap_2d_transforms_to_pixel = true
+	_set_dither_scale(1.0)
+
+
+## Winieta ma ziarno wielkosci piksela gry, choc liczy sie teraz w rozdzielczosci okna.
+func _set_dither_scale(k: float = 0.0) -> void:
+	if world.grade_rect == null:
+		return
+	if k <= 0.0:
+		k = maxf(1.0, floorf(minf(get_window().size.x / SCREEN.x, get_window().size.y / SCREEN.y)))
+	(world.grade_rect.material as ShaderMaterial).set_shader_parameter(&"pixel_size", k)
+
+
+# ------------------------------------------------------------------ widoki
+
+## Jeden gracz: caly ekran. Dwoch: polowy obok siebie albo (rects.size() == 1) wspolny kadr.
+func set_views(players: Array[Player], rects: Array[Rect2]) -> void:
+	for v in views:
+		for p: SubViewport in v.ports:
+			p.queue_free()
+		for pic: Picture in v.pics:
+			pic.queue_free()
+	views.clear()
+	for i in rects.size():
+		var v := View.new()
+		v.player = players[i]
+		v.rect = rects[i]
+		var mask := WORLD | backdrop_bit(i)
+		for p in players:
+			if p != v.player:
+				mask |= actor_bit(p.slot)
+		for bits: int in [mask, actor_bit(v.player.slot), FRONT]:
+			v.ports.append(_port(Vector2i(v.rect.size) + Vector2i.ONE * MARGIN * 2, bits, bits != mask))
+			var pic := Picture.new()
+			pic.tex = v.ports[-1].get_texture()
+			pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			if bits != mask:
+				var m := CanvasItemMaterial.new()
+				m.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+				pic.material = m
+			_layer.add_child(pic)
+			v.pics.append(pic)
+		v.player.smooth_camera.view_size = v.rect.size
+		views.append(v)
+	_line.visible = rects.size() > 1
+	if _line.visible:
+		_line.position = Vector2(rects[1].position.x - 1.0, 0.0)
+		_line.size = Vector2(2.0, SCREEN.y)
+
+
+func _port(size: Vector2i, mask: int, clear: bool) -> SubViewport:
+	var p := SubViewport.new()
+	p.size = size
+	p.world_2d = get_window().world_2d
+	p.canvas_cull_mask = mask
+	p.transparent_bg = clear
+	p.snap_2d_transforms_to_pixel = true
+	p.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	p.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	p.handle_input_locally = false
+	add_child(p)
+	if clear:
+		RenderingServer.viewport_set_environment_mode(p.get_viewport_rid(), RenderingServer.VIEWPORT_ENVIRONMENT_DISABLED)
+	return p
+
+
+func _process(_delta: float) -> void:
+	for n in _queue:
+		if is_instance_valid(n) and n.is_inside_tree():
+			_sort(n, 0, _z_of(n.get_parent()))
+	_queue.clear()
+	for v in views:
+		_place(v)
+
+
+## Kamera (ulamkowa) rozklada sie na przesuniecie siatki w calych pikselach i reszte dla skladania.
+func _place(v: View) -> void:
+	if not is_instance_valid(v.player):
+		return
+	var cam := v.player.smooth_camera
+	var want := v.rect.size * 0.5 + Vector2.ONE * MARGIN - cam.global_position * cam.zoom
+	var grid := want.round()
+	var rest := want - grid if smooth else Vector2.ZERO
+	var own := v.player.draw_remainder() * cam.zoom if smooth else Vector2.ZERO
+	for i in v.ports.size():
+		v.ports[i].canvas_transform = Transform2D(0.0, cam.zoom, 0.0, grid)
+		var pic := v.pics[i]
+		pic.dest = v.rect
+		pic.src = Rect2(Vector2.ONE * MARGIN - rest - (own if i == 1 else Vector2.ZERO), v.rect.size)
+		pic.queue_redraw()
+
+
+# ------------------------------------------------------------------ kto na ktorym obrazku
+
+func _on_node_added(n: Node) -> void:
+	var item := n as CanvasItem
+	var parent := n.get_parent() as CanvasItem
+	if item == null or parent == null or parent.visibility_layer == SCREEN_UI:
+		return
+	if parent.visibility_layer == ALL:
+		_queue.append(n) # z_index bywa ustawiany dopiero w _ready
+	else:
+		item.visibility_layer = parent.visibility_layer
+
+
+## bits = 0: pojemnik, jego dzieci sortuja sie osobno. Dziecko nie dziedziczy warstwy, wiec dostaje ja kazdy wezel.
+func _sort(n: Node, bits: int, z: int) -> void:
+	if n is CanvasLayer or n is Viewport or n == self:
+		return
+	var item := n as CanvasItem
+	if item != null:
+		z = item.z_index + (z if item.z_as_relative else 0)
+		if bits == 0 and not _is_container(item):
+			bits = _bits_for(item, z)
+		item.visibility_layer = ALL if bits == 0 else bits
+	for c in n.get_children():
+		_sort(c, bits, z)
+
+
+func _is_container(n: CanvasItem) -> bool:
+	return n == world or n is TerrainChunk or n is Player or n.name == &"Terrain" or n.name == &"Gameplay" or n.name == &"Entities"
+
+
+func _bits_for(n: CanvasItem, z: int) -> int:
+	if n.has_meta(&"view_bits"):
+		return int(n.get_meta(&"view_bits"))
+	var p := n.get_parent() as Player
+	if p != null and (n == p.visual_root or n is SeedlingTuft):
+		return actor_bit(p.slot)
+	return FRONT if z >= FRONT_Z and not _adds_light(n) else WORLD
+
+
+## Swiatlo dodawane do przezroczystego obrazka przepadaloby, wiec poswiaty zostaja przy swiecie.
+func _adds_light(n: CanvasItem) -> bool:
+	if n.material is CanvasItemMaterial:
+		return (n.material as CanvasItemMaterial).blend_mode == CanvasItemMaterial.BLEND_MODE_ADD
+	var sm := n.material as ShaderMaterial
+	return sm != null and sm.shader != null and sm.shader.code.contains("blend_add")
+
+
+func _z_of(n: Node) -> int:
+	var item := n as CanvasItem
+	if item == null:
+		return 0
+	return item.z_index + (_z_of(item.get_parent()) if item.z_as_relative else 0)

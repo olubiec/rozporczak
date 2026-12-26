@@ -93,6 +93,8 @@ var _path_timer: float = 0.0
 var _bury_check: float = 0.0
 ## M1-E2: splaszczony w szczelinie nizszej niz cialo.
 var is_squeezed: bool = false
+## 0 = gospodarz, 1 = drugi gracz.
+var slot: int = 0
 var _squeeze_t: float = 0.0
 var _full_shape: Shape2D
 var _full_shape_y: float = -5.0
@@ -205,6 +207,10 @@ func visual_lag() -> Vector2:
 ## Piksel, na ktorym narysowany jest niesporczak (dla kamery).
 func draw_anchor() -> Vector2:
 	return rig.draw_anchor() if rig != null and rig.is_node_ready() else global_position.round()
+
+
+func draw_remainder() -> Vector2:
+	return rig.draw_remainder() if rig != null and rig.is_node_ready() else Vector2.ZERO
 
 
 func _physics_process(delta: float) -> void:

@@ -54,6 +54,8 @@ extends Resource
 @export var camera_look: Vector2 = Vector2(26.0, 12.0)
 @export var camera_look_delay_s: float = 0.35
 @export var camera_look_speed: float = 14.0
+## Turlajaca sie barylka obraca sie w tylu krokach na obrot (16 przy 120 kl./s jest gladkie, a piksele nie drza).
+@export var tun_roll_steps: int = 16
 @export var water_exit_speed_mult: float = 0.3
 @export var current_max_ratio: float = 0.55
 

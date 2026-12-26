@@ -418,6 +418,11 @@ func draw_anchor() -> Vector2:
 	return _canvas
 
 
+## O ile (ulamek piksela) prawdziwe miejsce postaci odstaje od rysunku na siatce.
+func draw_remainder() -> Vector2:
+	return _origin - _canvas
+
+
 ## Polozenie srodka ciala na luku podloza w tej klatce (miedzy taktami fizyki).
 func _s0() -> float:
 	if _player == null:
@@ -621,7 +626,7 @@ func _pose_spine(follow: float) -> void:
 		# beczulka toczy sie wokol wlasnego srodka w 8 krokach
 		var mid := target[6]
 		for i in TardigradeBody.N:
-			target[i] = mid + (target[i] - mid).rotated(snappedf(_roll, TAU / 8.0))
+			target[i] = mid + (target[i] - mid).rotated(snappedf(_roll, TAU / Tuning.feel.tun_roll_steps))
 		follow = 1.0
 	if _drawn_face != body.side:
 		follow = 1.0 # polowa zwrotu: os odwraca kierunek

@@ -37,6 +37,7 @@ var version := 0
 var render_dirty_from := 0
 var render_dirty_to := 0
 var last_step_usec := 0
+var last_step_frame := -1            # klatka ostatniego kroku: budowa terenu wtedy pauzuje
 var last_max_flow := 0.0
 
 var _v := PackedFloat32Array()
@@ -46,6 +47,11 @@ var _dens := PackedFloat32Array()    # gestosc terenu w lewym gornym rogu komork
 var _wet := PackedByteArray()        # dni wilgoci pozostale (M5-E2)
 var _sampled := PackedByteArray()    # per kolumna (0 = niepobrudzone)
 var _row_active := PackedByteArray() # bufor aktywnych wierszy kroku (bez alokacji co tyk)
+var _row_lo := PackedInt32Array()    # zakres kolumn z woda (z zapasem 1 komorki) w tym kroku; pusty = suchy wiersz
+var _row_hi := PackedInt32Array()
+var _flow_lo := PackedInt32Array()   # zakres poprzedniego kroku: tam _fx/_fy/_sx moga byc niezerowe
+var _flow_hi := PackedInt32Array()
+var _all_sampled := false
 var _seen := PackedInt32Array()      # numer przejscia wyrownywania, w ktorym komorka byla juz brana
 var _pass_id := 0
 var _level_in := 0
@@ -122,6 +128,10 @@ func _setup(c: int, r: int, org: Vector2, cell_fn: Callable) -> void:
 	_sampled.resize(cols)
 	_row_active = PackedByteArray()
 	_row_active.resize(rows)
+	for arr: PackedInt32Array in [_row_lo, _row_hi, _flow_lo, _flow_hi]:
+		arr.resize(rows)
+		arr.fill(0)
+	_all_sampled = false
 	_seen = PackedInt32Array()
 	_seen.resize(cols * rows)
 	_pass_id = 0
@@ -154,21 +164,42 @@ func _setup(c: int, r: int, org: Vector2, cell_fn: Callable) -> void:
 
 
 func _terrain_cell(i: int, j: int) -> int:
+	return _cells_in(i, i + 1, j, j + 1)[0]
+
+
+## Material komorek prostokata, wierszami. Rogi sa wspolne dla sasiednich komorek, wiec kazdy liczy sie raz
+## (probka z generatora, zanim chunk powstanie, kosztuje kilkadziesiat mikrosekund).
+func _cells_in(i0: int, i1: int, j0: int, j1: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var w := i1 - i0
+	out.resize(w * (j1 - j0))
+	if _terrain == null:
+		for j in range(j0, j1):
+			for i in range(i0, i1):
+				out[(j - j0) * w + i - i0] = _cell_fn.call(i, j)
+		return out
+	out.fill(AIR)
 	if not is_instance_valid(_terrain):
-		return AIR
-	var p := origin + Vector2(i, j) * cell
-	var best := -INF
-	var sum := 0.0
-	var mat := AIR
-	for o: Vector2 in [Vector2.ZERO, Vector2(cell, 0), Vector2(0, cell), Vector2(cell, cell)]:
-		var d: float = _terrain.density_at(p + o)
-		if o == Vector2.ZERO:
-			_dens[j * cols + i] = d
-		sum += d
-		if d > best:
-			best = d
-			mat = _terrain.material_at(p + o)
-	return mat if sum > 0.0 else AIR
+		return out
+	var cw := w + 1
+	var corners := PackedFloat32Array()
+	corners.resize(cw * (j1 - j0 + 1))
+	for i in cw:
+		for j in j1 - j0 + 1:
+			corners[j * cw + i] = _terrain.density_at(origin + Vector2(i0 + i, j0 + j) * cell)
+	for j in j1 - j0:
+		for i in w:
+			var k := j * cw + i
+			var d := [corners[k], corners[k + 1], corners[k + cw], corners[k + cw + 1]]
+			_dens[(j0 + j) * cols + i0 + i] = d[0]
+			if d[0] + d[1] + d[2] + d[3] <= 0.0:
+				continue
+			var best := 0
+			for q in range(1, 4):
+				if d[q] > d[best]:
+					best = q
+			out[j * w + i] = _terrain.material_at(origin + Vector2(i0 + i + (best & 1), j0 + j + (best >> 1)) * cell)
+	return out
 
 
 func _ensure_sampled(col_from: int, col_to: int) -> void:
@@ -187,9 +218,10 @@ func _ensure_sampled(col_from: int, col_to: int) -> void:
 
 
 func _resample(i0: int, i1: int, j0: int, j1: int) -> void:
+	var cells := _cells_in(i0, i1, j0, j1)
 	for j in range(j0, j1):
 		for i in range(i0, i1):
-			_solid[j * cols + i] = _cell_fn.call(i, j)
+			_solid[j * cols + i] = cells[(j - j0) * (i1 - i0) + i - i0]
 	if _terrain == null:
 		# siatka testowa bez terenu: gestosc rogu z sasiednich komorek
 		for j in range(j0, j1):
@@ -233,8 +265,9 @@ func _physics_process(delta: float) -> void:
 		detach()
 		return
 	# dociagaj probkowanie reszty swiata po kawalku (max 4 kolumny na klatke), zeby nie zacinalo
-	var budget_cols := 4
-	for i in cols:
+	var budget_cols := 0 if _all_sampled else 4
+	_all_sampled = _all_sampled or _sampled.count(0) == 0
+	for i in (0 if budget_cols == 0 else cols):
 		if budget_cols <= 0:
 			break
 		if _sampled[i] == 0:
@@ -326,6 +359,57 @@ func _stable(total: float) -> float:
 	return (total + MAX_COMPRESS) * 0.5
 
 
+## Suche wiersze (zwykle wiekszosc kepki) nie licza sie wcale. Liczenie zer robi silnik, nie skrypt.
+func _row_dry(j: int, a: int, b: int) -> bool:
+	return _v.slice(j * cols + a, j * cols + b).count(0.0) == b - a
+
+
+const SPAN := 16
+
+## Zakres mokrych kolumn kazdego wiersza (co SPAN), poszerzony o sasiednie wiersze i 1 komorke na boki:
+## krok nigdy nie pisze dalej.
+func _find_wet_ranges(a: int, b: int) -> void:
+	var lo := PackedInt32Array()
+	var hi := PackedInt32Array()
+	lo.resize(rows)
+	hi.resize(rows)
+	for j in rows:
+		lo[j] = b
+		hi[j] = a
+		if _row_dry(j, a, b):
+			continue
+		var x := a
+		while x < b and _row_dry(j, x, mini(x + SPAN, b)):
+			x += SPAN
+		lo[j] = x
+		x = b
+		while x > a and _row_dry(j, maxi(x - SPAN, a), x):
+			x -= SPAN
+		hi[j] = x
+	for s in _sources:
+		_widen(lo, hi, int(s.id), 0, a, b)
+	for key in _springs:
+		_widen(lo, hi, int(_springs[key].id), int(_springs[key].head) + 1, a, b)
+	for j in rows:
+		var l := lo[j]
+		var h := hi[j]
+		for k: int in [j - 1, j + 1]:
+			if k >= 0 and k < rows and lo[k] < hi[k]:
+				l = mini(l, lo[k])
+				h = maxi(h, hi[k])
+		_row_lo[j] = maxi(a, l - 1) if l < h else a
+		_row_hi[j] = mini(b, h + 1) if l < h else a
+
+
+func _widen(lo: PackedInt32Array, hi: PackedInt32Array, id: int, up: int, a: int, b: int) -> void:
+	var i := id % cols
+	if i < a or i >= b:
+		return
+	for j in range(maxi(0, id / cols - up), id / cols + 1):
+		lo[j] = mini(lo[j], i)
+		hi[j] = maxi(hi[j], i + 1)
+
+
 ## Jeden krok 20 Hz na kolumnach [from, to). Domyslnie obszar aktywny.
 func step(from_col: int = -1, to_col: int = -1) -> void:
 	if cols == 0:
@@ -352,9 +436,19 @@ func step(from_col: int = -1, to_col: int = -1) -> void:
 	var fy := _fy
 	var row_active := _row_active
 	row_active.fill(0)
+	_find_wet_ranges(a, b)
+	var row_lo := _row_lo
+	var row_hi := _row_hi
 	for j in r:
 		var row0 := j * c
-		for i in range(a, b):
+		# slady przeplywu z poprzedniego kroku, takze w kolumnach, ktore wlasnie wyszly z okna
+		for i in range(_flow_lo[j], _flow_hi[j]):
+			fx[row0 + i] = 0.0
+			fy[row0 + i] = 0.0
+			_sx[row0 + i] = 0.0
+		_flow_lo[j] = row_lo[j]
+		_flow_hi[j] = row_hi[j]
+		for i in range(row_lo[j], row_hi[j]):
 			var id0 := row0 + i
 			nv[id0] = v[id0]
 			fx[id0] = 0.0
@@ -364,7 +458,7 @@ func step(from_col: int = -1, to_col: int = -1) -> void:
 	for j in r:
 		var row := j * c
 		var has_water := false
-		for i in range(a, b):
+		for i in range(row_lo[j], row_hi[j]):
 			var id := row + i
 			var m := v[id]
 			if m <= 0.0:
@@ -510,9 +604,9 @@ func step(from_col: int = -1, to_col: int = -1) -> void:
 		var row2 := j * c
 		var run_start := -1
 		var run_sum := 0.0
-		for i in range(a, b + 1):
+		for i in range(row_lo[j], row_hi[j] + 1):
 			var ok := false
-			if i < b:
+			if i < row_hi[j]:
 				var id2 := row2 + i
 				var w := nv[id2]
 				if solid[id2] == AIR and w > 0.0 and w < 1.0 \
@@ -537,7 +631,7 @@ func step(from_col: int = -1, to_col: int = -1) -> void:
 		if row_active[j] == 0:
 			continue
 		var row3 := j * c
-		for i in range(a, b):
+		for i in range(row_lo[j], row_hi[j]):
 			var id3 := row3 + i
 			v[id3] = nv[id3]
 	last_max_flow = maxflow
@@ -546,6 +640,7 @@ func step(from_col: int = -1, to_col: int = -1) -> void:
 		_level_in = F.water_level_every
 		_level(a, b, F.water_level_rate)
 	last_step_usec = Time.get_ticks_usec() - t0
+	last_step_frame = Engine.get_process_frames()
 	_mark_render(a, b)
 
 
@@ -561,8 +656,10 @@ func _level(a: int, b: int, rate: float) -> float:
 	var c := cols
 	var worst := 0.0
 	for j in range(rows - 1, -1, -1):
+		if _row_dry(j, a, b):
+			continue
 		var row := j * c
-		for i in range(a, b):
+		for i in range(_row_lo[j], _row_hi[j]):
 			var id := row + i
 			if _v[id] > 0.005 and _seen[id] != _pass_id and _rests(id):
 				worst = maxf(worst, _level_body(_body(id, a, b), a, b, rate))
@@ -778,8 +875,9 @@ func settle(max_ms: float = -1.0) -> int:
 # Zmiany terenu: przebicie tamy (M4-E3) i wypieranie przy lepieniu
 # --------------------------------------------------------------------------------------
 
-## Wolane przez InfiniteMoss.apply_brush po przebudowie terenu.
-func on_terrain_changed(world_rect: Rect2) -> void:
+## Wolane przez InfiniteMoss.apply_brush po przebudowie terenu. can_breach = false: nowy chunk, nie kopanie,
+## wiec bez dodatkowego kroku i sygnalu przebicia.
+func on_terrain_changed(world_rect: Rect2, can_breach: bool = true) -> void:
 	if cols == 0:
 		return
 	var i0 := clampi(floori((world_rect.position.x - origin.x) / cell) - 1, 0, cols)
@@ -790,11 +888,12 @@ func on_terrain_changed(world_rect: Rect2) -> void:
 		return
 	var opened: Array[int] = []
 	var closed: Array[int] = []
+	var cells := _cells_in(i0, i1, j0, j1)
 	for j in range(j0, j1):
 		for i in range(i0, i1):
 			var id := j * cols + i
 			var was := _solid[id]
-			var now: int = _cell_fn.call(i, j)
+			var now := cells[(j - j0) * (i1 - i0) + i - i0]
 			_solid[id] = now
 			if was != AIR and now == AIR:
 				opened.append(id)
@@ -806,7 +905,7 @@ func on_terrain_changed(world_rect: Rect2) -> void:
 	for id in closed:
 		_displace(id, through)
 	_mark_render(i0, i1)
-	if opened.is_empty():
+	if opened.is_empty() or not can_breach:
 		return
 	# przebicie: woda rusza w tej samej klatce, nie czeka na nastepny krok
 	var breach_vol := 0.0

@@ -9,6 +9,15 @@ var volumes := {&"Master": 1.0, &"Music": 1.0, &"Effects": 1.0, &"Ambience": 1.0
 var screen_shake := true
 var vibration := true
 var fullscreen := false
+## Kamera i postac przesuwaja sie o ulamki piksela (SmoothView).
+var smooth_motion := true
+## Limit klatek: 0 = tyle, ile odswieza monitor.
+var frame_rate := 0
+const FRAME_RATES: Array[int] = [0, 120, 60]
+## Szybszy monitor dostaje polowe odswiezania: rowne klatki, a bez zbednej pracy.
+const AUTO_LIMIT := 170.0
+
+signal smooth_motion_changed
 ## Poziom trudnosci (PLAN_MVP 3.9): 0 Spokojny, 1 Zwykly, 2 Surowy.
 var difficulty := 1
 var save_slot := 1
@@ -32,6 +41,10 @@ func _ready() -> void:
 		screen_shake = bool(cfg.get_value("display", "screen_shake", true))
 		vibration = bool(cfg.get_value("input", "vibration", true))
 		fullscreen = bool(cfg.get_value("display", "fullscreen", false))
+		smooth_motion = bool(cfg.get_value("display", "smooth_motion", true))
+		frame_rate = int(cfg.get_value("display", "frame_rate", 0))
+		if not frame_rate in FRAME_RATES:
+			frame_rate = 0
 		difficulty = clampi(int(cfg.get_value("game", "difficulty", 1)), 0, 2)
 		save_slot = clampi(int(cfg.get_value("game", "slot", 1)), 1, SaveGame.SLOTS)
 		var binds: Variant = cfg.get_value("input", "binds", {})
@@ -43,6 +56,7 @@ func _ready() -> void:
 		_apply_volume(b)
 	if fullscreen:
 		_apply_fullscreen()
+	_apply_frame_rate()
 
 
 func set_volume(bus: StringName, v: float) -> void:
@@ -73,12 +87,38 @@ func set_fullscreen(on: bool) -> void:
 	_apply_fullscreen()
 
 
+func set_smooth_motion(on: bool) -> void:
+	if smooth_motion != on:
+		smooth_motion = on
+		smooth_motion_changed.emit()
+
+
+func set_frame_rate(fps: int) -> void:
+	frame_rate = fps
+	_apply_frame_rate()
+
+
+## Limit dla monitora o danym odswiezaniu. Vsync jest wlaczony, wiec 0 (bez limitu) daje samo odswiezanie.
+static func frame_cap(wanted: int, refresh: float) -> int:
+	if wanted > 0:
+		return wanted
+	if refresh > AUTO_LIMIT:
+		return roundi(refresh * 0.5)
+	return 0
+
+
+func _apply_frame_rate() -> void:
+	Engine.max_fps = frame_cap(frame_rate, DisplayServer.screen_get_refresh_rate())
+
+
 func save() -> void:
 	var cfg := ConfigFile.new()
 	for b in BUSES:
 		cfg.set_value("sound", b, volumes[b])
 	cfg.set_value("display", "screen_shake", screen_shake)
 	cfg.set_value("display", "fullscreen", fullscreen)
+	cfg.set_value("display", "smooth_motion", smooth_motion)
+	cfg.set_value("display", "frame_rate", frame_rate)
 	cfg.set_value("input", "vibration", vibration)
 	cfg.set_value("game", "difficulty", difficulty)
 	cfg.set_value("game", "slot", save_slot)
@@ -96,3 +136,4 @@ func _apply_volume(bus: StringName) -> void:
 
 func _apply_fullscreen() -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+	_apply_frame_rate() # okno moglo trafic na inny monitor

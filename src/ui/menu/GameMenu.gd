@@ -318,7 +318,7 @@ func _build_options() -> void:
 	_tab_body = VBoxContainer.new()
 	_tab_body.position = Vector2(56, 50)
 	_tab_body.size = Vector2(208, 100)
-	_tab_body.add_theme_constant_override("separation", 4)
+	_tab_body.add_theme_constant_override("separation", 1)
 	_root.add_child(_tab_body)
 	var group := ButtonGroup.new()
 	_tabs.clear()
@@ -360,6 +360,14 @@ func _show_tab(i: int, b: Button) -> void:
 			_build_controls()
 		2:
 			_toggle("Fullscreen", Settings.fullscreen, Settings.set_fullscreen)
+			_toggle("Smooth motion", Settings.smooth_motion, Settings.set_smooth_motion)
+			var fps := Button.new()
+			fps.text = _fps_text()
+			fps.pressed.connect(func() -> void:
+				var at := Settings.FRAME_RATES.find(Settings.frame_rate)
+				Settings.set_frame_rate(Settings.FRAME_RATES[(at + 1) % Settings.FRAME_RATES.size()])
+				fps.text = _fps_text())
+			_row("Frame rate", fps)
 			_toggle("Screen shake", Settings.screen_shake, Settings.set_screen_shake)
 			_toggle("Pad vibration", Settings.vibration, Settings.set_vibration)
 		3:
@@ -367,6 +375,10 @@ func _show_tab(i: int, b: Button) -> void:
 
 
 # ------------------------------------------------------------------ sterowanie
+
+func _fps_text() -> String:
+	return "%d" % Settings.frame_rate if Settings.frame_rate > 0 else "Monitor"
+
 
 func _build_controls() -> void:
 	var p := Button.new()

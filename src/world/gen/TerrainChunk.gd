@@ -14,17 +14,17 @@ const CHUNK_W := 256.0
 const DEPTH_PX := 17.0
 const STAGES := 10
 ## Na tyle pionowych pasow dzieli sie przeliczenie wody nowego chunka (jeden pas na krok).
-const WATER_SLICES := 8
+const WATER_SLICES := 16
+## Tyle moze trwac jeden krok budowy; dluzsze etapy same sie przerywaja (_pause) i wracaja w nastepnym.
+const SLICE_USEC := 1200
+const TRUNK_ROWS := 6
 const POOL_TRIES := 9
 const POOLS_MAX := 2
-## Od tego etapu kroki sa grube (woda, obiekty): swiat robi najwyzej jeden taki na klatke.
-const HEAVY_STAGE := 4
 const COLLISION_THICKNESS := 7.0
 const BLOCK := 8
 const BX := 4   # NX / BLOCK
 const BY := 12  # ceil(NY / BLOCK)
-const BLOCKS_PER_ADVANCE := 8
-const SAMPLE_COLS := 2
+const SAMPLE_COLS := 1
 ## Wokol startowej norki generator nie stawia kaluz ani zrodel (px).
 const DRY_HOME := 170.0
 const EDIT_CLAMP := 30.0
@@ -44,6 +44,11 @@ var terrain_material: Material
 ## Pionowe nitki w tle (bez kolizji): ta sama tkanka, przygaszona.
 var trunk_material: Material
 var stage: int = 0
+var _busy := false          # etap przerwany w polowie, czeka na _resume
+var _slice_t0 := 0
+var _trunk_row := 0
+var _trunk_parts: Array[Dictionary] = []
+signal _resume
 ## Woda startowa chunka (klucz -> wielokat w swiecie). Wlewana do WaterSim raz na gre (seed_water).
 var water_seeds := {}
 ## Kamienie rosy chunka (klucz -> wylot w swiecie). Rejestrowane w WaterSim.add_spring.
@@ -66,8 +71,6 @@ var edits := {}
 var tamped := {}
 var _path_trace: PathTrace
 var _water_slice := 0
-var _pool_try := 0
-var _pools := 0
 const TAMPED_BIT := -1
 var _pending_edits := {}
 var _disp: FastNoiseLite
@@ -103,6 +106,10 @@ func build_all() -> void:
 
 
 func advance() -> void:
+	_slice_t0 = Time.get_ticks_usec()
+	if _busy:
+		_resume.emit()
+		return
 	match stage:
 		0:
 			if not _sample_slice():
@@ -120,32 +127,39 @@ func advance() -> void:
 			if _build_details_slice():
 				stage += 1
 		3:
-			_build_bridges()
-			stage += 1
+			_run(_build_bridges)
 		4:
 			if _resample_water_slice():
 				stage += 1
 		5:
-			if _pool_try == 0:
-				_build_waters()
-			if _build_pool_step():
-				stage += 1
+			_run(_build_waters)
 		6:
-			_build_dew()
-			stage += 1
+			_run(_build_dew)
 		7:
-			_build_shelters()
-			stage += 1
+			_run(_build_shelters)
 		8:
-			_build_glow()
-			stage += 1
+			_run(_build_glow)
 		9:
-			_build_food()
-			_path_trace = PathTrace.new()
-			_path_trace.chunk = self
-			_path_trace.z_index = 1
-			add_child(_path_trace)
-			stage += 1
+			_run(_build_food)
+
+
+## Etap jako korutyna: przerywa sie w _pause() i konczy w ktoryms z nastepnych advance().
+## Kolejnosc losowan zostaje ta sama, wiec swiat z danego seeda sie nie zmienia.
+func _run(build: Callable) -> void:
+	_busy = true
+	@warning_ignore("redundant_await")
+	await build.call()
+	_busy = false
+	stage += 1
+
+
+func _slice_over() -> bool:
+	return Time.get_ticks_usec() - _slice_t0 >= SLICE_USEC
+
+
+func _pause() -> void:
+	if _slice_over():
+		await _resume
 
 
 func _idx(i: int, j: int) -> int:
@@ -220,17 +234,33 @@ func _depth(v: float) -> float:
 ## przebudowywalo tylko male kawalki (kilkadziesiat ksztaltow), a nie caly chunk.
 func _build_mesh_slice() -> bool:
 	var total := BX * BY
-	var end_idx := mini(_mesh_block_idx + BLOCKS_PER_ADVANCE, total)
-	while _mesh_block_idx < end_idx:
-		var bi := _mesh_block_idx / BY
-		var bj := _mesh_block_idx % BY
-		_build_block(Vector2i(bi, bj), false)
+	while _mesh_block_idx < total:
+		_build_block(Vector2i(_mesh_block_idx / BY, _mesh_block_idx % BY), false)
 		_mesh_block_idx += 1
-	if _mesh_block_idx >= total:
-		var tr := _march_range(_dens_trunks, 0, NX, 0, NY, true, false, false)
-		_add_mesh(tr, "Trunks", -5, Color.WHITE, self, trunk_material)
-		return true
-	return false
+		if _slice_over():
+			return false
+	while _trunk_row < NY:
+		_trunk_parts.append(_march_range(_dens_trunks, 0, NX, _trunk_row, mini(_trunk_row + TRUNK_ROWS, NY), true, false, false))
+		_trunk_row += TRUNK_ROWS
+		if _slice_over():
+			return false
+	_add_mesh(_join_parts(_trunk_parts), "Trunks", -5, Color.WHITE, self, trunk_material)
+	_trunk_parts.clear()
+	return true
+
+
+## Jedna siatka z kawalkow _march_range (jedno wywolanie rysowania zamiast kilkunastu).
+func _join_parts(parts: Array[Dictionary]) -> Dictionary:
+	var verts := PackedVector2Array()
+	var cols := PackedColorArray()
+	var idxs := PackedInt32Array()
+	for part in parts:
+		var base := verts.size()
+		verts.append_array(part["verts"])
+		cols.append_array(part["cols"])
+		for k: int in part["idxs"]:
+			idxs.append(base + k)
+	return {"verts": verts, "cols": cols, "idxs": idxs}
 
 
 func _build_block(b: Vector2i, with_details: bool) -> void:
@@ -425,15 +455,14 @@ func _add_collision(col_segs: PackedVector2Array, b: Vector2i) -> StaticBody2D:
 
 func _build_details_slice() -> bool:
 	var total := BX * BY
-	var end_idx := mini(_det_block_idx + BLOCKS_PER_ADVANCE, total)
-	while _det_block_idx < end_idx:
-		var bi := _det_block_idx / BY
-		var bj := _det_block_idx % BY
-		var b := Vector2i(bi, bj)
+	while _det_block_idx < total:
+		var b := Vector2i(_det_block_idx / BY, _det_block_idx % BY)
 		if _blocks.has(b):
 			_build_block_details(b)
 		_det_block_idx += 1
-	return _det_block_idx >= total
+		if _slice_over():
+			return false
+	return true
 
 
 func _detail_kind(mat: int) -> int:
@@ -475,7 +504,12 @@ func _build_block_details(b: Vector2i) -> void:
 func _build_bridges() -> void:
 	var det := TerrainDetailer.new()
 	var rng := RandomNumberGenerator.new()
-	for br in gen.net_bridges(position.x, position.x + CHUNK_W):
+	var bridges: Array = []
+	for row in gen.net_bridge_rows():
+		bridges.append_array(gen.net_bridges_in_row(position.x, position.x + CHUNK_W, row))
+		await _pause()
+	for br: Array in bridges:
+		await _pause()
 		var a: Vector2 = br[0] - position
 		var b: Vector2 = br[1] - position
 		rng.seed = int(br[2])
@@ -831,6 +865,7 @@ func _scatter_food(lx: float, ly: float, type: int, count: int) -> int:
 	var y := ly
 	var dir := 1.0 if _rng.randf() < 0.5 else -1.0
 	for _k in count:
+		await _pause()
 		var g := _ground_at(x, y)
 		if g != Vector3.INF and absf(g.z) < deg_to_rad(52.0) and _food_free(Vector2(g.x, g.y)):
 			if type == ResourceNode.ResourceType.ALGAE:
@@ -869,7 +904,7 @@ func _scatter_band(type: int, target: int, y_min: float, y_max: float, min_depth
 			continue
 		var roll := _rng.randf()
 		var count := 1 if roll < 0.5 else (2 if roll < 0.82 else 3)
-		placed += _scatter_food(lx, _rng.randf_range(top, y_max), type, mini(count, target - placed))
+		placed += await _scatter_food(lx, _rng.randf_range(top, y_max), type, mini(count, target - placed))
 	return placed
 
 
@@ -1004,7 +1039,7 @@ func _resample_water_slice() -> bool:
 	if not WaterSim.is_attached():
 		return true
 	var w := CHUNK_W / float(WATER_SLICES)
-	WaterSim.on_terrain_changed(Rect2(position + Vector2(w * _water_slice, 0.0), Vector2(w, NY * CELL)))
+	WaterSim.on_terrain_changed(Rect2(position + Vector2(w * _water_slice, 0.0), Vector2(w, NY * CELL)), false)
 	_water_slice += 1
 	return _water_slice >= WATER_SLICES
 
@@ -1037,18 +1072,23 @@ func _build_waters() -> void:
 		var z := _add_entity(EXPOSURE_SCENE, Vector2(CHUNK_W * 0.5, (float(b[0]) + float(b[1])) * 0.5)) as ExposureZone
 		z.exposure = int(b[2])
 		z.zone_size = Vector2(CHUNK_W + 12.0, float(b[1]) - float(b[0]))
+		await _pause()
+	await _build_pools()
 
 
-## Baseny wody w jaskiniach: jedna proba na krok, bo zalanie duzej jaskini trwa kilka ms.
-func _build_pool_step() -> bool:
-	var x := position.x + _rng.randf_range(10.0, CHUNK_W - 10.0)
-	var y0 := _rng.randf_range(420.0, 715.0)
-	var poly := _find_pool(x, y0, 110.0, 26.0)
-	if poly.size() >= 4:
-		_seed_water("p%d_%d" % [cx, _pools], poly)
-		_pools += 1
-	_pool_try += 1
-	return _pool_try >= POOL_TRIES or _pools >= POOLS_MAX
+## Baseny wody w jaskiniach.
+func _build_pools() -> void:
+	var pools := 0
+	for _try in POOL_TRIES:
+		if pools >= POOLS_MAX:
+			break
+		await _pause()
+		var x := position.x + _rng.randf_range(10.0, CHUNK_W - 10.0)
+		var y0 := _rng.randf_range(420.0, 715.0)
+		var poly := await _find_pool(x, y0, 110.0, 26.0)
+		if poly.size() >= 4:
+			_seed_water("p%d_%d" % [cx, pools], poly)
+			pools += 1
 
 
 func _build_dew() -> void:
@@ -1060,6 +1100,7 @@ func _build_dew() -> void:
 	for _a in range(8):
 		if surface_pools >= surface_pools_target:
 			break
+		await _pause()
 		var sx := x0 + _rng.randf_range(24.0, CHUNK_W - 24.0)
 		if gen.spawn_overhang_pos != Vector2.INF and absf(sx - gen.spawn_overhang_pos.x) < DRY_HOME:
 			continue
@@ -1074,7 +1115,8 @@ func _build_dew() -> void:
 		var fy := gen.floor_below(sx, sy0)
 		if fy <= 0.0:
 			continue
-		var poly := _find_pool(sx, sy0, 34.0, 14.0)
+		await _pause()
+		var poly := await _find_pool(sx, sy0, 34.0, 14.0)
 		if poly.size() >= 4:
 			_seed_water("s%d_%d" % [cx, surface_pools], poly)
 			if first_water_local == Vector2.INF:
@@ -1090,6 +1132,7 @@ func _build_dew() -> void:
 
 	# guaranteed vertical capillary water shafts carved by WorldGen
 	for p in gen.passages_in_chunk(cx):
+		await _pause()
 		var p_x_top: float = float(p["x_top"])
 		if str(p["type"]) == "shaft":
 			var pts: PackedVector2Array = p["pts"]
@@ -1124,6 +1167,7 @@ func _build_dew() -> void:
 	# marker, do ktorego wiatr moze zdmuchnac niesporczaka (w kieszeni wodnej jesli istnieje)
 	var wx := x0 + CHUNK_W * 0.5
 	var wind_pos := first_water_local if first_water_local != Vector2.INF else Vector2(CHUNK_W * 0.5, gen.surface(wx) - 22.0)
+	await _pause()
 	_add_entity(WIND_SCENE, wind_pos)
 
 
@@ -1133,6 +1177,7 @@ func _build_shelters() -> void:
 	# miekka bariera w waskim gardle jaskini
 	if _rng.randf() < 0.4:
 		for _a in range(12):
+			await _pause()
 			var kx := x0 + _rng.randf_range(16.0, CHUNK_W - 16.0)
 			var ks := gen.surface(kx)
 			var ky0 := _rng.randf_range(ks + 30.0, 680.0)
@@ -1147,6 +1192,7 @@ func _build_shelters() -> void:
 	# norka: miejsce pod nawisem / w jaskini, gdzie jest dach nad glowa
 	if _rng.randf() < 0.7:
 		for _a in range(14):
+			await _pause()
 			var x := x0 + _rng.randf_range(14.0, CHUNK_W - 14.0)
 			var s := gen.surface(x)
 			var y0 := _rng.randf_range(s - 40.0, minf(s + 230.0, 700.0))
@@ -1162,6 +1208,7 @@ func _build_shelters() -> void:
 				continue
 			if gen.stamps != null and gen.stamps.covers(Vector2(x, fy), 24.0):
 				continue
+			await _pause()
 			var sp := _add_entity(SHELTER_SCENE, Vector2(x - x0, fy - 2.0)) as ShelterSpot
 			sp.shelter_label = "Burrow"
 			var ez := _add_entity(EXPOSURE_SCENE, Vector2(x - x0, fy - 22.0)) as ExposureZone
@@ -1178,6 +1225,7 @@ func _build_glow() -> void:
 	for _a in range(16):
 		if spores >= 3:
 			break
+		await _pause()
 		var x := x0 + _rng.randf_range(8.0, CHUNK_W - 8.0)
 		var s := gen.surface(x)
 		var y0 := _rng.randf_range(s + 20.0, 700.0)
@@ -1192,10 +1240,10 @@ func _build_glow() -> void:
 		spores += 1
 		# glebiej grzybnia owocuje: zarodnik do zebrania obok
 		if on_floor and fy > WorldGen.THICKET_END_Y - 40.0 and _rng.randf() < 0.75:
-			_scatter_food(x - x0 + 8.0, fy - 12.0, ResourceNode.ResourceType.SPORE, 1 + _rng.randi() % 2)
+			await _scatter_food(x - x0 + 8.0, fy - 12.0, ResourceNode.ResourceType.SPORE, 1 + _rng.randi() % 2)
 
 	# Podloze: krzemionkowe okrzemki na dnie jaskin (budulec Krzemionkowych Sztyletow)
-	_scatter_band(ResourceNode.ResourceType.DIATOM, _rng.randi_range(1, 3), WorldGen.THICKET_END_Y, 715.0, 30.0)
+	await _scatter_band(ResourceNode.ResourceType.DIATOM, _rng.randi_range(1, 3), WorldGen.THICKET_END_Y, 715.0, 30.0)
 
 
 func _build_food() -> void:
@@ -1203,6 +1251,7 @@ func _build_food() -> void:
 	# rzadka cysta krzemionkowa: widoczny lup, ktory otworza dopiero twarde sztylety
 	if _rng.randf() < 0.3:
 		for _a in range(14):
+			await _pause()
 			var x := x0 + _rng.randf_range(16.0, CHUNK_W - 16.0)
 			var y0 := _rng.randf_range(WorldGen.CANOPY_Y + 60.0, 700.0)
 			if gen.is_solid(x, y0):
@@ -1224,9 +1273,13 @@ func _build_food() -> void:
 		if pollen_left <= 0:
 			break
 		var plx := _rng.randf_range(12.0, CHUNK_W - 12.0)
-		pollen_left -= _scatter_food(plx, gen.surface(x0 + plx) - 26.0, ResourceNode.ResourceType.POLLEN, mini(pollen_left, 1 + _rng.randi() % 2))
-	_scatter_band(ResourceNode.ResourceType.ALGAE, _rng.randi_range(2, 3), 0.0, 640.0, 34.0)
+		pollen_left -= await _scatter_food(plx, gen.surface(x0 + plx) - 26.0, ResourceNode.ResourceType.POLLEN, mini(pollen_left, 1 + _rng.randi() % 2))
+	await _scatter_band(ResourceNode.ResourceType.ALGAE, _rng.randi_range(2, 3), 0.0, 640.0, 34.0)
 	_clear_stamps()
+	_path_trace = PathTrace.new()
+	_path_trace.chunk = self
+	_path_trace.z_index = 1
+	add_child(_path_trace)
 
 
 ## Nic z losowego wyposazenia nie laduje w komorach ani przy Zrodle (beczulka, czop, zamknieta skorupa).
@@ -1257,6 +1310,7 @@ func _find_pool(x: float, y0: float, max_half: float, max_depth: float) -> Packe
 	var best_xr := x
 	var y_scan := fy - 4.0
 	while y_scan >= min_possible_ys:
+		await _pause()
 		if gen.is_solid(x, y_scan):
 			break
 		var xl_t := x
