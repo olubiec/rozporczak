@@ -200,6 +200,11 @@ func _build_core_loop_hud() -> void:
 	_start_tips.call_deferred()  # po wczytaniu zapisu: kto juz to widzial, nie widzi drugi raz
 	EventBus.food_eaten.connect(_on_food_eaten_tip)
 	EventBus.weather_phase_changed.connect(_on_phase_tip)
+	EventBus.way_blocked.connect(func(soft: bool) -> void:
+		if soft:
+			tip(&"blocked", "Too tight. Dig the yellow edge with [%s]" % InputPrompts.button_name(&"dig"))
+		else:
+			tip(&"blocked_hard", "Pale edge is too hard. Look for another way", Color("bfe6ff")))
 	EventBus.patch_seedling_ready.connect(func(_i: int, _p: Vector2) -> void:
 		tip(&"last_bite", "One bite left: a seedling. Stab it with [%s] to carry it" % InputPrompts.button_name(&"pierce"), Color("9CF29A")))
 

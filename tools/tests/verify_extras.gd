@@ -76,6 +76,13 @@ func _slide_rule() -> void:
 	for i in 20:
 		s.update(dt, 0.5, 10.0)
 	_assert(s.active and s.dir == 1.0, "Steady current starts the slide")
+	s.steer(0.0)
+	_assert(not s.riding, "Standing still in the current: claws hold, no ride")
+	s.steer(1.0)
+	s.steer(0.0)
+	_assert(s.riding, "A step along starts the ride and it goes on after letting go")
+	s.steer(-1.0)
+	_assert(not s.riding, "A step against the current ends the ride")
 	_assert(s.target_speed(0.0) == E.slide_speed, "No input: carried at slide speed")
 	_assert(s.target_speed(1.0) > E.slide_speed, "Pushing with the current is faster")
 	_assert(s.target_speed(-1.0) < 0.0, "Against the current you can still wade upstream")

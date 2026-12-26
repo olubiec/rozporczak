@@ -70,7 +70,7 @@ func _ready() -> void:
 	print("[ekran]")
 	check(w.view != null and w.view.views.size() == 1, "blisko siebie: jeden kadr")
 	var home := a.global_position
-	b.global_position = home + Vector2(700, 0)
+	b.global_position = home + Vector2(800, 0) # zawsze co najmniej 3 chunki dalej
 	b.unbury(true)
 	await _frames(20)
 	check(w.view.views.size() == 2, "daleko: ekran podzielony")

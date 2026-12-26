@@ -77,7 +77,13 @@ func _outline() -> PackedVector2Array:
 func _draw() -> void:
 	var a := fade * 0.7
 	var line := _outline()
-	draw_colored_polygon(line.slice(1, line.size() - 1), Color(FILL, a * 0.16))
+	# ciemny cien pod konturem: skora musi byc czytelna takze na tle zaru w norce
+	for o: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, -1)]:
+		var dark := line.duplicate()
+		for i in dark.size():
+			dark[i] += o
+		draw_polyline(dark, Color(0.16, 0.08, 0.05, a * 0.8), 1.0)
+	draw_colored_polygon(line.slice(1, line.size() - 1), Color(FILL, a * lerpf(0.42, 0.24, sag)))
 	for k in 4:
 		var x := (-9.0 + 5.6 * k) * facing
 		var foot := Vector2(x - (1.0 if k == 0 else 0.0) * facing, 1.0)

@@ -11,6 +11,7 @@ const MAX_NODES := 9000
 var world: InfiniteMoss
 var p: Player
 var days := 3
+var _wall := 0
 var path: Array[Vector2] = []
 var goal: Node2D = null
 var goal_pos := Vector2.INF
@@ -55,6 +56,7 @@ func _start() -> void:
 	seed(1)
 	InfiniteMoss.pending_seed = _arg("seed", 5)
 	days = _arg("days", 3)
+	_wall = _arg("secs", 0) * 1000
 	GameState.reset_run()
 	world = (load("res://src/world/InfiniteMoss.tscn") as PackedScene).instantiate()
 	add_child(world)
@@ -127,7 +129,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_t += delta
 	_measure(delta)
-	if GameState.days >= days:
+	# secs=N: raport po N sekundach zegara sciennego, zeby dlugi przebieg nigdy nie przepadl
+	if GameState.days >= days or (_wall > 0 and Time.get_ticks_msec() > _wall):
 		_finish()
 		return
 	_think(delta)
@@ -498,6 +501,7 @@ func _follow(delta: float) -> void:
 		_tap(&"pierce")
 	if _stuck_t > 14.0:
 		_note("stuck %s path0 %s wall=%s" % [here.round(), next.round(), p.is_wall_climbing])
+		_snap(here)
 		_stuck_t = 0.0
 		_best_left = INF
 		if mode == &"home":
@@ -505,6 +509,26 @@ func _follow(delta: float) -> void:
 			m.give_up += 1
 		else:
 			_ban()
+
+
+## shots=1: zrzut miejsca, w ktorym bot utknal, z narysowana droga (user://stuck_<seed>_<n>.png).
+func _snap(here: Vector2) -> void:
+	if _arg("shots", 0) == 0:
+		return
+	var l := Line2D.new()
+	l.width = 1.0
+	l.default_color = Color.MAGENTA
+	l.z_index = 200
+	l.points = PackedVector2Array([here + BODY] + path.slice(0, 20).map(func(q: Vector2) -> Vector2: return q + BODY))
+	world.add_child(l)
+	_shots += 1
+	var n := _shots
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("user://stuck_%d_%d.png" % [world.world_seed, n])
+	l.queue_free()
+
+
+var _shots := 0
 
 
 # ---------------------------------------------------------------- wynik

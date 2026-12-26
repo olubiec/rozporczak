@@ -42,6 +42,8 @@ extends Resource
 @export var block_hint_delay: float = 0.3
 @export var block_hint_radius: float = 13.0
 @export var block_hint_body_alpha: float = 0.45
+## s pchania, po ktorych HUD raz mowi slowami, co z tym zrobic.
+@export var block_tip_delay: float = 1.1
 @export_group("Climb and fall")
 ## Podciaganie do dosiegnietego chwytu (mnoznik predkosci wspinaczki).
 @export var reach_speed_mult: float = 1.5
@@ -157,11 +159,11 @@ extends Resource
 @export var molt_stiffen_s: float = 0.8
 @export var molt_crack_s: float = 0.3
 @export var molt_emerge_s: float = 1.4
-@export var molt_settle_s: float = 0.5
+@export var molt_settle_s: float = 0.8
 @export var molt_shake_s: float = 0.4
 @export var molt_skip_hold_s: float = 0.35
 ## px: tyle nowe cialo wysuwa sie ze starej skory.
-@export var molt_crawl_px: float = 12.0
+@export var molt_crawl_px: float = 22.0
 @export var molt_zoom: float = 1.3
 
 @export_group("Crawl and fall (PLAN_MVP 4.2)")

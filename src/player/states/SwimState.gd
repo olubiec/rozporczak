@@ -153,7 +153,7 @@ func physics_update(delta: float) -> void:
 			player.velocity += to_anchor.normalized() * pull_strength * delta
 
 	# zalana rynna tez niesie
-	var sliding := player.slide.step(delta)
+	var sliding := player.slide.step(delta, input_vec.x)
 	if sliding:
 		player.velocity.x = lerpf(player.velocity.x, player.slide.target_speed(input_vec.x), 1.0 - exp(-Tuning.extras.slide_response * delta))
 

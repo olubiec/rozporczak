@@ -98,46 +98,52 @@ func _draw() -> void:
 		draw_texture(_weather, (sun - _weather.get_size() * 0.5).round(), Color(1, 1, 1, up))
 
 
+## Ujecie z gry (to samo co w ksiedze mchu) i lewy brzeg kadru 64 px.
+const SHOTS := {&"moon": ["sleep", 14.0], &"bed_grows": ["bed", 20.0], &"bed_dries": ["bed", 20.0],
+	&"bare": ["drought", 0.0], &"meal": ["home", 14.0], &"free": ["home", 14.0], &"hungry": ["home", 14.0]}
+
+var _shots := {}
+
+
+func _shot(id: String) -> Texture2D:
+	if not _shots.has(id):
+		_shots[id] = load("res://assets/sprites/ui/codex/%s.png" % id)
+	return _shots[id]
+
+
 ## Obrazek w ukladzie ramki 64x52; k = postep tego, co sie na nim dzieje.
 func _picture(kind: StringName, a: float, k: float) -> void:
-	var ground := Color(0.24, 0.2, 0.14, a)
-	draw_rect(Rect2(0, 42, FRAME.x, 10), ground)
+	var tint := Color(0.85, 0.85, 0.95)
 	match kind:
 		&"moon":
-			var m := Vector2(14.0 + 34.0 * k, 16.0 - 7.0 * sin(k * PI))
-			draw_circle(m, 6.0, Color(INK, a))
-			draw_circle(m + Vector2(3, -2), 5.0, Color(0.07, 0.09, 0.16, a))
-			for s: Vector2 in [Vector2(8, 8), Vector2(52, 24), Vector2(34, 6), Vector2(24, 28)]:
-				draw_rect(Rect2(s, Vector2.ONE), Color(INK, a * (0.4 + 0.6 * absf(sin(progress * 14.0 + s.x)))))
-			# zwinieta beczulka w norce
-			draw_circle(Vector2(32, 39), 5.0, Color(0.62, 0.45, 0.3, a))
-		&"bed_grows", &"bed_dries":
-			var grows := kind == &"bed_grows"
-			var green := Color("7EA84E") if grows else Color("7EA84E").lerp(Color("8c7a4a"), k)
-			for i in 9:
-				var x := 12.0 + i * 5.0
-				var h := 8.0 + float((i * 7) % 5)
-				h += 14.0 * k if grows else -5.0 * k
-				var lean := 0.0 if grows else 5.0 * k
-				draw_line(Vector2(x, 42), Vector2(x + lean, 42 - h), Color(green, a), 1.0)
-				if grows and k > 0.6 and i % 2 == 0:
-					draw_rect(Rect2(x - 1, 41 - h, 2, 2), Color(0.85, 0.95, 0.55, a))
-			if grows:
-				for i in 3:
-					draw_rect(Rect2(16 + i * 14, 36 - (i % 2) * 4, 1, 2), Color(0.7, 0.9, 1.0, a))
-			else:
-				for i in 3:
-					draw_line(Vector2(12 + i * 18, 43), Vector2(17 + i * 18, 49), Color(0.05, 0.03, 0.02, a * k), 1.0)
-		&"bare":
-			for i in 5:
-				draw_rect(Rect2(10 + i * 11, 40 - (i % 2), 2, 2), Color(0.45, 0.55, 0.3, a))
+			tint = Color(0.5, 0.56, 0.85)
+		&"bed_grows":
+			tint = Color(0.6, 0.65, 0.85).lerp(Color(1.05, 1.1, 1.0), k)
+		&"bed_dries":
+			tint = Color(0.85, 0.85, 0.9).lerp(Color(0.85, 0.55, 0.32), k)
+		&"hungry":
+			tint = Color(0.6, 0.5, 0.55)
+	var photo: Array = SHOTS[kind]
+	draw_texture_rect_region(_shot(photo[0]), Rect2(Vector2.ZERO, FRAME), Rect2(photo[1], 2.0, FRAME.x, FRAME.y), Color(tint, a))
+	match kind:
+		&"moon":
+			var m := Vector2(12.0 + 38.0 * k, 13.0 - 6.0 * sin(k * PI)).round()
+			draw_circle(m, 5.0, Color(INK, a))
+			draw_circle(m + Vector2(3, -2), 4.0, Color(0.09, 0.12, 0.2, a))
+		&"bed_grows":
+			# iskry wzrostu nad kepka
+			for i in 4:
+				var t := fmod(k * 2.0 + i * 0.27, 1.0)
+				draw_rect(Rect2(roundf(24.0 + i * 5.0), roundf(36.0 - 18.0 * t), 1, 2), Color(0.8, 1.0, 0.6, a * (1.0 - t)))
 		&"meal", &"free", &"hungry":
-			draw_arc(Vector2(32, 34), 13.0, 0.0, PI, 14, Color(0.62, 0.45, 0.3, a), 2.0)
 			if kind == &"hungry":
-				draw_line(Vector2(24, 18), Vector2(40, 28), Color(1.0, 0.42, 0.3, a), 2.0)
-				draw_line(Vector2(40, 18), Vector2(24, 28), Color(1.0, 0.42, 0.3, a), 2.0)
+				var t := load(KIT + "no_empty.png") as Texture2D
+				draw_circle(FRAME * 0.5, t.get_width() * 0.5 + 3.0, Color(0.07, 0.05, 0.05, 0.9 * a))
+				draw_texture(t, (FRAME * 0.5 - t.get_size() * 0.5).round(), Color(1, 1, 1, a))
 			else:
 				# kesy znikaja przez noc (na Spokojnym zostaja)
+				var orb := load(KIT + "food_orb.png") as Texture2D
+				var w := orb.get_width() + 1.0
 				var left := 4 - (int(k * 2.9) if kind == &"meal" else 0)
 				for i in left:
-					draw_circle(Vector2(23 + i * 6, 35 - (i % 2) * 3), 2.5, Color(0.55, 0.72, 0.35, a))
+					draw_texture(orb, Vector2(roundf(32.0 - w * 2.0 + i * w), 5), Color(0.66, 0.88, 0.42, a))

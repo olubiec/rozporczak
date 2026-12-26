@@ -105,6 +105,7 @@ func _run() -> void:
 	for need in GameState.molt_needs(&"belly"):
 		GameState.pantry[need] = GameState.molt_needs(&"belly")[need]
 	p.velocity = Vector2.ZERO
+	var from := p.global_position
 	check(GameState.molt(&"belly"), "linienie oplacone")
 	check(p.state_machine.get_state_name() == &"Molt", "zaczyna sie animacja linienia")
 	await _frames(int(molt.total_length() * 60.0) - 20)
@@ -112,7 +113,9 @@ func _run() -> void:
 	var at := p.global_position
 	await _frames(90)
 	check(p.state_machine.get_state_name() == &"Crawl" and p.visual_root.position.x == 0.0, "konczy w pelzaniu, bez przesuniec")
-	check(at.distance_to(p.global_position) < 4.0, "linienie nie przenosi postaci")
+	check(at.distance_to(p.global_position) < 4.0, "po wyjsciu ze skory stoi")
+	check(absf(p.global_position.y - from.y) < 16.0 and p.is_on_floor(), "nie spadl z progu norki (%.0f px)" % (p.global_position.y - from.y))
+	check(absf(p.global_position.x - from.x) <= Tuning.feel.molt_crawl_px + 4.0, "wyszedl obok starej skory (%.0f px)" % (p.global_position.x - from.x))
 	var colony: Node = w.find_children("*", "BurrowColony", true, false)[0]
 	check(colony.get_children().any(func(n): return n is Exuvia), "pusta wylinka zostaje w norce")
 	GameState.instar = 3

@@ -39,6 +39,8 @@ func _physics_process(delta: float) -> void:
 	if on and (not _mark.is_finite() or at.distance_to(_mark) > 3.0):
 		_mark = at
 		_trace(at)
+	if _push_t >= Tuning.feel.block_tip_delay and _push_t - delta < Tuning.feel.block_tip_delay:
+		EventBus.way_blocked.emit(_color == SOFT)
 	_show = move_toward(_show, 1.0 if on else 0.0, delta * 5.0)
 	if _show <= 0.0:
 		_mark = Vector2.INF
@@ -53,6 +55,9 @@ func _physics_process(delta: float) -> void:
 func _contact(want: Vector2) -> Vector2:
 	var center := _player.global_position + Vector2(0.0, -5.0)
 	var dir := want.normalized()
+	# "w dol" na zwyklej ziemi to nie przeszkoda, tylko podloga
+	if _player.is_on_floor() and dir.y > 0.8 and _player.get_floor_normal().y < -0.7 and _player.is_wedged() == false:
+		return Vector2.INF
 	var space := _player.get_world_2d().direct_space_state
 	for off: Vector2 in [Vector2.ZERO, dir.orthogonal() * 4.0, dir.orthogonal() * -4.0]:
 		var q := PhysicsRayQueryParameters2D.create(center + off, center + off + dir * 13.0, Player.TERRAIN_WORLD_MASK, [_player.get_rid()])
@@ -83,7 +88,14 @@ func _trace(at: Vector2) -> void:
 
 
 func _draw() -> void:
-	var pulse := 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.008)
+	var pulse := 0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.008)
+	# ciemna obwodka: jasna kreska musi byc widoczna i na jasnym mchu, i na ciemnym tle
 	for p in _edge:
-		var k := 1.0 - 0.6 * p.distance_to(_mark) / Tuning.feel.block_hint_radius
-		draw_rect(Rect2(p, Vector2.ONE), Color(_color, _show * pulse * k))
+		draw_rect(Rect2(p - Vector2.ONE, Vector2.ONE * 3.0), Color(0.03, 0.02, 0.05, _show * 0.7 * _near(p)))
+	for p in _edge:
+		draw_rect(Rect2(p, Vector2.ONE), Color(_color, _show * pulse * _near(p)))
+
+
+## Pelna jasnosc przy punkcie styku, zanik dopiero przy koncu promienia.
+func _near(p: Vector2) -> float:
+	return clampf(1.6 - 1.4 * p.distance_to(_mark) / Tuning.feel.block_hint_radius, 0.0, 1.0)

@@ -101,6 +101,11 @@ func _play_host(port: int) -> void:
 	var me := _world.player as Player
 	await _until(func() -> bool: return false, 0.5)
 	var early := _ground(me, 26.0)
+	for dx: float in [-26.0, 40.0, -40.0, 54.0, -54.0]:
+		if WorldGen.is_soft_mat(_world.material_at(early)):
+			break
+		early = _ground(me, dx) # kwarcu nie da sie kopac
+	early = (early + Vector2(0, 3)).snapped(Vector2.ONE * TerrainChunk.CELL) # probka siatki, nie punkt miedzy probkami
 	_dig(early)
 	check(_world.density_smooth(early) <= 0.0, "gospodarz kopie, zanim ktos dolaczy")
 	check(Coop.lan.host(), "gra otwarta w sieci")

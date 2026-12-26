@@ -88,6 +88,10 @@ extends Resource
 @export var chamber_half: Vector2 = Vector2(24, 16)
 @export var chamber3_half: Vector2 = Vector2(32, 16)
 @export var chamber_shell_px: float = 16.0
+## Ksztalt komory: promien kopuly, promien przy podlodze i najwyzsze guzy na skorupie (px).
+@export var chamber_dome_px: float = 22.0
+@export var chamber_foot_px: float = 8.0
+@export var chamber_lump_px: float = 10.0
 ## W tej otulinie wokol stempli ziarna sieci sa zwyklym torfem.
 @export var stamp_halo_px: float = 32.0
 ## Ile px mchu nad skorupa komory 1; glebokosc komory 2 pod powierzchnia i jej widelki; y komory 3.
@@ -151,3 +155,14 @@ extends Resource
 ## Klatka dluzsza niz tyle ms liczy sie w dzienniku jako zaciecie.
 @export var frame_slow_ms: float = 33.0
 @export var frame_log_every_s: float = 120.0
+
+@export_group("Home spot")
+## Norka omija niecki: ile punktow karnych za kazdy px wody, ktora by tam stanela, najwiecej px i zasieg szukania brzegu.
+@export var home_basin_weight: float = 8.0
+@export var home_basin_cap_px: float = 40.0
+@export var home_basin_scan_px: float = 260.0
+## px: dopiero tyle nizszy teren obok liczy sie jako odplyw.
+@export var home_drain_drop_px: float = 22.0
+## Podloga przy wejsciu: tyle krokow po 8 px w kazda strone, kara za kazdy brakujacy.
+@export var home_footing_steps: int = 5
+@export var home_footing_weight: float = 25.0

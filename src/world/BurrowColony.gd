@@ -65,7 +65,8 @@ func _add_baby(pop_in: bool) -> void:
 	s.position = Vector2(roundf(x), 0)
 	s.visible = false  # pokaze sie, gdy stanie na podlozu
 	add_child(s)
-	var b := {"node": s, "x": x, "target": randf_range(-WANDER, WANDER), "wait": randf_range(0.2, 2.0), "phase": randf() * 9.0, "speed": randf_range(5.0, 9.0)}
+	var b := {"node": s, "x": x, "target": randf_range(-WANDER, WANDER), "wait": randf_range(0.2, 2.0), "phase": randf() * 9.0, "speed": randf_range(5.0, 9.0),
+		"spot": (10.0 + 12.0 * (_babies.size() / 2)) * (1.0 if _babies.size() % 2 == 0 else -1.0)}
 	_babies.append(b)
 	if pop_in:
 		# swiezo wyklute: rodzi sie przy graczu i chwile idzie za nim
@@ -98,7 +99,8 @@ func _process(delta: float) -> void:
 			if not is_nan(px):
 				b["wait"] = 0.0
 				b["speed"] = Tuning.world.hatch_follow_speed
-				b["target"] = px - signf(px - b["x"]) * 10.0 if absf(px - b["x"]) > 10.0 else b["x"]
+				# kazde ma swoje miejsce przy graczu, inaczej piec mlodych wyglada jak jedno
+				b["target"] = px + float(b["spot"])
 		if b["wait"] > 0.0:
 			b["wait"] -= delta
 			s.texture = _baby_tex[int(Time.get_ticks_msec() / 700.0 + b["phase"]) % BABY_IDLE]

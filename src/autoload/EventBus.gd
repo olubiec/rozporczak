@@ -7,6 +7,8 @@ extends Node
 signal brush_dug(pos: Vector2, mat: int, mass: float)
 signal brush_piled(pos: Vector2, mat: int, mass: float)
 signal brush_refused(pos: Vector2, reason: StringName)
+## Gracz pcha i stoi; soft = to, co zawadza, da sie wykopac.
+signal way_blocked(soft: bool)
 
 # Water (Claude)
 signal water_breach(pos: Vector2, volume: float)

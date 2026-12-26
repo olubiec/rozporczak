@@ -17,6 +17,7 @@ var _skin: Exuvia
 var _dir := 1.0
 var _zoom := Vector2.ONE
 var _pairs := 0
+var _walk := 0.0
 
 
 func enter(msg: Dictionary = {}) -> void:
@@ -27,6 +28,12 @@ func enter(msg: Dictionary = {}) -> void:
 	_trait = msg.get("trait", &"")
 	_level = int(msg.get("level", 1))
 	_dir = -1.0 if player.facing_left else 1.0
+	# wychodzi tam, gdzie jest miejsce i podloga: stara skora ma zostac za nim, a on nie moze spasc z progu
+	_walk = _room(_dir)
+	if _walk < Tuning.feel.molt_crawl_px and _room(-_dir) > _walk:
+		_dir = -_dir
+		_walk = _room(_dir)
+		player.set_facing_vector(Vector2(_dir, 0.0))
 	player.velocity = Vector2.ZERO
 	player.play_anim(&"idle")
 	if player.smooth_camera != null:
@@ -53,6 +60,29 @@ func _length(s: Step) -> float:
 	return [F.molt_hush_s, F.molt_stiffen_s, F.molt_crack_s, F.molt_emerge_s, F.molt_settle_s, F.molt_shake_s][s]
 
 
+## Ile px w te strone da sie przejsc po podlodze (najwyzej molt_crawl_px). W wodzie podloga niepotrzebna.
+func _room(dir: float) -> float:
+	var at := player.global_transform
+	var got := 0.0
+	var step_px := 2.0
+	while got < Tuning.feel.molt_crawl_px:
+		at.origin.y -= 2.0
+		if player.test_move(at, Vector2(dir * step_px, 0.0)):
+			break
+		at.origin.x += dir * step_px
+		var hit := KinematicCollision2D.new()
+		# przod ciala tez musi miec na czym stac, stad sprawdzenie wysunietego punktu
+		if player.is_in_water():
+			at.origin.y += 2.0
+		elif player.test_move(at, Vector2(0.0, 8.0), hit) \
+				and player.test_move(at.translated(Vector2(dir * 6.0, 0.0)), Vector2(0.0, 9.0)):
+			at.origin.y += hit.get_travel().y
+		else:
+			break
+		got += step_px
+	return got
+
+
 ## Cala sekwencja w sekundach.
 func total_length() -> float:
 	var sum := 0.0
@@ -62,7 +92,9 @@ func total_length() -> float:
 
 
 func physics_update(delta: float) -> void:
-	player.velocity.x = 0.0
+	# nowe cialo naprawde idzie: wolno rusza, wolno staje
+	var ek := clampf(_t / maxf(0.01, Tuning.feel.molt_emerge_s), 0.0, 1.0)
+	player.velocity.x = _dir * _walk / Tuning.feel.molt_emerge_s * PI * 0.5 * sin(PI * ek) if step == Step.EMERGE else 0.0
 	if not player.is_in_water():
 		player.apply_gravity(delta)
 	player.move_and_slide()
@@ -88,7 +120,6 @@ func physics_update(delta: float) -> void:
 				rig.modulate = Color.WHITE.lerp(Color(0.8, 0.76, 0.66), k)
 		Step.EMERGE:
 			# nowe cialo wysuwa sie przodem, para nog po parze
-			player.visual_root.position.x = _dir * Tuning.feel.molt_crawl_px * k
 			var pair := int(k * 4.0)
 			if pair > _pairs:
 				_pairs = pair
@@ -99,7 +130,6 @@ func physics_update(delta: float) -> void:
 			if is_instance_valid(_skin):
 				_skin.set_sag(k)
 				_skin.fade = 1.0 - 0.5 * k
-			player.visual_root.position.x = _dir * Tuning.feel.molt_crawl_px * (1.0 - k)
 		Step.SHAKE:
 			player.visual_root.position.x = signf(sin(_t * 60.0)) * (1.0 - k)
 			_set_zoom(1.0 - k)
@@ -133,6 +163,8 @@ func _next() -> void:
 			Sfx.play(&"molt_crack", FeelDirector.play.bind(&"crack", -4.0))
 		Step.CRACK:
 			step = Step.EMERGE
+			player.visual_root.position.x = 0.0
+			player.play_directional_anim(&"crawl")
 			_skin = Exuvia.new(_dir)
 			_skin.position = player.draw_anchor() + Vector2(0, 0)
 			_skin.z_index = 0
@@ -142,6 +174,7 @@ func _next() -> void:
 				rig.modulate = Color(1.35, 1.32, 1.18)
 		Step.EMERGE:
 			step = Step.SETTLE
+			player.play_directional_anim(&"idle")
 			if rig != null:
 				create_tween().tween_property(rig, "modulate", Color.WHITE, Tuning.feel.molt_settle_s)
 			if not MusicDirector.has_sting(&"sting_molt"):

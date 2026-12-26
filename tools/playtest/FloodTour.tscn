@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tools/playtest/flood_tour.gd" id="1"]
+
+[node name="FloodTour" type="Node"]
+script = ExtResource("1")

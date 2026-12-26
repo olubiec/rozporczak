@@ -266,3 +266,7 @@ func _walls_and_hint() -> void:
 	_press([])
 	await _frames(30)
 	_assert(not hint.visible and is_equal_approx(p.visual_root.modulate.a, 1.0), "po puszczeniu cialo znow jest pelne")
+	_press([&"move_down"])
+	await _frames(int(60.0 * Tuning.feel.block_hint_delay) + 40)
+	_assert(not hint.visible, "samo w dol na plaskiej ziemi to nie przeszkoda")
+	_press([])

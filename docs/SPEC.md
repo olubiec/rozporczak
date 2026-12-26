@@ -100,6 +100,8 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
 - **M1-E5:** krawędź świata: ściana kwarcu, nieprzekopywalna. Kamera nie pokazuje nic poza x ∈ [−1536, 1536].
 - **M1-E6:** przejście ląd–woda nie może szarpać. Prędkość jest interpolowana przez 0,28 s (napięcie powierzchniowe), a po wyjściu z wody dostajemy 0,3× przez tę chwilę.
 - **M1-E7:** prąd wody (`WaterSim.current_at`, z przepływu w symulacji) ma najwyżej 0,55 prędkości pływania z chwytem. Z chwytem pcha 20% siły, w toni 50%, więc pod prąd **zawsze** da się płynąć. Płytka spływająca woda nie wciąga w pływanie.
+- **M1-E8:** spływ (`WaterSlide`) nie porywa stojącego. Bez klawisza pazury trzymają niesporczaka w miejscu; zjazd zaczyna się od kroku z prądem, trwa po puszczeniu klawisza i kończy się krokiem pod prąd albo zanikiem wody.
+- **M1-E9:** gdy gracz pcha i stoi, po 0,3 s widać krawędź, która zawadza (żółta: da się wykopać, jasna: nie), a po 1,1 s raz pojawia się podpowiedź słowami. Samo „w dół” na płaskiej ziemi się nie liczy.
 - **M1-E8:** pad i klawiatura jednocześnie: wygrywa ostatnie wejście, bez sumowania.
 - **M1-E9:** ubita ścieżka. Komórka powietrza staje się „ubita”, gdy:
   - powstała z kopania gracza, albo
@@ -167,6 +169,7 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
 - **Wsiąkanie** do miękkiego torfu: komórka wody sąsiadująca z torfem traci 0,02 objętości na minutę gry na każdą krawędź z torfem. Filc i kwarc nie biorą wody.
 - **Parowanie:** tylko w fazie Wysychania, 0,05 na minutę z powierzchni wystawionej na powietrze. Pod przykryciem (≥ 3 komórki materiału nad wodą) zero.
 - **Deszcz:** w fazie Ranka spada objętość z pogody dnia (§8) rozłożona po powierzchni kępki, która ma otwarte niebo.
+- **Miejsce norki startowej:** generator omija niecki bez odpływu (deszcz zalewał norkę po dach) i wąskie półki. Wersja generatora jest w zapisie (`WorldGen.generation`), więc stare światy zostają bez zmian.
 - **Kamień rosy (źródło):** rzadkie (ok. 45% chunków, głębiej niż y 400) ziarno kwarcu na dnie jaskini, z którego bez końca sączy się kondensat (95 komórek/min). Kamienia nie da się wykopać. Woda wychodzi tylko do **ciśnienia** 14 komórek nad wylotem: w zamkniętym szybie nad kamieniem słup rośnie do tej wysokości i **unosi gracza** (winda, 26 px/s; przytrzymanie w dół wyłącza unoszenie, a pod sufitem gracz spoczywa i może odpłynąć w bok), a w otwartym terenie woda spływa jak każda inna (można ją kanałem doprowadzić do grządek i norki). Źródła powierzchniowe mają wylot na zboczu w dół (60 komórek/min, `head = 10`, `lift = true`): na otwartym zboczu spływają w dół, a po szczelnym zabudowaniu tworzą windę. Woda startowa (baseny, kieszenie, szyby) też jest w symulacji.
 - Symulacja działa w aktywnych chunkach (gracz ±1). Pozostałe są zamrożone. Przy śnie liczymy przyspieszone dojście do równowagi całego świata (do 200 kroków na chunk, budżet ≤ 1,5 s zasłonięte przejściem snu).
 
@@ -429,6 +432,7 @@ Systemy emitują, feel słucha. Nazwy i argumenty są wiążące.
 | `brush_dug(pos, mat, mass)` | pędzel (Claude) | pociągnięcie kopania z efektem (`mass` = wykopana masa) |
 | `brush_piled(pos, mat, mass)` | pędzel (Claude) | pociągnięcie lepienia (`mass` = zużyta masa) |
 | `brush_refused(pos, reason)` | pędzel (Claude) | `&"quartz"`, `&"felt_locked"`, `&"belly_empty"`, `&"self"`, `&"no_support"`, `&"empty_hands"` (lepienie bez ładunku), `&"full"` (M2-E1), `&"no_room"` (M2-E4 albo teren w kole już pełny), `&"shell"` i inne powody z `lock_region` (np. `&"patch"`) |
+| `way_blocked(soft)` | gracz (Claude) | pcha i stoi dłużej niż `block_tip_delay`; `soft` = przeszkodę da się wykopać |
 | `water_breach(pos, volume)` | woda (Claude) | > 0,5 objętości przepłynęło przez komórkę, która przed chwilą była materiałem |
 | `patch_bitten(patch_id, pos, mass_left, cap)` | glony (AG) | kęs |
 | `patch_seedling_ready(patch_id, pos)` | glony (AG) | zalążek dostępny |

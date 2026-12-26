@@ -111,7 +111,7 @@ func physics_update(delta: float) -> void:
 	player.is_wall_climbing = false
 	var max_spd := player.crawl_speed * player.get_speed_multiplier()
 
-	if player.slide.step(delta) and not player.is_squeezed:
+	if player.slide.step(delta, axis_x) and not player.is_squeezed:
 		# rynna niesie; klawisze przyspieszaja albo pozwalaja brodzic pod prad
 		if absf(axis_x) > 0.05:
 			player.set_facing_vector(Vector2(axis_x, 0.0))
@@ -124,7 +124,7 @@ func physics_update(delta: float) -> void:
 	else:
 		player.approach_speed_x(0.0, player.crawl_brake, delta)
 	# the gait follows the actual speed, not the key press (no moonwalking)
-	if absf(player.velocity.x) > 1.2 and (not player.slide.active or absf(axis_x) > 0.05):
+	if absf(player.velocity.x) > 1.2 and (not player.slide.riding or absf(axis_x) > 0.05):
 		player.play_directional_anim(&"crawl")
 	else:
 		player.play_directional_anim(&"idle")

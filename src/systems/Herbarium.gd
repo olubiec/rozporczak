@@ -62,7 +62,7 @@ const CARDS := [
 	[&"wind", "Wind", "Puddles hurry to leave.", &"sky",
 		"Wind drinks the puddles. Expect less water by dusk. Do not fall asleep in the open: the wind may carry you off and you lose what you ate."],
 	[&"slide", "Water slide", "Running water gives a ride.", &"sky",
-		"Water running down a slope carries you with it. Walk along to go faster, or wade against it. You can dig your own slide."],
+		"Step along with water running down a slope and it carries you. Stand still and your claws hold. You can dig your own slide."],
 	[&"surprise", "Morning gift", "The rain carries things.", &"sky",
 		"Some rainy mornings leave something near your home. Look around before you set off. It will not wait for the next day."],
 	[&"drought", "Great Drought", "The moss slept, and woke.", &"sky",

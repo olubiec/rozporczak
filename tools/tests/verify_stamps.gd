@@ -148,12 +148,15 @@ func _seeds() -> void:
 	var bad_closed: Array = []
 	var bad_reach: Array = []
 	var bad_early: Array = []
+	var wet_homes := 0
 	var t0 := Time.get_ticks_msec()
 	for seed_n in range(1, SEEDS + 1):
 		GameState.reset_run()
 		var gen := WorldGen.new(seed_n * 7919)
 		var spawn := gen.find_spawn()
 		var st := gen.stamps
+		if gen.basin_depth(spawn.x) >= Tuning.world.home_basin_cap_px:
+			wet_homes += 1
 		if seed_n <= CLOSED_SEEDS:
 			for c in st.chambers:
 				if not _closed(gen, c):
@@ -180,6 +183,7 @@ func _seeds() -> void:
 			bad_reach.append([gen.world_seed, "source"])
 	print("seedy: %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	check(bad_closed.is_empty(), "%d seedow: kazda komora jest zamknieta %s" % [CLOSED_SEEDS, bad_closed])
+	check(wet_homes <= SEEDS / 20, "%d seedow: norka nie lezy w niecce bez odplywu (%d takich)" % [SEEDS, wet_homes])
 	check(bad_early.is_empty(), "%d seedow: na starcie tylko komora 1 %s" % [SEEDS, bad_early])
 	check(bad_reach.is_empty(), "%d seedow: z domu do kazdej komory i do Zrodla %s" % [SEEDS, bad_reach])
 

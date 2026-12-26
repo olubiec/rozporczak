@@ -103,6 +103,11 @@ func _run() -> void:
 
 	print("[sciezki]")
 	var spot := p.global_position + Vector2(0, -4)
+	for dx in range(0, 400, 16):
+		# miejsce, po ktorym nikt w tym tescie jeszcze nie chodzil
+		if absf(spot.x + dx - p.global_position.x) > 48.0 and w.chunks.has(floori((spot.x + dx) / 256.0)):
+			spot.x += dx
+			break
 	for d in Tuning.feel.tamped_path_visits:
 		check(not w.is_tamped(spot), "dzien %d: jeszcze bez sciezki" % (d + 1))
 		GameState.days = days + d

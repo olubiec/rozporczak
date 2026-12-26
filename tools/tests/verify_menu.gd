@@ -65,7 +65,7 @@ func _run() -> void:
 	_assert(b.size() == 6 and b[0].has_focus(), "Pause has 6 buttons, first one focused")
 	b[4].grab_focus()
 	b[4].pressed.emit()
-	_assert(b[4].text == "Lose this moss?" and get_tree().paused, "Ending a run asks first")
+	_assert(b[4].text == "Lose moss?" and get_tree().paused, "Ending a run asks first")
 	b[0].grab_focus()
 	_assert(b[4].text == "New moss", "Moving away cancels the question")
 	b[1].pressed.emit()

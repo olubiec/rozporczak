@@ -31,7 +31,7 @@ var _select_down := false     # wcisniecie Select widziane w grze (nie to, ktory
 var _loaded := {}           # wczytany zapis (pusty przy nowej grze)
 var _save_queued := false
 var _shell_hint_at := -1e9
-## Wersja generatora w zapisie terenu (2 = stemple).
+## Wersja generatora, od ktorej sa stemple. Biezaca wersja: WorldGen.LATEST.
 const TERRAIN_GEN := 2
 const GLOW_TEXTURE := "res://assets/sprites/vfx/radial_light.png"
 
@@ -54,6 +54,9 @@ func _ready() -> void:
 	var saved_shelter := GameState.active_shelter_pos
 	_resolve_seed()
 	gen = WorldGen.new(world_seed)
+	if not _loaded.is_empty():
+		# zapisany swiat zostaje przy swojej wersji: norka nie moze przeskoczyc w inne miejsce
+		gen.generation = maxi(TERRAIN_GEN, int((_loaded.terrain as Dictionary).get("gen", 1)))
 	_terrain = $Terrain
 	terrain_material = ShaderMaterial.new()
 	terrain_material.shader = load(MOSS_WORLD_SHADER) as Shader
@@ -746,7 +749,7 @@ func serialize_terrain() -> Dictionary:
 	var json := {}
 	for c in out:
 		json[str(c)] = out[c]
-	return {"seed": world_seed, "gen": TERRAIN_GEN, "chunks": json}
+	return {"seed": world_seed, "gen": gen.generation, "chunks": json}
 
 
 ## Odtwarza edycje (wolac po wczytaniu sceny z tym samym seedem). Nie zbudowane chunki dostana je przy budowie.

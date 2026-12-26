@@ -46,6 +46,9 @@ static func is_soft_mat(m: int) -> bool:
 static func can_dig(mat: int, max_mat: int) -> bool:
 	return is_soft_mat(mat) or (mat == MAT_FELT and max_mat >= MAT_FELT)
 
+## 2 = stemple, 3 = norka nie staje w niecce, ktora zalewa deszcz.
+const LATEST := 3
+var generation := LATEST
 var world_seed: int = 1
 ## Komory i Zrodlo (ustawiane w find_spawn, bo leza wzgledem startu).
 var stamps: Stamps
@@ -640,7 +643,6 @@ func ceiling_above(x: float, y0: float, max_up: float = 120.0) -> float:
 	return -1.0
 
 
-## Wygodne miejsce startu: nisko nachylona dolina blisko x = 0.
 func pile_blocked(p: Vector2) -> bool:
 	for r: Rect2 in no_pile.values():
 		if r.has_point(p):
@@ -648,6 +650,39 @@ func pile_blocked(p: Vector2) -> bool:
 	return false
 
 
+## Ile px wody zbierze sie nad gruntem w x, zanim przeleje sie przez nizszy brzeg.
+func basin_depth(x: float) -> float:
+	var W: WorldTuning = Tuning.world
+	var here := surface(x)
+	var out := W.home_basin_cap_px
+	for side: float in [-1.0, 1.0]:
+		var rim := 0.0
+		var d := 8.0
+		while d <= W.home_basin_scan_px:
+			var s := surface(x + side * d)
+			rim = maxf(rim, here - s)
+			if s > here + W.home_drain_drop_px:
+				out = minf(out, rim) # tedy splynie; plytszy dol obok sam sie napelni
+				break
+			d += 8.0
+	return out
+
+
+## Ile krokow (co 8 px w obie strony) nie ma rownej podlogi: waska polka albo dziura tuz przy wejsciu.
+func _bad_footing(x: float) -> int:
+	var bad := 0
+	for side: float in [-1.0, 1.0]:
+		var y := floor_below(x, surface(x) - 24.0)
+		for k in range(1, Tuning.world.home_footing_steps + 1):
+			var f := floor_below(x + side * k * 8.0, y - 20.0) if y > 0.0 else -1.0
+			if f < 0.0 or absf(f - y) > 9.0:
+				bad += Tuning.world.home_footing_steps + 1 - k
+				break
+			y = f
+	return bad
+
+
+## Wygodne miejsce startu: lagodny stok blisko x = 0, z ktorego woda ma dokad splynac.
 func find_spawn() -> Vector2:
 	stamps = null
 	var best := Vector2(0.0, surface(0.0) - 24.0)
@@ -657,6 +692,8 @@ func find_spawn() -> Vector2:
 		var s := surface(x)
 		var slope := absf(surface(x + 20.0) - surface(x - 20.0)) / 40.0
 		var score := slope * 200.0 + absf(x) * 0.05 + absf(s - 330.0) * 0.2
+		if generation >= 3:
+			score += basin_depth(x) * Tuning.world.home_basin_weight + _bad_footing(x) * Tuning.world.home_footing_weight
 		if score < best_score and not is_solid(x, s - 26.0):
 			best_score = score
 			best = Vector2(x, s - 24.0)

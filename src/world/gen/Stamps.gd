@@ -18,10 +18,27 @@ class Chamber:
 	var shell := 16.0
 	var outer := Rect2()
 
-	## > 0 wewnatrz komory, odleglosc do sciany wewnetrznej (px).
+	## Obrys z naroslami; `outer` zostaje gola skorupa (od niej liczy sie pokrywa i Zrodlo).
+	var reach := Rect2()
+
+	## > 0 wewnatrz komory, odleglosc do sciany wewnetrznej (px). Kopula z plaska podloga, nie pudelko:
+	## gorne rogi maja duzy promien, dolne maly.
 	func hole(x: float, y: float) -> float:
-		var q := Vector2(absf(x - center.x), absf(y - center.y)) - half
-		return -(Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0))
+		var W: WorldTuning = Tuning.world
+		var r := minf(W.chamber_dome_px if y < center.y else W.chamber_foot_px, minf(half.x, half.y * 2.0))
+		# promien wiekszy niz pol wysokosci: srodek luku lezy pod osia komory
+		var top := y < center.y - half.y + r
+		if not top:
+			r = minf(W.chamber_foot_px, r)
+		var q := Vector2(absf(x - center.x) - half.x, absf(y - center.y) - half.y) + Vector2.ONE * r
+		return r - (Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0))
+
+	## Grubosc skorupy w tym kierunku: nigdy ciensza niz `shell`, na bokach i od spodu guzowata.
+	func rind(x: float, y: float) -> float:
+		var W: WorldTuning = Tuning.world
+		var a := atan2((y - center.y) * half.x / half.y, x - center.x)
+		var lump := 0.5 + 0.3 * sin(a * 3.0 + id * 1.7) + 0.2 * sin(a * 7.0 + id * 2.9)
+		return shell + W.chamber_lump_px * lump * clampf((y - outer.position.y) / shell - 1.0, 0.0, 1.0)
 
 	## Punkt na podlodze komory (tam spi beczulka).
 	func floor_point() -> Vector2:
@@ -59,6 +76,7 @@ static func build(gen: WorldGen, spawn: Vector2) -> Stamps:
 		c.center = Vector2(x, _snap(y))
 		var ext := c.half + Vector2.ONE * c.shell
 		c.outer = Rect2(c.center - ext, ext * 2.0)
+		c.reach = c.outer.grow_individual(W.chamber_lump_px, 0.0, W.chamber_lump_px, W.chamber_lump_px)
 		s.chambers.append(c)
 	var three := s.chambers[2]
 	s.source = Vector2(three.center.x + _snap(W.source_offset_px), three.outer.position.y)
@@ -111,14 +129,15 @@ func _source_cell(x: float, y: float) -> int:
 
 func density(x: float, y: float, base: float) -> float:
 	for c in chambers:
-		if x < c.outer.position.x or x > c.outer.end.x or y < c.outer.position.y or y > c.outer.end.y:
+		if x < c.reach.position.x or x > c.reach.end.x or y < c.reach.position.y or y > c.reach.end.y:
 			continue
 		var h := c.hole(x, y)
 		if h > 0.0:
 			return maxf(-h, AIR_D)
-		if h >= -c.shell:
+		var rind := c.rind(x, y)
+		if h >= -rind:
 			# +1: brzegowe probki tez sa lite, wiec skorupa ma pelne 2 komorki
-			return minf(1.0 - h, maxf(c.shell + h + 1.0, base))
+			return minf(1.0 - h, maxf(rind + h + 1.0, base))
 	var k := _source_cell(x, y)
 	if k == -2:
 		return base
@@ -128,8 +147,8 @@ func density(x: float, y: float, base: float) -> float:
 func material(x: float, y: float, base: int) -> int:
 	var p := Vector2(x, y)
 	for c in chambers:
-		if x >= c.outer.position.x and x <= c.outer.end.x and y >= c.outer.position.y and y <= c.outer.end.y \
-				and c.hole(x, y) >= -c.shell:
+		if x >= c.reach.position.x and x <= c.reach.end.x and y >= c.reach.position.y and y <= c.reach.end.y \
+				and c.hole(x, y) >= -c.rind(x, y):
 			if c.id != 1:
 				return WorldGen.MAT_FELT
 			# komora 1: torfowy dekiel na gorze, reszta to kwarcowa miska
@@ -157,7 +176,7 @@ func sealed(p: Vector2) -> bool:
 func seal_hit(p: Vector2, radius: float) -> int:
 	if not GameState.has_boon(&"felt"):
 		for c in chambers:
-			if c.id != 1 and _near(c.outer, p, radius):
+			if c.id != 1 and _near(c.reach, p, radius):
 				return c.id
 	if not is_source_open() and _near(plug_rect(), p, radius):
 		return 4
@@ -172,7 +191,7 @@ static func _near(r: Rect2, p: Vector2, radius: float) -> bool:
 ## Czy prostokat zachodzi na ktorys stempel (generator nie stawia tam wody, zrodel ani przedmiotow).
 func overlaps(r: Rect2) -> bool:
 	for c in chambers:
-		if c.outer.intersects(r):
+		if c.reach.intersects(r):
 			return true
 	return _source_bounds.intersects(r)
 

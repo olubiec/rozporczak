@@ -674,7 +674,7 @@ func _slats(items: Array, y: float, step: float, hang := true) -> void:
 					act.call()
 				else:
 					b.set_meta(&"armed", true)
-					b.text = "Lose this moss?")
+					b.text = "Lose moss?")
 			b.focus_exited.connect(func() -> void:
 				b.remove_meta(&"armed")
 				b.text = items[i][0])

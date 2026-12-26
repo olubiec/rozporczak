@@ -60,6 +60,7 @@ Zadania `C-xx` robi Claude (feel, fizyka, płynność, gra we dwoje), `AG-xx` ro
 |---|---|---|---|
 | [~] | C-01 Ruch, ściśnięcie w szczelinie, ląd–woda | `src/player/` | `VerifyFeel`, `VerifyNet` |
 | [~] | C-01 Poprawki po pierwszym teście: zacinanie, drgania w bąblach, zasięg, sen, dom, mapa, księga mchu | `FrameWatch.gd`, `MapScreen.gd`, `HerbariumPage.gd` | `VerifySmooth`, `VerifyExtras`, `VerifyMVP`, `VerifyWater` |
+| [~] | C-01 Drugi przegląd w prawdziwym świecie: spływ nie porywa, norka nie w wodzie, widoczna przeszkoda, komory bez kątów prostych | `WaterSlide.gd`, `WorldGen.gd`, `BlockHint.gd`, `Stamps.gd` | `VerifyExtras`, `VerifyStamps`, `VerifyFeel`; pomiary: `tools/playtest/{Bubble,Level,Flood,Block}Tour` |
 | [~] | C-04 Ubite ścieżki | `PathTrace.gd` | `VerifyPolish` |
 | [~] | C-05 Efekty i odczucia | `src/feel/` | `VerifyFeel` |
 | [~] | C-06 Skubanie: dotyk | `AlgaePatch.gd` | `VerifyFarm` |
@@ -67,7 +68,8 @@ Zadania `C-xx` robi Claude (feel, fizyka, płynność, gra we dwoje), `AG-xx` ro
 | [~] | C-08 Miks dźwięku | `src/audio/` | `VerifyAudio` |
 | [~] | C-10 Ekonomia i symulator | `GameState.gd`, `tools/sim/` | `VerifyEconomy` |
 | [~] | C-12 Ważne chwile | `Moments.gd`, `YearCard.gd` | `VerifyFeel`, `VerifyDrought` |
-| [~] | C-13 Przejście nocy | `NightPictures.gd` | `VerifyNight` |
+| [~] | C-13 Przejście nocy (obrazki z ujęć z gry) | `NightPictures.gd` | `VerifyNight` |
+| [~] | Wylinka: miś wychodzi obok skóry i nie spada z progu; młode nie stoją w jednym punkcie | `MoltState.gd`, `Exuvia.gd`, `BurrowColony.gd` | `VerifyTuns`, podgląd: `tools/dev/LifeShots` |
 | [~] | C-14 Niesporczak 2.0 | `TardigradeSprite.gd`, `TardigradeBody.gd` | `VerifyTardigrade` |
 | [~] | C-15 Gra we dwoje (prototyp) | `src/coop/` | `VerifyCoop`, `VerifyLan` |
 | [x] | C-00 Kontrakt, C-02 Pędzel, C-03 Woda | `Tuning.gd`, `Brush.gd`, `WaterSim.gd` | `VerifyContract`, `VerifyBrush`, `VerifyWater` |
