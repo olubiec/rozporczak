@@ -1,6 +1,6 @@
 class_name MoltState
 extends PlayerState
-## Linienie (docs/archive/MOLT_ANIMATION.md): zacisze -> sztywnienie -> pekniecie -> wychodzenie ->
+## Linienie (_archiwum/plany/MOLT_ANIMATION.md): zacisze -> sztywnienie -> pekniecie -> wychodzenie ->
 ## oskorek opada -> otrzasniecie. Sterowanie zablokowane; po pierwszym razie mozna pominac,
 ## trzymajac interakcje. Cecha i jaja sa juz policzone w GameState, wiec pominiecie nic nie zmienia.
 

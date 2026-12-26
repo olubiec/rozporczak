@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Zestaw UI "Prochno": drewno widziane przez niesporczaka. python3 tools/generators/build_ui_kit.py
 Zapisuje assets/sprites/ui/kit/*.png. Elementy HUD maja blizniaka *_dry (susza), miesza je ui_wood.gdshader.
-Potem: godot --headless --path . --import i build_ui_theme.gd. Koncept: docs/archive/UI_CONCEPT.md."""
+Potem: godot --headless --path . --import i build_ui_theme.gd. Koncept: _archiwum/plany/UI_CONCEPT.md."""
 import math
 import os
 import numpy as np

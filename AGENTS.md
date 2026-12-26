@@ -28,4 +28,5 @@ Gdy SPEC jest niejasny albo się sprzeciwia sam sobie, **nie zgaduj**. Dopisz py
 7. Przed commitem przejdź wszystkie testy: `tools/run_tests.sh`.
 8. Jedno zadanie = jeden commit lub mała seria. Tytuł commita zaczyna się od ID: `AG-02: algae patch system`.
 9. Zaktualizuj status w TASKS.md: `[ ]` → `[~]` → `[x]`. Zadanie jest `[x]` dopiero po przeglądzie feelu przez Claude (C-11). Do tego czasu zostaw `[~]` i dopisz `> GOTOWE DO PRZEGLĄDU`.
-10. Dokumenty: osiem obowiązujących plików jest w `docs/`, spis w [`docs/README.md`](docs/README.md). Wykonany plan przenieś do `docs/archive/`, nie zostawiaj go obok zasad.
+10. Dokumenty: osiem obowiązujących plików jest w `docs/`, spis w [`docs/README.md`](docs/README.md). Wykonany plan przenieś do `_archiwum/plany/`, nie zostawiaj go obok zasad.
+11. Grafiki, która wypada z gry, nie usuwaj: przenieś ją do `_archiwum/grafika/<data>_<co to>/`. Gra nie może niczego ładować z `_archiwum/`.

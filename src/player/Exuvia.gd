@@ -1,6 +1,6 @@
 class_name Exuvia
 extends Node2D
-## Pusty oskorek po linieniu (docs/archive/MOLT_ANIMATION.md): sam kontur i faldy, rozciecie z przodu, puste
+## Pusty oskorek po linieniu (_archiwum/plany/MOLT_ANIMATION.md): sam kontur i faldy, rozciecie z przodu, puste
 ## rurki nog z pazurkami, jaja w srodku. Powstaje z tych samych promieni co zywe cialo.
 ## Punkt (0, 0) to srodek na ziemi.
 

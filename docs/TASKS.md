@@ -4,7 +4,7 @@
 
 `[ ]` do zrobienia · `[~]` zrobione, czeka na ocenę człowieka · `[x]` zamknięte
 
-Zadania `C-xx` robi Claude (feel, fizyka, płynność, gra we dwoje), `AG-xx` robi Anti-Gravity (systemy, UI, grafika, dźwięk). Dokładna historia każdego zadania: [`archive/TASKS_HISTORIA.md`](archive/TASKS_HISTORIA.md).
+Zadania `C-xx` robi Claude (feel, fizyka, płynność, gra we dwoje), `AG-xx` robi Anti-Gravity (systemy, UI, grafika, dźwięk). Dokładna historia każdego zadania: [`_archiwum/plany/TASKS_HISTORIA.md`](../_archiwum/plany/TASKS_HISTORIA.md).
 
 ## Teraz
 

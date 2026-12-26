@@ -38,5 +38,6 @@ Klawisze można zmienić w opcjach. Gra we dwoje: pauza → **Two players** (opi
 | `assets/` | grafika, dźwięk, shadery, czcionka |
 | `docs/` | dokumentacja, spis: [`docs/README.md`](docs/README.md) |
 | `tools/` | testy, generatory grafiki, pomiary, spis: [`tools/README.md`](tools/README.md) |
+| [`_archiwum/`](_archiwum/README.md) | **stare rzeczy**: poprzednie wersje grafiki, koncepty, plany; materiał do treści i marketingu |
 
 Mapa kodu, folder po folderze: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Zasady dla agentów AI: [`AGENTS.md`](AGENTS.md).

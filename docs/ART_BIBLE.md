@@ -86,7 +86,7 @@ Paleta z researchu (`research/HABITAT_RESEARCH.md` §7) dopracowana pod grę. Kl
 Sprajt rysowany ręcznie w Aseprite (czysty, zwarty pixel art — **bez** proceduralnego, wiotkiego riga Verlet).
 
 ### Zasady anatomii i czytelności
-Bohater to ręczny rysunek (`tardigrade_skin.png`, źródło: `tools/generators/build_tardigrade_skin.py`). Shader `tardigrade_body.gdshader` kładzie go na oś ciała i nogi, a kontur dorysowuje na siatce ekranu. Opis ruchu: [`archive/TARDIGRADE_UPDATE.md`](archive/TARDIGRADE_UPDATE.md), dane z natury: [`research/NIESPORCZAK_REFERENCJE.md`](research/NIESPORCZAK_REFERENCJE.md).
+Bohater to ręczny rysunek (`tardigrade_skin.png`, źródło: `tools/generators/build_tardigrade_skin.py`). Shader `tardigrade_body.gdshader` kładzie go na oś ciała i nogi, a kontur dorysowuje na siatce ekranu. Opis ruchu: [`_archiwum/plany/TARDIGRADE_UPDATE.md`](../_archiwum/plany/TARDIGRADE_UPDATE.md), dane z natury: [`research/NIESPORCZAK_REFERENCJE.md`](research/NIESPORCZAK_REFERENCJE.md).
 1. **Głowa:** okrągła, osobna od nóg, z jasną smugą na czole, ciemnym okiem (1 px) i krótkim pyskiem z okrągłym otworem. Nie wydłużać i nie zaostrzać.
 2. **Sylwetka:** wysoki łuk grzbietu, najwyżej pośrodku. Fałdy ukośne i nierówne, zaznaczone cieniem `#A64E22`.
 3. **8 nóg:** grube uda płynnie wychodzą z boku, między nimi ciemne szczeliny. Pierwsza para wychodzi spod brody, ostatnia jest skierowana w tył. Dalsze nogi rude, w przerwach. Na końcach kremowe pazurki.
@@ -133,7 +133,7 @@ Bohater to ręczny rysunek (`tardigrade_skin.png`, źródło: `tools/generators/
 
 ## 5. Interfejs „Próchno” (skala `320x180`)
 
-Interfejs jest z drewna porośniętego mchem, widzianego z bliska przez niesporczaka: oderwane drzazgi, dziuple, słoje, krople żywicy, strzępki grzybni. **Bez** równych desek, gwoździ, mosiądzu i szkła. Zasady i uzasadnienie: [`archive/UI_CONCEPT.md`](archive/UI_CONCEPT.md). Ponad 90% ekranu należy do mchu.
+Interfejs jest z drewna porośniętego mchem, widzianego z bliska przez niesporczaka: oderwane drzazgi, dziuple, słoje, krople żywicy, strzępki grzybni. **Bez** równych desek, gwoździ, mosiądzu i szkła. Zasady i uzasadnienie: [`_archiwum/plany/UI_CONCEPT.md`](../_archiwum/plany/UI_CONCEPT.md). Ponad 90% ekranu należy do mchu.
 
 - **Zestaw:** `assets/sprites/ui/kit/` (generator `tools/generators/build_ui_kit.py`, rysowanie drewna `ui_wood.py`, arkusz `docs/images/ui_kit.png`). PNG nie poprawiamy ręcznie, tylko w generatorze.
 - **Motyw Godota:** `assets/ui/moss_theme.tres` (generator `tools/generators/build_ui_theme.gd`). Odmiany: `PanelAlt`, `PanelDanger`, `PanelInset`, `SlotButton`, `TabButton`. Duże okna mają własną teksturę `win_*` na wymiar.
@@ -157,7 +157,7 @@ Rdza jest zarezerwowana dla filcu. Kulki na plecach mają te same barwy co mater
 
 ## 6. Świat jako żywa sieć
 
-![Gra: przed i po](images/gra_przed_po.png)
+![Gra: przed i po](../_archiwum/obrazki/gra_przed_po.png)
 
 ### Zasady
 

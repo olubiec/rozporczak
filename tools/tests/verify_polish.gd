@@ -1,5 +1,5 @@
 extends Node
-## Poprawki z docs/archive/AUDYT.md: skroty robocze, wyjscie z kulki, sciezki, zapis przeszkod, tempo wilgoci,
+## Poprawki z _archiwum/plany/AUDYT.md: skroty robocze, wyjscie z kulki, sciezki, zapis przeszkod, tempo wilgoci,
 ## kamera, podpowiedzi, noc, plynna budowa terenu.
 ##   godot --headless --path . res://tools/tests/VerifyPolish.tscn
 

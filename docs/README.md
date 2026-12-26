@@ -14,9 +14,9 @@ Osiem plików obowiązuje. Reszta to materiały do wglądu.
 | jak działa gra we dwoje | [`COOP.md`](COOP.md) |
 
 - [`research/`](research/): biologia niesporczaków, skala, filmy i badania.
-- [`archive/`](archive/): wykonane plany i stare wersje. Pokazują, skąd wzięły się decyzje. **Nie obowiązują.**
-- `images/`: obrazki do powyższych.
+- `images/`: podgląd obecnego interfejsu.
+- [`../_archiwum/`](../_archiwum/README.md): stare rzeczy, czyli wykonane plany, koncepty i poprzednie wersje grafiki. **Nie obowiązują.**
 
 **Gdy dokumenty się różnią:** liczby bierz z `src/resources/tuning/`, zasady z `SPEC.md`.
 
-**Porządek:** gdy plan jest wykonany, przenieś go do `archive/`, a to, co z niego obowiązuje, dopisz do jednego z ośmiu plików.
+**Porządek:** gdy plan jest wykonany, przenieś go do `_archiwum/plany/`, a to, co z niego obowiązuje, dopisz do jednego z ośmiu plików.

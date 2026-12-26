@@ -156,4 +156,4 @@ Pełna tabela (prędkość chodu, śliski kwarc, powolne wysychanie jako uzasadn
 
 ## 9. Plan wdrożenia
 
-Aktualny plan: [`ROADMAP.md`](../archive/ROADMAP.md). Wnioski z tego researchu weszły do [`VISION.md`](../VISION.md) (strefy, materiały, woda).
+Aktualny plan: [`ROADMAP.md`](../../_archiwum/plany/ROADMAP.md). Wnioski z tego researchu weszły do [`VISION.md`](../VISION.md) (strefy, materiały, woda).

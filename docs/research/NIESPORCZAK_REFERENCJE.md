@@ -172,7 +172,7 @@ Arkusz z tymi kadrami zawiera miniatury YouTube, więc nie trafia do repo. Leży
 
 Rekomendacja: **rudy niesporczak mchowy w typie *Ramazzottius*/*Macrobiotus***.
 - Wygląd: pomarańczowo-brązowy, pręgowany, krępy, z pazurami-hakami i wewnętrzną plamką oczną (1 px pod oskórkiem, prześwit zależny od światła).
-- Uwaga: u *Ramazzottius oberhaeuseri* plamek ocznych nie widać. Oko w grze to stylizacja, zob. `docs/archive/TARDIGRADE_UPDATE.md` §2.
+- Uwaga: u *Ramazzottius oberhaeuseri* plamek ocznych nie widać. Oko w grze to stylizacja, zob. `_archiwum/plany/TARDIGRADE_UPDATE.md` §2.
 - Ruch: chód i zachowanie wg danych *Hypsibius*, bo to ten sam typ lokomocji.
 - *Ramazzottius* chodzi wolniej, rzadziej i częściej skręca [P], co pasuje do spokojnego, eksploracyjnego tempa gry.
 

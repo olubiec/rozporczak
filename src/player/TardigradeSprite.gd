@@ -1,6 +1,6 @@
 class_name TardigradeSprite
 extends Node2D
-## Niesporczak 2.0: poza liczona z podloza, a nie z gotowych klatek (docs/archive/TARDIGRADE_UPDATE.md).
+## Niesporczak 2.0: poza liczona z podloza, a nie z gotowych klatek (_archiwum/plany/TARDIGRADE_UPDATE.md).
 ##  - os ciala uklada sie na SurfacePath: ziemia, zbocze, sciana, krawedz, spod galezi,
 ##  - kazda z 8 nog chwyta punkt podloza i trzyma go, az cialo przejdzie dalej (zero poslizgu),
 ##  - chod z pierwszej, rysowanej wersji: spokojny tulow, sztywne nogi, fala od tylu do przodu,

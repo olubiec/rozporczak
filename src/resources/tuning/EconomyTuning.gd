@@ -63,7 +63,7 @@ extends Resource
 @export var carry_mass: float = 24.0
 @export var carry_mass_tun1: float = 36.0
 
-@export_group("Algae patches (bites; docs/archive/KONCEPT_WDROZENIE.md)")
+@export_group("Algae patches (bites; _archiwum/plany/KONCEPT_WDROZENIE.md)")
 ## Kesy w dzikiej kepce razem z zalazkiem.
 @export var patch_wild_bites_min: int = 2
 @export var patch_wild_bites_max: int = 3
