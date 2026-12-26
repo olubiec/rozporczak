@@ -34,10 +34,10 @@ var evaporated_total := 0.0
 var added_total := 0.0
 ## Rosnie przy kazdej zmianie stanu; renderer odswieza teksture.
 var version := 0
-var render_dirty_from := 0
-var render_dirty_to := 0
+## Kolumny, w ktorych zmienil sie teren (skala, gestosc): renderer odswieza je osobno od wody.
+var ground_from := 0
+var ground_to := 0
 var last_step_usec := 0
-var last_step_frame := -1            # klatka ostatniego kroku: budowa terenu wtedy pauzuje
 var last_max_flow := 0.0
 
 var _v := PackedFloat32Array()
@@ -63,9 +63,17 @@ var _active_from := 0
 var _active_to := 0
 ## Obszar drugiego gracza, gdy jest daleko (pusty = nie ma). Liczy sie w innej klatce niz pierwszy.
 var _second := Vector2i.ZERO
-var _second_due := false
-var _quiet := false           # krok drugiego obszaru pokaze sie razem z nastepnym pierwszego
 var _acc := 0.0
+var _since_step := 0.0        # s od pokazania ostatniego kroku
+## Krok liczy sie w watku roboczym. Do _join() pisze tylko watek, a czytajacy dostaja migawke sprzed kroku.
+## Kazda funkcja, ktora zmienia siatke, zaczyna sie od _join().
+var _task := -1
+var _task_ranges: Array[Vector2i] = []
+var _snap_v := PackedFloat32Array()
+var _snap_fx := PackedFloat32Array()
+var _snap_fy := PackedFloat32Array()
+var _snap_sx := PackedFloat32Array()
+var _snap_wet := PackedByteArray()
 ## Zegar doby do rozliczenia zamrozonej wody: sekundy i sekundy parowania (x mnoznik),
 ## calej kepki i te, ktore kazda kolumna spedzila w obszarze aktywnym.
 var _day_s := 0.0
@@ -102,6 +110,7 @@ func attach_grid(c: int, r: int, org: Vector2, cell_fn: Callable) -> void:
 
 
 func detach() -> void:
+	_join()
 	_terrain = null
 	cols = 0
 	rows = 0
@@ -113,6 +122,7 @@ func is_attached() -> bool:
 
 
 func _setup(c: int, r: int, org: Vector2, cell_fn: Callable) -> void:
+	_join()
 	cols = c
 	rows = r
 	origin = org
@@ -166,7 +176,7 @@ func _setup(c: int, r: int, org: Vector2, cell_fn: Callable) -> void:
 	_acc = 0.0
 	_active_from = 0
 	_active_to = cols
-	_mark_render(0, cols)
+	_mark_ground(0, cols)
 
 
 func _terrain_cell(i: int, j: int) -> int:
@@ -211,6 +221,9 @@ func _cells_in(i0: int, i1: int, j0: int, j1: int) -> PackedInt32Array:
 func _ensure_sampled(col_from: int, col_to: int) -> void:
 	var a := maxi(0, col_from)
 	var b := mini(cols, col_to)
+	if _all_sampled or _sampled.find(0, a) < 0 or _sampled.find(0, a) >= b:
+		return
+	_join()
 	var i := a
 	while i < b:
 		if _sampled[i] == 0:
@@ -233,18 +246,17 @@ func _resample(i0: int, i1: int, j0: int, j1: int) -> void:
 		for j in range(j0, j1):
 			for i in range(i0, i1):
 				_dens[j * cols + i] = 4.0 if _solid[j * cols + i] != AIR else -4.0
-	_mark_render(i0, i1)
+	_mark_ground(i0, i1)
 
 
-func _mark_render(i0: int, i1: int) -> void:
-	if version == 0 or render_dirty_from >= render_dirty_to:
-		render_dirty_from = i0
-		render_dirty_to = i1
+func _mark_ground(i0: int, i1: int) -> void:
+	if ground_from >= ground_to:
+		ground_from = i0
+		ground_to = i1
 	else:
-		render_dirty_from = mini(render_dirty_from, i0)
-		render_dirty_to = maxi(render_dirty_to, i1)
-	if not _quiet:
-		version += 1
+		ground_from = mini(ground_from, i0)
+		ground_to = maxi(ground_to, i1)
+	version += 1
 
 
 # --------------------------------------------------------------------------------------
@@ -277,8 +289,8 @@ func set_foci(xa: float, xb: float) -> void:
 func _set_second(r: Vector2i) -> void:
 	if r == _second:
 		return
+	_join()
 	_second = r
-	_second_due = false
 	for arr: PackedInt32Array in [_flow_lo2, _flow_hi2]:
 		arr.fill(0)
 	_fx.fill(0.0)
@@ -287,15 +299,47 @@ func _set_second(r: Vector2i) -> void:
 	_ensure_sampled(r.x, r.y)
 
 
-func _step_second() -> void:
-	_second_due = false
-	if _second.y <= _second.x:
+## Kroki w watku roboczym: obszar gracza, a potem drugi, gdy jest. Nic poza siatka nie jest tu ruszane.
+func _work(steps: int) -> void:
+	for _n in steps:
+		_step(_task_ranges[0].x, _task_ranges[0].y)
+		if _task_ranges[1].y > _task_ranges[1].x:
+			_swap_flow()
+			_step(_task_ranges[1].x, _task_ranges[1].y)
+			_swap_flow()
+
+
+## Kroki od razu, w obu obszarach (przespana noc).
+func step_all() -> void:
+	step()
+	if _second.y > _second.x:
+		_swap_flow()
+		step(_second.x, _second.y)
+		_swap_flow()
+
+
+func _start_work(steps: int) -> void:
+	_snap_v = _v.duplicate()
+	_snap_fx = _fx.duplicate()
+	_snap_fy = _fy.duplicate()
+	_snap_sx = _sx.duplicate()
+	_snap_wet = _wet.duplicate()
+	_task_ranges = [Vector2i(_active_from, _active_to), _second]
+	_task = WorkerThreadPool.add_task(_work.bind(steps), true, "WaterSim")
+
+
+## Czeka na krok z watku (zwykle dawno gotowy) i pokazuje jego wynik.
+func _join() -> void:
+	if _task < 0:
 		return
-	_swap_flow()
-	_quiet = true
-	step(_second.x, _second.y)
-	_quiet = false
-	_swap_flow()
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	_since_step = 0.0
+	version += 1
+
+
+func _exit_tree() -> void:
+	_join()
 
 
 func _swap_flow() -> void:
@@ -321,8 +365,10 @@ func set_active_columns(from_col: int, to_col: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_join()
 	if not auto_tick or paused or cols == 0:
 		return
+	_since_step += delta
 	if _terrain != null and not is_instance_valid(_terrain):
 		detach()
 		return
@@ -342,17 +388,17 @@ func _physics_process(delta: float) -> void:
 			_resample(run_start, run_end, 0, rows)
 	var dt := 1.0 / float(Tuning.feel.water_hz)
 	_acc = minf(_acc + delta, dt * 3.0)
-	if _second_due:
-		_step_second()
+	var steps := 0
 	while _acc >= dt:
-		_second_due = true
 		_acc -= dt
+		steps += 1
 		if _rain_left > 0.0:
 			var dv := minf(_rain_left, _rain_rate * dt)
 			_rain_left -= dv
 			_rain_columns(dv)
-		step()
-		advance_clock(dt)
+	if steps > 0:
+		_start_work(steps)
+		advance_clock(steps * dt)
 
 
 ## Czas plynie calej kepce; kolumny aktywne dostaja go od razu (symulacja robi to za nie).
@@ -409,7 +455,7 @@ func _catch_up_frozen() -> void:
 	_day_dry_s = 0.0
 	_col_s.fill(0.0)
 	_col_dry_s.fill(0.0)
-	_mark_render(0, cols)
+	version += 1
 
 
 # --------------------------------------------------------------------------------------
@@ -475,13 +521,17 @@ func _widen(lo: PackedInt32Array, hi: PackedInt32Array, id: int, up: int, a: int
 		hi[j] = maxi(hi[j], i + 1)
 
 
-## Jeden krok 20 Hz na kolumnach [from, to). Domyslnie obszar aktywny.
+## Jeden krok 20 Hz na kolumnach [from, to), od razu. Domyslnie obszar aktywny.
 func step(from_col: int = -1, to_col: int = -1) -> void:
 	if cols == 0:
 		return
+	_join()
+	_step(_active_from if from_col < 0 else from_col, _active_to if to_col < 0 else to_col)
+	version += 1
+
+
+func _step(a: int, b: int) -> void:
 	var t0 := Time.get_ticks_usec()
-	var a := _active_from if from_col < 0 else from_col
-	var b := _active_to if to_col < 0 else to_col
 	var F: FeelTuning = Tuning.feel
 	var dt := 1.0 / float(F.water_hz)
 	var min_side := F.water_min_flow
@@ -705,8 +755,6 @@ func step(from_col: int = -1, to_col: int = -1) -> void:
 		_level_in = F.water_level_every
 		_level(a, b, F.water_level_rate)
 	last_step_usec = Time.get_ticks_usec() - t0
-	last_step_frame = Engine.get_process_frames()
-	_mark_render(a, b)
 
 
 # --------------------------------------------------------------------------------------
@@ -914,6 +962,7 @@ func _even_out(cells: Array[int], volume: float, rate: float) -> float:
 func settle(max_ms: float = -1.0) -> int:
 	if cols == 0:
 		return 0
+	_join()
 	_ensure_sampled(0, cols)
 	if _rain_left > 0.0:
 		_rain_columns(_rain_left)
@@ -945,6 +994,7 @@ func settle(max_ms: float = -1.0) -> int:
 func on_terrain_changed(world_rect: Rect2, can_breach: bool = true) -> void:
 	if cols == 0:
 		return
+	_join()
 	var i0 := clampi(floori((world_rect.position.x - origin.x) / cell) - 1, 0, cols)
 	var i1 := clampi(ceili((world_rect.end.x - origin.x) / cell) + 1, 0, cols)
 	var j0 := clampi(floori((world_rect.position.y - origin.y) / cell) - 1, 0, rows)
@@ -969,7 +1019,7 @@ func on_terrain_changed(world_rect: Rect2, can_breach: bool = true) -> void:
 		through[id] = true
 	for id in closed:
 		_displace(id, through)
-	_mark_render(i0, i1)
+	_mark_ground(i0, i1)
 	if opened.is_empty() or not can_breach:
 		return
 	# przebicie: woda rusza w tej samej klatce, nie czeka na nastepny krok
@@ -1059,6 +1109,7 @@ func _neighbors(id: int) -> Array[int]:
 
 ## Czy zalepienie komorki pod world_pos ma dokad wypchnac wode (M2-E4). Pedzel pyta przed lepieniem.
 func can_displace_at(p: Vector2) -> bool:
+	_join()
 	var c := world_to_cell(p)
 	var id := _id(c)
 	if id < 0 or _v[id] <= 0.0:
@@ -1117,6 +1168,7 @@ func is_open_to_sky(p: Vector2) -> bool:
 
 
 func _rain_columns(volume: float) -> void:
+	_join()
 	for i in cols:
 		var top := -1
 		for j in rows:
@@ -1134,7 +1186,7 @@ func _rain_columns(volume: float) -> void:
 			left -= add
 			j -= 1
 		added_total += volume - left
-	_mark_render(0, cols)
+	version += 1
 
 
 ## Zrodlo: `rate` objetosci na minute w komorce `c`, tylko gdy nie jest pelna. Zwraca id zrodla.
@@ -1154,6 +1206,7 @@ func seed_water(key: String, world_poly: PackedVector2Array) -> float:
 	var j1 := clampi(ceili((box.end.y - origin.y) / cell), 0, rows)
 	if i0 >= i1 or j0 >= j1:
 		return 0.0
+	_join()
 	_ensure_sampled(i0, i1)
 	_resample(i0, i1, j0, j1)
 	var added := 0.0
@@ -1166,7 +1219,7 @@ func seed_water(key: String, world_poly: PackedVector2Array) -> float:
 				added += 1.0 - _v[id]
 				_v[id] = 1.0
 	added_total += added
-	_mark_render(i0, i1)
+	version += 1
 	return added
 
 
@@ -1178,6 +1231,7 @@ func add_spring(key: String, p: Vector2, rate: float, head: int, lift: bool = tr
 	var id := _id(world_to_cell(p))
 	if id < 0:
 		return false
+	_join()
 	_springs[key] = {"id": id, "rate": rate, "head": head, "lift": lift}
 	return true
 
@@ -1191,6 +1245,9 @@ func has_spring(key: String) -> bool:
 func current_at(p: Vector2) -> Vector2:
 	if cols == 0:
 		return Vector2.ZERO
+	var v := _read_v()
+	var fx := _snap_fx if _task >= 0 else _fx
+	var fy := _snap_fy if _task >= 0 else _fy
 	var c0 := world_to_cell(p)
 	var flux := Vector2.ZERO
 	var vol := 0.0
@@ -1199,8 +1256,8 @@ func current_at(p: Vector2) -> Vector2:
 			var id := _id(c0 + Vector2i(di, dj))
 			if id < 0 or _solid[id] != AIR:
 				continue
-			flux += Vector2(_fx[id], _fy[id])
-			vol += _v[id]
+			flux += Vector2(fx[id], fy[id])
+			vol += v[id]
 	if vol < 0.3:
 		return Vector2.ZERO
 	var vel := flux / maxf(vol, 1.0) * cell * float(Tuning.feel.water_hz)
@@ -1213,6 +1270,9 @@ func current_at(p: Vector2) -> Vector2:
 func stream_at(p: Vector2) -> float:
 	if cols == 0:
 		return 0.0
+	var v := _read_v()
+	var fx := _snap_fx if _task >= 0 else _fx
+	var sx := _snap_sx if _task >= 0 else _sx
 	var c0 := world_to_cell(p)
 	var flux := 0.0
 	var vol := 0.0
@@ -1220,8 +1280,8 @@ func stream_at(p: Vector2) -> float:
 		var id := _id(c0 + Vector2i(di, 0))
 		if id < 0 or _solid[id] != AIR:
 			continue
-		flux += _fx[id] + _sx[id]
-		vol += _v[id]
+		flux += fx[id] + sx[id]
+		vol += v[id]
 	if vol < 0.2:
 		return 0.0
 	return flux / maxf(vol, 1.0) * cell * float(Tuning.feel.water_hz)
@@ -1231,6 +1291,7 @@ func stream_at(p: Vector2) -> float:
 func lift_at(p: Vector2) -> float:
 	if cols == 0 or _springs.is_empty():
 		return 0.0
+	var v := _read_v()
 	var c0 := world_to_cell(p)
 	for key in _springs:
 		var sp: Dictionary = _springs[key]
@@ -1245,7 +1306,7 @@ func lift_at(p: Vector2) -> float:
 		var ok := true
 		for j in range(c0.y, sj + 1):
 			var id := j * cols + si
-			if _solid[id] != AIR or _v[id] < 0.9:
+			if _solid[id] != AIR or v[id] < 0.9:
 				ok = false
 				break
 		if ok:
@@ -1254,6 +1315,7 @@ func lift_at(p: Vector2) -> float:
 
 
 func add_source(c: Vector2i, rate: float) -> int:
+	_join()
 	var id := _id(c)
 	if id < 0:
 		return -1
@@ -1262,8 +1324,14 @@ func add_source(c: Vector2i, rate: float) -> int:
 
 
 func remove_source(source_id: int) -> void:
+	_join()
 	if source_id >= 0 and source_id < _sources.size():
 		_sources[source_id].rate = 0.0
+
+
+## Objetosci do czytania: podczas kroku w watku stan sprzed kroku.
+func _read_v() -> PackedFloat32Array:
+	return _snap_v if _task >= 0 else _v
 
 
 func volume_in_rect(rect: Rect2) -> float:
@@ -1271,30 +1339,32 @@ func volume_in_rect(rect: Rect2) -> float:
 	var i1 := clampi(floori((rect.end.x - origin.x) / cell - 0.5) + 1, 0, cols)
 	var j0 := clampi(floori((rect.position.y - origin.y) / cell - 0.5) + 1, 0, rows)
 	var j1 := clampi(floori((rect.end.y - origin.y) / cell - 0.5) + 1, 0, rows)
+	var v := _read_v()
 	var sum := 0.0
 	for j in range(j0, j1):
 		for i in range(i0, i1):
-			sum += _v[j * cols + i]
+			sum += v[j * cols + i]
 	return sum
 
 
 func total_volume() -> float:
 	var sum := 0.0
-	for x in _v:
+	for x in _read_v():
 		sum += x
 	return sum
 
 
 func volume_at(p: Vector2) -> float:
 	var id := _id(world_to_cell(p))
-	return _v[id] if id >= 0 else 0.0
+	return _read_v()[id] if id >= 0 else 0.0
 
 
 func set_volume(c: Vector2i, v: float) -> void:
+	_join()
 	var id := _id(c)
 	if id >= 0:
 		_v[id] = v
-		_mark_render(c.x, c.x + 1)
+		version += 1
 
 
 func is_solid_cell(c: Vector2i) -> bool:
@@ -1306,12 +1376,13 @@ func is_solid_cell(c: Vector2i) -> bool:
 func _col_surface_y(cx: int, start_j: int) -> float:
 	if cx < 0 or cx >= cols or start_j < 0 or start_j >= rows:
 		return INF
+	var v := _read_v()
 	var j := start_j
-	if _solid[j * cols + cx] != AIR or _v[j * cols + cx] < 0.05:
+	if _solid[j * cols + cx] != AIR or v[j * cols + cx] < 0.05:
 		return INF
-	while j > 0 and _v[j * cols + cx] >= 0.90 and _solid[(j - 1) * cols + cx] == AIR and _v[(j - 1) * cols + cx] >= 0.05:
+	while j > 0 and v[j * cols + cx] >= 0.90 and _solid[(j - 1) * cols + cx] == AIR and v[(j - 1) * cols + cx] >= 0.05:
 		j -= 1
-	var top := _v[j * cols + cx]
+	var top := v[j * cols + cx]
 	return origin.y + (float(j) + 1.0 - clampf(top, 0.0, 1.0)) * cell
 
 
@@ -1352,20 +1423,23 @@ func _scan_moist(p: Vector2, use_memory: bool) -> bool:
 	if cols == 0:
 		return false
 	var F: FeelTuning = Tuning.feel
+	var v := _read_v()
+	var wet := _snap_wet if _task >= 0 else _wet
 	var r := F.moist_radius_cells
 	var c := world_to_cell(p)
 	for j in range(maxi(0, c.y - r), mini(rows, c.y + r + 1)):
 		for i in range(maxi(0, c.x - r), mini(cols, c.x + r + 1)):
 			var id := j * cols + i
-			if _v[id] >= F.moist_min_volume:
+			if v[id] >= F.moist_min_volume:
 				return true
-			if use_memory and _wet[id] > 0:
+			if use_memory and wet[id] > 0:
 				return true
 	return false
 
 
 ## Koniec doby (po policzeniu odrostu): pamiec wilgoci starzeje sie o dzien.
 func end_day() -> void:
+	_join()
 	_catch_up_frozen()
 	var F: FeelTuning = Tuning.feel
 	for id in _wet.size():
@@ -1380,6 +1454,7 @@ func end_day() -> void:
 # --------------------------------------------------------------------------------------
 
 func serialize() -> Dictionary:
+	_join()
 	return {
 		"cols": cols, "rows": rows,
 		"v": _v.duplicate(), "wet": _wet.duplicate(),
@@ -1390,6 +1465,7 @@ func serialize() -> Dictionary:
 
 
 func deserialize(d: Dictionary) -> bool:
+	_join()
 	if int(d.get("cols", -1)) != cols or int(d.get("rows", -1)) != rows:
 		push_error("WaterSim.deserialize: inny rozmiar siatki")
 		return false
@@ -1412,12 +1488,13 @@ func deserialize(d: Dictionary) -> bool:
 	if d.has("col_s"):
 		_col_s = (d.col_s as PackedFloat32Array).duplicate()
 		_col_dry_s = (d.col_dry_s as PackedFloat32Array).duplicate()
-	_mark_render(0, cols)
+	version += 1
 	return true
 
 
 ## Woda wokol gracza x dla kolegi w sieci: objetosci w bajtach (VOL_STEP na jednostke), spakowane.
 func pack_around(x: float) -> Dictionary:
+	_join()
 	var ch := floori((x - origin.x) / (cell * CHUNK_COLS))
 	var i0 := clampi((ch - 1) * CHUNK_COLS, 0, cols)
 	var i1 := clampi((ch + 2) * CHUNK_COLS, 0, cols)
@@ -1437,6 +1514,7 @@ const VOL_STEP := 160.0
 
 ## Poprawka od gospodarza. Komorki zgodne co do kroku zostaja, zeby tafla nie drgala.
 func unpack(part: Dictionary) -> void:
+	_join()
 	var i0 := int(part.a)
 	var i1 := int(part.b)
 	var w := i1 - i0
@@ -1451,7 +1529,7 @@ func unpack(part: Dictionary) -> void:
 		var want := raw[k] / VOL_STEP
 		if absf(_v[id] - want) > off and _solid[id] == AIR:
 			_v[id] = want
-	_mark_render(i0, i1)
+	version += 1
 
 
 func follow_rain(left: float, rate: float) -> void:
@@ -1459,21 +1537,24 @@ func follow_rain(left: float, rate: float) -> void:
 	_rain_rate = rate
 
 
-## Do renderera: R = objetosc, G = skala (255), B = gestosc terenu w rogu (128 = 0, 8 na jednostke).
-## Tylko kolumny [i0, i1). Bajty RGBA8.
-func write_render_bytes(bytes: PackedByteArray, i0: int, i1: int) -> void:
+## Do renderera: objetosci calej siatki jako tekstura R32F (kopiuje silnik, bez petli w skrypcie).
+func volume_bytes() -> PackedByteArray:
+	return _read_v().to_byte_array()
+
+
+## Do renderera: G = skala (255), B = gestosc terenu w rogu (128 = 0, 8 na jednostke). Kolumny [i0, i1), RGBA8.
+func write_ground_bytes(bytes: PackedByteArray, i0: int, i1: int) -> void:
 	for j in rows:
 		var row := j * cols
 		for i in range(i0, i1):
 			var id := row + i
-			var v := _v[id]
 			var b := id * 4
-			bytes[b] = 0 if v <= 0.0 else clampi(int(v * 255.0 + 0.5), 1, 255)
 			bytes[b + 1] = 0 if _solid[id] == AIR else 255
 			bytes[b + 2] = clampi(int(_dens[id] * 8.0 + 128.0), 0, 255)
 			bytes[b + 3] = 255
 
 
-## Ulamek kroku do nastepnego tyku (renderer plynnie przechodzi miedzy stanami).
+## Ulamek czasu do nastepnego kroku (renderer plynnie przechodzi miedzy stanami).
 func tick_fraction() -> float:
-	return clampf(_acc * float(Tuning.feel.water_hz), 0.0, 1.0)
+	var t := _since_step + Engine.get_physics_interpolation_fraction() * get_physics_process_delta_time()
+	return clampf(t * float(Tuning.feel.water_hz), 0.0, 1.0)

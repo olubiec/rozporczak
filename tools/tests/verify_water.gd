@@ -177,6 +177,15 @@ func _ready() -> void:
 	check(absf(ledger() - l0) < 0.02, "bilans po wyrownaniu")
 	check(WaterSim.can_displace_at(Vector2(36, 36)), "pedzel moze lepic w kaluzy (jest dokad wypchnac)")
 
+	print("[krople] deszcz konczy sie na terenie i na tafli, pod nawisem nie pada")
+	WaterSim.attach_grid(12, 12, Vector2.ZERO, func(i: int, j: int) -> int: return WorldGen.MAT_SOFT if j == 11 or (i < 4 and j == 3) else WaterSim.AIR)
+	for i in 12:
+		WaterSim.set_volume(Vector2i(i, 10), 1.0 if i >= 8 else 0.0)
+	check(is_equal_approx(RainDrops.land_y(20.0, 0.0, 96.0), 24.0), "kropla staje na polce")
+	check(RainDrops.land_y(20.0, 40.0, 96.0) == -INF, "pod polka nie pada")
+	check(is_equal_approx(RainDrops.land_y(50.0, 0.0, 96.0), 88.0), "nad sucha ziemia dolatuje do ziemi")
+	check(absf(RainDrops.land_y(84.0, 0.0, 96.0) - 80.0) < 1.0, "nad woda konczy sie na tafli")
+	check(RainDrops.land_y(84.0, 84.0, 96.0) == -INF, "pod woda nie ma kropel")
 	print("[deszcz w czasie] add_rain(v, s) dolewa stopniowo, settle() dolewa reszte")
 	grid([
 		"..........",

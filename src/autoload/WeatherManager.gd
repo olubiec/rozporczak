@@ -152,8 +152,7 @@ func _evaporate_skipped() -> void:
 	var steps := 40
 	WaterSim.evaporation_mult = owed * float(Tuning.feel.water_hz) / float(steps)
 	for _i in steps:
-		WaterSim.step()
-		WaterSim._step_second()
+		WaterSim.step_all()
 	_sync_evaporation()
 
 

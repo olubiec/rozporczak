@@ -18,6 +18,10 @@ extends Resource
 @export var drought_drain_mult: float = 4.0
 @export var great_drought_drain_mult: float = 6.0
 @export var rain_volume: float = 1.0
+## Rysunek deszczu: krople na sekunde na szerokosc 320 px, predkosc (px/s) i czas rozprysku.
+@export var rain_drops_per_s: float = 150.0
+@export var rain_drop_speed: Vector2 = Vector2(170, 215)
+@export var rain_splash_s: float = 0.16
 ## Deszcz pada stopniowo przez tyle sekund (WaterSim.add_rain(volume, duration_s)).
 @export var rain_duration_s: float = 12.0
 @export var dew_volume: float = 0.35

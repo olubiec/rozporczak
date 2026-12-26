@@ -785,9 +785,6 @@ func material_at(p: Vector2) -> int:
 
 
 func _stream_chunks(near: Array[int]) -> void:
-	# krok wody (co trzecia klatka fizyki) i budowa terenu nie wpadaja w te sama klatke, chyba ze klatki sa dluzsze niz tyk wody
-	if WaterSim.last_step_frame == Engine.get_process_frames() and Engine.get_frames_per_second() > 2.0 * Tuning.feel.water_hz:
-		return
 	var t0 := Time.get_ticks_usec()
 	while Time.get_ticks_usec() - t0 < FRAME_BUDGET_USEC:
 		var best: TerrainChunk = null

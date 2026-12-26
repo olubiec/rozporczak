@@ -105,6 +105,7 @@ func _run() -> void:
 	p.global_position = home + Vector2(0, -12)
 	p.velocity = Vector2.ZERO
 	WaterSim._rain_left = 0.0  # deszcz tez nawadnia, a mierzymy sama norke
+	WaterSim._join()
 	WaterSim._v.fill(0.0)
 	p.hydration = 40.0
 	await _frames(60)

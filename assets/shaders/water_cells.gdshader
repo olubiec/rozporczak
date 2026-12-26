@@ -1,5 +1,5 @@
 shader_type canvas_item;
-// Woda komorkowa: `cells` to siatka WaterSim (R = objetosc, G = skala, B = gestosc terenu w rogu).
+// Woda komorkowa: `cells` to objetosci z WaterSim (R32F), `ground` to teren (G = skala, B = gestosc w rogu).
 // Jeden piksel tekstury = komorka 8 px. Rysowane pod terenem.
 // Trzy tryby:
 //  - kaluza: woda na wodzie albo gleboka (>= pool_min): prostokat z gladkim lustrem,
@@ -18,6 +18,7 @@ uniform float pool_min = 0.75;
 // slabsze strugi (resztki rozbryzgow) nie sa rysowane
 uniform float stream_min = 0.09;
 uniform sampler2D cells : filter_nearest, repeat_disable;
+uniform sampler2D ground : filter_nearest, repeat_disable;
 uniform sampler2D cells_prev : filter_nearest, repeat_disable;
 uniform float blend = 1.0;
 uniform float time_scale = 1.0;
@@ -28,15 +29,15 @@ bool outside(vec2 ps, vec2 c) {
 float vol(vec2 ps, vec2 c) {
 	if (outside(ps, c)) return 0.0;
 	vec2 uv = (c + 0.5) * ps;
-	return mix(texture(cells_prev, uv).r, texture(cells, uv).r, blend);
+	return min(mix(texture(cells_prev, uv).r, texture(cells, uv).r, blend), 1.0);
 }
 float sol(vec2 ps, vec2 c) {
 	if (outside(ps, c)) return 1.0;
-	return texture(cells, (c + 0.5) * ps).g;
+	return texture(ground, (c + 0.5) * ps).g;
 }
 float cden(vec2 ps, vec2 c) {
 	if (outside(ps, c)) return 4.0;
-	return (texture(cells, (c + 0.5) * ps).b * 255.0 - 128.0) / 8.0;
+	return (texture(ground, (c + 0.5) * ps).b * 255.0 - 128.0) / 8.0;
 }
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
