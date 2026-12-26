@@ -335,10 +335,10 @@ func _ready() -> void:
 	# najszybsza z czterech serii: mierzymy kod, a nie to, co akurat robi obok maszyna z testami
 	var avg_ms := INF
 	for _series in 4:
-		var t0 := Time.get_ticks_usec()
+		var series_start := Time.get_ticks_usec()
 		for n in 10:
 			WaterSim.step()
-		avg_ms = minf(avg_ms, float(Time.get_ticks_usec() - t0) / 10.0 / 1000.0)
+		avg_ms = minf(avg_ms, float(Time.get_ticks_usec() - series_start) / 10.0 / 1000.0)
 	check(avg_ms < 8.0, "krok aktywnego obszaru %.2f ms (< 8)" % avg_ms)
 	var world: Array = []
 	for j in 95:
