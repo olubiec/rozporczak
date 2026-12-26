@@ -4,8 +4,9 @@ Ten dokument jest **kontraktem**. Gdy kod i SPEC się różnią, poprawiamy kod 
 
 Inne dokumenty:
 - Dlaczego tak: [`VISION.md`](VISION.md), [`LOOPS.md`](LOOPS.md).
-- W jakiej kolejności: [`ROADMAP.md`](ROADMAP.md).
 - Kto co robi: [`TASKS.md`](TASKS.md).
+
+**Uwaga:** ekonomia, sen, beczułki i zapis zmieniły się po napisaniu tego pliku. Zmiany są w [§0.4](#04-co-gra-robi-inaczej) i mają pierwszeństwo przed dalszymi sekcjami.
 
 Każda liczba w tym pliku jest wartością startową. Leży w zasobie strojenia (§0.3), nigdy na sztywno w kodzie.
 
@@ -18,7 +19,6 @@ Każda liczba w tym pliku jest wartością startową. Leży w zasobie strojenia 
 | | **Vertical Slice (VS)** | **MVP** |
 |---|---|---|
 | Czas gry | ~15 min, dni 1–3 | ~60 min, rok = 12 dni |
-| Etapy z ROADMAP | 1 + 2 + szkielet 3 + beczułka 1 z etapu 4 | 1–4 w całości |
 | Świat | cała kępka, ale bramy dalej niż beczułka 1 zamknięte | cała kępka |
 | Cel | udowodnić hak: „zrobiłem farmę, woda płynie moim kanałem” | udowodnić rok: progres, utrzymanie, Wielka Susza |
 | Jakość | finalny feel ruchu, pędzla, wody i skubania; grafika może być zastępcza | wszystko spójne z ART_BIBLE |
@@ -46,6 +46,28 @@ To jest granica między **systemami** (Anti-Gravity) a **feelem** (Claude). Szcz
   - `world.tres` (dzień, pogoda, stemple): **właściciel Anti-Gravity**.
 - **Zdarzenia:** systemy **emitują** sygnały w `EventBus` (lista w §17). Warstwa feelu je **słucha** i dokłada dźwięk, cząstki, hitstop i drgania.
 - Systemy nie wołają `Juice` bezpośrednio, a feel nie zmienia stanu gry. Wyjątek: ruch i pędzel gracza są w całości po stronie feelu.
+
+### 0.4 Co gra robi inaczej
+
+Decyzje podjęte po teście i wdrożone. Gdy dalsza sekcja mówi co innego, **wygrywa ta tabela**. Liczby: `src/resources/tuning/`.
+
+| Temat | Było w planie | Jest w grze |
+|---|---|---|
+| Jednostka jedzenia (§6, §7) | µg w dziesiątych | **kęs**. Brzuch mieści 3 kęsy (więcej z cechą), rodzaje: glony, pyłek, okrzemki, zarodniki |
+| Kopanie (§2) | 0,2 µg | nie kosztuje jedzenia, ale wysusza 1,6× szybciej, w filcu 2× |
+| Kępka dzika (§6) | 6–14 µg | 2–3 kęsy, odrasta po 3 dobach |
+| Kępka posadzona (§6) | cap 8–12 µg, do pełna w noc | +1 kęs na wilgotną dobę, mieści 3, po 3 wilgotnych dobach 4 |
+| Limit grządek (M6-E9) | 24 | 6, +2 za każdą obudzoną beczułkę, najwyżej 12 |
+| Spiżarnia (§7) | 40 µg | 40 kęsów, +15 za każdą obudzoną beczułkę |
+| Koszt nocy (§7, §11) | 3 µg i 2 µg | 2 kęsy gracz, 1 kęs domownik; we dwoje podwójnie dla graczy |
+| Głód (M7-E2) | dzień krótszy o 30 s | pobudka z 60% wilgoci i chwilowe osłabienie |
+| Sen (§9, M9-E2) | w każdej chwili | dopiero od Wysychania, w norce |
+| Beczułka 2 (§10) | grzybnia i 20 µg | 20 kęsów ze spiżarni, można na raty |
+| Beczułka 3 (§10) | odkopanie korka Źródła | żywa, wilgotna grządka tuż obok; korek Źródła to osobny czyn |
+| Rok (§13) | dni 10–12 | Wielka Susza od dnia 8, 18 i 30, trwa 3 doby, każda mocniejsza |
+| Zapis (§14) | JSON, stan z poranka | 3 sloty, plik binarny `save_slot_N.dat` z kopią `.bak`, stan bieżący |
+| Linienie, jaja, młode | wycięte | są w grze: 6 linień, każde wymaga czynu i jedzenia (`EconomyTuning.molt_stages`) |
+| Trudność | brak | trzy poziomy w opcjach |
 
 ---
 
@@ -372,10 +394,6 @@ Dar „filc” otwiera skorupy komór 2 i 3.
 - **M14-E3:** ten sam seed + te same edycje = ten sam świat. Test: zapis → wczytanie → suma kontrolna terenu i wody identyczna.
 - **M14-E4:** rozmiar pliku < 2 MB dla świata przekopanego w 30%.
 
-**Stan wdrożenia:** plik binarny skompresowany (`user://save_0.dat`, wersja + suma kontrolna) zamiast JSON; autozapis po
-deszczu, linieniu, oddaniu jedzenia i przy wyjściu, zapisuje stan bieżący, nie z poranka. Mapy, kępek glonów i beczułek
-jeszcze nie ma, więc nie są zapisywane.
-
 ## 15. HUD i czytelność [VS]
 
 **Reguły:**
@@ -394,7 +412,7 @@ jeszcze nie ma, więc nie są zapisywane.
 - Każda akcja gracza ma dźwięk w ciągu **1 klatki**.
 - Wariacja wysokości ±6%, żeby powtórki nie męczyły.
 - Maks. 3 te same dźwięki naraz, kolejne są wycinane.
-- Lista nazw plików jest kontraktem: [`TASKS.md`](TASKS.md#lista-dźwięków).
+- Lista nazw plików jest kontraktem: [`AUDIO_SPEC.md`](AUDIO_SPEC.md).
 
 ## 17. Zdarzenia (EventBus) — kontrakt
 
@@ -417,4 +435,4 @@ Systemy emitują, feel słucha. Nazwy i argumenty są wiążące.
 | `tun_condition_met(tun_id)` / `tun_awakened(tun_id)` | beczułki (AG) | |
 | `resident_slept(tun_id)` / `resident_woke(tun_id)` | domownicy (AG) | |
 
-Stare sygnały z `EventBus.gd` (kolonia, linienie, wiatr) usuwamy razem ze starym kodem (ROADMAP, porządki).
+Pozostałe sygnały (linienie, kolonia, pogoda, HUD) są opisane w `src/autoload/EventBus.gd`.

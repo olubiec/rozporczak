@@ -4,6 +4,8 @@ Analiza pętli z [`VISION.md`](VISION.md). Dla każdej skali opisuję, co gracz 
 
 Wspólny mianownik wszystkich problemów brzmi tak: **jedynym prawdziwym ograniczeniem farmy ma być woda.** Jeśli cokolwiek innego (czas, ruch, kopanie, sen) stanie się wąskim gardłem albo da się je obejść, pętla utrzymania się rozpada.
 
+> Tabele poniżej liczą jeszcze w µg, a gra liczy w kęsach. Aktualne koszty: [`SPEC.md` §0.4](SPEC.md#04-co-gra-robi-inaczej). Wytyczne W1–W11 obowiązują.
+
 ---
 
 ## Ekonomia w jednym miejscu
@@ -117,7 +119,7 @@ Plan rytmu pierwszej godziny. Te punkty trzeba trafić, a playtest mierzy odchy�
 
 1. **W1 – Woda jest jedynym limitem farmy.** Wszystkie inne liczby stroimy tak, żeby nigdy nie były wąskim gardłem przed nią.
 2. **W2 – Zachowanie masy.** Pędzel tylko przenosi materiał: kopanie daje masę (udźwig 24 jednostki), lepienie zużywa tyle, ile przybyło terenu. Przy pełnym ładunku kopanie jest odrzucane. Nic nie znika.
-3. **W3 – Kopanie kosztuje.** Ok. 1/3 prędkości pełzania i szybsze wysychanie przez chwilę po kopaniu (filc mocniej). Koszt w µg usunięty ([`PLAN_MVP.md`](PLAN_MVP.md)).
+3. **W3 – Kopanie kosztuje.** Ok. 1/3 prędkości pełzania i szybsze wysychanie przez chwilę po kopaniu (filc mocniej). Koszt w µg usunięty ([`SPEC.md`](SPEC.md#04-co-gra-robi-inaczej)).
 4. **W4 – Zalążek.** Ostatnie ~20% kępki to decyzja: zjeść, zostawić albo przesadzić. Sadzenie = przeniesienie zalążka.
 5. **W5 – Wilgoć lokalna.** Promień 2 komórek od wody, 1 dzień wygasania. Woda wsiąka w miękki torf, stoi na filcu i kwarcu.
 6. **W6 – Noc kosztuje.** 3 µg gracz + 2 µg każdy domownik. Uprawy mają cap. Sen można zacząć w każdej chwili w schronie.

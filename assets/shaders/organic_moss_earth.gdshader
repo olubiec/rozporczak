@@ -1,6 +1,6 @@
 shader_type canvas_item;
 
-// Teren kepki mchu w skali niesporczaka (docs/HABITAT_RESEARCH.md §2, §3, §7).
+// Teren kepki mchu w skali niesporczaka (docs/research/HABITAT_RESEARCH.md §2, §3, §7).
 // Kotwica: cialo bohatera 28 px ~ 0,4 mm  ->  1 px ~ 14 um.
 //   0 FreshMoss      - Korona: zachodzace na siebie, jednowarstwowe listki (35-215 px) z siatka komorek i zeberkiem
 //   1 TangledThicket - Gestwina: lodyzki 9-18 px, zolknace listki odchodzace pod katem, w katach lisci woda kapilarna

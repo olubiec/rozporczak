@@ -8,7 +8,7 @@ Kod podzielony jest na małe, modularne skrypty bez sztywnych ścieżek między 
 - **Klatki:** cel 120 na sekundę (8,3 ms), fizyka 60 Hz z interpolacją. Limit w opcjach (`Settings.frame_rate`).
 - **Rendering -> Textures -> Default Texture Filter:** `Nearest`.
 - **Rendering -> Environment -> Default Clear Color:** `#080E0B`.
-- **Physics 2D -> Default Gravity:** `280.0` (skalibrowana pod skalę `320x180` i mikroskopową lekkość).
+- **Grawitacja:** gracz ma własną (200 px/s², `FeelTuning.gd`), a przedmioty domyślną z projektu (280).
 
 ### Warstwy kolizji (Physics Layers 2D)
 | Numer warstwy | Nazwa | Przeznaczenie |
@@ -23,46 +23,33 @@ Kod podzielony jest na małe, modularne skrypty bez sztywnych ścieżek między 
 
 ## 2. Mapa kodu
 
-| Ścieżka | Rola |
-|---|---|
-| `src/world/InfiniteMoss.tscn/.gd` | Główna scena: buduje chunki kępki, kamera, `apply_brush`, `density_at`, `material_at` |
-| `src/world/SmoothView.gd` | Płynny obraz: trzy obrazki na widok (świat, postać, to co ją zasłania) składane z ułamkiem piksela; obsługuje dwa widoki naraz. Nowy węzeł świata dostaje warstwę sam, wyjątek ustawia meta `view_bits` |
-| `src/world/gen/WorldGen.gd` | Funkcje świata z seeda: `density`, `material_at`, `biome_at`, granice kępki |
-| `src/world/gen/TerrainChunk.gd` | Chunk 256×760 px: próbki gęstości i materiału, marching squares, bloki, pędzel, `edits` |
-| `src/world/gen/TerrainDetailer.gd` | Detale na krawędziach (fyloidy, ryzoidy, kamyki) |
-| `assets/shaders/organic_moss_world.gdshader` | Shader terenu: strefy, materiały (filc, kwarc), głębia od krawędzi |
-| `src/player/` | Gracz i maszyna stanów |
-| `src/autoload/` | `EventBus`, `GameState`, `WeatherManager`, `Juice`, `InputPrompts`, `WebBridge` |
-| `src/ui/` | HUD, nakładka przeskoku |
-| `tools/tests/` | Testy headless (`Verify*.tscn`) |
+Scena główna: `src/world/InfiniteMoss.tscn`. Prawie każdy skrypt ma na górze zdanie, co robi.
 
-Kod starej pętli przeznaczony do wymiany: patrz [`ROADMAP.md`](ROADMAP.md#porządki-w-kodzie-przy-okazji-etapów-12).
+| Folder | Co tam jest | Od czego zacząć |
+|---|---|---|
+| `src/world/` | główna scena, norka i kolonia, tło, niebo suszy | `InfiniteMoss.gd`, `ShelterSpot.gd` |
+| `src/world/gen/` | świat z seeda: teren, komory beczułek, Źródło, kamienie rosy | `WorldGen.gd`, `TerrainChunk.gd`, `Stamps.gd` |
+| `src/sim/water/` | woda: symulacja i rysowanie | `WaterSim.gd` (autoload) |
+| `src/player/` | niesporczak, pędzel, kamera, stany w `states/` | `Player.gd`, `Brush.gd`, `TardigradeSprite.gd` |
+| `src/farm/` | kępki glonów i zalążki | `AlgaePatch.gd` |
+| `src/interactables/` | jedzenie, cysty, miękkie przeszkody | `ResourceNode.gd` |
+| `src/systems/` | zapis, beczułki, domownicy, zielnik, dziennik gry | `SaveGame.gd`, `Tun.gd` |
+| `src/autoload/` | stan gry, pogoda, ustawienia, sygnały, liczby | `GameState.gd`, `WeatherManager.gd`, `EventBus.gd`, `Tuning.gd` |
+| `src/resources/tuning/` | wszystkie liczby gry z domyślnymi wartościami | `FeelTuning.gd`, `EconomyTuning.gd`, `WorldTuning.gd`, `ExtrasTuning.gd`, `CoopTuning.gd` |
+| `src/feel/` | efekty i odczucia: słuchają sygnałów, nie zmieniają stanu gry | `FeelDirector.gd`, `Moments.gd` |
+| `src/audio/` | efekty, tło, muzyka | `Sfx.gd`, `MusicDirector.gd` |
+| `src/ui/` | HUD, noc, karta roku; w `menu/` menu, w `map/` mapa, w `herbarium/` zielnik | `HUD.gd`, `menu/GameMenu.gd` |
+| `src/coop/` | gra we dwoje (sekcja 6) | `Coop.gd` |
+
+**Płynny obraz.** `SmoothView.gd` składa trzy obrazki na widok (świat, postać, to, co ją zasłania) z ułamkiem piksela i obsługuje dwa widoki naraz. Nowy węzeł świata dostaje warstwę sam, wyjątek ustawia meta `view_bits`.
+
+**Starsze klasy, które zostają:** `MossCrossSection` jest klasą bazową `InfiniteMoss`, a jej scena (ręcznie ułożona mapa z `OrganicMass` i `WaterZone`) służy testom `VerifyMVP` i `VerifyCoreLoop`.
 
 ---
 
+## 3. Sygnały (`EventBus.gd`)
 
-## 3. Globalne Autoloady i Sygnały (`EventBus.gd`)
-
-```gdscript
-# src/autoload/EventBus.gd
-extends Node
-
-# Gracz i biologia
-signal hydration_changed(current: float, max_value: float)
-signal player_state_changed(new_state_name: StringName)
-signal player_gut_color_changed(tint: Color)
-signal player_dehydrated()
-
-# Pogoda i timelapse
-signal weather_phase_changed(phase: int) # 0: HUMID, 1: DRYING_WARNING, 2: DROUGHT
-signal timelapse_requested(exposure_level: int)
-signal timelapse_finished(was_blown_away: bool, target_drop_position: Vector2)
-
-# Świat, baza i zasoby
-signal inventory_updated(items: Dictionary)
-signal active_shelter_changed(shelter_position: Vector2)
-signal shelter_sense_triggered(target_position: Vector2)
-```
+Systemy wysyłają sygnały, a HUD, dźwięk i efekty ich słuchają. Pełna lista jest w `src/autoload/EventBus.gd`, a znaczenie tych z kontraktu w [`SPEC.md`](SPEC.md) §17.
 
 ---
 
@@ -73,40 +60,17 @@ Niesporczak nie ma klatek animacji. Poza wynika z podłoża i jest liczona co kl
 - `TardigradeSprite` układa na tej linii oś ciała i stawia 8 nóg. Stopa trzyma punkt świata do następnego kroku.
 - `TardigradeBody` podaje oś i nogi do shadera, który kładzie na nie ręcznie rysowaną skórę (`tardigrade_skin.png`).
 
-```text
-Player (CharacterBody2D) [Player.gd]
-├── VisualRoot (Node2D)               # kąt podłoża (kursor, pływanie)
-│   └── TardigradeSprite              # poza; VisualPivot cofa obrót i stoi na pełnym pikselu
-│       └── VisualPivot: BackLoad (minerały), Body (shader), BellyOrbs (kęsy)
-├── CollisionShape2D (Capsule/Circle) # Zwarty hitbox (ok. 16x11 px), przełączany na mniejsze koło (11x11 px) w stanie TUN
-├── WaterDetector (Area2D)            # Mask: Layer 3 (WaterZone)
-├── WaterGripDetector (Area2D)        # Większy okrąg (~14 px promienia), Mask: Layer 1 (WorldSolid) — wykrywa chwyt pazurkami w wodzie
-├── ExposureDetector (Area2D)         # Mask: Layer 5 (ExposureZone)
-├── InteractionPivot (Node2D)         # Obraca się zgodnie z facing_direction (-1 / +1)
-│   └── PierceHitbox (Area2D)         # Aktywowany krótko podczas PierceState (Mask: Layer 4)
-├── PointLight2D                      # Bardzo subtelna ciepła aura (energy ~0.20, zero przepalenia!)
-├── StateMachine (Node) [StateMachine.gd]
-│   ├── Crawl [CrawlState.gd]
-│   ├── Swim [SwimState.gd]
-│   ├── Pierce [PierceState.gd]
-│   ├── Curling [CurlingState.gd]
-│   ├── Tun [TunState.gd]
-│   ├── Timelapse [TimelapseState.gd]
-│   └── Dehydrated [DehydratedState.gd]
-└── AudioPlayers (Node)               # CrawlSFX, SplashSFX, PierceSFX, CurlSFX
-```
+Najważniejsze węzły:
 
-### Kluczowe parametry fizyki i ruchu (skalibrowane pod `320x180`)
-- **Pełzanie po krzywiznach (`CrawlState`):**
-  - `floor_max_angle = deg_to_rad(62.0)`, `floor_snap_length = 6.0`, `floor_constant_speed = true`.
-  - `crawl_speed = 22.0 px/s` (spokojne, przytulne tempo mikroskali).
-  - Chwyt pazurami (`Player.cling_step`): ruch wzdłuż dowolnej powierzchni, `cling_normal` to jej normalna. Kapsuła się nie obraca.
-- **Chodzenie w wodzie (`SwimState`):**
-  - Gdy `WaterGripDetector` nie dotyka żadnej bryły `WorldSolid`: prędkość `swim_drift_speed = 22.0 px/s`, niskie przyspieszenie i miękki dryf (niezdarne wiosłowanie w otwartej toni).
-  - Gdy `WaterGripDetector` wykrywa ścianę/korzeń w zasięgu łapek: prędkość `swim_grip_speed = 38.0 px/s`, wysokie przyspieszenie i pewna kontrola 360° (chwytanie roślin pazurkami).
-  - Przy wychodzeniu z `WaterZone` na ląd: `surface_tension_delay = 0.22 s` oporu na granicy tafli.
-- **Kamera (`Camera2D`):**
-  - Płynne śledzenie (`position_smoothing_enabled = true`) + twarde granice `limit_left/right/top/bottom` ustawione na `WorldGen.X_MIN/X_MAX` (nigdy nie widać pustki poza mapą).
+| Węzeł | Rola |
+|---|---|
+| `VisualRoot/TardigradeSprite` | rysunek i poza |
+| `CollisionShape2D`, `TunShape` | ciało zwykłe i zwinięte |
+| `WaterDetector`, `ExposureDetector`, `InteractDetector` | wykrywanie wody, osłony i obiektów |
+| `InteractionPivot/PierceHitbox` | dźgnięcie |
+| `StateMachine` | stany: `Crawl`, `Swim`, `Pierce`, `Curling`, `Tun`, `Timelapse`, `Dehydrated`, `Molt` |
+
+Prędkości, chwyt i pływanie: [`SPEC.md`](SPEC.md) §1, liczby w `FeelTuning.gd`. Chwyt pazurami (`Player.cling_step`) to ruch wzdłuż dowolnej powierzchni; `cling_normal` jest jej normalną, a kapsuła się nie obraca.
 
 ---
 
@@ -118,7 +82,7 @@ Player (CharacterBody2D) [Player.gd]
 
 **Strefy.** `biome_at` zwraca Koronę / Gęstwinę / Podłoże po falującej granicy (progi y ≈ 235 i 485).
 
-**Sieć.** Wnętrze kępki to splot pasm i prześwitów (`net_density`), opis i liczby: [`WORLD_REDESIGN.md`](WORLD_REDESIGN.md), część II. Budowa chunka idzie w 5 etapach, a próbkowanie po 2 kolumny na krok, więc `advance()` trzeba wołać aż do zmiany `stage`.
+**Sieć.** Wnętrze kępki to splot pasm i prześwitów (`net_density`), opis i liczby: [`ART_BIBLE.md`](ART_BIBLE.md) §6. Budowa chunka idzie w 5 etapach, a próbkowanie po 2 kolumny na krok, więc `advance()` trzeba wołać aż do zmiany `stage`.
 
 **Materiały.** `material_at` daje `MAT_SOFT=0`, `MAT_FELT=1` albo `MAT_QUARTZ=2`:
 - kwarc: ściana krawędzi i wylosowane całe pasma sieci;
@@ -135,9 +99,9 @@ Mesh przenosi materiał w `COLOR.g` (filc) i `COLOR.b` (kwarc), a `COLOR.r` to g
 - gęstość jest obcinana do ±30;
 - próbki na szwie liczy się po obu stronach tym samym wzorem, więc sąsiednie chunki zostają zgodne.
 
-Edycje są w `TerrainChunk.edits` (indeks → gęstość) i posłużą do zapisu (etap 2).
+Edycje są w `TerrainChunk.edits` (indeks → gęstość) i trafiają do zapisu.
 
-**Seed.** Ten sam seed daje ten sam świat. Test: `godot --headless --path . res://tools/tests/VerifyTerrain.tscn`.
+**Seed.** Ten sam seed daje ten sam świat. Test: `tools/run_tests.sh Terrain`.
 
 ---
 

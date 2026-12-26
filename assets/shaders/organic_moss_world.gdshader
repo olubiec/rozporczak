@@ -1,6 +1,6 @@
 shader_type canvas_item;
 
-// Teren kepki: splot zywych pasm widzianych pod mikroskopem (docs/WORLD_REDESIGN.md, czesc II).
+// Teren kepki: splot zywych pasm widzianych pod mikroskopem (docs/ART_BIBLE.md §6).
 // Zadnych listkow, trawy ani kamieni w ludzkiej skali: kazde pasmo to przekroj tkanki.
 //   obrys -> blona (swieci od gory, gasnie od spodu) -> kora -> komorki -> ciemny rdzen
 // Tkanki: 0 chloroplasty, 1 spirale z porami, 2 pecherzyki, 3 wlokna, 4 siateczka, 5 grudki humusu.

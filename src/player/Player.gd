@@ -2,7 +2,7 @@ class_name Player
 extends CharacterBody2D
 
 @export_group("Movement")
-## ~2.4x a real tardigrade (0.235 body lengths/s): see NIESPORCZAK_REFERENCJE.md
+## ~2.4x a real tardigrade (0.235 body lengths/s): see docs/research/NIESPORCZAK_REFERENCJE.md
 @export var crawl_speed: float = 22.0
 @export var crawl_accel: float = 180.0
 @export var crawl_friction: float = 210.0

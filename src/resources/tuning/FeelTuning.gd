@@ -115,7 +115,7 @@ extends Resource
 @export var moist_min_volume: float = 0.3
 @export var moist_decay_days: int = 1
 
-@export_group("Molt (docs/MOLT_ANIMATION.md)")
+@export_group("Molt (docs/archive/MOLT_ANIMATION.md)")
 @export var molt_hush_s: float = 0.6
 @export var molt_stiffen_s: float = 0.8
 @export var molt_crack_s: float = 0.3

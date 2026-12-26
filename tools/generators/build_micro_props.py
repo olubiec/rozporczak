@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Obiekty swiata w skali mikro (docs/WORLD_REDESIGN.md, czesc II).
+"""Obiekty swiata w skali mikro (docs/ART_BIBLE.md §6).
 
 python3 tools/generators/build_micro_props.py [katalog_wyjsciowy]
 

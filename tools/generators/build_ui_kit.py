@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Zestaw UI "Prochno": drewno widziane przez niesporczaka. python3 tools/generators/build_ui_kit.py
 Zapisuje assets/sprites/ui/kit/*.png. Elementy HUD maja blizniaka *_dry (susza), miesza je ui_wood.gdshader.
-Potem: godot --headless --path . --import i build_ui_theme.gd. Koncept: docs/UI_CONCEPT.md."""
+Potem: godot --headless --path . --import i build_ui_theme.gd. Koncept: docs/archive/UI_CONCEPT.md."""
 import math
 import os
 import numpy as np
@@ -84,26 +84,6 @@ def icons():
         "map_spring": ["...w...", "..bwb..", ".b.b.b.", "b..b..b", "...b...", "..bbb..", ".bbbbb."],
         "map_player": ["..aaaa..", ".ahaaaa.", "aaaaaaah", "aaaaaaa.", "o.oo.oo."],
         "map_marker": [".aaa.", "ahhha", "ahaha", "ahhha", ".aaa.", "..a..", "..a.."],
-        # menu
-        "icon_play": ["mm.....", "mhmm...", "mhhhmm.", "mhhhhhm", "mhhhmm.", "mhmm...", "mm....."],
-        "icon_pause": ["mm..mm", "hm..hm", "hm..hm", "hm..hm", "hm..hm", "hm..hm", "mm..mm"],
-        "icon_new": ["...m...", "..mhm..", "..mhm..", "mmhhhmm", "..mhm..", "..mhm..", "...m..."],
-        "icon_save": ["..mmm..", ".m...m.", "m..h..m", "m.hhh.m", "m..h..m", ".m...m.", "..mmm.."],
-        "icon_load": ["...h...", "..hhh..", ".hhhhh.", "...h...", "m..h..m", "m.....m", ".mmmmm."],
-        "icon_options": ["..m.m..", ".mmmmm.", "mm.h.mm", ".mhhhm.", "mm.h.mm", ".mmmmm.", "..m.m.."],
-        "icon_audio": ["..m..h.", ".mm...h", "mmm.h.h", "mmm.h.h", "mmm.h.h", ".mm...h", "..m..h."],
-        "icon_controls": [".mm.mm.", "mhhmhhm", "mhhmhhm", ".mmhmm.", "..mhm..", ".mhhhm.", "..mmm.."],
-        "icon_display": ["..mmm..", ".m...m.", "m.hhh.m", "m.hdh.m", "m.hhh.m", ".m...m.", "..mmm.."],
-        "icon_back": ["...m...", "..mm...", ".mhmmm.", "mhhhhhm", ".mhmmm.", "..mm...", "...m..."],
-        "icon_quit": ["r.....r", ".r...r.", "..rhr..", "...h...", "..rhr..", ".r...r.", "r.....r"],
-        "icon_delete": ["..rr.r.", ".r..r..", "r.....r", "r..h...", ".....r.", ".r..r.r", "..rr..."],
-        "icon_map": ["m..m..m", ".mm.mm.", "m.mhm.m", ".mhhhm.", "m.mhm.m", ".mm.mm.", "m..m..m"],
-        "icon_lock": [".a...a.", "a.aaa.a", ".aoooa.", ".aohoa.", ".aoooa.", "a.aaa.a", ".a...a."],
-        "icon_ok": ["......m", ".....mh", "m...mh.", "hm.mh..", ".hmh...", "..h...."],
-        "icon_molt": ["..aaa..", ".a...aa", "a.hhh.a", "a.hhh.a", "a.hhh.a", ".a...a.", "..a.a.."],
-        "icon_egg": ["..hhh..", ".hwhhh.", ".hhhha.", "hhhhhaa", ".hhhaa.", "..aaa.."],
-        "icon_colony": [".aa..aa", "ahaaahaa", "o.o.o.o.", "...aa...", "..ahaa..", "..o.o..."],
-        "icon_rain": ["...b...", "...b...", "..bbb..", ".bwbbb.", ".bwbbb.", ".bbbbb.", "..bbb.."],
         # odmowy (M15-E1): powod pociagniecia, ktorego pedzel nie wykona
         "no_quartz": ["..qqq..", ".qwqqq.", "qwqqqqq", "qqqqqqr", ".qqqqr.", "..qqr..", "...r..."],
         "no_felt": ["o.o.o.o", ".oao.oa", "o.oao.o", "oa.oaor", ".oao.r.", "o.oar.o", "..or.o."],
@@ -114,7 +94,7 @@ def icons():
         "no_shell": [".ppppp.", "p.ppp.p", "pp.p.pp", "ppp.ppp", "pp.p.pp", "p.ppp.p", ".ppppp."],
     }
     for n, rows in maps.items():
-        art(rows, n, dict(M, m="dcb377", g="ab7a4c", d="5a382c") if n.startswith("icon_") else M, ink)
+        art(rows, n, M, ink)
     # rdzen plastra pogody: kropla / kropla w sloncu / slonce
     C = {"#": "10212b", "w": "e6ffff", "b": "3f9fb4", "d": "1f5b6b", "o": "e0662a", "y": "ffd77a", "r": "6a200e"}
     art(["....#....", "...#w#...", "..#wbb#..", ".#wbbbb#.", "#wbbbbbd#", "#bbbbbbd#", "#bbbbbdd#", ".#bbddd#.", "..#####.."], "core_humid", C)
@@ -137,7 +117,7 @@ def sheet():
         x += s.width + 4
         rowh = max(rowh, s.height)
     im = im.crop((0, 0, 560, y + rowh + 4)).resize((1120, (y + rowh + 4) * 2), 0)
-    im.save(os.path.join(os.path.dirname(__file__), "../../docs/concept/ui_kit.png"))
+    im.save(os.path.join(os.path.dirname(__file__), "../../docs/images/ui_kit.png"))
 
 
 def out(cv, name, w, h_, x=0, y=0):
@@ -355,7 +335,7 @@ def sheet():
         x += s.width + 4
         rowh = max(rowh, s.height)
     im = im.crop((0, 0, 560, y + rowh + 4)).resize((1120, (y + rowh + 4) * 2), 0)
-    im.save(os.path.join(os.path.dirname(__file__), "../../docs/concept/ui_kit.png"))
+    im.save(os.path.join(os.path.dirname(__file__), "../../docs/images/ui_kit.png"))
 
 
 hud()

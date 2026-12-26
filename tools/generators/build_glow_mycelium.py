@@ -2,7 +2,7 @@
 """Swiecaca grzybnia + zarodniki (16x16) zamiast grzybkow z kapeluszem.
 
 W skali niesporczaka (1 px ~ 14 um) kapelusz grzyba bylby wiekszy niz caly ekran
-(docs/HABITAT_RESEARCH.md §2), wiec zrodlem cieplego swiatla w Podlozu jest grzybnia:
+(docs/research/HABITAT_RESEARCH.md §2), wiec zrodlem cieplego swiatla w Podlozu jest grzybnia:
 klebek strzepek 1 px wyrastajacy z podloza i kilka swiecacych zarodnikow (2x2 / 1x1).
 
 Uzycie: python3 tools/generators/build_glow_mycelium.py

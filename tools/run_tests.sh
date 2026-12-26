@@ -45,6 +45,9 @@ else
 	tests=("$ROOT"/tools/tests/*.tscn)
 fi
 
+# te testy mierzą czas, więc idą pojedynczo, zanim ruszy reszta
+SOLO=" VerifyWater "
+
 JOBS="${JOBS:-$(nproc 2>/dev/null || echo 1)}"
 [ "$JOBS" -gt 4 ] && JOBS=4
 
@@ -68,6 +71,10 @@ run_one() {
 
 rm -f "$DATA"/*.failed
 for path in "${tests[@]}"; do
+	[[ "$SOLO" == *" $(basename "$path" .tscn) "* ]] && run_one "$path"
+done
+for path in "${tests[@]}"; do
+	[[ "$SOLO" == *" $(basename "$path" .tscn) "* ]] && continue
 	while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do sleep 0.2; done
 	run_one "$path" &
 done

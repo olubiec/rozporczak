@@ -1,81 +1,42 @@
-# Mossbear
+# Mossbear (Rozporczak)
 
-*(wcześniej: Rozporczak)*
+Przytulna gra 2D w mikroskali: niesporczak w kępce mchu. Glony rosną tylko tam, gdzie jest mokro, więc farmę budujesz, prowadząc wodę: kopiesz rynny i lepisz tamy. Dzień trwa 5 minut, wieczorem trzeba zdążyć do norki, a co kilka dni przychodzi Wielka Susza.
 
-Przytulna gra 2D (side-view, `320x180`) w mikroskali: niesporczak w skończonej, proceduralnej kępce mchu. Hak to **utrzymanie**: glony rosną tylko tam, gdzie jest wilgotno, więc farmę budujesz, prowadząc wodę pędzlem (kopanie i lepienie). Dzień trwa ~5 minut, susza oznacza sen, a progres to trzy uśpione beczułki i Wielka Susza na koniec roku.
+**Stan:** MVP jest gotowe do testu na graczach. Gra we dwoje (jeden ekran i sieć lokalna) to działający prototyp. Co dalej: [`docs/TASKS.md`](docs/TASKS.md).
 
-## Filary projektu
-- **Farma = hydraulika:** woda jest jedynym prawdziwym limitem farmy.
-- **Fizyka z regułami:** pędzel przenosi masę, kwarc jest niezniszczalny, filc wymaga Sztyletów II, a niesporczak nie skacze.
-- **Organiczny świat z seeda:** strefy Korona → Gęstwina → Podłoże, trzy materiały, zero kwadratowych kafli.
-- **Miękka kara:** nic nie kasuje bazy; zaskoczenie suszą kosztuje brzuch i czas.
+## Uruchomienie
 
-## Stack technologiczny
-- **Silnik:** Godot 4.7 (`GL Compatibility`, GDScript)
-- **Grafika 2D:** Aseprite (źródła `.aseprite` + eksport PNG do `assets/sprites/`) + generatory w `tools/generators/`
-- **Język projektu:** dokumentacja po polsku (`docs/`), kod, sceny i zasoby po angielsku (`src/`, `assets/`).
+1. Otwórz folder w **Godot 4.7** i naciśnij F5.
+2. Testy: `tools/run_tests.sh` (wszystkie) albo `tools/run_tests.sh Save Menu` (wybrane). Inny plik Godota: `GODOT=/ścieżka/do/godot tools/run_tests.sh`. Te same testy uruchamia GitHub po każdym wypchnięciu zmian.
+3. Eksport (Windows, Linux, przeglądarka): presety są w `export_presets.cfg`.
 
-## Struktura repozytorium
-```text
-├── assets/
-│   ├── aseprite_src/   # Źródła Aseprite (tardigrade_32.aseprite = stary wygląd, microscope_layers.aseprite)
-│   ├── audio/          # Ambience i SFX (.wav)
-│   ├── fonts/          # Font pikselowy 8px
-│   ├── shaders/        # Shadery terenu, wody, atmosfery, winiety i postaci
-│   └── sprites/        # Sprajty gracza, rekwizytów, UI i VFX
-├── docs/               # Dokumentacja projektu, research i referencje
-├── src/
-│   ├── autoload/       # EventBus, GameState, WeatherManager, WebBridge
-│   ├── interactables/  # Zasoby, miękkie bariery, miejsca wzrostu
-│   ├── player/         # Player, StateMachine, TardigradeSprite i stany ruchu
-│   ├── resources/      # Liczby gry (Tuning)
-│   ├── ui/             # HUD, norka, timelapse i menu gry (menu/)
-│   └── world/          # InfiniteMoss, MossCrossSection, OrganicMass, woda, generator (gen/)
-└── tools/
-    ├── aseprite/       # Skrypty Lua dla Aseprite
-    ├── dev/            # Sceny i skrypty developerskie (zrzuty, nagrania, testy chodu)
-    ├── generators/     # Skrypty Python do generowania atlasu i assetów
-    ├── tests/          # Testy headless (Verify*.tscn)
-    └── web_preview/    # Panel podglądu Web (HTML)
-```
+## Sterowanie
 
-## Dokumentacja
-- [`docs/VISION.md`](docs/VISION.md) — **wizja MVP**: świat, fizyka, glony, ekonomia, dzień, mapa, progres.
-- [`docs/LOOPS.md`](docs/LOOPS.md) — **pętle 30 s / 5 min / 1 h**, ryzyka nudy, exploity i wytyczne W1–W11.
-- [`docs/ROADMAP.md`](docs/ROADMAP.md) — etapy 0–4 z kryteriami odbioru i porządki w kodzie.
-- [`docs/SPEC.md`](docs/SPEC.md) — **twarda specyfikacja** MVP i Vertical Slice: reguły, liczby, przypadki brzegowe, kontrakt zdarzeń.
-- [`docs/TASKS.md`](docs/TASKS.md) — podział zadań: Claude (feel, fizyka) i Anti-Gravity (systemy, UI, grafika, dźwięk); zasady agenta w [`AGENTS.md`](AGENTS.md).
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — ustawienia Godot, mapa kodu, gracz, teren (chunki, materiały, bloki, pędzel).
-- [`docs/ART_BIBLE.md`](docs/ART_BIBLE.md) — styl, paleta, sprajt `32x32`, czytelność materiałów.
-- [`docs/HABITAT_RESEARCH.md`](docs/HABITAT_RESEARCH.md), [`docs/REFERENCES.md`](docs/REFERENCES.md), [`docs/reference/`](docs/reference/) — research i referencje.
-- [`docs/WORLD_REDESIGN.md`](docs/WORLD_REDESIGN.md) — koncept i plan przebudowy wyglądu świata.
+| Akcja | Klawiatura i mysz | Pad (PlayStation) |
+|---|---|---|
+| Ruch, pływanie | `A` `D` `W` `S` lub strzałki | lewa gałka, krzyżak |
+| Wspinanie po ścianie i suficie | trzymaj `W` przy ścianie, `S` puszcza | gałka w górę / w dół |
+| Celowanie pędzlem | mysz | prawa gałka |
+| Kopanie / lepienie | lewy / prawy przycisk myszy | R2 / L2 |
+| Zmiana materiału do lepienia | `Tab`, kółko myszy | R3 |
+| Interakcja (jedz, sadź, norka) | `E` | × |
+| Dźgnięcie | `F` | □, R1 |
+| Zwinięcie w kulkę, sen | `Space`, `Shift` | ○, L1 |
+| Kierunek do norki | `Q` | △ |
+| Mapa | `M` | Select |
+| Pauza | `Esc` | Start |
+| Pełny ekran | `F11` | |
 
-## Sterowanie (obecny build; zmieni się w etapie 1)
-| Akcja | Klawisz | Opis |
-| :--- | :--- | :--- |
-| Pełzanie / Chód w wodzie | `A` / `D` (+ `W` / `S` w wodzie) | Powolne pełzanie po korzeniach i stokach; w wodzie ruch w 360° |
-| Wspinaczka | przytrzymaj `W` przy ścianie | Idzie po ścianie, przez kąt i dalej **do góry nogami**. Bez klawiszy wisi na pazurach |
-| Puszczenie chwytu | `S` pod sufitem, klawisz od ściany na ścianie | Spada na nogi |
-| Zejście za krawędź | `S` na krawędzi | Schodzi po boku gałązki |
-| Interakcja | `E` | Zbieranie zasobów, menu norki (linienie), grządka |
-| Sztylety (pierce) | `F` lub `LPM` | Wysunięcie sztyletów gębowych |
-| Zwijanie w beczułkę | Przytrzymanie `Space` lub `Shift` | Przejście w kryptobiozę (`TUN`) przed suszą |
-| Zmysł powrotu (puls) | `Q` | Krótki impuls wskazujący kierunek do aktywnej norki |
-| Pauza | `Esc` / Start | Pauza, opcje, nowa kępka, ekran tytułowy |
-| Debug pogody / reset | `F1` / `R` | Przełączenie stanu pogody / reset |
+Klawisze można zmienić w opcjach. Gra we dwoje: pauza → **Two players** (opis: [`docs/COOP.md`](docs/COOP.md)).
 
-## Uruchomienie i testy
-- **Otwórz w Godot 4.7:** główna scena to `res://src/world/InfiniteMoss.tscn`.
-- **Weryfikacja MVP (headless):**
-  ```bash
-  godot --headless --path . res://tools/tests/VerifyTerrain.tscn
-  godot --headless --path . res://tools/tests/VerifyMVP.tscn
-  godot --headless --path . res://tools/tests/VerifyFixes.tscn
-  godot --headless --path . res://tools/tests/VerifyCoreLoop.tscn
-  godot --headless --path . res://tools/tests/VerifyMenu.tscn
-  godot --headless --path . res://tools/tests/VerifyTardigrade.tscn
-  ```
-- **Arkusz niesporczaka do menu i norki** (postać gracza rysuje na żywo `assets/shaders/tardigrade_body.gdshader`):
-  ```bash
-  godot --path . res://tools/generators/BakeTardigradeSheet.tscn
-  ```
+## Co gdzie leży
+
+| Folder | Zawartość |
+|---|---|
+| `src/` | kod i sceny gry, scena główna: `src/world/InfiniteMoss.tscn` |
+| `data/tuning/` | nadpisania liczb gry (domyślne wartości są w `src/resources/tuning/*.gd`) |
+| `assets/` | grafika, dźwięk, shadery, czcionka |
+| `docs/` | dokumentacja, spis: [`docs/README.md`](docs/README.md) |
+| `tools/` | testy, generatory grafiki, pomiary, spis: [`tools/README.md`](tools/README.md) |
+
+Mapa kodu, folder po folderze: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Zasady dla agentów AI: [`AGENTS.md`](AGENTS.md).

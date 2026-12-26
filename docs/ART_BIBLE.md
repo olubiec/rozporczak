@@ -1,6 +1,6 @@
 # Art Bible — Low-Res Cozy Pixel Art (`320x180`) i Dzika Natura
 
-> **Wygląd terenu, tła, znajdziek, norki i uprawy** opisuje teraz [`WORLD_REDESIGN.md`](WORLD_REDESIGN.md), część II. Zastępuje sekcje 2b (tkanki, tło) i 4 (środowisko) tam, gdzie się różnią.
+> Sekcja 6 opisuje obecny wygląd świata. Gdzie różni się od sekcji 2b i 4, wygrywa sekcja 6.
 
 ## 1. Filozofia stylu: dlaczego niższa rozdzielczość (`320x180`)
 Przy próbie rysowania niesporczaka w wysokiej rozdzielczości (`48x32` lub proceduralny rig wielosegmentowy) na pierwszy plan wychodzą mięsiste, robakowe detale. Obniżenie siatki gry do **`320x180 px`** i zamknięcie bohatera w zwartej, grubopikselowej ramce **`32x32 px`** (ciało ok. `28x17 px`) rozwiązuje ten problem u źródła:
@@ -17,7 +17,7 @@ Przy próbie rysowania niesporczaka w wysokiej rozdzielczości (`48x32` lub proc
 
 ---
 
-## 2a. Skala świata (z researchu: `docs/HABITAT_RESEARCH.md`)
+## 2a. Skala świata (z researchu: `research/HABITAT_RESEARCH.md`)
 **Kotwica:** ciało bohatera `28 px` ≈ `0,4 mm` (*Macrobiotus*), więc **`1 px ≈ 14 µm`**. Ekran `320 px` pokazuje ok. **`4,5 mm`** mchu. To świadomie bliski kadr: pojedynczy listek mchu często nie mieści się w całości na ekranie, i właśnie to sprzedaje skalę.
 
 | Element | Realnie | W grze (px) | Jak to rysować |
@@ -40,7 +40,7 @@ Przy próbie rysowania niesporczaka w wysokiej rozdzielczości (`48x32` lub proc
 
 ## 2b. Paleta „Aura” i shadery świata
 
-Paleta z researchu (`HABITAT_RESEARCH.md` §7) dopracowana pod grę. Klimat budują **chłodne, turkusowe cienie** i **ciepłe, złote światło**. Każda strefa ma własną dominantę, a bursztynowy niesporczak zawsze jest najcieplejszym obiektem w kadrze.
+Paleta z researchu (`research/HABITAT_RESEARCH.md` §7) dopracowana pod grę. Klimat budują **chłodne, turkusowe cienie** i **ciepłe, złote światło**. Każda strefa ma własną dominantę, a bursztynowy niesporczak zawsze jest najcieplejszym obiektem w kadrze.
 
 | Rola | Kolory | Uwagi |
 |---|---|---|
@@ -70,12 +70,23 @@ Paleta z researchu (`HABITAT_RESEARCH.md` §7) dopracowana pod grę. Klimat budu
 - głazy kwarcu, martwe liście, ryzoidy i strzępki na Podłożu;
 - ogromne, nieostre liście 120–240 px w `ForeParallax`.
 
+## 2c. Świat organiczny (skończona kępka)
+
+Świat powstaje z seeda (szczegóły: `docs/ARCHITECTURE.md`, sekcja 5). Zasada artystyczna: **nic nie jest regularne**. Brzeg każdej bryły ma szum (gruby i drobny), nachylenia zmieniają się co kilkadziesiąt pikseli, a strefy (Korona, Gęstwina, Podłoże) przechodzą jedna w drugą po falującej granicy, nie po linii.
+
+**Czytelność materiałów** (gracz musi bez pytania wiedzieć, co da się kopać):
+- miękki torf: ciepły, miękki, bez dużych kamieni;
+- filc ryzoidów: ciemny, włóknisty;
+- kwarc: jasny, piaskowy, z ziarnem i rzadkim błyskiem; dźwięczy przy uderzeniu.
+
+---
+
 ## 3. Wytyczne sprajtu niesporczaka (Aseprite, `32x32 px`)
 
 Sprajt rysowany ręcznie w Aseprite (czysty, zwarty pixel art — **bez** proceduralnego, wiotkiego riga Verlet).
 
 ### Zasady anatomii i czytelności
-Bohater to ręczny rysunek (`tardigrade_skin.png`, źródło: `tools/generators/build_tardigrade_skin.py`). Shader `tardigrade_body.gdshader` kładzie go na oś ciała i nogi, a kontur dorysowuje na siatce ekranu. Opis ruchu: [`TARDIGRADE_UPDATE.md`](TARDIGRADE_UPDATE.md).
+Bohater to ręczny rysunek (`tardigrade_skin.png`, źródło: `tools/generators/build_tardigrade_skin.py`). Shader `tardigrade_body.gdshader` kładzie go na oś ciała i nogi, a kontur dorysowuje na siatce ekranu. Opis ruchu: [`archive/TARDIGRADE_UPDATE.md`](archive/TARDIGRADE_UPDATE.md), dane z natury: [`research/NIESPORCZAK_REFERENCJE.md`](research/NIESPORCZAK_REFERENCJE.md).
 1. **Głowa:** okrągła, osobna od nóg, z jasną smugą na czole, ciemnym okiem (1 px) i krótkim pyskiem z okrągłym otworem. Nie wydłużać i nie zaostrzać.
 2. **Sylwetka:** wysoki łuk grzbietu, najwyżej pośrodku. Fałdy ukośne i nierówne, zaznaczone cieniem `#A64E22`.
 3. **8 nóg:** grube uda płynnie wychodzą z boku, między nimi ciemne szczeliny. Pierwsza para wychodzi spod brody, ostatnia jest skierowana w tył. Dalsze nogi rude, w przerwach. Na końcach kremowe pazurki.
@@ -103,9 +114,9 @@ Bohater to ręczny rysunek (`tardigrade_skin.png`, źródło: `tools/generators/
   - Cztery materiały (`material_type`): `FreshMoss` (jasne, mokre poduszki korony), `TangledThicket` (splątana gęstwina lodyg), `RhizoidMat` (maty ryzoidów i gnijących włókien), `WetPeat` (mokry, chłodny torf podłoża).
   - Mech/fyloidy na górnych krawędziach: `#2E4728`, `#4A6B34`, `#6D9142`, jasne czubki `#8AAE55` (spiczaste kępki 3–6 px, nie linie).
   - Korona mchu (słońce / UV): `#A6CF60`, `#F2EBB1`, ciepłe snopy światła w trybie `Additive` (alpha `0.10–0.16`).
-  - Woda w skali 0,4 mm nie tworzy płaskich stawów. Rysujemy ją jako film na powierzchniach, wklęsłe meniski w kątach liściowych, mostki-klepsydry między listkami i kule rosy (`HABITAT_RESEARCH.md` §4).
+  - Woda w skali 0,4 mm nie tworzy płaskich stawów. Rysujemy ją jako film na powierzchniach, wklęsłe meniski w kątach liściowych, mostki-klepsydry między listkami i kule rosy (`research/HABITAT_RESEARCH.md` §4).
   - Woda (`WaterZone`): półprzezroczysty turkus `#1F5B6B` / `#449AA8` (alpha `~0.68`) z subtelnym falowaniem UV i ostrym `1 px` jasnym meniskiem `#BCEEF2` wyłącznie na wolnej powierzchni woda–powietrze (przy ścianach: ciemna, wchłonięta krawędź, bez białej ramki) oraz `1 px` refrakcją tła.
-  - Naturalna norka (baza): **kąt liściowy**, czyli wklęsła kieszeń między łodyżką a nasadą żółknącego listka, z meniskiem wody, który wysycha ostatni (research: `HABITAT_RESEARCH.md` §3.2). Ciepłe światło daje słońce przesączone przez bursztynowy liść plus skupisko świecącej grzybni i zarodników (`#FFB85C`, miękki `PointLight2D`). Grzybki z kapeluszami zostały zastąpione grzybnią (`assets/sprites/props/glow_mycelium_*.png`, generator `tools/generators/build_glow_mycelium.py`), bo w tej skali kapelusz byłby większy niż ekran.
+  - Naturalna norka (baza): **kąt liściowy**, czyli wklęsła kieszeń między łodyżką a nasadą żółknącego listka, z meniskiem wody, który wysycha ostatni (research: `research/HABITAT_RESEARCH.md` §3.2). Ciepłe światło daje słońce przesączone przez bursztynowy liść plus skupisko świecącej grzybni i zarodników (`#FFB85C`, miękki `PointLight2D`). Grzybki z kapeluszami zostały zastąpione grzybnią (`assets/sprites/props/glow_mycelium_*.png`, generator `tools/generators/build_glow_mycelium.py`), bo w tej skali kapelusz byłby większy niż ekran.
 - **Reguła proceduralnej faktury (shader `organic_moss_earth`):** trzy warstwy w przestrzeni świata skwantowanej do `1 px`: (1) komórki Voronoi, (2) włókna rozciągnięte w kierunku z ziarna (domain warp), (3) ziarno + dithering Bayer `4x4` dobierający kolor z twardej palety. Zero gładkich gradientów; głębia od krawędzi tunelu (`COLOR.r`) przyciemnia wnętrze, ale zawsze zostawia szum. Przy krawędziach rzadkie, chłodne `1 px` błyski wilgoci.
 - **Skala przejść (gracz ≈ `17 px`):** korytarze mają `24–38 px` prześwitu, przewężenia `20–24 px`, komory maks. `50–70 px`. Żadnych wielkich, pustych jaskiń ani cienkich, wiszących mostków — masa mchu jest zawsze gruba i włóknista.
 - **Kontrola `WorldEnvironment` Glow (zakaz przepalania bohatera):**
@@ -122,12 +133,12 @@ Bohater to ręczny rysunek (`tardigrade_skin.png`, źródło: `tools/generators/
 
 ## 5. Interfejs „Próchno” (skala `320x180`)
 
-Interfejs jest z drewna porośniętego mchem, widzianego z bliska przez niesporczaka: oderwane drzazgi, dziuple, słoje, krople żywicy, strzępki grzybni. **Bez** równych desek, gwoździ, mosiądzu i szkła. Zasady i uzasadnienie: [`UI_CONCEPT.md`](UI_CONCEPT.md). Ponad 90% ekranu należy do mchu.
+Interfejs jest z drewna porośniętego mchem, widzianego z bliska przez niesporczaka: oderwane drzazgi, dziuple, słoje, krople żywicy, strzępki grzybni. **Bez** równych desek, gwoździ, mosiądzu i szkła. Zasady i uzasadnienie: [`archive/UI_CONCEPT.md`](archive/UI_CONCEPT.md). Ponad 90% ekranu należy do mchu.
 
-- **Zestaw:** `assets/sprites/ui/kit/` (generator `tools/generators/build_ui_kit.py`, rysowanie drewna `ui_wood.py`, arkusz `docs/concept/ui_kit.png`). PNG nie poprawiamy ręcznie, tylko w generatorze.
+- **Zestaw:** `assets/sprites/ui/kit/` (generator `tools/generators/build_ui_kit.py`, rysowanie drewna `ui_wood.py`, arkusz `docs/images/ui_kit.png`). PNG nie poprawiamy ręcznie, tylko w generatorze.
 - **Motyw Godota:** `assets/ui/moss_theme.tres` (generator `tools/generators/build_ui_theme.gd`). Odmiany: `PanelAlt`, `PanelDanger`, `PanelInset`, `SlotButton`, `TabButton`. Duże okna mają własną teksturę `win_*` na wymiar.
 - **Mokre i suche:** elementy HUD mają bliźniaka `*_dry`; miesza je `ui_wood.gdshader` według `dryness` świata, więc drewno schnie razem z mchem.
-- **Menu gry:** `src/ui/menu/GameMenu.gd` (tytuł, pauza, opcje). Makiety slotów zapisu i mapy: `tools/dev/UiKit.tscn`. Zrzuty wszystkich ekranów: `tools/dev/UiShots.tscn`.
+- **Menu gry:** `src/ui/menu/GameMenu.gd` (tytuł, pauza, opcje). Zrzuty wszystkich ekranów: `tools/dev/UiShots.tscn`.
 - **Czcionka:** `pixel_8px.fnt`, krem `#F5E6B8`, cień `#0B0709`, nagłówek `#FFD77A`, przygaszony `#A58A68`.
 - **Znaczenie barw:** żywica (bursztyn) = wybrane albo zdobyte, jasna zieleń = można, szare drewno = niedostępne.
 - **Lewy górny róg:** pniak z wodą. **Prawy górny:** plaster gałązki, którego zewnętrzny słój gaśnie do końca fazy. **Lewy dolny:** gałązka brzucha, jedna dziupla = jeden kęs.
@@ -144,18 +155,51 @@ Interfejs jest z drewna porośniętego mchem, widzianego z bliska przez niesporc
 
 Rdza jest zarezerwowana dla filcu. Kulki na plecach mają te same barwy co materiał, z którego powstały.
 
----
+## 6. Świat jako żywa sieć
 
-Referencje ruchu, wyglądu i zachowań niesporczaka (dane chodu, pozy, przełożenie na animacje): [`docs/reference/NIESPORCZAK_REFERENCJE.md`](reference/NIESPORCZAK_REFERENCJE.md).
+![Gra: przed i po](images/gra_przed_po.png)
 
+### Zasady
 
----
+1. **Sieć zamiast masy.** Wnętrze kępki to splot pasm i wąskich prześwitów. Nie ma dużych jam: spadek jest krótki, a ściana zawsze blisko.
+2. **Nic z ludzkiej skali.** Zero trawy, liści, kamieni, mebli i misek. Wszystko jest tkanką, błoną, śluzem, pęcherzykiem albo minerałem.
+3. **Adaptacja, nie podręcznik.** Kształty mają biologiczne źródło, ale kolory i proporcje służą grze.
+4. **Bursztyn należy do niesporczaka i norki.** Tkanki są zielone, winne, oliwkowe, indygo i rdzawe.
 
-## 2c. Świat organiczny (skończona kępka)
+### Kształt (`WorldGen.net_density`)
 
-Świat powstaje z seeda (szczegóły: `docs/ARCHITECTURE.md`, sekcja 5). Zasada artystyczna: **nic nie jest regularne**. Brzeg każdej bryły ma szum (gruby i drobny), nachylenia zmieniają się co kilkadziesiąt pikseli, a strefy (Korona, Gęstwina, Podłoże) przechodzą jedna w drugą po falującej granicy, nie po linii.
+- Komórki Voronoi na przesuniętej siatce 66×50 px. Prześwit ma 17–23 px, a jego szerokość zmienia się okolicami.
+- 14–36% prześwitów jest zrośniętych, więc pasma łączą się w rozgałęzione nitki.
+- Pod powierzchnią jest skórka z wybranymi pionowymi porami jako wejściami.
+- Całe pasmo może być kwarcem (6–13%, głębiej częściej).
+- Proste szyby do dna i stałe korytarze usunięte. Szyb to teraz krótka, obudowana **kapilara** z wodą.
+- Cienkie **mostki** (`net_bridges`) łączą pasma wizualnie. Są w tle i nie mają kolizji.
 
-**Czytelność materiałów** (gracz musi bez pytania wiedzieć, co da się kopać):
-- miękki torf: ciepły, miękki, bez dużych kamieni;
-- filc ryzoidów: ciemny, włóknisty;
-- kwarc: jasny, piaskowy, z ziarnem i rzadkim błyskiem; dźwięczy przy uderzeniu.
+Pomiar: `tools/dev/measure_voids.gd`. Pilnuje tego test `VerifyNet`.
+
+### Sięgnięcie (`Player.detect_reach_wall`)
+
+Przy trzymaniu „w górę” niesporczak staje na tylnych nogach i chwyta ścianę, która zaczyna się wyżej (do 20 px w górę i 17 px w bok, `Tuning.feel.climb_reach*`). Bez tego rozwidlenia sieci byłyby nie do przejścia, bo gracz nie skacze.
+
+### Tkanki (`organic_moss_world.gdshader`)
+
+Każde pasmo ma tę samą budowę: ciemny obrys, błona (jasna od góry, ciemna od spodu), komórki, przygaszony rdzeń. Jasna górna błona znaczy „tędy się chodzi”.
+
+| Materiał | Tkanki | Kolory |
+|---|---|---|
+| Korona | chloroplasty przy ścianach, spirale z porami, pęcherzyki | chlorofil, szklista mięta |
+| Gęstwina | spirale, siateczka, pęcherzyki, włókna | czerwień torfowca, oliwka |
+| Podłoże | grudki humusu, siateczka, pęcherzyki | indygo, brązowy fiolet |
+| Filc | splecione włókna | ciemna rdza |
+| Kwarc | przejrzyste fasety | chłodny błękit |
+
+Głębię daje `pore_depth.gdshader`: trzy dalsze warstwy splotu z paralaksą i mgłą zależną od wysokości.
+
+### Obiekty (`tools/generators/build_micro_props.py`)
+
+| Obiekt | Czym jest | Jak go poznać |
+|---|---|---|
+| Pyłek, glony, okrzemki, zarodniki | po 3 odmiany, leżą w grupkach 1–3 na konturze ziemi, obrócone do zbocza | czarny obrys, własny kolor (żółty, miętowy, biały, magenta), krótki błysk co kilka sekund |
+| Norka | pęknięty zlepek pęcherzyków z nitkami w środku | jedyne ciepłe światło w świecie |
+| Uprawa glonów | śluzowy polip: zwinięty, z zalążkami na palcach, pełen kolonii | fiolet z miętowymi czubkami |
+| Grzybnia | ozdoba | przygaszony błękit, bez obrysu |

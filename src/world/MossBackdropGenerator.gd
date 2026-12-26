@@ -1,7 +1,7 @@
 @tool
 class_name MossBackdropGenerator
 extends Node2D
-## Proceduralne tlo przekroju kepki mchu w skali niesporczaka (1 px ~ 14 um, docs/HABITAT_RESEARCH.md).
+## Proceduralne tlo przekroju kepki mchu w skali niesporczaka (1 px ~ 14 um, docs/research/HABITAT_RESEARCH.md).
 ##
 ## Za plaszczyzna przekroju stoja kolejne pedy mchu. Kazdy ped biegnie przez wszystkie trzy strefy:
 ## u gory zielone, przeswietlone listki Korony, nizej zolknace liscie Gestwiny, na dole brazowe,

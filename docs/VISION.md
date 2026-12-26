@@ -1,7 +1,9 @@
 # VISION — Rozporczak (MVP: „Stardew pod mikroskopem”)
 
 Hak: **utrzymanie**. Farma zależy od wody, którą sam poprowadziłeś. Rytm dnia to „wróć przed suszą”, a progres widać w świecie.
-Pętle, ryzyka nudy, exploity i obowiązujące wytyczne W1–W11 opisuje [`LOOPS.md`](LOOPS.md). Etapy prac są w [`ROADMAP.md`](ROADMAP.md).
+Pętle, ryzyka nudy, exploity i obowiązujące wytyczne W1–W11 opisuje [`LOOPS.md`](LOOPS.md).
+
+> Wizja z początku projektu. Część szczegółów zmieniła się w trakcie: linienie i młode wróciły, sen jest dopiero wieczorem, a jedzenie liczymy w kęsach. Lista zmian: [`SPEC.md` §0.4](SPEC.md#04-co-gra-robi-inaczej).
 
 ## Zasada spinająca
 **Glony odrastają tylko tam, gdzie jest wilgotno.** Farma to hydraulika: przekopujesz kanał, woda zalewa półkę, a następnego dnia rosną glony. Woda jest jedynym prawdziwym limitem farmy (W1).

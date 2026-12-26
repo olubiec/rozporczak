@@ -43,29 +43,6 @@ save("diatom.png", [
     "c": (255, 236, 160, 255),
 })
 
-# Zarodnik grzybni: swiecaca kulka na trzonku
-save("spore_pod.png", [
-    "................",
-    "................",
-    "................",
-    "......oooo......",
-    ".....oLLlLo.....",
-    "....oLLlllgo....",
-    "....olllllgo....",
-    "....olllggdo....",
-    ".....oggddo.....",
-    "......oddo......",
-    ".......ss.......",
-    ".......ss.......",
-    "......s..s......",
-    "................",
-    "................",
-    "................",
-], {
-    "o": (24, 84, 80, 255), "L": (230, 255, 248, 255), "l": (111, 240, 216, 255),
-    "g": (60, 190, 172, 255), "d": (36, 130, 120, 255), "s": (210, 200, 170, 255),
-})
-
 # Cysta krzemionkowa: twarda szklista skorupa z widocznym lupem w srodku (2 klatki: cala / pekajaca)
 cyst = [
     "........oooooo..........oooooo..",

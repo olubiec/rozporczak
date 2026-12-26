@@ -1,5 +1,5 @@
 extends Node
-## Warstwa odczuc (docs/KONCEPT_WDROZENIE.md §5): slucha sygnalow EventBus i dodaje dzwiek,
+## Warstwa odczuc (docs/archive/KONCEPT_WDROZENIE.md §5): slucha sygnalow EventBus i dodaje dzwiek,
 ## okruchy, drgania kamery i pada. Systemy same niczego nie graja. Dzwieki sa skladane w kodzie.
 
 const RATE := 22050
