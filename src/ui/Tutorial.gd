@@ -1,6 +1,6 @@
 class_name Tutorial
 extends Control
-## Samouczek: jeden cel naraz, na dole ekranu (gora nalezy do pogody i komunikatow). Krok konczy sie, gdy gracz to zrobi, i wtedy przychodzi nastepny.
+## Samouczek: jeden cel naraz, u gory, miedzy woda a pogoda (na dole zaslanial ziemie pod nogami). Krok konczy sie, gdy gracz to zrobi, i wtedy przychodzi nastepny.
 ## Osobno NOTES: krotkie wyjasnienie przy pierwszym spotkaniu z czyms, czego sam obraz nie tlumaczy.
 ## Co zrobione, pamieta GameState.tips ("tut_..."), wiec przezywa zapis.
 
@@ -16,12 +16,13 @@ const STEPS := [
 	[&"pile", "Hold {pile} to put down what you dug", ""],
 	[&"drink", "Drink: walk into any pool. The left gauge is your water", ""],
 	[&"seed", "Eat a green tuft to its last bite, then {interact} takes the seedling", ""],
-	[&"plant", "Plant it: stand on soft ground by water and press {interact}", ""],
+	[&"plant", "Plant it: find soft ground by water. When the arrow shows a blue drop, press {interact}", ""],
 	[&"sleep", "Sleep: from dusk on, hold {curl} in a burrow", ""],
 	[&"goal", "Now grow: fill the pantry, molt, outlive the Great Drought. More in the Guide (pause)", ""],
 ]
 const NOTES := {
-	&"drought": "Great Drought: {days} days without rain. Mornings are golden, but time goes on. Eat from the pantry, sleep from dusk",
+	&"drought": "Great Drought: {days} days without rain. Days still pass: eat from the pantry, sleep from dusk",
+	&"carry": "The green sprout at your mouth is the seedling. The arrow shows where you can plant it",
 	&"way": "The number by the little house: seconds you need to get home",
 	&"hearts": "Hearts: your residents are glad you are back",
 	&"tun1": "Water reached the cup, that is all Droplet needed. You can dig felt now",
@@ -29,10 +30,8 @@ const NOTES := {
 	&"tun3": "Living algae grew close by, so Glimmer woke. Travel between burrows on the map",
 	&"eggs": "+ next to Colony: eggs. They hatch after a night, but never during the Great Drought",
 }
-## Dolny brzeg stoi, ramka rosnie w gore.
-const BOX := Rect2(4, 154, 172, 12)
-## Przy zwijaniu ustepuje paskowi pod postacia.
-const BOX_CURL := 142.0
+## Najwyzej 3 wiersze: nizej zaczynaja sie komunikaty.
+const BOX := Rect2(31, 3, 174, 12)
 const LINE := 9.0
 const PREFIX := "tut_"
 
@@ -45,7 +44,6 @@ var _lines := PackedStringArray()
 var _t := 0.0
 var _flash := 0.0
 var _hold := 0.0
-var _curling := false
 var _from := Vector2.INF
 var _notes: Array[StringName] = []
 
@@ -56,7 +54,6 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_font = load("res://assets/fonts/pixel_8px.fnt")
-	EventBus.curl_progress_changed.connect(func(k: float) -> void: _curling = k > 0.01)
 	EventBus.food_eaten.connect(func(_f, _n, _c) -> void: done(&"eat"))
 	EventBus.belly_deposited.connect(func(foods: Array) -> void:
 		if not foods.is_empty():
@@ -114,12 +111,6 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_watch(p, delta)
-	# obok "przytrzymaj, by zasnac" milczy: mowi to samo i zaslanialby napis
-	var icons := get_parent().get_node_or_null(^"Icons") as HudIcons
-	if icons != null and icons.sleep_hint != "":
-		step = _current()
-		visible = false
-		return
 	if note != &"":
 		_t -= delta
 		if _t <= 0.0:
@@ -141,6 +132,9 @@ func _process(delta: float) -> void:
 
 ## Pierwszy niezrobiony krok; o zmierzchu wchodzi przed nie sen, bo na niego jest pora.
 func _current() -> int:
+	# sadzonka w pyszczku: teraz uczymy sadzenia, cokolwiek bylo w kolejce
+	if not GameState.seedling.is_empty() and not is_done(&"plant"):
+		return STEPS.find_custom(func(s: Array) -> bool: return s[0] == &"plant")
 	var first := -1
 	for i in STEPS.size():
 		if is_done(STEPS[i][0]):
@@ -167,6 +161,7 @@ func _watch(p: Player, delta: float) -> void:
 		done(&"drink")
 	if not GameState.seedling.is_empty():
 		done(&"seed")
+		tell(&"carry")
 	if GameState.instar > 1:
 		for id: StringName in [&"eat", &"home", &"burrow", &"seed", &"plant", &"sleep"]:
 			done(id)
@@ -217,7 +212,7 @@ func _draw() -> void:
 		return
 	var noted := note != &""
 	var h := BOX.size.y + LINE * _lines.size()
-	var r := Rect2(BOX.position.x, (BOX_CURL if _curling else BOX.position.y) - h, BOX.size.x, h)
+	var r := Rect2(BOX.position.x, BOX.position.y, BOX.size.x, h)
 	draw_rect(r.grow(1), Color("7e5239").lerp(Color("9cf29a"), _flash))
 	draw_rect(r, Color(0.06, 0.04, 0.05, 0.94))
 	var head := Loc.t("GOOD TO KNOW") if noted else Loc.t("FIRST STEPS %d/%d") % [step + 1, STEPS.size()]

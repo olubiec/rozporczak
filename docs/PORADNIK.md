@@ -79,9 +79,9 @@ Przy wylince wybierasz cechę, a jej jedzenie dolicza się do ceny:
 
 ## Sadzenie
 
-1. Zjedz zieloną kępkę do **ostatniego kęsa**. To sadzonka.
+1. Zjedz zieloną kępkę do **ostatniego kęsa** (licznik nad kępką, żółty kwadracik). To sadzonka. Po zabraniu widać ją przy pyszczku, aż ją posadzisz.
 2. Naciśnij interakcję: bierzesz ją do pyszczka. Odejdź, a kępka odrośnie sama.
-3. Stań na miękkiej ziemi **przy wodzie** i naciśnij interakcję.
+3. Idź na miękką ziemię przy wodzie. Strzałka pokazuje miejsce: **niebieska kropla** znaczy, że jest tam woda, przekreślona, że sucho. Wtedy naciśnij klawisz interakcji (E).
 4. Nie kładź się spać z sadzonką w pyszczku, bo uschnie.
 
 - Grządka rośnie o 1 kęs na noc, ale tylko gdy tego dnia miała wodę. Pełna ma 3 kęsy, a po trzech mokrych dniach z rzędu 4.

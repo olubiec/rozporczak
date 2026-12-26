@@ -56,7 +56,14 @@ var _flow_hi2 := PackedInt32Array()
 var _all_sampled := false
 var _seen := PackedInt32Array()      # numer przejscia wyrownywania, w ktorym komorka byla juz brana
 var _pass_id := 0
-var _level_in := 0
+## Dwa obszary (gracz i drugi gracz): ile krokow do wyrownania i rozlozone na kroki poprawki [komorki, zmiany].
+var _area := 0
+var _level_in: Array[int] = [0, 0]
+var _eases: Array[Array] = [[], []]
+## To, co widac: objetosci usrednione z poprzednim krokiem, zeby woda oddawana tam i z powrotem nie migala.
+var _show := PackedFloat32Array()
+var _snap_show := PackedFloat32Array()
+var _show_stale := true
 var _cell_fn: Callable               # func(i, j) -> int (AIR / material)
 var _terrain: Node = null
 var _active_from := 0
@@ -155,7 +162,9 @@ func _setup(c: int, r: int, org: Vector2, cell_fn: Callable) -> void:
 	_seen = PackedInt32Array()
 	_seen.resize(cols * rows)
 	_pass_id = 0
-	_level_in = 0
+	_level_in = [0, 0]
+	_eases = [[], []]
+	_show_stale = true
 	_sources.clear()
 	_seeded.clear()
 	_springs.clear()
@@ -342,6 +351,7 @@ func step_all() -> void:
 
 func _start_work(steps: int) -> void:
 	_snap_v = _v.duplicate()
+	_snap_show = _v.duplicate() if _show_stale else _show.duplicate()
 	_snap_fx = _fx.duplicate()
 	_snap_fy = _fy.duplicate()
 	_snap_sx = _sx.duplicate()
@@ -374,6 +384,7 @@ func _exit_tree() -> void:
 
 
 func _swap_flow() -> void:
+	_area = 1 - _area
 	var lo := _flow_lo
 	var hi := _flow_hi
 	_flow_lo = _flow_lo2
@@ -459,6 +470,7 @@ func skip_clock(seconds: float, dry_seconds: float) -> void:
 ## Rozliczenie doby dla zamrozonej wody: wsiaka w torf i paruje tyle, ile ja ominelo.
 ## Jedno przejscie po mokrych komorkach, raz na dobe; woda daleko nie plynie, tylko ubywa.
 func _catch_up_frozen() -> void:
+	_show_stale = true
 	var F: FeelTuning = Tuning.feel
 	for i in cols:
 		var missed := maxf(0.0, _day_s - _col_s[i])
@@ -786,10 +798,13 @@ func _step(a: int, b: int) -> void:
 			var id3 := row3 + i
 			v[id3] = nv[id3]
 	last_max_flow = maxflow
-	_level_in -= 1
-	if _level_in <= 0:
-		_level_in = F.water_level_every
+	_level_in[_area] -= 1
+	if _level_in[_area] <= 0:
+		_level_in[_area] = F.water_level_every
+		_eases[_area].clear()
 		_level(a, b, F.water_level_rate)
+	_ease()
+	_blend_shown(row_lo, row_hi)
 	last_step_usec = Time.get_ticks_usec() - t0
 
 
@@ -813,6 +828,49 @@ func _level(a: int, b: int, rate: float) -> float:
 			if _v[id] > 0.005 and _seen[id] != _pass_id and _rests(id):
 				worst = maxf(worst, _level_body(_body(id, a, b), a, b, rate))
 	return worst
+
+
+## Poprawki poziomu po rownej czesci w kazdym kroku. Zrobione naraz co kilka krokow podbijaly lustro, a potem
+## woda wracala: tafla skakala o 1-3 px cztery razy na sekunde, dopoki cos do niej wplywalo.
+func _ease() -> void:
+	for e: Array in _eases[_area]:
+		var cells: Array[int] = e[0]
+		var by: PackedFloat32Array = e[1]
+		var taken := 0.0
+		var wanted := 0.0
+		for m in cells.size():
+			var id := cells[m]
+			if _solid[id] != AIR:
+				continue
+			if by[m] < 0.0:
+				var t := minf(_v[id], -by[m])
+				_v[id] -= t
+				taken += t
+			else:
+				wanted += by[m]
+		if taken <= 0.0:
+			continue
+		if wanted <= 0.0: # zasypane w miedzyczasie: woda wraca, skad przyszla
+			_v[cells[0]] += taken
+			continue
+		var k := taken / wanted
+		for m in cells.size():
+			if by[m] > 0.0 and _solid[cells[m]] == AIR:
+				_v[cells[m]] += by[m] * k
+
+
+func _blend_shown(lo: PackedInt32Array, hi: PackedInt32Array) -> void:
+	if _show_stale:
+		_show = _v.duplicate()
+		_show_stale = false
+		return
+	for j in rows:
+		var row := j * cols
+		for id in range(row + lo[j], row + hi[j]):
+			var x := _v[id]
+			var s := _show[id]
+			# znikniecie i nagly naplyw widac od razu
+			_show[id] = x if x <= 0.0 or absf(x - s) > 0.6 else (x + s) * 0.5
 
 
 ## Woda lezy (na dnie albo na pelnej wodzie), a nie spada.
@@ -981,6 +1039,15 @@ func _even_out(cells: Array[int], volume: float, rate: float) -> float:
 		worst = maxf(worst, absf(target[m] - _v[cells[m]]))
 	if worst < 0.004:
 		return 0.0
+	if rate < 1.0:
+		var by := PackedFloat32Array()
+		by.resize(cells.size())
+		var part := rate / float(Tuning.feel.water_level_every)
+		for m in cells.size():
+			by[m] = (target[m] - _v[cells[m]]) * part
+		_eases[_area].append([cells, by])
+		return worst
+	_show_stale = true
 	var spare := 0.0
 	for m in cells.size():
 		var id := cells[m]
@@ -1096,6 +1163,7 @@ func _displace(id: int, through: Dictionary = {}) -> void:
 	# (wyzej przed nizej). Gdy w zasiegu wszystko pelne, wciskamy ja do sasiedniej wody:
 	# nadcisnienie wypchnie ja w gore w nastepnych krokach. Woda nigdy nie znika.
 	var vol := _v[id]
+	_show_stale = true
 	_v[id] = 0.0
 	var r := int(Tuning.feel.displace_water_radius / cell)
 	var ci := id % cols
@@ -1428,8 +1496,14 @@ func set_volume(c: Vector2i, v: float) -> void:
 	_join()
 	var id := _id(c)
 	if id >= 0:
+		_show_stale = true
 		_v[id] = v
 		version += 1
+
+
+## Kopia terenu w komorkach (AIR albo material) dla pracy w watku.
+func solid_copy() -> PackedInt32Array:
+	return _solid.duplicate()
 
 
 func is_solid_cell(c: Vector2i) -> bool:
@@ -1557,6 +1631,8 @@ func deserialize(d: Dictionary) -> bool:
 	if int(d.get("cols", -1)) != cols or int(d.get("rows", -1)) != rows:
 		push_error("WaterSim.deserialize: inny rozmiar siatki")
 		return false
+	_show_stale = true
+	_eases = [[], []]
 	_v = (d.v as PackedFloat32Array).duplicate()
 	_wet = (d.wet as PackedByteArray).duplicate()
 	_sources.assign((d.sources as Array).duplicate(true))
@@ -1611,6 +1687,7 @@ func unpack(part: Dictionary) -> void:
 	var raw := (part.v as PackedByteArray).decompress(w * rows, FileAccess.COMPRESSION_ZSTD)
 	if raw.size() != w * rows:
 		return
+	_show_stale = true
 	var off := 2.0 / VOL_STEP
 	for k in raw.size():
 		var id := (k / w) * cols + i0 + k % w
@@ -1627,7 +1704,9 @@ func follow_rain(left: float, rate: float) -> void:
 
 ## Do renderera: objetosci calej siatki jako tekstura R32F (kopiuje silnik, bez petli w skrypcie).
 func volume_bytes() -> PackedByteArray:
-	return _read_v().to_byte_array()
+	if _task >= 0:
+		return _snap_show.to_byte_array()
+	return (_v if _show_stale else _show).to_byte_array()
 
 
 ## Do renderera: G = skala (255), B = gestosc terenu w rogu (128 = 0, 8 na jednostke). Kolumny [i0, i1), RGBA8.

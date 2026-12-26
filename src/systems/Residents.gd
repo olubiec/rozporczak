@@ -12,6 +12,9 @@ var _seek_t := 0.0
 var _water := Vector2.INF
 var _greet_t := 0.0
 var _was_away := false
+## Kto wlasnie idzie do domu (id -> ResidentTrip).
+var _trips: Dictionary = {}
+var _asleep := false
 
 
 func _ready() -> void:
@@ -21,17 +24,25 @@ func _ready() -> void:
 	add_child(MorningSurprise.new())
 	add_child(Herbarium.new())
 	add_child(BurrowDecor.new())
+	EventBus.tun_awakened.connect(_on_awakened)
 
 
 func _process(delta: float) -> void:
 	_t += delta
 	var home := GameState.active_shelter_pos.round()
 	if home != global_position:
+		var old := global_position
 		global_position = home
 		_at.clear()
 		_spots.clear()
 		_water = Vector2.INF
 		_seek_t = 0.0
+		# przeprowadzka w trakcie gry: domownicy ida za graczem na wlasnych lapkach
+		if _t > 2.0:
+			for id: int in Tun.ORDER:
+				if bool((GameState.tuns.get(id, {}) as Dictionary).get("awake", false)):
+					_go_home(id, old + Vector2(0, -5), 0.4 * id)
+	_step_trips(delta)
 	var p := get_tree().get_first_node_in_group(&"player") as Node2D
 	if p != null:
 		greet_check(p.global_position.distance_to(home), delta)
@@ -59,6 +70,49 @@ func greet_check(distance: float, delta: float) -> void:
 			_greet_t = E.greet_s
 			residents_greeted.emit()
 			Juice.tone(1.5, -16.0)
+
+
+func _exit_tree() -> void:
+	for id: int in _trips:
+		(_trips[id] as ResidentTrip).finish()
+	_trips.clear()
+
+
+func _on_awakened(id: int) -> void:
+	for n in get_tree().get_nodes_in_group(&"tuns"):
+		if (n as Tun).id == id:
+			_go_home(id, (n as Tun).global_position + Vector2(0, -5), Tuning.extras.resident_wake_s)
+
+
+func _go_home(id: int, from: Vector2, wait: float) -> void:
+	if _trips.has(id):
+		from = (_trips[id] as ResidentTrip).pos
+		(_trips[id] as ResidentTrip).finish()
+	_trips[id] = ResidentTrip.begin(from, global_position + _home_spot(id - 1), wait)
+
+
+## Idzie, gdy gracz gra. Kto nie zdazyl do nocy, rano jest juz w domu.
+func _step_trips(delta: float) -> void:
+	var night := WeatherManager.is_timelapse_active
+	if night and not _asleep:
+		for id: int in _trips:
+			(_trips[id] as ResidentTrip).arrived = true
+	_asleep = night
+	for id: int in _trips.keys():
+		var t: ResidentTrip = _trips[id]
+		if not night:
+			t.step(delta)
+			if t.digging and randf() < delta * 4.0:
+				Juice.burst(t.pos, Color("8a6a4a"), 3, 16.0)
+		if t.arrived:
+			t.finish()
+			if not night:
+				_at[id] = t.pos - global_position # ostatnie kroki do swojego kata juz zwyklym chodem
+			_trips.erase(id)
+
+
+func trip_of(id: int) -> ResidentTrip:
+	return _trips.get(id)
 
 
 func is_greeting() -> bool:
@@ -89,6 +143,9 @@ func _walk(delta: float) -> void:
 	for id in Tun.ORDER:
 		var d: Dictionary = GameState.tuns.get(id, {})
 		if not bool(d.get("awake", false)):
+			continue
+		if _trips.has(id):
+			slot += 1
 			continue
 		var home := _grounded_spot(slot)
 		var goal := home.x
@@ -170,8 +227,12 @@ func _draw() -> void:
 		var d: Dictionary = GameState.tuns.get(id, {})
 		if not bool(d.get("awake", false)):
 			continue
-		var at: Vector2 = (_at.get(id, _grounded_spot(slot)) as Vector2).round()
 		var col: Color = [Color("6fa8c4"), Color("7ea84e"), Color("e8b04a")][id - 1]
+		if _trips.has(id):
+			_draw_walker(_trips[id], col, slot)
+			slot += 1
+			continue
+		var at: Vector2 = (_at.get(id, _grounded_spot(slot)) as Vector2).round()
 		if bool(d.get("hungry", false)):
 			Tun.draw_barrel(self, at, col.darkened(0.45), 0.8)
 			var k := fmod(_t + slot, 2.0)
@@ -189,6 +250,17 @@ func _draw() -> void:
 			if _greet_t > 0.0:
 				_heart(body + Vector2(0, -8.0 - sin(_t * 4.0 + slot)))
 		slot += 1
+
+
+## Domownik w drodze: brzuchem do podloza, takze na scianie i pod sufitem, drobi nozkami.
+func _draw_walker(t: ResidentTrip, col: Color, slot: int) -> void:
+	draw_set_transform((t.pos - global_position).round(), t.angle, Vector2(t.face, 1.0))
+	Tun.draw_barrel(self, Vector2(0, roundf(sin(_t * 9.0 + slot) * 0.6)), col, 0.85)
+	for i in 4:
+		var step := sin(_t * 12.0 + i * 1.6)
+		draw_rect(Rect2(Vector2(-4.5 + 3.0 * i + step, 3.0 - maxf(0.0, step)), Vector2(1, 2)), col.darkened(0.4))
+	draw_rect(Rect2(4, -1, 1, 1), Color("120c0e"))
+	draw_set_transform(Vector2.ZERO)
 
 
 func _heart(at: Vector2) -> void:

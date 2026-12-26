@@ -119,6 +119,7 @@ var _held := 0.0             # kat tulowia, utrzymywany do wyraznej zmiany podlo
 var _turning := false
 var _steep := 0.0            # 0 ziemia, 1 sciana i sufit
 var _hang := 0.0             # 0..1: rozciagniety miedzy podlozem a chwytem nad glowa
+var _glide := 0.0            # 0..1: jedzie na brzuchu z pradem
 var _hump := 0.0             # px garbu na nierownym podlozu
 var _t := 0.0
 var _phase := 0.0            # faza chodu 0..1
@@ -679,6 +680,8 @@ func _update_timers(delta: float) -> void:
 		_roll = 0.0
 	_dry = move_toward(_dry, 1.0 if _dehydrated or _debug == &"dehydrated" else 0.0, delta * 2.0)
 	_steep = move_toward(_steep, smoothstep(-0.9, -0.5, surface_normal().y) if _path.hit else 0.0, delta * 4.0)
+	var riding := _player != null and _player.slide != null and _player.slide.riding and not _player.is_wall_climbing and _curl <= 0.0
+	_glide = move_toward(_glide, 1.0 if riding else 0.0, delta * Tuning.extras.slide_pose_rate)
 	_hang = move_toward(_hang, 1.0 if _reaching() else 0.0, delta * 4.0)
 	_update_hump(delta)
 	_reach = move_toward(_reach, 1.0 if _edge_reach and _mode == &"idle" else 0.0, delta * 3.0)
@@ -736,7 +739,7 @@ func _update_gait(delta: float, moved: Vector2) -> void:
 	var before := _phase
 	if _debug == &"crawl":
 		_phase = fposmod(_phase + delta * 22.0 / CYCLE, 1.0)
-	elif _anchored():
+	elif _anchored() and _glide < 0.5: # na brzuchu nogi nie licza krokow
 		_phase = fposmod(_phase + moved.dot(SurfacePath.tangent(surface_normal())) * _drawn_face / CYCLE, 1.0)
 	_breath = fposmod(_breath + (fposmod(_phase - before + 0.5, 1.0) - 0.5) * 0.5, 1.0)
 	var rate := 1.6
@@ -768,7 +771,7 @@ func _pose_spine(follow: float) -> void:
 	_rear_shown = smoothstep(0.0, 0.25, rear) - smoothstep(0.72, 1.0, rear) if rear >= 0.0 else 0.0
 	var wake := _shot(&"rehydrate", 1.1, _oneshot_t, _oneshot == &"rehydrate")
 	var moving := 0.0
-	if anim == &"crawl":
+	if anim == &"crawl" and _glide <= 0.0:
 		moving = 1.0 if _debug == &"crawl" else clampf(absf(_speed) / 10.0, 0.0, 1.0)
 	var swim := anim == &"swim" or anim == &"fall"
 	var length := LEN
@@ -799,6 +802,7 @@ func _pose_spine(follow: float) -> void:
 				var fr := maxf(0.0, t - 0.05) / 0.45
 				lift += pow(t + 0.5, 1.5) * 5.5 * _rear_shown * (1.0 + 0.12 * sin(_t * 9.0))
 				lift -= fr * fr * 2.6 * _reach
+				lift += (fr * fr * 2.2 - Tuning.extras.slide_belly_px) * _glide
 				lift -= fr * 1.6 * _bump(pierce)
 				lift += (_sq_back - _sq) * 14.0 * (0.5 - t)
 				lift += _hump * sin(PI * clampf(t + 0.5, 0.0, 1.0))
@@ -816,7 +820,7 @@ func _pose_spine(follow: float) -> void:
 		var f := SurfacePath.tangent(n) * _drawn_face
 		for i in TardigradeBody.N:
 			var t := float(i) / 12.0 - 0.5
-			var wave := (sin(TAU * (_paddle - t * 0.8)) * 0.7 * absf(t) * 2.0) if swim else 0.0
+			var wave := (sin(TAU * (_paddle - t * 0.8)) * 0.7 * absf(t) * 2.0 * (1.0 - _glide)) if swim else 0.0
 			target[i] = f * t * length + n * (0.4 - 1.6 * t * t + wave)
 		_over_floor(target)
 	if curl > 0.6:
@@ -1057,6 +1061,14 @@ func _pose_legs(delta: float) -> void:
 		var foot := Vector2.ZERO
 		if _reaching():
 			foot = _reach_foot(l, hip, up, fwd, delta)
+		elif _glide > 0.4:
+			# przednie lapki wyciagniete, tylne wleczone: slizga sie jak foka, nikt nie biegnie
+			var front := l.k >= 2
+			var trail := (4.6 if l.k == 3 else 3.2 if front else -4.4 if l.k == 0 else -3.4) + 0.5 * sin(_t * 11.0 + float(i))
+			var laid := hip - up * (2.4 if front else 2.0) + fwd * trail
+			l.pos = l.pos.lerp(laid + _origin, 1.0 - exp(-18.0 * delta))
+			l.swing = -1.0
+			foot = l.pos - _origin
 		elif grip and _path.pts.size() > 2:
 			# dalsza noga idzie razem z blizsza: para nigdy sie nie krzyzuje
 			var ph := fposmod(_phase + PHASE[l.k], 1.0)
@@ -1140,7 +1152,7 @@ func _pose_legs(delta: float) -> void:
 		var reach := minf(_leg_reach(l), TURN_REACH) if turn else _leg_reach(l)
 		if d.length() > reach:
 			foot = hip + d.normalized() * reach
-		if not _reaching():
+		if not _reaching() and _glide <= 0.4:
 			d = foot - hip
 			var out := d.angle_to(-up)
 			var stop := LEAN_HIND if l.k == 0 else LEAN_STOP

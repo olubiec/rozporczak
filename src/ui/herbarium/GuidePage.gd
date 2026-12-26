@@ -21,7 +21,7 @@ const TOPICS := [
 		"Press {interact} at home. You see the pantry, and what the next molt needs: food and often one deed.\n\nWhen all is ticked, choose a trait and molt.",
 		"Any burrow gives shelter and sleep. To move in, sleep there {settle} nights in a row and pay {move} food.\n\nThe pantry holds {pantry} food, more with each resident."]],
 	["Planting", [
-		"1. Eat a green tuft down to its last bite. That is the seedling.\n2. Press {interact} to take it into your mouth.\n3. Stand on soft ground by water and press {interact}.\n4. Do not sleep with it: it dries out.",
+		"1. Eat a green tuft down to its last bite. That is the seedling.\n2. Press {interact} to take it into your mouth.\n3. Go to soft ground by water. When the arrow shows a blue drop, press {interact}.\n4. Do not sleep with it: it dries out.",
 		"A bed grows one bite each night, but only if it was wet that day. {dry} dry days kill it. Full bed: {cap} bites, later {capmax}.\n\nLeave the last bite and it grows again. Up to {beds} beds, +{bedplus} per resident."]],
 	["Digging", [
 		"Hold {dig} to dig, {pile} to put it down. What you dig rides on your back.\n\nMoss and peat are soft. Felt needs Droplet's help. Quartz never gives.",

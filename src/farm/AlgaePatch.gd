@@ -41,6 +41,8 @@ var _t := 0.0
 var _moist := false
 var _moist_t := 0.0
 var _seen: VisibleOnScreenNotifier2D
+var _bites: Bites
+var _near := 0.0        # 0..1: gracz obok, wiec widac licznik kesow
 
 
 func _ready() -> void:
@@ -56,6 +58,10 @@ func _ready() -> void:
 	shape.position = Vector2(0, -4)
 	add_child(shape)
 	z_index = 2
+	_bites = Bites.new()
+	_bites.of = self
+	_bites.z_index = 20
+	add_child(_bites)
 	_seen = VisibleOnScreenNotifier2D.new()
 	_seen.rect = Rect2(-16, -24, 32, 32)
 	add_child(_seen)
@@ -202,6 +208,7 @@ func _bite(player: Player) -> bool:
 		dead = true
 	elif mass == 1:
 		EventBus.patch_seedling_ready.emit(hash(_key), global_position)
+		Juice.float_text(global_position + Vector2(0, -16), "LAST BITE = SEEDLING", SEED_OWN)
 		Sfx.play(&"seedling_ready", Juice.tone.bind(1.7, -12.0), 0.2)
 	_touch()
 	if GameState.acting == 0:
@@ -253,7 +260,11 @@ func _process(delta: float) -> void:
 		_nibble(delta)
 		GameState.acting = 0
 	if _seen.is_on_screen():
+		var p := Coop.me()
+		var close := p != null and p.global_position.distance_to(global_position) < Tuning.economy.nibble_reach * 2.5
+		_near = move_toward(_near, 1.0 if close and not is_collected else 0.0, delta * 5.0)
 		queue_redraw()
+		_bites.queue_redraw()
 
 
 func _nibble(delta: float) -> void:
@@ -283,7 +294,7 @@ func get_prompt_text() -> String:
 	var wet := "" if not planted else Loc.t("  (moist)" if _moist else "  (dry!)")
 	if is_seedling():
 		return Loc.t("{interact} take the seedling%s" if GameState.seedling.is_empty() else "Mouth full: hold {interact} to eat it%s") % wet
-	return Loc.t("hold {interact} nibble%s") % wet
+	return Loc.t("hold {interact} eat, %d to the seedling%s") % [mass - 1, wet]
 
 
 # --------------------------------------------------------------------------------------
@@ -331,6 +342,21 @@ func _on_new_day() -> void:
 # --------------------------------------------------------------------------------------
 # Rysunek
 # --------------------------------------------------------------------------------------
+
+## Licznik nad kepka: tyle kesow zostalo, a ostatni (zolty) to sadzonka.
+class Bites extends Node2D:
+	var of: AlgaePatch
+	func _draw() -> void:
+		if of._near <= 0.0 or of.is_collected:
+			return
+		var w := 6.0 * of.mass + 1.0
+		var at := Vector2(-floorf(w * 0.5), -27.0)
+		draw_rect(Rect2(at, Vector2(w, 7)), Color(0.05, 0.04, 0.05, 0.85 * of._near))
+		for i in of.mass:
+			var c := Color("ffd84a") if i == 0 else GREEN_LIGHT if of.tint == 0 else VIOLET_LIGHT
+			draw_rect(Rect2(at + Vector2(1 + 6 * i, 1), Vector2(5, 5)), Color(c.darkened(0.45), of._near))
+			draw_rect(Rect2(at + Vector2(2 + 6 * i, 1), Vector2(3, 4)), Color(c, of._near))
+
 
 func _draw() -> void:
 	if gone:

@@ -178,11 +178,11 @@ vec4 film(vec2 ps, vec2 gp, float t) {
 	if (hv < film_min * 0.5) return vec4(0.0);
 	float dist = terrain_dist(ps, gp);
 	// rant terenu zaslania ok. 2 px: warstwa zaczyna sie wyzej, zeby lustro bylo widac
-	float thick = 0.22 + hv * 0.85 + sin(t * 2.7 + gp.x * 2.3) * 0.02;
+	float thick = 0.22 + hv * 0.85;
 	if (dist < -0.35 || dist > thick) return vec4(0.0);
 	vec4 col = shallow_color;
 	float under = (thick - dist) * cell_px;
-	if (under < 1.0) col = meniscus_color;
+	if (under < 1.0) col = mix(meniscus_color, shallow_color, 0.22 + 0.22 * sin(t * 1.3 + gp.x * 0.9));
 	else if (under < 2.0) col = mix(shallow_color, meniscus_color, 0.45);
 	// odblaski plynacej wody: przesuwaja sie wzdluz warstwy
 	else if (fract(gp.x * 0.5 + gp.y * 0.5 - t * 0.9) < 0.08) col = mix(shallow_color, meniscus_color, 0.35);
@@ -248,7 +248,7 @@ vec4 shade(vec2 uv, vec2 ps, float t) {
 		if (ll < -8.0) ll = (sol(ps, lf) < 0.5) ? 0.0 : max(lc, 0.0);
 		if (lr < -8.0) lr = (sol(ps, rt) < 0.5) ? 0.0 : max(lc, 0.0);
 		float h = f.x < 0.5 ? mix((ll + lc) * 0.5, lc, f.x * 2.0) : mix(lc, (lc + lr) * 0.5, (f.x - 0.5) * 2.0);
-		fill = min(h, 1.0) + sin(t * 2.3 + (c.x + f.x) * 2.1) * 0.025;
+		fill = min(h, 1.0);
 		// cienka woda na pelnej komorce: co najmniej jeden rzad pikseli. Komorka pod spodem nie rysuje
 		// wtedy lustra, wiec bez tego falowanie robilo z niego przerywana, migajaca kreske.
 		if (s < 0.5 && v >= film_min && sol(ps, dn) < 0.5 && vol(ps, dn) >= 0.9) fill = max(fill, 1.0 / cell_px);
@@ -260,7 +260,8 @@ vec4 shade(vec2 uv, vec2 ps, float t) {
 	for (int k = 1; k <= 4; k++) d += step(0.5, vol(ps, c - vec2(0.0, float(k))));
 	float depth = clamp((d + f.y) / 5.0, 0.0, 1.0);
 	vec4 col = mix(shallow_color, deep_color, depth);
-	if (!water_above && (f.y - top) * cell_px < 1.0) col = meniscus_color;
+	// zycie tafli to wedrujacy blask, nie wysokosc: ulamek piksela falowania migal na lustrze stojacej wody
+	if (!water_above && (f.y - top) * cell_px < 1.0) col = mix(meniscus_color, shallow_color, 0.22 + 0.22 * sin(t * 1.3 + (c.x + f.x) * 0.9));
 	return col;
 }
 

@@ -184,8 +184,8 @@ func _run() -> void:
 			var pad: bool = dev != InputPrompts.DeviceType.KEYBOARD
 			var long := (Tutorial.STEPS.map(func(s: Array) -> String: return s[2] if pad and s[2] != "" else s[1]) + Tutorial.NOTES.values()).filter(func(s: String) -> bool:
 				var said := Tutorial.fill(s)
-				return said.contains("{") or Tutorial.split_rows(said, _font, Tutorial.BOX.size.x - 10.0).size() > 4)
-			check(low.is_empty() and long.is_empty(), "%s, urzadzenie %d: strony mieszcza sie w ramie, kroki w 4 wierszach %s %s" % [lang, dev, low, long])
+				return said.contains("{") or Tutorial.split_rows(said, _font, Tutorial.BOX.size.x - 10.0).size() > 3)
+			check(low.is_empty() and long.is_empty(), "%s, urzadzenie %d: strony mieszcza sie w ramie, kroki w 3 wierszach %s %s" % [lang, dev, low, long])
 	InputPrompts.set_device_type(InputPrompts.DeviceType.KEYBOARD)
 
 	print("[powrot]")

@@ -442,6 +442,42 @@ func _ready() -> void:
 		WaterSim.step()
 	check(WaterSim.volume_at(Vector2(12, 28)) > 0.9, "gorna polka nie oprozniona sztucznie ponizej progu")
 
+	print("[spokojna tafla] doplyw podnosi wode plynnie, bez skokow co kilka krokow")
+	grid([
+		"#..............#",
+		"#..............#",
+		"#..............#",
+		"#wwwwwwwwwwwwww#",
+		"#wwwwwwwwwwwwww#",
+		"################",
+	])
+	var worst := 0.0
+	var fell := 0.0
+	var was := PackedFloat32Array()
+	var sum0 := ledger()
+	var first := WaterSim.total_volume()
+	for n in 60:
+		# strumyk przy lewej scianie
+		WaterSim.set_volume(Vector2i(1, 2), WaterSim.volume_at(WaterSim.cell_to_world(Vector2i(1, 2))) + 0.12)
+		WaterSim.step()
+		if n < 10:
+			continue
+		var bytes := WaterSim.volume_bytes()
+		var now := PackedFloat32Array()
+		for i in range(4, 14):
+			var h := 0.0
+			for j in range(0, 5):
+				h += bytes.decode_float((j * WaterSim.cols + i) * 4) * WaterSim.cell
+			now.append(h)
+		if not was.is_empty():
+			for i in now.size():
+				worst = maxf(worst, absf(now[i] - was[i]))
+				fell = maxf(fell, was[i] - now[i])
+		was = now
+	check(worst < 0.6 and fell < 0.3, "slupki tafli nie skacza (najwiekszy krok %.2f px, spadek %.2f px)" % [worst, fell])
+	check(worst > 0.01, "a woda naprawde przybywa (%.1f komorki)" % (WaterSim.total_volume() - first))
+	check(absf(ledger() - sum0 - 60 * 0.12) < 0.05 or absf(ledger() - sum0) < 0.05, "wygladzanie nie gubi ani nie dodaje wody")
+
 	print("[M1-E7] prad: strumien plynie, sila ograniczona")
 	grid([
 		"################",

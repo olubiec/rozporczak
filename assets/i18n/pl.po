@@ -531,9 +531,6 @@ msgstr "  (mokro)"
 msgid "  (dry!)"
 msgstr "  (sucho!)"
 
-msgid "hold {interact} nibble%s"
-msgstr "trzymaj {interact} skub%s"
-
 msgid "{pierce} Crack silica cyst"
 msgstr "{pierce} Rozbij krzemową cystę"
 
@@ -1444,17 +1441,14 @@ msgstr "Napij się: wejdź do kałuży. Wskaźnik po lewej to Twoja woda"
 msgid "Eat a green tuft to its last bite, then {interact} takes the seedling"
 msgstr "Skub zieloną kępkę do ostatniego kęsa, potem {interact} zabiera sadzonkę"
 
-msgid "Plant it: stand on soft ground by water and press {interact}"
-msgstr "Posadź ją: stań na miękkiej ziemi przy wodzie i naciśnij {interact}"
-
 msgid "Sleep: from dusk on, hold {curl} in a burrow"
 msgstr "Sen: od zmierzchu trzymaj {curl} w norce"
 
 msgid "Now grow: fill the pantry, molt, outlive the Great Drought. More in the Guide (pause)"
 msgstr "Teraz rośnij: pełna spiżarnia, wylinki, Wielka Susza. Więcej w Poradniku (pauza)"
 
-msgid "Great Drought: {days} days without rain. Mornings are golden, but time goes on. Eat from the pantry, sleep from dusk"
-msgstr "Wielka Susza: {days} dni bez deszczu. Poranki są złote, ale czas płynie. Jedz ze spiżarni, śpij od zmierzchu"
+msgid "Great Drought: {days} days without rain. Days still pass: eat from the pantry, sleep from dusk"
+msgstr "Wielka Susza: {days} dni bez deszczu. Dni mijają dalej: jedz ze spiżarni, śpij od zmierzchu"
 
 msgid "The number by the little house: seconds you need to get home"
 msgstr "Liczba przy domku to sekundy drogi do norki"
@@ -1522,8 +1516,8 @@ msgstr "Każda norka daje schronienie i sen. By się wprowadzić, prześpij tam 
 msgid "Planting"
 msgstr "Sadzenie"
 
-msgid "1. Eat a green tuft down to its last bite. That is the seedling.\n2. Press {interact} to take it into your mouth.\n3. Stand on soft ground by water and press {interact}.\n4. Do not sleep with it: it dries out."
-msgstr "1. Zjedz zieloną kępkę do ostatniego kęsa. To sadzonka.\n2. {interact} zabiera ją do pyszczka.\n3. Stań na miękkiej ziemi przy wodzie i naciśnij {interact}.\n4. Nie śpij z nią: uschnie."
+msgid "1. Eat a green tuft down to its last bite. That is the seedling.\n2. Press {interact} to take it into your mouth.\n3. Go to soft ground by water. When the arrow shows a blue drop, press {interact}.\n4. Do not sleep with it: it dries out."
+msgstr "1. Zjedz zieloną kępkę do ostatniego kęsa. To sadzonka.\n2. {interact} zabiera ją do pyszczka.\n3. Idź na miękką ziemię przy wodzie. Gdy strzałka ma niebieską kroplę, naciśnij {interact}.\n4. Nie śpij z nią: uschnie."
 
 msgid "A bed grows one bite each night, but only if it was wet that day. {dry} dry days kill it. Full bed: {cap} bites, later {capmax}.\n\nLeave the last bite and it grows again. Up to {beds} beds, +{bedplus} per resident."
 msgstr "Grządka rośnie o kęs na noc, ale tylko gdy w dzień miała wodę. {dry} suche dni ją zabijają. Pełna ma {cap} kęsy, potem {capmax}.\n\nZostaw ostatni kęs, a odrośnie. Grządek może być {beds}, +{bedplus} z każdym domownikiem."
@@ -1626,3 +1620,36 @@ msgstr "{interact} weź sadzonkę%s"
 
 msgid "Mouth full: hold {interact} to eat it%s"
 msgstr "Pyszczek zajęty: trzymaj {interact}, by zjeść%s"
+
+msgid "hold {interact} eat, %d to the seedling%s"
+msgstr "trzymaj {interact}: jedz, do sadzonki %d%s"
+
+msgid "LAST BITE = SEEDLING"
+msgstr "OSTATNI KĘS = SADZONKA"
+
+msgid "Plant it: find soft ground by water. When the arrow shows a blue drop, press {interact}"
+msgstr "Posadź ją: miękka ziemia przy wodzie. Gdy strzałka ma niebieską kroplę, naciśnij {interact}"
+
+msgid "The green sprout at your mouth is the seedling. The arrow shows where you can plant it"
+msgstr "Zielona roślinka przy pyszczku to sadzonka. Strzałka pokazuje, gdzie ją posadzisz"
+
+msgid "{interact} plant the seedling here"
+msgstr "{interact} posadź tu sadzonkę"
+
+msgid "{interact} plant here, but it is dry: no water near"
+msgstr "{interact} posadź, ale tu sucho: brak wody obok"
+
+msgid "Seedling: stand on soft ground to plant it"
+msgstr "Sadzonka: stań na miękkiej ziemi"
+
+msgid "Seedling: this is stone. Find moss or peat"
+msgstr "Sadzonka: tu jest kamień. Szukaj mchu lub torfu"
+
+msgid "Seedling: too deep. Plant it on the shore"
+msgstr "Sadzonka: za głęboko. Posadź na brzegu"
+
+msgid "Seedling: too close to another tuft"
+msgstr "Sadzonka: za blisko innej kępki"
+
+msgid "Seedling: too many beds. Wake a sleeper first"
+msgstr "Sadzonka: za dużo grządek. Zbudź śpiącego"

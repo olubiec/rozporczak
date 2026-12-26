@@ -98,6 +98,7 @@ var _wet_sheen: float = 0.0
 var brush: Brush
 ## Splyw rynna (PLAN_MVP 5).
 var slide: WaterSlide
+var plant_ghost: PlantGhost
 var _land_lock: float = 0.0
 var _tick_start_pos: Vector2 = Vector2.ZERO
 var _last_safe_pos: Vector2 = Vector2.INF
@@ -151,6 +152,8 @@ func _ready() -> void:
 	add_child(brush)
 	brush.setup(self)
 	add_child(SeedlingTuft.new(self))
+	plant_ghost = PlantGhost.new(self)
+	add_child(plant_ghost)
 	add_child(WaterFx.new(self))
 	slide = WaterSlide.new(self)
 	add_child(slide)
@@ -1250,17 +1253,13 @@ func try_plant() -> bool:
 	if Coop.mode == Coop.Mode.GUEST:
 		Coop.lan.ask_own(&"plant")
 		return true
-	var why := _plant_block_reason()
+	var why := plant_block_reason()
 	if why != "":
 		Juice.float_text(global_position + Vector2(0, -16), why, Color("FF9A6A"))
 		EventBus.action_refused.emit(global_position, &"no_support")
 		return true
 	var w := _terrain_world()
-	var at := global_position + Vector2(-8.0 if facing_left else 8.0, 0.0)
-	var hit := get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(
-			at + Vector2(0, -10), at + Vector2(0, 8), TERRAIN_WORLD_MASK, [get_rid()]))
-	if not hit.is_empty():
-		at = hit["position"]
+	var at := plant_spot()
 	var patch: AlgaePatch = w.call(&"add_patch", at)
 	patch.mass = 1
 	patch.tint = int(GameState.seedlings[slot].get("tint", 0))
@@ -1273,7 +1272,15 @@ func try_plant() -> bool:
 	return true
 
 
-func _plant_block_reason() -> String:
+## Miejsce na ziemi przed postacia, w ktorym stanie sadzonka.
+func plant_spot() -> Vector2:
+	var at := global_position + Vector2(-8.0 if facing_left else 8.0, 0.0)
+	var hit := get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(
+			at + Vector2(0, -10), at + Vector2(0, 8), TERRAIN_WORLD_MASK, [get_rid()]))
+	return hit["position"] if not hit.is_empty() else at
+
+
+func plant_block_reason() -> String:
 	var w := _terrain_world()
 	if w == null or not w.has_method(&"add_patch") or not grounded() or is_wall_climbing:
 		return "STAND ON PEAT"
@@ -1440,15 +1447,15 @@ func _on_exposure_area_exited(area: Area2D) -> void:
 func _on_interact_area_entered(area: Area2D) -> void:
 	if not current_interactables.has(area):
 		current_interactables.append(area)
-	_refresh_interact_prompt()
+	refresh_interact_prompt()
 
 
 func _on_interact_area_exited(area: Area2D) -> void:
 	current_interactables.erase(area)
-	_refresh_interact_prompt()
+	refresh_interact_prompt()
 
 
-func _refresh_interact_prompt() -> void:
+func refresh_interact_prompt() -> void:
 	var best: Area2D = null
 	var best_d := INF
 	for area in current_interactables:
@@ -1457,7 +1464,13 @@ func _refresh_interact_prompt() -> void:
 			if d < best_d:
 				best_d = d
 				best = area
-	tell(&"interaction_prompt_changed", [str(best.call("get_prompt_text")) if best != null else ""])
+	var said := str(best.call("get_prompt_text")) if best != null else ""
+	tell(&"interaction_prompt_changed", [said if said != "" or plant_ghost == null else plant_ghost.line])
+
+
+## Czy interakcja trafi w cos obok, zanim dojdzie do sadzenia.
+func has_interactable() -> bool:
+	return current_interactables.any(func(a: Area2D) -> bool: return is_instance_valid(a) and a.monitorable and a.has_method("interact"))
 
 
 func _setup_audio() -> void:

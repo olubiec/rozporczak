@@ -80,6 +80,70 @@ func _run() -> void:
 	await _frames(3)
 	check(not card.visible and not get_tree().paused, "karte zamyka kazdy przycisk, takze kolko")
 
+	print("[sadzonka]")
+	GameState.seedling = {"wild": true}
+	await _frames(2)
+	check(Tutorial.STEPS[tut._current()][0] == &"plant", "z sadzonka w pyszczku samouczek uczy sadzenia")
+	var g := p.plant_ghost
+	var good := false
+	var lines := {}
+	for dx in range(-160, 161, 10):
+		p.global_position = Vector2(GameState.active_shelter_pos.x + dx, w.gen.surface(GameState.active_shelter_pos.x + dx) - 3.0)
+		p.velocity = Vector2.ZERO
+		p.hydration = p.max_hydration
+		for i in 16:
+			await get_tree().physics_frame
+		await _frames(1)
+		g._look()
+		lines[g.line] = true
+		if g.ok and not good:
+			good = true
+			var spot := p.plant_spot()
+			check(g.line.contains("plant") and _hud(w)._raw_prompt == g.line, "podpowiedz mowi, ze tu mozna sadzic: %s" % g.line)
+			p.try_interact()
+			var beds := get_tree().get_nodes_in_group(&"patches").filter(func(n: Node) -> bool: return (n as AlgaePatch).planted and (n as AlgaePatch).global_position.distance_to(spot) < 2.0)
+			check(beds.size() == 1 and GameState.seedling.is_empty(), "grzadka staje dokladnie tam, gdzie pokazala strzalka")
+			g._look()
+			check(not g.ok and g.line == "", "po posadzeniu strzalka znika")
+			GameState.seedling = {"wild": true}
+	check(good and not lines.has(""), "w kazdym miejscu gra mowi, czy da sie sadzic albo dlaczego nie: %s" % [lines.keys()])
+	GameState.seedling = {}
+
+	print("[obudzony idzie do domu]")
+	var res := get_tree().get_first_node_in_group(&"residents") as Residents
+	for n in get_tree().get_nodes_in_group(&"tuns"):
+		var tun := n as Tun
+		if tun.id != 2:
+			continue
+		tun.awaken()
+		check(res.trip_of(2) != null and res.trip_of(2).pos.distance_to(tun.global_position) < 8.0, "rusza z miejsca, w ktorym spal")
+		var last := res.trip_of(2).pos
+		var jump := 0.0
+		for i in 60 * 90:
+			var trip := res.trip_of(2)
+			if trip == null:
+				break
+			jump = maxf(jump, trip.pos.distance_to(last))
+			last = trip.pos
+			trip.step(1.0 / 30.0)
+			if i % 40 == 0:
+				await get_tree().process_frame
+		check(res.trip_of(2) == null and jump < 4.0 and last.distance_to(GameState.active_shelter_pos) < 60.0, "dochodzi pod dom bez przeskokow (najwiekszy krok %.1f px)" % jump)
+
+	print("[slizg]")
+	p.slide.riding = true
+	p.rig._glide = 0.0
+	var phase := p.rig._phase
+	p.rig.set_anim_state(&"crawl_right")
+	for i in 30:
+		p.slide.riding = true
+		p.rig._speed = 46.0
+		p.rig._process(1.0 / 60.0)
+		if i == 12:
+			phase = p.rig._phase
+	check(p.rig._glide == 1.0 and p.rig._phase == phase and p.rig._legs.all(func(l) -> bool: return l.swing < 0.0), "z pradem jedzie na brzuchu, nogi nie biegna")
+	p.slide.stop()
+
 	print("[przewrot z sufitu]")
 	# osobna pusta scena: doczytywany teren swiata wypychal postac spod sztucznego sufitu
 	w.queue_free()
@@ -137,3 +201,7 @@ func _run() -> void:
 
 	print("VerifyGuide: %s" % ("OK" if _fails == 0 else "%d bledow" % _fails))
 	get_tree().quit(1 if _fails > 0 else 0)
+
+
+func _hud(w: Node) -> Node:
+	return w.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n.has_method("_render_prompt"))[0]

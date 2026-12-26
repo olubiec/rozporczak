@@ -124,6 +124,8 @@ func physics_update(delta: float) -> void:
 		# rynna niesie; klawisze przyspieszaja albo pozwalaja brodzic pod prad
 		if absf(axis_x) > 0.05:
 			player.set_facing_vector(Vector2(axis_x, 0.0))
+		elif player.slide.riding:
+			player.set_facing_vector(Vector2(player.slide.dir, 0.0))
 		player.approach_speed_x(player.slide.target_speed(axis_x), Tuning.extras.slide_response, delta)
 	elif absf(axis_x) > 0.05 and not _at_edge:
 		player.set_facing_vector(Vector2(axis_x, 0.0))
@@ -133,7 +135,7 @@ func physics_update(delta: float) -> void:
 	else:
 		player.approach_speed_x(0.0, player.crawl_brake, delta)
 	# the gait follows the actual speed, not the key press (no moonwalking)
-	if absf(player.velocity.x) > 1.2 and (not player.slide.riding or absf(axis_x) > 0.05):
+	if absf(player.velocity.x) > 1.2 and not player.slide.riding:
 		player.play_directional_anim(&"crawl")
 	else:
 		player.play_directional_anim(&"idle")

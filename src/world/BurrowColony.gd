@@ -156,11 +156,23 @@ func _find_spot() -> Vector2:
 	return Vector2.INF
 
 
+func _near_spot(at: Vector2) -> Vector2:
+	for r in range(1, int(BABY_LOOK * 2.0) + 1):
+		for off: Vector2 in [Vector2(-r, 0), Vector2(r, 0), Vector2(0, -r), Vector2(0, r)]:
+			var y := _ground_y(at.x + off.x, at.y + off.y)
+			if not is_nan(y):
+				return Vector2(at.x + off.x, roundf(y))
+	return Vector2.INF
+
+
 ## Stawia na podlozu. Gdy ktos je wykopal, szuka nowego miejsca. False: jeszcze nie ma gdzie stanac.
 func _settle(s: Node2D) -> bool:
 	var y := _ground_y(s.position.x, s.position.y) if s.visible else NAN
 	if is_nan(y):
-		var spot := _find_spot()
+		# najpierw podloga tuz obok: stromy prog nie moze przeniesc mlodego na drugi koniec norki
+		var spot := _near_spot(s.position) if s.visible else Vector2.INF
+		if spot == Vector2.INF:
+			spot = _find_spot()
 		s.visible = spot != Vector2.INF
 		if s.visible:
 			s.position = spot

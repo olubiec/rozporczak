@@ -78,6 +78,10 @@ func _run() -> void:
 	p.smooth_camera.limit_right = 10000
 	p.smooth_camera.limit_left = -10000
 	p.smooth_camera.limit_top = -10000
+	if OS.get_cmdline_user_args().size() > 1 and OS.get_cmdline_user_args()[1] == "slide":
+		await _slides()
+		_save()
+		return
 	if OS.get_cmdline_user_args().size() > 1:
 		await _ceilings()
 		_save()
@@ -121,6 +125,29 @@ func _run() -> void:
 		await get_tree().physics_frame
 	await _strip("ladowanie", [], 1)
 	_save()
+
+
+## Rynna bez wody: prad udaje podstawiony WaterSlide.
+class Chute extends WaterSlide:
+	var on := true
+	func step(_delta: float, axis: float = 0.0) -> bool:
+		active = on
+		dir = 1.0
+		steer(axis if axis != 0.0 or not on else 1.0 if riding else axis)
+		return riding
+
+
+func _slides() -> void:
+	_ground([Vector2(2000, 0), Vector2(2060, 0), Vector2(2200, 60), Vector2(2300, 60), Vector2(2300, 140), Vector2(2000, 140)])
+	var c := Chute.new(p)
+	p.add_child(c)
+	p.slide = c
+	await _place(Vector2(2030, 0))
+	await _strip("zjazd: wejscie", [&"move_right"], 6)
+	await _strip("zjazd: bez klawisza", [], 5)
+	c.on = false
+	await _strip("koniec pradu", [&"move_right"], 4)
+	c.on = true
 
 
 ## Ziemia - sciana - sufit i z powrotem na ziemie, na wysokosc korytarza h.

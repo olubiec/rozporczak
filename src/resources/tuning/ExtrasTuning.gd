@@ -46,6 +46,12 @@ extends Resource
 @export var water_seek_px: float = 72.0
 @export var water_seek_interval_s: float = 3.0
 @export var resident_speed: float = 7.0
+## Droga obudzonego (albo przeprowadzka) do domu: px/s i chwila, w ktorej jeszcze sie przeciaga.
+@export var resident_trip_speed: float = 24.0
+@export var resident_wake_s: float = 1.6
+## Slizg na brzuchu: o ile px nizej lezy cialo i jak szybko sie kladzie (na s).
+@export var slide_belly_px: float = 2.6
+@export var slide_pose_rate: float = 7.0
 ## Jak daleko w gore i w dol (px) domownik szuka podlogi pod swoim miejscem.
 @export var resident_floor_search_px: float = 48.0
 ## Najmniejszy odstep (px) miedzy miejscami domownikow.

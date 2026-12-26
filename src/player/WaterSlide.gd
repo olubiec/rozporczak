@@ -36,7 +36,9 @@ func step(delta: float, axis: float = 0.0) -> bool:
 		_splash_t -= delta
 		if _splash_t <= 0.0:
 			_splash_t = Tuning.extras.slide_splash_interval
-			Juice.burst(_player.global_position + Vector2(-dir * 7.0, -2), Color("cdf2f8"), 2, 14.0)
+			# fala przed piersia i smuga za nim
+			Juice.burst(_player.global_position + Vector2(dir * 12.0, -3), Color("e6fbff"), 3, 26.0)
+			Juice.burst(_player.global_position + Vector2(-dir * 12.0, -1), Color("9fd8e2"), 2, 12.0)
 	return riding or (active and axis * dir < -0.3)
 
 

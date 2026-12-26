@@ -52,6 +52,10 @@ func _run() -> void:
 		GameState.tips[t] = true
 	await _wait(150)
 	var home := GameState.active_shelter_pos
+	if "plant" in what:
+		await _planting(home)
+	if "trip" in what:
+		await _trips()
 	if "dusk" in what:
 		GameState.pantry[&"algae"] = 6
 		WeatherManager.set_phase(WeatherManager.WeatherPhase.DRYING_WARNING)
@@ -164,3 +168,53 @@ func _run() -> void:
 		await _go(home + Vector2(70, -10))
 		await _snap("9colony")
 	get_tree().quit()
+
+
+## Kepka z licznikiem kesow, sadzonka w pyszczku i cien grzadki: sucho, mokro, za twardo.
+func _planting(home: Vector2) -> void:
+	var tuft: AlgaePatch = null
+	for n in get_tree().get_nodes_in_group(&"patches"):
+		var t := n as AlgaePatch
+		if not t.planted and t.mass > 1 and (tuft == null or t.global_position.distance_to(home) < tuft.global_position.distance_to(home)):
+			tuft = t
+	await _go(tuft.global_position + Vector2(-9, -2))
+	await _snap("p1tuft")
+	while not tuft.is_seedling():
+		tuft._bite(p)
+	await _wait(10)
+	await _snap("p2last")
+	tuft.interact(p)
+	var ghosts := {}
+	for dx in range(-140, 141, 10):
+		var x := home.x + dx
+		var y := _w.gen.surface(x)
+		await _go(Vector2(x, y - 3.0))
+		var g := p.plant_ghost
+		var kind := "wet" if g.ok and g.wet else "dry" if g.ok else g.line.get_slice(":", 1).strip_edges().get_slice(" ", 0) + g.line.get_slice(" ", 2)
+		if kind != "" and not ghosts.has(kind):
+			ghosts[kind] = true
+			print("plant ", kind, " | ", g.line)
+			await _snap("p3_" + kind)
+
+
+func _trips() -> void:
+	for t in get_tree().get_nodes_in_group(&"tuns"):
+		var tun := t as Tun
+		tun.awaken()
+		var res := get_tree().get_first_node_in_group(&"residents") as Residents
+		var time := 0.0
+		var dug := 0.0
+		var k := 0
+		while res.trip_of(tun.id) != null and time < 240.0:
+			var trip := res.trip_of(tun.id)
+			dug += float(trip.digging) / 60.0
+			if fmod(time, 6.0) < 1.0 / 60.0 and k < 4 and DisplayServer.get_name() != "headless":
+				await _go(trip.pos + Vector2(0, 5))
+				p.velocity = Vector2.ZERO
+				time += 40.0 / 60.0
+				await _snap("t%d_%d" % [tun.id, k])
+				k += 1
+			await get_tree().physics_frame
+			p.hydration = p.max_hydration
+			time += 1.0 / 60.0
+		print("trip %d: %.0f px, %.0f s, przez teren %.1f s" % [tun.id, tun.global_position.distance_to(GameState.active_shelter_pos), time, dug])

@@ -109,6 +109,8 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
 - **M1-E6:** przejście ląd–woda nie może szarpać. Prędkość jest interpolowana przez 0,28 s (napięcie powierzchniowe), a po wyjściu z wody dostajemy 0,3× przez tę chwilę.
 - **M1-E7:** prąd wody (`WaterSim.current_at`, z przepływu w symulacji) ma najwyżej 0,55 prędkości pływania z chwytem. Z chwytem pcha 20% siły, w toni 50%, więc pod prąd **zawsze** da się płynąć. Płytka spływająca woda nie wciąga w pływanie.
 - **M1-E8:** spływ (`WaterSlide`) nie porywa stojącego. Bez klawisza pazury trzymają niesporczaka w miejscu; zjazd zaczyna się od kroku z prądem, trwa po puszczeniu klawisza i kończy się krokiem pod prąd albo zanikiem wody.
+- **M1-E9:** w spływie postać jedzie na brzuchu: przednie łapki wyciągnięte, tylne wleczone, faza chodu stoi. Gdy prąd się kończy, wstaje i idzie.
+- **M1-E10:** wyrównywanie tafli rozkłada się na wszystkie kroki symulacji. Słupek wody w spokojnym zbiorniku nie skacze i nie faluje sam z siebie; życie tafli to przesuwający się odblask.
 - **M1-E9:** gdy gracz pcha i stoi, po 0,3 s widać krawędź, która zawadza (żółta: da się wykopać, jasna: nie), a po 1,1 s raz pojawia się podpowiedź słowami. Samo „w dół” na płaskiej ziemi się nie liczy.
 - **M1-E8:** pad i klawiatura jednocześnie: wygrywa ostatnie wejście, bez sumowania.
 - **M1-E9:** ubita ścieżka. Komórka powietrza staje się „ubita”, gdy:
@@ -240,6 +242,8 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
 - **M6-E7:** skubanie dwóch nakładających się kępek: zawsze wybieramy najbliższą środkowi gracza. Podświetla się tylko jedna.
 - **M6-E8:** przerwanie skubania w połowie kęsu (puszczenie) nie daje kęsu; postęp kęsu się zeruje. Kęsy są atomowe.
 - **M6-E9:** maks. 24 posadzone kępki na świat (wydajność i czytelność mapy). 25. sadzenie: odmowa z komunikatem.
+- **M6-E10:** z sadzonką w pyszczku strzałka i klamra pokazują dokładne miejsce sadzenia. Niebieska kropla: jest tam woda, przekreślona: sucho. Gdy sadzić nie można, podpowiedź podaje powód.
+- **M6-E11:** nad kępką obok gracza stoi licznik kęsów; żółty to ostatni kęs, czyli sadzonka.
 - **M6-E10:** zjedzenie zalążka **dzikiej** kępki usuwa ją na zawsze. Dzikie kępki się nie odnawiają (ta wiedza ma być czytelna z wyglądu zalążka: inny kolor).
 
 ## 7. Brzuch, spiżarnia, ekonomia [VS]
@@ -348,6 +352,7 @@ Dar „filc” otwiera skorupy komór 2 i 3.
 
 **Przypadki brzegowe:**
 - **M11-E1:** domownik nigdy nie umiera i nie odchodzi.
+- **M11-E3:** obudzony wraca do domu na własnych łapkach (`ResidentTrip`), po ścianach, a przez teren tylko tam, gdzie nie ma wolnej drogi. Tak samo przy zmianie domu. Kto nie zdąży do nocy, rano jest w domu.
 - **M11-E2:** wszyscy domownicy uśpieni i pusta spiżarnia: gra jest dalej wygrywalna. Dzikie kępki plus jedna wilgotna grządka wystarczą, żeby odbudować się w 2 dni (test symulacyjny ekonomii).
 
 ## 12. Mapa [VS: podstawowa; MVP: pełna]
