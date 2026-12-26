@@ -48,6 +48,12 @@ extends Resource
 @export var hunger_bite_relief_s: float = 30.0
 ## px: tak blisko norki albo zajetej niszy mozna spac.
 @export var sleep_radius: float = 32.0
+## Nowy dom trzeba oswoic: tyle nocy pod rzad w tej samej obcej norce, potem przeprowadzka za
+## tyle jedzenia ze spizarni (prowiant na droge). Obca norka od razu daje schronienie i sen.
+@export var settle_nights: int = 2
+@export var move_food: int = 6
+## s: tyle czeka pytanie o przeprowadzke na drugie nacisniecie.
+@export var move_confirm_s: float = 4.0
 @export var drought_cost_player: int = 6
 @export var drought_cost_resident: int = 4
 @export var drought_cost_young: int = 2

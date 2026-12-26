@@ -18,6 +18,13 @@ const FRAME_RATES: Array[int] = [0, 120, 60]
 const AUTO_LIMIT := 170.0
 
 signal smooth_motion_changed
+signal graphics_changed
+## Grafika: Auto sama odciaza karte, gdy klatki sa wolne (FrameWatch); Full nigdy; Light od razu najlzej.
+enum Graphics { AUTO, FULL, LIGHT }
+const GRAPHICS_NAMES: Array[String] = ["Auto", "Full", "Light"]
+var graphics := Graphics.AUTO
+## Do ktorego kroku zeszlo Auto (0 = wszystko wlaczone).
+var auto_level := 0
 ## Poziom trudnosci (PLAN_MVP 3.9): 0 Spokojny, 1 Zwykly, 2 Surowy.
 var difficulty := 1
 var save_slot := 1
@@ -42,6 +49,8 @@ func _ready() -> void:
 		vibration = bool(cfg.get_value("input", "vibration", true))
 		fullscreen = bool(cfg.get_value("display", "fullscreen", false))
 		smooth_motion = bool(cfg.get_value("display", "smooth_motion", true))
+		graphics = clampi(int(cfg.get_value("display", "graphics", 0)), 0, 2) as Graphics
+		auto_level = clampi(int(cfg.get_value("display", "auto_level", 0)), 0, 2)
 		frame_rate = int(cfg.get_value("display", "frame_rate", 0))
 		if not frame_rate in FRAME_RATES:
 			frame_rate = 0
@@ -93,6 +102,33 @@ func set_smooth_motion(on: bool) -> void:
 		smooth_motion_changed.emit()
 
 
+## Wybor z menu zaczyna Auto od nowa, z pelna grafika.
+func set_graphics(mode: int) -> void:
+	graphics = clampi(mode, 0, 2) as Graphics
+	auto_level = 0
+	graphics_changed.emit()
+
+
+func set_auto_level(level: int) -> void:
+	auto_level = level
+	graphics_changed.emit()
+	save()
+
+
+## 0 = pelna grafika, 1 = bez poswiaty i smug, 2 = takze bez plynnej kamery.
+func light_level() -> int:
+	match graphics:
+		Graphics.FULL:
+			return 0
+		Graphics.LIGHT:
+			return 2
+	return auto_level
+
+
+func smooth_now() -> bool:
+	return smooth_motion and light_level() < 2
+
+
 func set_frame_rate(fps: int) -> void:
 	frame_rate = fps
 	_apply_frame_rate()
@@ -119,6 +155,8 @@ func save() -> void:
 	cfg.set_value("display", "fullscreen", fullscreen)
 	cfg.set_value("display", "smooth_motion", smooth_motion)
 	cfg.set_value("display", "frame_rate", frame_rate)
+	cfg.set_value("display", "graphics", int(graphics))
+	cfg.set_value("display", "auto_level", auto_level)
 	cfg.set_value("input", "vibration", vibration)
 	cfg.set_value("game", "difficulty", difficulty)
 	cfg.set_value("game", "slot", save_slot)

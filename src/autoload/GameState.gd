@@ -25,8 +25,20 @@ const TRAITS := {
 const TRAIT_ORDER: Array[StringName] = [&"belly", &"cuticle", &"stylets", &"glow"]
 
 const BASE_BELLY_SLOTS := 3
-const DEED_TEXT := {&"patch_regrown": "Let a sown bed regrow", &"cyst_cracked": "Crack a silica cyst",
+const DEED_TEXT := {&"patch_regrown": "Plant a seedling, let it regrow", &"cyst_cracked": "Crack a silica cyst",
 	&"source_unclogged": "Unclog the Source"}
+## Jak to zrobic: dwie linie do okna norki (po ok. 44 znaki).
+const DEED_HOW := {
+	&"patch_regrown": ["Eat wild algae down to one bite, take it,", "plant it on wet peat and sleep till it grows."],
+	&"cyst_cracked": ["Glass balls hide deep below. With Silica", "Stylets stab one until it cracks."],
+	&"source_unclogged": ["A felt plug blocks the pipe above the", "deep chamber. Dig it out from the top."]}
+const TUN_HOW := {
+	1: ["A quartz cup lies just under the peat. Dig", "through its lid and let water run in."],
+	2: ["A felt chamber lies deeper. Droplet teaches", "you to dig felt; then feed her from the pantry."],
+	3: ["The deepest felt chamber. Plant living", "algae next to Glimmer and keep it wet."]}
+const DROUGHT_HOW := ["Dry days are counted at the top right. Fill", "the pantry, then sleep them through at home."]
+const FOOD_WHERE := {&"algae": "green tufts by water", &"pollen": "yellow balls up high",
+	&"diatom": "glass boats on stone", &"spore": "glowing dots deep down"}
 
 var active_shelter_pos: Vector2 = Vector2.ZERO
 var discovered_shelters: Array[Vector2] = []
@@ -86,6 +98,10 @@ var seedling: Dictionary:
 	set(v):
 		seedlings[acting] = v
 ## Mapa: odsloniete komorki 8 px i znaczniki gracza.
+## Obca norka, w ktorej gracz nocuje: {pos, nights}. Pusta, gdy spi u siebie.
+var settling: Dictionary = {}
+## Komorki mapy, przez ktore niesporczak naprawde przeszedl (slad na mapie).
+var walked := PackedByteArray()
 var seen := PackedByteArray()
 var map_marks: Array = []
 ## Beczulki: id -> {awake, fed, hungry}.
@@ -102,7 +118,7 @@ var surprise: Dictionary = {}
 ## Wszystko, co idzie do zapisu gry.
 const SAVED: Array[StringName] = [&"active_shelter_pos", &"discovered_shelters", &"belly", &"pantry", &"traits", &"instar",
 	&"eggs", &"colony", &"rains", &"season", &"great_drought_at", &"best_colony", &"days", &"broods",
-	&"dried_since_molt", &"eaten", &"broken", &"barriers", &"tips", &"grow_spots", &"play_time", &"stage_log", &"patches", &"seedling", &"seen", &"map_marks", &"tuns", &"deeds", &"drought_beds",
+	&"dried_since_molt", &"eaten", &"broken", &"barriers", &"tips", &"grow_spots", &"play_time", &"stage_log", &"patches", &"seedling", &"settling", &"seen", &"walked", &"map_marks", &"tuns", &"deeds", &"drought_beds",
 	&"herbarium", &"surprise", &"stall_days", &"hunger_left"]
 
 
@@ -169,6 +185,46 @@ func set_active_shelter(pos: Vector2) -> void:
 	if not discovered_shelters.has(pos):
 		discovered_shelters.append(pos)
 	EventBus.active_shelter_changed.emit(pos)
+
+
+## Pierwsze wejscie do norki: od teraz mozna w niej spac. True tylko za pierwszym razem.
+func discover_shelter(pos: Vector2) -> bool:
+	for s in discovered_shelters:
+		if s.distance_to(pos) < 4.0:
+			return false
+	discovered_shelters.append(pos)
+	return true
+
+
+## Noc w norce `pos`. W obcej rosnie oswojenie, u siebie (albo w innej) liczy sie od nowa.
+func count_settle_night(pos: Vector2) -> void:
+	if pos.distance_to(active_shelter_pos) < 10.0:
+		settling.clear()
+	elif settle_nights_at(pos) > 0:
+		settling.nights = int(settling.nights) + 1
+	else:
+		settling = {"pos": pos, "nights": 1}
+
+
+func settle_nights_at(pos: Vector2) -> int:
+	return int(settling.nights) if not settling.is_empty() and (settling.pos as Vector2).distance_to(pos) < 10.0 else 0
+
+
+## Czemu nie mozna sie tu przeprowadzic: &"" (mozna), &"nights", &"food".
+func move_block_reason(pos: Vector2) -> StringName:
+	if settle_nights_at(pos) < Tuning.economy.settle_nights:
+		return &"nights"
+	return &"" if pantry_total() >= Tuning.economy.move_food else &"food"
+
+
+## Przeprowadzka: prowiant znika, reszta spizarni i domownicy ida z niesporczakiem.
+func move_home(pos: Vector2) -> bool:
+	if move_block_reason(pos) != &"":
+		return false
+	take_from_pantry(Tuning.economy.move_food)
+	settling.clear()
+	set_active_shelter(pos)
+	return true
 
 
 # ---------------------------------------------------------------- brzuch
@@ -398,6 +454,27 @@ func stage_gates(stage: Dictionary) -> Array:
 
 
 ## Dlaczego nie mozna teraz liniec z cecha t ("" = mozna). Krotko: miesci sie w oknie norki.
+## Pierwszy brak na drodze do linienia z cecha t, wytlumaczony w dwoch liniach.
+func molt_how(t: StringName) -> Array:
+	var st := next_stage()
+	if st.is_empty() or is_trait_maxed(t):
+		return ["", ""]
+	if droughts_survived() < int(st.get("droughts", 0)):
+		return DROUGHT_HOW
+	var tun := int(st.get("tun", 0))
+	if tun > 0 and not _tun_awake(tun):
+		return TUN_HOW[tun]
+	var deed: StringName = st.get("deed", &"")
+	if deed != &"" and deed_count(deed) == 0:
+		return DEED_HOW[deed]
+	var need := molt_needs(t)
+	for f in need:
+		var lack := int(need[f]) - int(pantry.get(f, 0))
+		if lack > 0:
+			return ["Bring %d more %s home:" % [lack, str(FOODS[f]["name"]).to_lower()], str(FOOD_WHERE[f]) + "."]
+	return ["", ""]
+
+
 func molt_block_reason(t: StringName) -> String:
 	if next_stage().is_empty():
 		return "Fully grown"
@@ -795,6 +872,8 @@ func reset_run() -> void:
 	for s in seedlings:
 		s.clear()
 	seen.clear()
+	walked.clear()
+	settling.clear()
 	map_marks.clear()
 	tuns.clear()
 	deeds.clear()

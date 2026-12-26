@@ -39,6 +39,26 @@ func _ready() -> void:
 	w.refresh_view(false)
 	check(w.view == null and win.content_scale_mode == Window.CONTENT_SCALE_MODE_VIEWPORT, "wylaczenie przywraca stare rysowanie")
 	Settings.smooth_motion = true
+	print("[pilnowanie klatek]")
+	var watch: FrameWatch = w.get_node("FrameWatch")
+	var T: WorldTuning = Tuning.world
+	var windows := func(ms: float, n: int) -> void:
+		for i in n * ceili(T.frame_watch_window_s * 1000.0 / ms):
+			watch.take(ms)
+	windows.call(20.0, T.frame_watch_windows * 2)
+	check(Settings.auto_level == 0, "50 klatek: nic sie nie wylacza")
+	windows.call(40.0, T.frame_watch_windows - 1)
+	check(Settings.auto_level == 0, "chwilowe zaciecie to jeszcze nie powod")
+	windows.call(40.0, 1)
+	check(Settings.auto_level == 1 and not w.light_shafts.visible and w.view != null, "dlugo wolno: najpierw znikaja smugi i poswiata")
+	windows.call(40.0, T.frame_watch_windows)
+	check(Settings.auto_level == 2 and w.view == null, "dalej wolno: potem plynna kamera")
+	windows.call(40.0, T.frame_watch_windows * 2)
+	check(Settings.auto_level == 2, "i na tym koniec")
+	Settings.set_graphics(Settings.Graphics.FULL)
+	windows.call(40.0, T.frame_watch_windows * 2)
+	check(Settings.light_level() == 0 and w.light_shafts.visible and w.view != null, "Full: gracz chce wszystko, wiec nic nie znika")
+	Settings.set_graphics(Settings.Graphics.AUTO)
 	print("[limit klatek]")
 	check(Settings.frame_cap(0, 60.0) == 0 and Settings.frame_cap(0, 144.0) == 0, "monitor do 170 Hz: tyle, ile odswieza")
 	check(Settings.frame_cap(0, 240.0) == 120, "240 Hz: rowno co drugie odswiezenie")

@@ -230,7 +230,7 @@ Materiał: drewno, papier, kropla. Najkrótsze i najcichsze dźwięki w grze, be
 | `belly_full` | 1 | 200 ms | zwykłe | stłumione „bulg” |
 | `belly_empty` | 1 | 200 ms | zwykłe | ciche burczenie |
 | `year_result` | 1 | 1,5 s | zwykłe | rozwinięcie karty |
-| `herbarium_new` | 1 | 600 ms | zwykłe | nowa karta zielnika |
+| `herbarium_new` | 1 | 600 ms | zwykłe | nowa karta księgi mchu |
 
 ---
 

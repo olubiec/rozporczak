@@ -200,6 +200,8 @@ func _build_core_loop_hud() -> void:
 	_start_tips.call_deferred()  # po wczytaniu zapisu: kto juz to widzial, nie widzi drugi raz
 	EventBus.food_eaten.connect(_on_food_eaten_tip)
 	EventBus.weather_phase_changed.connect(_on_phase_tip)
+	EventBus.patch_seedling_ready.connect(func(_i: int, _p: Vector2) -> void:
+		tip(&"last_bite", "One bite left: a seedling. Stab it with [%s] to carry it" % InputPrompts.button_name(&"pierce"), Color("9CF29A")))
 
 
 ## Podpowiedz raz na przebieg gry. False, gdy juz byla.
@@ -213,7 +215,7 @@ func tip(id: StringName, text: String, col := Color("F5E6B8"), dur := 4.0) -> bo
 
 func _start_tips() -> void:
 	tip(&"food", "Stab food with [%s] to fill your belly" % InputPrompts.button_name(&"pierce"))
-	tip(&"molt", "Bring a full belly home to MOLT and grow", Color("FFE36E"))
+	tip(&"molt", "Bring food home. The burrow shows how to MOLT", Color("FFE36E"))
 
 
 func _on_food_eaten_tip(_f: StringName, n: int, cap: int) -> void:
@@ -241,8 +243,9 @@ func _on_phase_tip(phase: int) -> void:
 		WeatherManager.WeatherPhase.DRYING_WARNING:
 			if not tip(&"drying", "Drying! Canopy pollen turns GOLD (x2)... risk it?", Color("FFC860")):
 				toast("Dusk - pollen turns gold", Color("FFC860"), 2.0)
+			tip(&"sleep", "Night comes. In a burrow hold [%s] to sleep" % InputPrompts.button_name(&"curl"), Color("FFE36E"))
 		WeatherManager.WeatherPhase.DROUGHT:
-			if not tip(&"drought", "Drought! Curl up [%s] in shelter or dry out" % InputPrompts.button_name(&"curl"), Color("FF7A4A")):
+			if not tip(&"drought", "Drought! Get to a burrow and hold [%s] to sleep" % InputPrompts.button_name(&"curl"), Color("FF7A4A")):
 				toast("Drought! Get home", Color("FF7A4A"), 2.0)
 
 

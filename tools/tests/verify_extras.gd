@@ -323,6 +323,15 @@ func _world() -> void:
 	var page := menu.find_children("*", "HerbariumPage", true, false)[0] as HerbariumPage
 	_assert(page.cards.size() == Herbarium.CARDS.size(), "One card per discovery")
 	_assert(page.cards[0].has_focus(), "Pad starts on the first card")
+	var known := GameState.herbarium.duplicate()
+	for i in Herbarium.CARDS.size():
+		var c: Array = Herbarium.CARDS[i]
+		GameState.herbarium[c[0]] = 0
+		page._show(i)
+		_assert(Herbarium.GROUPS.has(c[3]) and page._photo.texture != null, "Card has a chapter and a photo: %s" % c[0])
+		_assert(page.text_bottom() <= 157.0, "Text fits the page: %s (%d)" % [c[0], int(page.text_bottom())])
+	GameState.herbarium = known
+	page._show(Herbarium.index_of(&"chamber3"))
 	for i in 2:
 		var ev := InputEventAction.new()
 		ev.action = &"ui_left" if i == 0 else &"ui_up"

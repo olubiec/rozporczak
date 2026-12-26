@@ -26,6 +26,7 @@ Zadania `C-xx` robi Claude (feel, fizyka, płynność, gra we dwoje), `AG-xx` ro
 | | Zadanie | Gdzie | Test |
 |---|---|---|---|
 | [~] | C-01 Ruch, ściśnięcie w szczelinie, ląd–woda | `src/player/` | `VerifyFeel`, `VerifyNet` |
+| [~] | C-01 Poprawki po pierwszym teście: zacinanie, drgania w bąblach, zasięg, sen, dom, mapa, księga mchu | `FrameWatch.gd`, `MapScreen.gd`, `HerbariumPage.gd` | `VerifySmooth`, `VerifyExtras`, `VerifyMVP`, `VerifyWater` |
 | [~] | C-04 Ubite ścieżki | `PathTrace.gd` | `VerifyPolish` |
 | [~] | C-05 Efekty i odczucia | `src/feel/` | `VerifyFeel` |
 | [~] | C-06 Skubanie: dotyk | `AlgaePatch.gd` | `VerifyFarm` |

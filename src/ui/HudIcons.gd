@@ -17,6 +17,8 @@ var refusal: StringName = &""
 ## -1: nie pokazywac
 var home_s := -1
 var hungry := false
+## Od zmierzchu w norce: jak zasnac (stoi, dopoki gracz nie zasnie albo nie wyjdzie).
+var sleep_hint := ""
 
 var _refusal_left := 0.0
 var _tick := 0.0
@@ -54,11 +56,19 @@ func _process(delta: float) -> void:
 	if _tick > 0.0:
 		return
 	_tick = TICK
-	var was := [home_s, hungry]
+	var was := [home_s, hungry, sleep_hint]
+	sleep_hint = _sleep_line()
 	hungry = GameState.hunger_left > 0.0
 	home_s = _home_seconds()
-	if was != [home_s, hungry] or hungry:
+	if was != [home_s, hungry, sleep_hint] or hungry:
 		queue_redraw()
+
+
+func _sleep_line() -> String:
+	var p := get_tree().get_first_node_in_group(&"player") as Player
+	if p == null or WeatherManager.is_timelapse_active or WeatherManager.sleep_block_reason(p.global_position) != &"":
+		return ""
+	return "Hold [%s] to sleep" % InputPrompts.button_name(&"curl")
 
 
 ## Czas drogi do norki w linii prostej z zapasem; -1 w dzien i w domu.
@@ -106,6 +116,10 @@ func _draw() -> void:
 			var col := Color("ff7a4a") if WeatherManager.current_phase == WeatherManager.WeatherPhase.DROUGHT else Color("ffc860")
 			draw_string(_font, Vector2(137 + t3.get_width() + 1, 64), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("0b0709"))
 			draw_string(_font, Vector2(137 + t3.get_width(), 63), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col)
+	if sleep_hint != "" and _font != null:
+		var w := _font.get_string_size(sleep_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		draw_rect(Rect2(roundf(155.0 - w * 0.5), 116, w + 10.0, 12), Color(0.04, 0.03, 0.05, 0.72))
+		draw_string(_font, Vector2(roundf(160.0 - w * 0.5), 125), sleep_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("ffe36e"))
 	if hungry:
 		var t4 := _icon("no_empty")
 		var blink := 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.006)

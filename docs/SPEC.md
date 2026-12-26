@@ -61,7 +61,13 @@ Decyzje podjęte po teście i wdrożone. Gdy dalsza sekcja mówi co innego, **wy
 | Spiżarnia (§7) | 40 µg | 40 kęsów, +15 za każdą obudzoną beczułkę |
 | Koszt nocy (§7, §11) | 3 µg i 2 µg | 2 kęsy gracz, 1 kęs domownik; we dwoje podwójnie dla graczy |
 | Głód (M7-E2) | dzień krótszy o 30 s | pobudka z 60% wilgoci i chwilowe osłabienie |
-| Sen (§9, M9-E2) | w każdej chwili | dopiero od Wysychania, w norce |
+| Sen (§9, M9-E2) | w każdej chwili | dopiero od Wysychania, w norce: przytrzymaj zwijanie aż do końca. Kto zwinął się wcześniej, zasypia sam o zmierzchu. Podpowiedź „Hold [X] to sleep” stoi przy norce |
+| Zmiana domu (§9, nisze) | zajęcie niszy od razu | obca norka daje schronienie od pierwszego wejścia. Domem zostaje po 2 nocach z rzędu, za 6 kęsów ze spiżarni i po drugim, potwierdzającym naciśnięciu (`settle_nights`, `move_food`, `move_confirm_s`) |
+| Linienie, gdy czegoś brak | przycisk nieczynny | ten sam przycisk mówi, czego brakuje i jak to zdobyć (`GameState.molt_how`) |
+| Mapa (§12) | materiały w uproszczonych kolorach | prawdziwy obraz świata z gry pod mgłą, przebyta droga kropkami, brzeg świata, 3 przybliżenia |
+| Zielnik | karty z ikonami | Moss Book: 34 karty w 5 działach, każda ze zdjęciem z gry i opisem (`Herbarium.CARDS`) |
+| Deszcz | cząsteczki nad ekranem | krople lądują na pierwszym gruncie albo na wodzie; pod wodą i pod dachem nie pada |
+| Rozmiar świata | nieokreślony | skończony: 3072 × 760 px, na brzegach ściana kwarcu |
 | Beczułka 2 (§10) | grzybnia i 20 µg | 20 kęsów ze spiżarni, można na raty |
 | Beczułka 3 (§10) | odkopanie korka Źródła | żywa, wilgotna grządka tuż obok; korek Źródła to osobny czyn |
 | Rok (§13) | dni 10–12 | Wielka Susza od dnia 8, 18 i 30, trwa 3 doby, każda mocniejsza |

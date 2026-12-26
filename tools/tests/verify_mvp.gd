@@ -241,8 +241,24 @@ func _run_tests() -> void:
 	_assert(GameState.get_item_count(&"pollen") == 1, "Blow-away drops non-gut items while preserving 1 gut item")
 
 	var alt_shelter: ShelterSpot = world.get_node("Gameplay/AltShelter")
+	var old_home := GameState.active_shelter_pos
 	alt_shelter.interact(player)
-	_assert(GameState.active_shelter_pos.distance_to(alt_shelter.global_position) < 4.0, "Claiming AltShelter updates GameState.active_shelter_pos")
+	_assert(GameState.active_shelter_pos == old_home and WeatherManager.is_in_shelter(alt_shelter.global_position), "A new burrow is a shelter at once, but not a home")
+	GameState.pantry.clear()
+	GameState.count_settle_night(alt_shelter.global_position)
+	GameState.count_settle_night(old_home)
+	_assert(GameState.settle_nights_at(alt_shelter.global_position) == 0, "A night at the old home starts the count again")
+	for n in Tuning.economy.settle_nights:
+		_assert(GameState.move_block_reason(alt_shelter.global_position) == &"nights", "Too few nights to move in (%d)" % n)
+		GameState.count_settle_night(alt_shelter.global_position)
+	alt_shelter.interact(player)
+	_assert(GameState.active_shelter_pos == old_home and GameState.move_block_reason(alt_shelter.global_position) == &"food", "No provisions, no moving")
+	GameState.pantry[&"algae"] = Tuning.economy.move_food + 1
+	alt_shelter.interact(player)
+	_assert(GameState.active_shelter_pos == old_home, "First press only asks")
+	alt_shelter.interact(player)
+	_assert(GameState.active_shelter_pos.distance_to(alt_shelter.global_position) < 4.0 and GameState.pantry_total() == 1, "Second press moves the home and eats the provisions")
+	GameState.pantry.clear()
 
 	var sense_received := [false]
 	EventBus.shelter_sense_triggered.connect(func(_pos): sense_received[0] = true)

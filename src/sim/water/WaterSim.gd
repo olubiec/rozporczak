@@ -1152,6 +1152,17 @@ func add_rain(volume: float, duration_s: float = 0.0) -> void:
 	_rain_columns(volume)
 
 
+## Czy w promieniu `r` px od punktu bije zrodlo (kamien rosy).
+func spring_near(p: Vector2, r: float) -> bool:
+	if cols <= 0: # swiata jeszcze albo juz nie ma
+		return false
+	for k in _springs:
+		var id := int(_springs[k].id)
+		if cell_to_world(Vector2i(id % cols, id / cols)).distance_to(p) <= r:
+			return true
+	return false
+
+
 func is_raining() -> bool:
 	return _rain_left > 0.0
 

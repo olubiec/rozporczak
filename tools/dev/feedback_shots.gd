@@ -46,6 +46,8 @@ func _run() -> void:
 		GameState.pantry[&"algae"] = 3
 		EventBus.burrow_menu_requested.emit()
 		await _snap("burrow", 20)
+		((_w.get_node("HUD").get("_burrow_menu")) as BurrowMenu)._try_molt()
+		await _snap("burrow_how", 30)
 		(_w.get_node("HUD").get("_burrow_menu") as BurrowMenu).close()
 	if "herbarium" in what:
 		for c in Herbarium.CARDS:
@@ -53,14 +55,20 @@ func _run() -> void:
 		menu.open(&"pause")
 		menu.open(&"herbarium")
 		await _snap("herbarium", 20)
+		var page := menu.find_children("*", "HerbariumPage", true, false)[0] as HerbariumPage
+		page.cards[Herbarium.index_of(&"shelter")].grab_focus()
+		await _snap("herbarium_mid", 5)
+		GameState.herbarium.erase(&"rain")
 		menu.close()
 	if "map" in what:
 		for k in 60:
 			map.reveal(_w.player.global_position + Vector2(k * 9 - 200, sin(k * 0.3) * 60 + k))
 		map.open()
 		await _snap("map", 20)
+		map._zoom = 1
+		await _snap("map_mid", 6)
 		map._zoom = 0
-		await _snap("map_far", 20)
+		await _snap("map_far", 6)
 		map.close()
 	if "chambers" in what:
 		for c in _w.gen.stamps.chambers:

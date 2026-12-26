@@ -37,6 +37,7 @@ func _run() -> void:
 	menu.open(&"title")
 	await _snap("title")
 	await _key(KEY_S)
+	await _key(KEY_S)
 	await _key(KEY_E)
 	await _snap("options")
 	await _key(KEY_D)
@@ -50,6 +51,7 @@ func _run() -> void:
 		await get_tree().process_frame
 	await _key(KEY_ESCAPE)
 	await _snap("pause")
+	await _key(KEY_W)
 	await _key(KEY_W)
 	await _key(KEY_E)
 	await _snap("pause_confirm")

@@ -164,6 +164,7 @@ func _ready() -> void:
 	EventBus.belly_deposited.connect(func(_f): request_save())
 	EventBus.tun_awakened.connect(func(_i): request_save())
 	EventBus.night_resolved.connect(func(_r): request_save())
+	add_child(FrameWatch.new(self))
 	moments = Moments.new(player as Player)
 	add_child(moments)
 	Coop.on_world_ready(self)
@@ -821,8 +822,8 @@ func _follow_camera() -> void:
 ## Wlacza albo wylacza plynny obraz (Settings.smooth_motion). Testy i narzedzia wolaja to same.
 func refresh_view(force_on: bool = false) -> void:
 	# podzielony ekran istnieje tylko w SmoothView; bez plynnego ruchu sklada sie na calych pikselach
-	var on := Settings.smooth_motion or force_on or Coop.mode == Coop.Mode.LOCAL
-	var fine := Settings.smooth_motion or force_on
+	var on := Settings.smooth_now() or force_on or Coop.mode == Coop.Mode.LOCAL
+	var fine := Settings.smooth_now() or force_on
 	var players := Coop.players()
 	for p in players:
 		p.smooth_camera.sub_pixel = fine
@@ -869,6 +870,12 @@ func _build_depth_backdrop() -> void:
 		b.material = m
 		add_child(b)
 		_backdrops.append(b)
+
+
+## Mapa robi zdjecie swiata: tlo za kamera nie moze na nim byc.
+func show_backdrop(on: bool) -> void:
+	for b in _backdrops:
+		b.modulate.a = 1.0 if on else 0.0
 
 
 func _update_depth_backdrop() -> void:

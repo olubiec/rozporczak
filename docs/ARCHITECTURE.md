@@ -33,12 +33,12 @@ Scena główna: `src/world/InfiniteMoss.tscn`. Prawie każdy skrypt ma na górze
 | `src/player/` | niesporczak, pędzel, kamera, stany w `states/` | `Player.gd`, `Brush.gd`, `TardigradeSprite.gd` |
 | `src/farm/` | kępki glonów i zalążki | `AlgaePatch.gd` |
 | `src/interactables/` | jedzenie, cysty, miękkie przeszkody | `ResourceNode.gd` |
-| `src/systems/` | zapis, beczułki, domownicy, zielnik, dziennik gry | `SaveGame.gd`, `Tun.gd` |
+| `src/systems/` | zapis, beczułki, domownicy, księga mchu, dziennik gry, pilnowanie klatek (F3) | `SaveGame.gd`, `Tun.gd`, `FrameWatch.gd` |
 | `src/autoload/` | stan gry, pogoda, ustawienia, sygnały, liczby | `GameState.gd`, `WeatherManager.gd`, `EventBus.gd`, `Tuning.gd` |
 | `src/resources/tuning/` | wszystkie liczby gry z domyślnymi wartościami | `FeelTuning.gd`, `EconomyTuning.gd`, `WorldTuning.gd`, `ExtrasTuning.gd`, `CoopTuning.gd` |
 | `src/feel/` | efekty i odczucia: słuchają sygnałów, nie zmieniają stanu gry | `FeelDirector.gd`, `Moments.gd` |
 | `src/audio/` | efekty, tło, muzyka | `Sfx.gd`, `MusicDirector.gd` |
-| `src/ui/` | HUD, noc, karta roku; w `menu/` menu, w `map/` mapa, w `herbarium/` zielnik | `HUD.gd`, `menu/GameMenu.gd` |
+| `src/ui/` | HUD, noc, karta roku; w `menu/` menu, w `map/` mapa, w `herbarium/` księga mchu | `HUD.gd`, `menu/GameMenu.gd` |
 | `src/coop/` | gra we dwoje (sekcja 6) | `Coop.gd` |
 
 **Płynny obraz.** `SmoothView.gd` składa trzy obrazki na widok (świat, postać, to, co ją zasłania) z ułamkiem piksela i obsługuje dwa widoki naraz. Nowy węzeł świata dostaje warstwę sam, wyjątek ustawia meta `view_bits`.

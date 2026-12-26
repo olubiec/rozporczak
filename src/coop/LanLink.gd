@@ -13,7 +13,7 @@ const VERSION := 1
 const MAGIC := "rozporczak"
 const VERBS: Array[StringName] = [&"interact", &"on_pierced"]
 ## Stan, ktory kazdy ma swoj: mgla mapy, znaczniki, podpowiedzi, zegar.
-const OWN_STATE: Array[StringName] = [&"seen", &"map_marks", &"tips", &"play_time", &"belly", &"seedling"]
+const OWN_STATE: Array[StringName] = [&"seen", &"walked", &"map_marks", &"tips", &"play_time", &"belly", &"seedling"]
 ## Wydarzenia swiata, o ktorych gosc musi uslyszec w tej samej chwili.
 const ECHO: Array[StringName] = [&"molted", &"tun_awakened", &"tun_condition_met", &"resident_slept", &"resident_woke",
 	&"great_drought_started", &"great_drought_resolved", &"source_unclogged", &"patch_planted"]

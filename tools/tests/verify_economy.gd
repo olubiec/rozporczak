@@ -140,7 +140,7 @@ func _run() -> void:
 	print("[bramy]")
 	GameState.reset_run()
 	GameState.pantry = {&"algae": 99, &"pollen": 99, &"diatom": 99, &"spore": 99}
-	check(GameState.molt_block_reason(&"belly") == "Let a sown bed regrow", "II: posadzona kepka sama odrosla")
+	check(GameState.molt_block_reason(&"belly") == GameState.DEED_TEXT[&"patch_regrown"], "II: posadzona kepka sama odrosla")
 	GameState.mark_deed(&"patch_regrown")
 	check(GameState.can_molt(&"belly") and GameState.molt(&"belly"), "II otwarte czynem i jedzeniem")
 	check(GameState.molt_block_reason(&"belly") == "Wake Droplet", "III: obudzona Kropla")
@@ -273,7 +273,16 @@ func _run() -> void:
 		await get_tree().process_frame
 		for g in GameState.stage_gates(GameState.next_stage()):
 			check(menu._w(g.text) < 200.0, "czyn stadium %d miesci sie w oknie: %s" % [stage + 2, g.text])
+		# powody po kolei: az zabraknie tylko jedzenia, kazde wyjasnienie jest i miesci sie w oknie
+		for how: Array in [GameState.molt_how(&"belly")]:
+			check(str(how[0]) != "" and maxf(menu._w(how[0]), menu._w(how[1])) < BurrowMenu.INSIDE_R - BurrowMenu.INSIDE_L, "wyjasnienie stadium %d: %s" % [stage + 2, how[0]])
 		menu.close()
+	for lines: Array in GameState.DEED_HOW.values() + GameState.TUN_HOW.values() + [GameState.DROUGHT_HOW]:
+		check(maxf(menu._w(lines[0]), menu._w(lines[1])) < BurrowMenu.INSIDE_R - BurrowMenu.INSIDE_L, "miesci sie: %s" % lines[0])
+	GameState.instar = 1
+	GameState.mark_deed(&"patch_regrown")
+	check(str(GameState.molt_how(&"belly")[0]).begins_with("Bring"), "po czynie mowi juz tylko o jedzeniu")
+	GameState.deeds.clear()
 	menu.queue_free()
 
 	print("[symulator]")

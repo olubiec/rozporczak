@@ -179,7 +179,7 @@ Pomiar: `tools/dev/measure_voids.gd`. Pilnuje tego test `VerifyNet`.
 
 ### Sięgnięcie (`Player.detect_reach_wall`)
 
-Przy trzymaniu „w górę” niesporczak staje na tylnych nogach i chwyta ścianę, która zaczyna się wyżej (do 20 px w górę i 17 px w bok, `Tuning.feel.climb_reach*`). Bez tego rozwidlenia sieci byłyby nie do przejścia, bo gracz nie skacze.
+Przy trzymaniu „w górę” niesporczak staje na tylnych nogach i chwyta ścianę, która zaczyna się wyżej (do 25 px w górę i 21 px w bok, `Tuning.feel.climb_reach*`), a między dwiema ścianami przechodzi do 28 px. Bez tego rozwidlenia sieci byłyby nie do przejścia, bo gracz nie skacze.
 
 ### Tkanki (`organic_moss_world.gdshader`)
 

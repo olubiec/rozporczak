@@ -44,10 +44,10 @@ float vnoise(vec2 p) {
 }
 
 float bayer4(vec2 p) {
-	int x = int(mod(p.x, 4.0));
-	int y = int(mod(p.y, 4.0));
-	float m[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-	return (m[x + y * 4] + 0.5) / 16.0;
+	// tablica w shaderze liczy sie od nowa dla kazdego piksela; ten sam wzor 4x4 z dzialan jest duzo tanszy
+	vec2 a = mod(floor(p), 2.0);
+	vec2 b = mod(floor(p * 0.5), 2.0);
+	return (4.0 * (2.0 * abs(a.x - a.y) + a.y) + 2.0 * abs(b.x - b.y) + b.y + 0.5) / 16.0;
 }
 
 // true w waskiej, ditherowanej strefie przejscia (tylko przy granicy tonow, nigdy w srodku plamy)

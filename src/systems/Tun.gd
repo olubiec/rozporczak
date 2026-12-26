@@ -11,6 +11,8 @@ var id := 1
 var _hold := 0.0
 var _t := 0.0
 var _wake := 0.0
+var _near := false
+var _look_t := 0.0
 
 
 func _ready() -> void:
@@ -26,6 +28,7 @@ func _ready() -> void:
 	add_child(shape)
 	z_index = 2
 	monitorable = not is_awake()
+	EventBus.brush_refused.connect(_on_brush_refused)
 
 
 func is_awake() -> bool:
@@ -36,9 +39,44 @@ func fed() -> int:
 	return int((GameState.tuns.get(id, {}) as Dictionary).get("fed", 0))
 
 
+## Gracz stoi pod sciana komory i nie wie, co to: powiedz, kto tam spi i jak wejsc.
+func outside_hint() -> String:
+	match id:
+		1:
+			return "Someone sleeps in there. Dig in through the soft lid on top"
+		2:
+			return "Someone sleeps in there. Dig through the felt" if GameState.has_boon(&"felt") \
+					else "Felt walls: too tough. Wake %s in the quartz cup first" % NAMES[1]
+	return "The deepest sleeper. Dig through the felt" if GameState.has_boon(&"felt") \
+			else "Felt walls: too tough. Wake %s in the quartz cup first" % NAMES[1]
+
+
+func _watch(delta: float) -> void:
+	_look_t -= delta
+	if _look_t > 0.0:
+		return
+	_look_t = 0.3
+	var p := get_tree().get_first_node_in_group(&"player") as Player
+	if p == null:
+		return
+	var d := p.global_position.distance_to(global_position)
+	var near := d < Tuning.world.tun_hint_radius
+	if near and not _near and p.current_interactables.is_empty():
+		p.tell(&"interaction_prompt_changed", [outside_hint()])
+	_near = near or (_near and d < Tuning.world.tun_hint_radius * 1.5)
+
+
+func _on_brush_refused(pos: Vector2, _reason: StringName) -> void:
+	if not is_awake() and pos.distance_to(global_position) < Tuning.world.tun_hint_radius:
+		var p := get_tree().get_first_node_in_group(&"player") as Player
+		if p != null:
+			p.tell(&"interaction_prompt_changed", [outside_hint()])
+
+
 func _physics_process(delta: float) -> void:
 	if is_awake():
 		return
+	_watch(delta)
 	var T: WorldTuning = Tuning.world
 	match id:
 		1:
@@ -113,10 +151,10 @@ func awaken() -> void:
 func hint() -> String:
 	match id:
 		1:
-			return "It is bone dry here"
+			return "Fast asleep and bone dry. Let water run in"
 		2:
 			return "Hungry, even asleep (%d/%d)" % [fed(), Tuning.world.tun2_food]
-	return "It dreams of something green and alive"
+	return "It dreams of green. Plant living algae here"
 
 
 func get_prompt_text() -> String:
@@ -143,9 +181,21 @@ func _draw() -> void:
 	# M10-E4: swiatlo z daleka, mocniejsze gdy warunek sie spelnia
 	var glow := 0.10 + 0.08 * sin(_t * 1.4) + 0.25 * _hold / maxf(0.1, Tuning.world.tun1_hold_s)
 	draw_circle(Vector2(0, -5), 11.0, Color(1.0, 0.72, 0.28, glow))
+	_draw_snore()
 
 
-## Zwiniety niesporczak: beczulka z faldami.
+## Literki snu nad beczulka: z daleka widac, ze to ktos spi, a nie jajo.
+func _draw_snore() -> void:
+	for i in 2:
+		var k := fposmod(_t * 0.35 + i * 0.5, 1.0)
+		var at := (Vector2(6.0 + 5.0 * k + sin(k * 6.0), -11.0 - 12.0 * k)).round()
+		var col := Color(0.98, 0.92, 0.75, 0.9 * sin(k * PI))
+		draw_rect(Rect2(at, Vector2(3, 1)), col)
+		draw_rect(Rect2(at + Vector2(1, 1), Vector2(1, 1)), col)
+		draw_rect(Rect2(at + Vector2(0, 2), Vector2(3, 1)), col)
+
+
+## Zwiniety niesporczak: beczulka z faldami, podwinietymi lapkami i zamknietym okiem.
 static func draw_barrel(on: CanvasItem, at: Vector2, col: Color, swell: float) -> void:
 	var h := 4.0 * swell
 	var pts := PackedVector2Array()
@@ -157,3 +207,8 @@ static func draw_barrel(on: CanvasItem, at: Vector2, col: Color, swell: float) -
 	for x: float in [-2.5, 0.0, 2.5]:
 		on.draw_line(at + Vector2(x, -h + 1.0), at + Vector2(x, h - 1.0), col.darkened(0.35), 1.0)
 	on.draw_rect(Rect2(at + Vector2(-4, -h + 1.0), Vector2(3, 1)), col.lightened(0.35))
+	for x: float in [-4.0, -1.0, 2.0]:
+		on.draw_rect(Rect2(at + Vector2(x, h - 1.0), Vector2(2, 2)), col.lightened(0.15))
+	# pyszczek schowany z przodu, oko zamkniete
+	on.draw_rect(Rect2(at + Vector2(4, -1), Vector2(3, 3)), col.lightened(0.2))
+	on.draw_rect(Rect2(at + Vector2(4, 0), Vector2(2, 1)), Color("2a1c1d"))

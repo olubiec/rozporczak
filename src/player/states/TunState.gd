@@ -4,12 +4,15 @@ extends PlayerState
 var _drought_wait: float = 0.0
 var _triggered: bool = false
 var _prompt: String = ""
+## Kto dotrzymal zwiniecie w norce od zmierzchu, zasypia bez drugiego przycisku (raz na zwiniecie).
+var _dozed: bool = false
 
 
 func enter(_msg: Dictionary = {}) -> void:
 	_drought_wait = 0.0
 	_triggered = false
 	_prompt = ""
+	_dozed = false
 	if player.rig != null:
 		player.rig.set_curl_target(1.0)
 	player.play_anim(&"tun_idle")
@@ -76,6 +79,12 @@ func physics_update(delta: float) -> void:
 		_fall_asleep()
 		if _triggered:
 			return
+	if not _dozed and not _triggered and player.rig != null and player.rig.get_curl_amount() >= 0.95:
+		_dozed = true
+		if WeatherManager.sleep_block_reason(player.global_position) == &"":
+			_fall_asleep()
+			if _triggered:
+				return
 	_roll(delta)
 	player.play_anim(&"tun_idle")
 	player.update_hydration(delta, true)

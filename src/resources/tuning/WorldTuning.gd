@@ -55,6 +55,8 @@ extends Resource
 @export var surface_spring_head: int = 10
 
 @export_group("Tuns (SPEC §10)")
+## px: z tak bliska komora spiacej beczulki podpowiada, jak do niej wejsc.
+@export var tun_hint_radius: float = 60.0
 @export var tun1_water_cells: float = 3.0
 @export var tun1_hold_s: float = 3.0
 ## Beczulka 2: tyle jedzenia ze spizarni (mozna na raty). Beczulka 3: zywa wilgotna kepka w tym promieniu (px).
@@ -138,3 +140,14 @@ extends Resource
 @export var starter_bed_offsets: Array[float] = [14.0, -14.0, 22.0, -22.0, 30.0, -30.0, 40.0, -40.0, 52.0, -52.0]
 ## Najwieksza roznica wysokosci (px) miedzy grzadka a norka.
 @export var starter_bed_max_step: float = 24.0
+
+@export_group("Frame watch")
+## Srednia liczy sie w oknach po tyle sekund; tyle zlych okien pod rzad (ponizej frame_min_fps) wylacza
+## kolejna ozdobe. Pierwsze sekundy po wejsciu do swiata (budowa terenu) sie nie licza.
+@export var frame_watch_window_s: float = 1.0
+@export var frame_watch_windows: int = 5
+@export var frame_watch_warmup_s: float = 8.0
+@export var frame_min_fps: float = 48.0
+## Klatka dluzsza niz tyle ms liczy sie w dzienniku jako zaciecie.
+@export var frame_slow_ms: float = 33.0
+@export var frame_log_every_s: float = 120.0

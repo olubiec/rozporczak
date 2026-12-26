@@ -298,7 +298,7 @@ func _restore_backup() -> void:
 func _build_pause() -> void:
 	_pic("win_pause", Vector2(86 - PAD, 17 - PAD))
 	_label(_root, "PAUSED", Rect2(86, 32, 148, 10), GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	var items := [["Resume", close], ["Options", _open_options], ["Herbarium", _open_herbarium], ["Two players", open.bind(&"together")]]
+	var items := [["Resume", close], ["Options", _open_options], ["Moss Book", _open_herbarium], ["Two players", open.bind(&"together")]]
 	if Coop.mode != Coop.Mode.GUEST:  # gosc nie rusza swojego zapisu z cudzego swiata
 		items.append_array([["New moss", _new_run.bind(false)], ["Main menu", _to_title]])
 	_slats(items, 46.0, 17.0, false)
@@ -425,7 +425,7 @@ func _build_options() -> void:
 		b.pressed.connect(_show_tab.bind(i, b))
 		if i == _tab:
 			b.grab_focus()
-	_back_hint = _label(_root, _back_text(), Rect2(190, 153, 74, 10), DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+	_back_hint = _label(_root, _back_text(), Rect2(190, 168, 74, 10), DIM, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _show_tab(i: int, b: Button) -> void:
@@ -450,6 +450,12 @@ func _show_tab(i: int, b: Button) -> void:
 			_build_controls()
 		2:
 			_toggle("Fullscreen", Settings.fullscreen, Settings.set_fullscreen)
+			var gfx := Button.new()
+			gfx.text = Settings.GRAPHICS_NAMES[Settings.graphics]
+			gfx.pressed.connect(func() -> void:
+				Settings.set_graphics((Settings.graphics + 1) % Settings.GRAPHICS_NAMES.size())
+				gfx.text = Settings.GRAPHICS_NAMES[Settings.graphics])
+			_row("Graphics", gfx)
 			_toggle("Smooth motion", Settings.smooth_motion, Settings.set_smooth_motion)
 			var fps := Button.new()
 			fps.text = _fps_text()

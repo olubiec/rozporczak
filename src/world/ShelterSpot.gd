@@ -4,6 +4,8 @@ extends Area2D
 ## - wejscie z pelnym brzuchem = trawienie do spizarni (ulga + nagroda),
 ## - menisk wody powoli nawilza,
 ## - [E] otwiera norke: linienie, spizarnia, kolonia.
+## Obca norka daje schronienie i sen od pierwszego wejscia, ale domem staje sie dopiero, gdy gracz
+## przespi w niej kilka nocy pod rzad i zaplaci prowiantem za przeprowadzke.
 
 @export var is_starting_shelter: bool = false
 @export var shelter_label: String = "Burrow"
@@ -16,6 +18,7 @@ var _colony: BurrowColony = null
 var _deposit_cd := [0.0, 0.0]   # osobno dla kazdego gracza
 var _ready_pulse: float = 0.0
 var _full_told := [false, false]
+var _confirm_t := 0.0
 
 @onready var glow_spore: GlowSpore = get_node_or_null("GlowSpore")
 @onready var marker: Sprite2D = get_node_or_null("Sprite2D")
@@ -29,6 +32,7 @@ func _ready() -> void:
 	is_claimed = is_claimed or GameState.discovered_shelters.has(global_position)
 	_sync_spore()
 	EventBus.active_shelter_changed.connect(_on_active_shelter_changed)
+	EventBus.timelapse_finished.connect(_on_night_over)
 
 
 func is_active() -> bool:
@@ -39,12 +43,50 @@ func interact(player: Player) -> void:
 	if is_active():
 		EventBus.burrow_menu_requested.emit()
 		return
-	is_claimed = true
-	GameState.set_active_shelter(global_position)
+	_find(player)
+	var E: EconomyTuning = Tuning.economy
+	var why := GameState.move_block_reason(global_position)
+	if why != &"":
+		var left := E.settle_nights - GameState.settle_nights_at(global_position)
+		Juice.float_text(global_position + Vector2(0, -16), "NEEDS %d FOOD IN PANTRY" % E.move_food if why == &"food"
+				else "SLEEP HERE %d MORE NIGHT%s" % [left, "" if left == 1 else "S"], Color("FF9A6A"))
+		EventBus.action_refused.emit(global_position, &"no_shelter")
+		return
+	if _confirm_t <= 0.0:
+		_confirm_t = E.move_confirm_s
+		player.tell(&"interaction_prompt_changed", ["{interact} again: leave the old home (-%d food)" % E.move_food])
+		return
+	_confirm_t = 0.0
+	GameState.move_home(global_position)
 	_sync_spore()
 	Juice.burst(global_position + Vector2(0, -8), Color("ffb648"), 10, 40.0)
 	Juice.float_text(global_position + Vector2(0, -12), "NEW HOME", Color("FFE36E"))
-	player.tell(&"interaction_prompt_changed", ["Claimed burrow: " + shelter_label])
+	player.tell(&"interaction_prompt_changed", [get_prompt_text()])
+
+
+## Pierwsze wejscie: norka trafia na mape i mozna w niej spac.
+func _find(_player: Player) -> void:
+	if is_claimed:
+		return
+	is_claimed = true
+	if GameState.discover_shelter(global_position):
+		Juice.float_text(global_position + Vector2(0, -16), "SHELTER FOUND", Color("9fe6ee"))
+	_sync_spore()
+
+
+## Oswajanie liczy sie po kazdej przespanej tu nocy.
+func _on_night_over(was_blown_away: bool, _pos: Vector2) -> void:
+	if was_blown_away or not Coop.owns_world():
+		return
+	var p := get_tree().get_first_node_in_group(&"player") as Player
+	if p == null or p.global_position.distance_to(global_position) > Tuning.economy.sleep_radius:
+		return
+	GameState.count_settle_night(global_position)
+	if is_active():
+		return
+	var n := GameState.settle_nights_at(global_position)
+	get_tree().call_group(&"hud", &"toast", "This burrow feels like home now. You may move in." if n >= Tuning.economy.settle_nights
+			else "The new burrow smells a little like you (%d/%d)" % [n, Tuning.economy.settle_nights], Color("cfe8a0"), 3.5)
 
 
 func get_prompt_text() -> String:
@@ -52,11 +94,19 @@ func get_prompt_text() -> String:
 		if GameState.can_molt_any():
 			return "{interact} Burrow - READY TO MOLT!"
 		return "{interact} Burrow (pantry %d/%d)" % [GameState.pantry_total(), GameState.pantry_cap()]
-	return "{interact} Claim burrow (" + shelter_label + ")"
+	var n := GameState.settle_nights_at(global_position)
+	if n >= Tuning.economy.settle_nights:
+		return "{interact} Move home here (-%d food)" % Tuning.economy.move_food
+	return "Shelter, not home (slept %d/%d)" % [n, Tuning.economy.settle_nights]
 
 
 func _physics_process(delta: float) -> void:
+	_confirm_t = maxf(0.0, _confirm_t - delta)
 	if not is_active():
+		if not is_claimed and Coop.owns_world():
+			for p in Coop.players():
+				if p.global_position.distance_to(global_position + Vector2(0, -6)) <= HOME_RADIUS:
+					_find(p)
 		return
 	for p in Coop.players():
 		GameState.acting = p.slot

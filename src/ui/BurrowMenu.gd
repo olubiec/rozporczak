@@ -30,6 +30,8 @@ var _font: Font
 var _root: Control
 var _canvas: _MenuCanvas
 var _deny: float = 0.0
+## Gracz nacisnal linienie, a czegos brakuje: zamiast opisu cechy stoi wyjasnienie, jak to zdobyc.
+var _how := false
 var _stick := StickStepper.new()
 
 
@@ -66,6 +68,7 @@ func open() -> void:
 	is_open = true
 	visible = true
 	_stick = StickStepper.new()
+	_how = false
 	# zaznacz pierwsza ceche, na ktora stac gracza
 	_sel = 0
 	for i in range(GameState.TRAIT_ORDER.size()):
@@ -120,6 +123,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _move(d: int) -> void:
+	_how = false
 	_sel = posmod(_sel + d, GameState.TRAIT_ORDER.size())
 	Sfx.play(&"ui_move", Juice.tone.bind(1.1, -14.0), Tuning.feel.audio_ui_gap_s)
 	_canvas.queue_redraw()
@@ -129,6 +133,7 @@ func _try_molt() -> void:
 	var t: StringName = GameState.TRAIT_ORDER[_sel]
 	if not GameState.can_molt(t):
 		_deny = 0.35
+		_how = str(GameState.molt_how(t)[0]) != "" and not _how
 		Sfx.play(&"refuse", Juice.tone.bind(0.5, -8.0), Tuning.feel.audio_refuse_gap_s)
 		return
 	Sfx.play(&"ui_click")
@@ -203,6 +208,11 @@ func draw_into(c: Control) -> void:
 	# opis wybranej cechy
 	var st: StringName = GameState.TRAIT_ORDER[_sel]
 	var sd: Dictionary = GameState.TRAITS[st]
+	if _how:
+		var how := GameState.molt_how(st)
+		_text(c, Vector2(INSIDE_L, y + 2), str(how[0]), GOLD)
+		_text(c, Vector2(INSIDE_L, y + 12), str(how[1]), GOLD)
+		return
 	_text(c, Vector2(INSIDE_L, y + 2), str(sd["desc"]).replace("[Q]", "[%s]" % InputPrompts.button_name(&"sense")), INK)
 	var hint := GameState.molt_block_reason(st)
 	if hint == "":
@@ -210,6 +220,8 @@ func draw_into(c: Control) -> void:
 		hint = "[%s] MOLT" % InputPrompts.button_name(&"interact")
 		if laid > 0:
 			hint += " - %d egg(s)" % laid
+	elif str(GameState.molt_how(st)[0]) != "":
+		hint = "[%s] what is missing?" % InputPrompts.button_name(&"interact")
 	_text(c, Vector2(INSIDE_L, y + 12), hint, GOOD if GameState.can_molt(st) else INK_DIM)
 	_text_right(c, Vector2(INSIDE_R, y + 12), "[%s] back" % InputPrompts.button_name(&"back"), INK_DIM)
 
