@@ -436,7 +436,8 @@ func _add_collision(col_segs: PackedVector2Array, b: Vector2i) -> StaticBody2D:
 	body.name = "Collision_%d_%d" % [b.x, b.y]
 	body.collision_layer = 1
 	body.collision_mask = 0
-	_col_root.add_child(body)
+	# ksztalty wprost w ciele, bez wezla na kazdy odcinek: to bylo 11 tysiecy wezlow, ktore dlawily edytor
+	var owner_id := body.create_shape_owner(body)
 	# kolizja: kazdy odcinek konturu to grube (7 px) wypukle czworokaty, a nie nieskonczenie cienkie
 	# odcinki. Cienkie odcinki dawaly drgania o 1 px na zboczach (niesporczak "wisial" na wierzcholkach).
 	var k := 0
@@ -448,9 +449,8 @@ func _add_collision(col_segs: PackedVector2Array, b: Vector2i) -> StaticBody2D:
 		var inward := Vector2(-dir.y, dir.x).normalized() * COLLISION_THICKNESS
 		var shape := ConvexPolygonShape2D.new()
 		shape.points = PackedVector2Array([p, q, q + inward, p + inward])
-		var cs := CollisionShape2D.new()
-		cs.shape = shape
-		body.add_child(cs)
+		body.shape_owner_add_shape(owner_id, shape)
+	_col_root.add_child(body)
 	return body
 
 

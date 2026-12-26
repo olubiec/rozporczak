@@ -56,7 +56,7 @@ run_one() {
 	name="$(basename "$path" .tscn)"
 	log="$DATA/$name.log"
 	# każdy test dostaje czyste user://
-	XDG_DATA_HOME="$DATA/$name" ${limit[@]+"${limit[@]}"} "$GODOT" --headless --path "$ROOT" \
+	XDG_DATA_HOME="$DATA/$name" ${limit[@]+"${limit[@]}"} "$GODOT" --headless --language en --path "$ROOT" \
 		"res://tools/tests/$name.tscn" >"$log" 2>&1
 	code=$?
 	if [ "$code" -ne 0 ] || grep -qE "FAIL|SCRIPT ERROR" "$log"; then

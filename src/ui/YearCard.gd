@@ -30,14 +30,14 @@ func _ready() -> void:
 ## Co przetrwalo i dlaczego, plus jedna wskazowka (PLAN_MVP 3.6).
 func show_result(r: Dictionary) -> void:
 	var lost_beds := int(r["beds_before"]) - int(r["beds_after"])
-	var beds_why := "none sown" if int(r["beds_before"]) == 0 else ("%d dried out" % lost_beds if lost_beds > 0 else "had water")
+	var beds_why := "none sown" if int(r["beds_before"]) == 0 else (Loc.t("%d dried out") % lost_beds if lost_beds > 0 else "had water")
 	var young_why := "pantry ran short" if int(r["lost"]) > 0 else "all fed"
 	var res_why := "asleep: hungry" if int(r["residents_fed"]) < int(r["residents"]) else "all fed"
-	_title = "SEASON %d SURVIVED" % int(r["season"])
+	_title = Loc.t("SEASON %d SURVIVED") % int(r["season"])
 	_rows = [
-		["Beds", "%d of %d - %s" % [int(r["beds_after"]), int(r["beds_before"]), beds_why]],
-		["Young", "%d of %d - %s" % [int(r["survivors"]), int(r["colony_before"]), young_why]],
-		["Residents", "%d of %d - %s" % [int(r["residents_fed"]), int(r["residents"]), res_why]],
+		["Beds", Loc.t("%d of %d - %s") % [int(r["beds_after"]), int(r["beds_before"]), Loc.t(beds_why)]],
+		["Young", Loc.t("%d of %d - %s") % [int(r["survivors"]), int(r["colony_before"]), Loc.t(young_why)]],
+		["Residents", Loc.t("%d of %d - %s") % [int(r["residents_fed"]), int(r["residents"]), Loc.t(res_why)]],
 		["You", "fed" if bool(r["player_fed"]) else "went hungry"],
 		["Food left", "%d" % GameState.pantry_total()],
 		["Growth stage", "%d" % int(r["instar"])],
@@ -89,8 +89,9 @@ class _Card extends Node2D:
 		if c._t > 0.15 * (c._rows.size() + 1):
 			_text(Vector2(PANEL.position.x, PANEL.end.y - 24), c._hint, Color("9fe6ee"), PANEL.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		if c._t > 1.2:
-			_text(Vector2(PANEL.position.x, PANEL.end.y - 6), "[%s] keep playing" % InputPrompts.button_name(&"interact"),
+			_text(Vector2(PANEL.position.x, PANEL.end.y - 6), Loc.t("[%s] keep playing") % InputPrompts.button_name(&"interact"),
 					GOLD if fmod(c._t, 1.0) < 0.7 else DIM, PANEL.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 
 	func _text(at: Vector2, s: String, col: Color, width := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
+		s = Loc.t(s)
 		draw_string(card._font, at, s, align, width, 8, col)

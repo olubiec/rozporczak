@@ -1,7 +1,7 @@
 class_name DroughtSky
 extends CanvasLayer
 ## Wielka Susza widziana na niebie i gruncie (PLAN_MVP etap 3): dzien wczesniej zolta mgielka,
-## blade slonce i pierwsze pekniecia; w suszy popekana, wyblakla ziemia; po niej finalowa ulewa i
+## smugi goraca miedzy lodygami i pierwsze pekniecia; w suszy popekana, wyblakla ziemia; po niej finalowa ulewa i
 ## zielenienie przez finale_s. Stan zmienia sie tylko na zdarzeniach, _process dziala gdy jest co rysowac.
 
 enum Mode { CLEAR, OMEN, DROUGHT, FINALE }
@@ -130,19 +130,33 @@ func _apply() -> void:
 
 
 class _Sky extends Control:
+	const BEAMS := [[18.0, 26.0], [104.0, 14.0], [196.0, 34.0], [282.0, 18.0]] # poczatek u gory, szerokosc
 	var sky: DroughtSky
+	var _beams: Texture2D
+
+	## Skosne smugi z ziarnem 4x4, malowane raz: w gestym mchu slonca nie widac, widac tylko jego zar.
+	func _ready() -> void:
+		var bayer := [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+		var img := Image.create(320, 150, false, Image.FORMAT_RGBA8)
+		for y in 150:
+			var fade := 1.0 - y / 150.0
+			for x in 320:
+				var a := 0.0
+				for b: Array in BEAMS:
+					var off: float = absf(x - (b[0] - y * 0.42)) / (b[1] * 0.5)
+					a = maxf(a, (1.0 - off) * fade)
+				var q := floorf(a * 4.0 + (bayer[(y % 4) * 4 + x % 4] + 0.5) / 16.0) / 4.0
+				if q > 0.0:
+					img.set_pixel(x, y, Color(1, 1, 1, q))
+		_beams = ImageTexture.create_from_image(img)
 
 	func _draw() -> void:
 		var h := sky._haze
 		if h > 0.005:
-			# zolta mgielka gestsza u gory i wyblakle slonce w rogu
+			# zolta mgielka gestsza u gory i smugi goraca
 			for i in 9:
 				draw_rect(Rect2(0, i * 9, 320, 9), Color(1.0, 0.62, 0.22, h * (1.0 - i / 9.0)))
 			draw_rect(Rect2(0, 0, 320, 180), Color(0.85, 0.55, 0.25, h * 0.22))
-			var sun := Vector2(232, 22)
-			var pulse := 0.5 + 0.5 * sin(sky._t * 2.0)
-			for k in 3:
-				draw_circle(sun, 7.0 + k * 4.0 + pulse * 2.0, Color(1.0, 0.8, 0.45, h * 0.35 / (k + 1)))
-			draw_circle(sun, 5.0, Color(1.0, 0.93, 0.7, minf(1.0, h * 3.0)))
+			draw_texture(_beams, Vector2.ZERO, Color(1.0, 0.82, 0.5, h * (0.85 + 0.15 * sin(sky._t * 0.8))))
 		if sky._bloom > 0.005:
 			draw_rect(Rect2(0, 0, 320, 180), Color(0.3, 0.9, 0.45, 0.16 * sky._bloom))

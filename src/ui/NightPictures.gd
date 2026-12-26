@@ -5,10 +5,10 @@ extends Control
 
 const KIT := "res://assets/sprites/ui/kit/"
 const LIGHT := "res://assets/sprites/vfx/radial_light.png"
-const FRAME := Vector2(64, 52)
+const FRAME := Vector2(64, 50)
 const INK := Color("F5E6B8")
 
-## Co pokaza obrazki: [&"moon", &"bed_grows"/&"bed_dries"/&"bare", &"meal"/&"hungry"/&"free"].
+## Co pokaza obrazki: [&"night", &"bed_grows"/&"bed_dries"/&"bare", &"meal"/&"hungry"/&"free"].
 var pictures: Array[StringName] = []
 var morning: StringName = &"rain"
 var progress := 0.0
@@ -17,12 +17,14 @@ var duration := 1.0
 var _veil: ColorRect
 var _light: Texture2D
 var _weather: Texture2D
+var _slice: Texture2D
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_light = load(LIGHT)
+	_slice = load(KIT + "weather_slice.png")
 	visible = false
 	set_process(false)
 
@@ -31,7 +33,7 @@ func start(seconds: float, veil: ColorRect) -> void:
 	_veil = veil
 	duration = maxf(0.05, seconds)
 	progress = 0.0
-	pictures = [&"moon", _bed_fate(), _meal()]
+	pictures = [&"night", _bed_fate(), _meal()]
 	morning = &"drought" if GameState.rains + 1 >= GameState.great_drought_at \
 			else WeatherManager.weather_for(GameState.days + 1)
 	_weather = load(KIT + "weather_%s.png" % morning)
@@ -93,14 +95,16 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO)
 	if progress >= beats[3] and _weather != null:
 		var up := clampf((progress - beats[3]) / (1.0 - beats[3]) * 1.6, 0.0, 1.0)
-		var sun := Vector2(160, 46 - roundf(18.0 * up))
-		draw_circle(sun, 11.0, Color(1.0, 0.75, 0.35, up * 0.6))
-		draw_texture(_weather, (sun - _weather.get_size() * 0.5).round(), Color(1, 1, 1, up))
+		# pogoda dnia na tym samym plastrze drewna, ktory gracz zna z rogu ekranu
+		var at := Vector2(160, 46 - roundf(20.0 * up))
+		draw_texture(_slice, (at - _slice.get_size() * 0.5).round(), Color(1, 1, 1, up))
+		draw_texture(_weather, (at - _weather.get_size() * 0.5).round(), Color(1, 1, 1, up))
 
 
 ## Ujecie z gry (to samo co w ksiedze mchu) i lewy brzeg kadru 64 px.
-const SHOTS := {&"moon": ["sleep", 14.0], &"bed_grows": ["bed", 20.0], &"bed_dries": ["bed", 20.0],
-	&"bare": ["drought", 0.0], &"meal": ["home", 14.0], &"free": ["home", 14.0], &"hungry": ["home", 14.0]}
+const SHOTS := {&"night": ["sleep", 60.0], &"bed_grows": ["bed", 38.0], &"bed_dries": ["bed", 38.0],
+	&"bare": ["drought", 0.0], &"meal": ["home", 66.0], &"free": ["home", 66.0], &"hungry": ["home", 66.0]}
+const GLOW := [Color("6ff0d8"), Color("ffc860"), Color("a8f07a")]
 
 var _shots := {}
 
@@ -111,11 +115,11 @@ func _shot(id: String) -> Texture2D:
 	return _shots[id]
 
 
-## Obrazek w ukladzie ramki 64x52; k = postep tego, co sie na nim dzieje.
+## Obrazek w ukladzie ramki 64x50; k = postep tego, co sie na nim dzieje.
 func _picture(kind: StringName, a: float, k: float) -> void:
 	var tint := Color(0.85, 0.85, 0.95)
 	match kind:
-		&"moon":
+		&"night":
 			tint = Color(0.5, 0.56, 0.85)
 		&"bed_grows":
 			tint = Color(0.6, 0.65, 0.85).lerp(Color(1.05, 1.1, 1.0), k)
@@ -124,17 +128,22 @@ func _picture(kind: StringName, a: float, k: float) -> void:
 		&"hungry":
 			tint = Color(0.6, 0.5, 0.55)
 	var photo: Array = SHOTS[kind]
-	draw_texture_rect_region(_shot(photo[0]), Rect2(Vector2.ZERO, FRAME), Rect2(photo[1], 2.0, FRAME.x, FRAME.y), Color(tint, a))
+	draw_texture_rect_region(_shot(photo[0]), Rect2(Vector2.ZERO, FRAME), Rect2(photo[1], 0.0, FRAME.x, FRAME.y), Color(tint, a))
 	match kind:
-		&"moon":
-			var m := Vector2(12.0 + 38.0 * k, 13.0 - 6.0 * sin(k * PI)).round()
-			draw_circle(m, 5.0, Color(INK, a))
-			draw_circle(m + Vector2(3, -2), 4.0, Color(0.09, 0.12, 0.2, a))
+		&"night":
+			# w mchu nieba nie widac: noc poznaje sie po zarodnikach, ktore zaczynaja swiecic
+			for i in 6:
+				var lit := clampf(k * 3.0 - i * 0.3, 0.0, 1.0) * (0.65 + 0.35 * sin(k * 9.0 + i * 2.1))
+				var m := Vector2(6.0 + i * 10.0 + 3.0 * sin(k * 5.0 + i), 9.0 + fmod(i * 17.0, 26.0) - 6.0 * k).round()
+				var col: Color = GLOW[i % GLOW.size()]
+				draw_rect(Rect2(m - Vector2(1, 0), Vector2(3, 1)), Color(col, 0.35 * lit * a))
+				draw_rect(Rect2(m - Vector2(0, 1), Vector2(1, 3)), Color(col, 0.35 * lit * a))
+				draw_rect(Rect2(m, Vector2.ONE), Color(col.lightened(0.4), lit * a))
 		&"bed_grows":
 			# iskry wzrostu nad kepka
 			for i in 4:
 				var t := fmod(k * 2.0 + i * 0.27, 1.0)
-				draw_rect(Rect2(roundf(24.0 + i * 5.0), roundf(36.0 - 18.0 * t), 1, 2), Color(0.8, 1.0, 0.6, a * (1.0 - t)))
+				draw_rect(Rect2(roundf(43.0 + i * 3.0), roundf(27.0 - 16.0 * t), 1, 2), Color(0.8, 1.0, 0.6, a * (1.0 - t)))
 		&"meal", &"free", &"hungry":
 			if kind == &"hungry":
 				var t := load(KIT + "no_empty.png") as Texture2D

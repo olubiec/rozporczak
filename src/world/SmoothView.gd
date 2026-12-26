@@ -232,7 +232,9 @@ func _build(owners: Array[Player], rects: Array[Rect2]) -> void:
 
 func _add_picture(v: View, bits: int, actor: Player) -> void:
 	var clear := not v.ports.is_empty()
-	v.ports.append(_port(Vector2i(v.rect.size) + Vector2i.ONE * MARGIN * 2, bits, clear))
+	# postac to maly kawalek ekranu, wiec jej obrazek tez jest maly
+	var size := Vector2i(ACTOR_AREA) if actor != null else Vector2i(v.rect.size) + Vector2i.ONE * MARGIN * 2
+	v.ports.append(_port(size, bits, clear))
 	_add_grade(v.ports[-1])
 	v.actors.append(actor)
 	var pic := Picture.new()
@@ -303,17 +305,19 @@ func _place(v: View) -> void:
 	var grid := want.round()
 	var rest := want - grid if smooth else Vector2.ZERO
 	for i in v.ports.size():
-		v.ports[i].canvas_transform = Transform2D(0.0, grid)
 		var pic := v.pics[i]
 		var actor: Player = v.actors[i]
+		var at := grid
+		if is_instance_valid(actor):
+			at = (ACTOR_AREA * 0.5 - actor.global_position).round()
+		v.ports[i].canvas_transform = Transform2D(0.0, at)
 		var own: Vector2 = actor.draw_remainder() if smooth and is_instance_valid(actor) else Vector2.ZERO
 		pic.dest = v.rect
 		pic.src = Rect2(Vector2.ONE * MARGIN + (v.rect.size - v.rect.size / z) * 0.5 - rest - own, v.rect.size / z)
 		if is_instance_valid(actor):
-			# postac to maly kawalek ekranu: reszta tego obrazka jest pusta, wiec sie jej nie rysuje
-			var near := Rect2(actor.global_position + grid - ACTOR_AREA * 0.5, ACTOR_AREA).intersection(pic.src)
+			var near := Rect2(grid - at, ACTOR_AREA).intersection(pic.src)
 			pic.dest = Rect2(v.rect.position + (near.position - pic.src.position) * z, near.size * z)
-			pic.src = near
+			pic.src = Rect2(near.position - grid + at, near.size)
 		pic.queue_redraw()
 
 

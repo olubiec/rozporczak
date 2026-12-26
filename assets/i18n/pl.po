@@ -1,0 +1,1439 @@
+# Polski. msgid to tekst angielski wpisany w kodzie gry; %s, %d, {nazwa} i \n musza zostac.
+msgid ""
+msgstr ""
+"Language: pl\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+# HUD i podpowiedzi
+msgid "HUMID"
+msgstr "WILGOTNO"
+
+msgid "DRYING"
+msgstr "SCHNIE"
+
+msgid "DROUGHT"
+msgstr "SUSZA"
+
+msgid "GREAT DROUGHT"
+msgstr "WIELKA SUSZA"
+
+msgid "Day %d/%d %s"
+msgstr "Dzień %d/%d %s"
+
+msgid "rain"
+msgstr "deszcz"
+
+msgid "dew"
+msgstr "rosa"
+
+msgid "wind"
+msgstr "wiatr"
+
+msgid "drought"
+msgstr "susza"
+
+msgid "  Colony %d"
+msgstr "  Kolonia %d"
+
+msgid "Lost %d food from your belly..."
+msgstr "Tyle kęsów wypadło z brzucha: %d"
+
+msgid "THE GREAT DROUGHT! Get home and curl up."
+msgstr "WIELKA SUSZA! Wracaj do domu i zwiń się."
+
+msgid "Too tight. Dig the yellow edge with [%s]"
+msgstr "Za ciasno. Kop żółtą krawędź: [%s]"
+
+msgid "Pale edge is too hard. Look for another way"
+msgstr "Blada krawędź jest za twarda. Szukaj innej drogi"
+
+msgid "One bite left: a seedling. Stab it with [%s] to carry it"
+msgstr "Został kęs: to sadzonka. Dźgnij [%s], by ją zabrać"
+
+msgid "Stab food with [%s] to fill your belly"
+msgstr "Dźgaj jedzenie: [%s], aż napełnisz brzuch"
+
+msgid "Bring food home. The burrow shows how to MOLT"
+msgstr "Znoś jedzenie do domu. Norka pokaże, jak LINIEĆ"
+
+msgid "Hold [%s] to dig, [%s] to build"
+msgstr "Trzymaj [%s], by kopać, [%s], by budować"
+
+msgid "Belly full! Head home - [%s] senses the burrow"
+msgstr "Brzuch pełny! Do domu: [%s] wyczuwa norkę"
+
+msgid "Morning rain - pools fill up"
+msgstr "Poranny deszcz: kałuże się napełniają"
+
+msgid "Morning dew - a little water"
+msgstr "Poranna rosa: trochę wody"
+
+msgid "Windy day - puddles dry faster"
+msgstr "Wietrzny dzień: kałuże schną szybciej"
+
+msgid "No rain - the Great Drought holds"
+msgstr "Bez deszczu: Wielka Susza trwa"
+
+msgid "[%s] opens the map"
+msgstr "[%s] otwiera mapę"
+
+msgid "Drying! Canopy pollen turns GOLD (x2)... risk it?"
+msgstr "Schnie! Pyłek na górze jest ZŁOTY (x2)... idziesz?"
+
+msgid "Dusk - pollen turns gold"
+msgstr "Zmierzch: pyłek robi się złoty"
+
+msgid "Night comes. In a burrow hold [%s] to sleep"
+msgstr "Idzie noc. W norce przytrzymaj [%s], by zasnąć"
+
+msgid "Drought! Get to a burrow and hold [%s] to sleep"
+msgstr "Susza! Biegnij do norki i przytrzymaj [%s]"
+
+msgid "Drought! Get home"
+msgstr "Susza! Wracaj do domu"
+
+msgid "%d eggs hatched in your burrow!"
+msgstr "Wyklute w twojej norce: %d!"
+
+msgid "Colony gathered +%d food"
+msgstr "Kolonia zebrała jedzenie: +%d"
+
+msgid "2 rains left before the Great Drought"
+msgstr "Jeszcze 2 deszcze do Wielkiej Suszy"
+
+msgid "SEASON %d SURVIVED - %d young lived"
+msgstr "SEZON %d PRZETRWANY, młode żywe: %d"
+
+msgid ", %d starved"
+msgstr ", z głodu padło: %d"
+
+msgid "Score %d  -  next season is harsher"
+msgstr "Wynik %d. Następny sezon będzie trudniejszy"
+
+msgid "Drying out! Drink from a pool or rest at home"
+msgstr "Wysychasz! Napij się z kałuży albo odpocznij w domu"
+
+msgid "Plant the seedling near water with [%s]"
+msgstr "Posadź sadzonkę blisko wody: [%s]"
+
+msgid "Hold [%s] to sleep"
+msgstr "Przytrzymaj [%s], by zasnąć"
+
+msgid "New page in the Moss Book (pause menu)"
+msgstr "Nowa strona w Księdze mchu (menu pauzy)"
+
+msgid "Moss Book: %s"
+msgstr "Księga mchu: %s"
+
+msgid "Slow frames: graphics made lighter"
+msgstr "Wolne klatki: grafika jest teraz lżejsza"
+
+# noc i rano
+msgid "SURVIVING IN TUN"
+msgstr "SEN W BARYŁCE"
+
+msgid "RAINFALL FLOODED THE HOLLOW - swim upward!"
+msgstr "DESZCZ ZALAŁ KOTLINĘ: płyń w górę!"
+
+msgid "BLOWN AWAY!"
+msgstr "WIATR CIĘ PORWAŁ!"
+
+msgid "You wake far from home. Press {sense} to sense burrow."
+msgstr "Budzisz się daleko od domu. {sense} wyczuwa norkę."
+
+msgid "MORNING"
+msgstr "RANEK"
+
+msgid "The night was kind - no food eaten."
+msgstr "Spokojna noc: nic nie ubyło."
+
+msgid "Empty pantry - you wake parched."
+msgstr "Pusta spiżarnia: budzisz się o suchym pysku."
+
+msgid "Night meal: %d from the pantry."
+msgstr "Nocny posiłek ze spiżarni: %d."
+
+msgid "Beds regrew."
+msgstr "Grządki odrosły."
+
+msgid "Great Drought: no rain."
+msgstr "Wielka Susza: bez deszczu."
+
+msgid "Great Drought tomorrow!"
+msgstr "Jutro Wielka Susza!"
+
+msgid "Your seedling dried out"
+msgstr "Sadzonka uschła"
+
+msgid "Empty pantry - you wake parched"
+msgstr "Pusta spiżarnia: suszy cię od rana"
+
+# karta roku
+msgid "SEASON %d SURVIVED"
+msgstr "SEZON %d PRZETRWANY"
+
+msgid "Beds"
+msgstr "Grządki"
+
+msgid "Young"
+msgstr "Młode"
+
+msgid "Residents"
+msgstr "Lokatorzy"
+
+msgid "You"
+msgstr "Ty"
+
+msgid "Food left"
+msgstr "Zapas"
+
+msgid "Growth stage"
+msgstr "Stadium"
+
+msgid "Score"
+msgstr "Wynik"
+
+msgid "%d of %d - %s"
+msgstr "%d z %d, %s"
+
+msgid "none sown"
+msgstr "nic nie posadzono"
+
+msgid "%d dried out"
+msgstr "uschło: %d"
+
+msgid "had water"
+msgstr "miały wodę"
+
+msgid "pantry ran short"
+msgstr "zabrakło jedzenia"
+
+msgid "all fed"
+msgstr "najedzeni"
+
+msgid "asleep: hungry"
+msgstr "śpią głodni"
+
+msgid "fed"
+msgstr "najedzony"
+
+msgid "went hungry"
+msgstr "głodny"
+
+msgid "[%s] keep playing"
+msgstr "[%s] graj dalej"
+
+msgid "Sealed basins keep beds wet"
+msgstr "Szczelna niecka trzyma wodę przy grządce"
+
+msgid "Fill the pantry before it starts"
+msgstr "Napełnij spiżarnię, zanim się zacznie"
+
+msgid "Sow beds beside deep water"
+msgstr "Sadź grządki przy głębokiej wodzie"
+
+msgid "Your water held. Dig deeper next"
+msgstr "Woda wytrwała. Teraz kop głębiej"
+
+# norka
+msgid "BURROW"
+msgstr "NORKA"
+
+msgid "Instar %d"
+msgstr "Stadium %d"
+
+msgid "GREAT DROUGHT %d/%d"
+msgstr "WIELKA SUSZA %d/%d"
+
+msgid "%d days to Great Drought"
+msgstr "dni do Wielkiej Suszy: %d"
+
+msgid "Pantry %d/%d"
+msgstr "Zapas %d/%d"
+
+msgid "Moss helps -%d%%"
+msgstr "Mech pomaga -%d%%"
+
+msgid "Young %d"
+msgstr "Młode %d"
+
+msgid "MAX"
+msgstr "MAKS"
+
+msgid "[%s] MOLT"
+msgstr "[%s] WYLINKA"
+
+msgid " - %d egg(s)"
+msgstr ", jaja: %d"
+
+msgid "[%s] what is missing?"
+msgstr "[%s] czego brakuje?"
+
+msgid "[%s] back"
+msgstr "[%s] wróć"
+
+msgid "Fully grown"
+msgstr "W pełni dorosły"
+
+msgid "Trait maxed"
+msgstr "Cecha na maksimum"
+
+msgid "Need "
+msgstr "Brakuje: "
+
+msgid "{n} {food}"
+msgstr "{food} {n}"
+
+msgid "Bring %d more %s home:"
+msgstr "Donieś do domu (%d): %s,"
+
+msgid "green tufts by water"
+msgstr "zielone kępki przy wodzie"
+
+msgid "yellow balls up high"
+msgstr "żółte kulki wysoko w górze"
+
+msgid "glass boats on stone"
+msgstr "szklane łódki na kamieniu"
+
+msgid "glowing dots deep down"
+msgstr "świecące punkty na dnie"
+
+msgid "Big Belly"
+msgstr "Wielki brzuch"
+
+msgid "Thick Cuticle"
+msgstr "Gruby oskórek"
+
+msgid "Silica Stylets"
+msgstr "Szklane sztylety"
+
+msgid "Biolumen"
+msgstr "Bioblask"
+
+msgid "+1 belly slot, +15 moisture"
+msgstr "+1 miejsce w brzuchu, +15 wilgoci"
+
+msgid "Dry out 22% slower, curl faster"
+msgstr "Schniesz o 22% wolniej, szybciej się zwijasz"
+
+msgid "Crack silica cysts, 1-stab clogs"
+msgstr "Rozbijasz cysty, a korki jednym dźgnięciem"
+
+msgid "Glow; [Q] pings food nearby"
+msgstr "Świecisz, a [Q] pokazuje jedzenie w pobliżu"
+
+msgid "Survive a Great Drought"
+msgstr "Przetrwaj Wielką Suszę"
+
+msgid "Survive %d Great Droughts"
+msgstr "Przetrwaj Wielkie Susze: %d"
+
+msgid "Wake Droplet"
+msgstr "Obudź Kropelkę"
+
+msgid "Wake Mosswife"
+msgstr "Obudź Mszarkę"
+
+msgid "Wake Glimmer"
+msgstr "Obudź Świetlika"
+
+msgid "Plant a seedling, let it regrow"
+msgstr "Posadź sadzonkę, niech odrośnie"
+
+msgid "Crack a silica cyst"
+msgstr "Rozbij krzemową cystę"
+
+msgid "Unclog the Source"
+msgstr "Odetkaj Źródło"
+
+msgid "Eat wild algae down to one bite, take it,"
+msgstr "Zjedz dziki glon do ostatniego kęsa i weź go."
+
+msgid "plant it on wet peat and sleep till it grows."
+msgstr "Posadź na mokrym torfie i śpij, aż urośnie."
+
+msgid "Glass balls hide deep below. With Silica"
+msgstr "Głęboko leżą szklane kule. Ze Szklanymi"
+
+msgid "Stylets stab one until it cracks."
+msgstr "sztyletami dźgaj jedną, aż pęknie."
+
+msgid "A felt plug blocks the pipe above the"
+msgstr "Filcowy korek zatyka rurę nad najgłębszą"
+
+msgid "deep chamber. Dig it out from the top."
+msgstr "komorą. Wykop go od góry."
+
+msgid "A quartz cup lies just under the peat. Dig"
+msgstr "Kwarcowy kielich leży tuż pod torfem."
+
+msgid "through its lid and let water run in."
+msgstr "Przekop wieko i wpuść do środka wodę."
+
+msgid "A felt chamber lies deeper. Droplet teaches"
+msgstr "Niżej jest filcowa komora. Kropelka nauczy"
+
+msgid "you to dig felt; then feed her from the pantry."
+msgstr "cię kopać filc. Potem nakarm śpiącą."
+
+msgid "The deepest felt chamber. Plant living"
+msgstr "Najgłębsza filcowa komora. Posadź żywy"
+
+msgid "algae next to Glimmer and keep it wet."
+msgstr "glon obok Świetlika i dbaj o wodę."
+
+msgid "Dry days are counted at the top right. Fill"
+msgstr "Suche dni liczy napis w prawym rogu."
+
+msgid "the pantry, then sleep them through at home."
+msgstr "Napełnij spiżarnię i prześpij je w domu."
+
+# napisy nad postacia i podpowiedzi przy rzeczach
+msgid "NEEDS %d FOOD IN PANTRY"
+msgstr "TRZEBA JEDZENIA W SPIŻARNI: %d"
+
+msgid "SLEEP HERE 1 MORE NIGHT"
+msgstr "PRZEŚPIJ TU JESZCZE 1 NOC"
+
+msgid "SLEEP HERE %d MORE NIGHTS"
+msgstr "PRZEŚPIJ TU JESZCZE NOCY: %d"
+
+msgid "{interact} again: leave the old home (-%d food)"
+msgstr "Jeszcze raz {interact}: porzuć stary dom (-%d jedzenia)"
+
+msgid "NEW HOME"
+msgstr "NOWY DOM"
+
+msgid "SHELTER FOUND"
+msgstr "ZNALEZIONA NORKA"
+
+msgid "This burrow feels like home now. You may move in."
+msgstr "Ta norka pachnie już jak dom. Możesz się wprowadzić."
+
+msgid "The new burrow smells a little like you (%d/%d)"
+msgstr "Nowa norka trochę już pachnie tobą (%d/%d)"
+
+msgid "{interact} Burrow - READY TO MOLT!"
+msgstr "{interact} Norka: MOŻESZ LINIEĆ!"
+
+msgid "{interact} Burrow (pantry %d/%d)"
+msgstr "{interact} Norka (zapas %d/%d)"
+
+msgid "{interact} Move home here (-%d food)"
+msgstr "{interact} Zamieszkaj tutaj (-%d jedzenia)"
+
+msgid "Shelter, not home (slept %d/%d)"
+msgstr "Schronienie, nie dom (przespane %d/%d)"
+
+msgid "PANTRY FULL"
+msgstr "SPIŻARNIA PEŁNA"
+
+msgid "+%d STORED"
+msgstr "+%d W SPIŻARNI"
+
+msgid " - PANTRY FULL"
+msgstr ", PEŁNA"
+
+msgid " - MOLT READY!"
+msgstr ", MOŻESZ LINIEĆ!"
+
+msgid "Plugged tight - something sharp could break it"
+msgstr "Zatkane na amen. Coś ostrego by to przebiło"
+
+msgid "A sealed shell - your claws cannot cut felt yet"
+msgstr "Szczelna ściana. Pazury nie tną jeszcze filcu"
+
+msgid "QUARTZ: NO WAY THROUGH"
+msgstr "KWARC: NIE PRZEJDZIESZ"
+
+msgid "NEEDS STYLETS II"
+msgstr "TRZEBA SZTYLETÓW II"
+
+msgid "BACK IS FULL"
+msgstr "PLECY PEŁNE"
+
+msgid "DIG FIRST"
+msgstr "NAJPIERW KOP"
+
+msgid "STEP ASIDE"
+msgstr "ODSUŃ SIĘ"
+
+msgid "NEEDS SUPPORT"
+msgstr "BRAK PODPARCIA"
+
+msgid "NO ROOM"
+msgstr "BRAK MIEJSCA"
+
+msgid "SEALED"
+msgstr "ZAMKNIĘTE"
+
+msgid "ALGAE IN THE WAY"
+msgstr "GLON PRZESZKADZA"
+
+msgid "BELLY FULL"
+msgstr "BRZUCH PEŁNY"
+
+msgid "MOUTH FULL"
+msgstr "PYSK ZAJĘTY"
+
+msgid "GONE"
+msgstr "JUŻ NIC"
+
+msgid "SEEDLING"
+msgstr "SADZONKA"
+
+msgid "PLANTED"
+msgstr "POSADZONE"
+
+msgid "STAND ON PEAT"
+msgstr "STAŃ NA TORFIE"
+
+msgid "TOO HARD HERE"
+msgstr "TU ZA TWARDO"
+
+msgid "TOO DEEP"
+msgstr "ZA GŁĘBOKO"
+
+msgid "TOO CLOSE"
+msgstr "ZA BLISKO"
+
+msgid "TOO MANY BEDS"
+msgstr "ZA DUŻO GRZĄDEK"
+
+msgid "TOO HARD"
+msgstr "ZA TWARDE"
+
+msgid "CRACKED!"
+msgstr "PĘKŁA!"
+
+msgid "SHORTCUT!"
+msgstr "SKRÓT!"
+
+msgid "THE SPRING FLOWS!"
+msgstr "ŹRÓDŁO BIJE!"
+
+msgid "THE WATER FOLLOWS YOU"
+msgstr "WODA IDZIE ZA TOBĄ"
+
+msgid "IT GREW OVERNIGHT"
+msgstr "UROSŁO PRZEZ NOC"
+
+msgid "AHHH..."
+msgstr "ACH..."
+
+msgid "+2 GOLD"
+msgstr "+2 ZŁOTE"
+
+msgid "  FULL!"
+msgstr "  PEŁNO!"
+
+msgid "STILL LIGHT"
+msgstr "JESZCZE JASNO"
+
+msgid "NO BURROW HERE"
+msgstr "TU NIE MA NORKI"
+
+msgid "WAITING FOR A FRIEND"
+msgstr "CZEKAMY NA DRUGIEGO"
+
+msgid "The rain left something"
+msgstr "Deszcz coś zostawił"
+
+msgid "  (moist)"
+msgstr "  (mokro)"
+
+msgid "  (dry!)"
+msgstr "  (sucho!)"
+
+msgid "  {pierce} take"
+msgstr "  {pierce} weź"
+
+msgid "Seedling: hold {interact} eat%s%s"
+msgstr "Sadzonka: trzymaj {interact} zjedz%s%s"
+
+msgid "hold {interact} nibble%s"
+msgstr "trzymaj {interact} skub%s"
+
+msgid "{pierce} Crack silica cyst"
+msgstr "{pierce} Rozbij krzemową cystę"
+
+msgid "Silica cyst - needs Silica Stylets (molt on diatoms)"
+msgstr "Cysta: trzeba Szklanych sztyletów (wylinka na okrzemkach)"
+
+msgid "Too hard! Molt with diatoms -> Silica Stylets"
+msgstr "Za twarda! Wylinka na okrzemkach da sztylety"
+
+msgid "{pierce} Break the felt plug"
+msgstr "{pierce} Przebij filcowy korek"
+
+msgid "Felt plug - needs Silica Stylets"
+msgstr "Filcowy korek: trzeba Szklanych sztyletów"
+
+msgid "+%d ALGAE  +MOISTURE"
+msgstr "+%d GLONÓW  +WILGOĆ"
+
+msgid "{interact} Plant algae (grows 1 -> %d)"
+msgstr "{interact} Posadź glon (urośnie z 1 do %d)"
+
+msgid "Algae bed (need algae)"
+msgstr "Grządka (trzeba glonu)"
+
+msgid "Algae growing (wait for rain)"
+msgstr "Glon rośnie (czekaj na deszcz)"
+
+msgid "{interact} Harvest (+%d algae, +moisture)"
+msgstr "{interact} Zbierz (glony +%d, wilgoć)"
+
+msgid "{interact} Glow spore from the rain"
+msgstr "{interact} Zarodnik przyniesiony deszczem"
+
+msgid "{interact} Take the violet seedling"
+msgstr "{interact} Weź fioletową sadzonkę"
+
+msgid "{interact} Sleep till morning"
+msgstr "{interact} Śpij do rana"
+
+msgid "Still light - sleep from dusk"
+msgstr "Jeszcze jasno: sen dopiero od zmierzchu"
+
+msgid "{curl} Uncurl - sleep only in a burrow"
+msgstr "{curl} Rozwiń się: spać można tylko w norce"
+
+msgid "Prompts: %s"
+msgstr "Przyciski: %s"
+
+# lokatorzy
+msgid "Droplet"
+msgstr "Kropelka"
+
+msgid "Mosswife"
+msgstr "Mszarka"
+
+msgid "Glimmer"
+msgstr "Świetlik"
+
+msgid "You can dig felt now"
+msgstr "Umiesz już kopać filc"
+
+msgid "Peat you pile now holds water"
+msgstr "Usypany torf trzyma teraz wodę"
+
+msgid "Travel between burrows (map)"
+msgstr "Podróże między norkami (mapa)"
+
+msgid "Someone sleeps in there. Dig in through the soft lid on top"
+msgstr "Ktoś tam śpi. Wkop się przez miękkie wieko na górze"
+
+msgid "Someone sleeps in there. Dig through the felt"
+msgstr "Ktoś tam śpi. Przekop się przez filc"
+
+msgid "Felt walls: too tough. Wake Droplet in the quartz cup first"
+msgstr "Filc jest za twardy. Obudź Kropelkę w kwarcowym kielichu"
+
+msgid "The deepest sleeper. Dig through the felt"
+msgstr "Śpi najgłębiej ze wszystkich. Przekop filc"
+
+msgid "The pantry is empty"
+msgstr "Spiżarnia jest pusta"
+
+msgid "%s wakes!"
+msgstr "%s się budzi!"
+
+msgid "Fast asleep and bone dry. Let water run in"
+msgstr "Śpi, sucho tu jak pieprz. Wpuść wodę"
+
+msgid "Hungry, even asleep (%d/%d)"
+msgstr "Głód nawet przez sen (%d/%d)"
+
+msgid "It dreams of green. Plant living algae here"
+msgstr "Śni o zieleni. Posadź tu żywy glon"
+
+msgid "{interact} Feed it (%d/%d)"
+msgstr "{interact} Nakarm (%d/%d)"
+
+# mapa
+msgid "Algae planted - wait for moisture cycle"
+msgstr "Glon posadzony, czekaj na wilgoć"
+
+msgid "Need algae to plant"
+msgstr "Trzeba glonu, żeby sadzić"
+
+msgid "Hydration restored!"
+msgstr "Znowu pełno wody!"
+
+msgid "Your bed: withered"
+msgstr "Twoja grządka: uschła"
+
+msgid "Your bed: too dry"
+msgstr "Twoja grządka: za sucho"
+
+msgid "Your bed: %d of %d bites"
+msgstr "Twoja grządka: kęsy %d z %d"
+
+msgid "Home"
+msgstr "Dom"
+
+msgid "Shelter (slept %d/%d)"
+msgstr "Schronienie (przespane %d/%d)"
+
+msgid "Droplet's old chamber"
+msgstr "Dawna komora Kropelki"
+
+msgid "Mosswife's old chamber"
+msgstr "Dawna komora Mszarki"
+
+msgid "Glimmer's old chamber"
+msgstr "Dawna komora Świetlika"
+
+msgid "Someone sleeps in here"
+msgstr "Ktoś tu śpi"
+
+msgid "The Source"
+msgstr "Źródło"
+
+msgid "The Source: clogged"
+msgstr "Źródło: zatkane"
+
+msgid "Day %d - %s"
+msgstr "Dzień %d, %s"
+
+msgid "explored %d%%"
+msgstr "odkryte %d%%"
+
+msgid "home ~%d s"
+msgstr "dom ~%d s"
+
+msgid "[%s] %s  [%s] zoom  [%s] close"
+msgstr "[%s] %s  [%s] przybliż  [%s] zamknij"
+
+msgid "travel"
+msgstr "podróż"
+
+msgid "mark"
+msgstr "zaznacz"
+
+# menu
+msgid "Play"
+msgstr "Graj"
+
+msgid "Continue"
+msgstr "Kontynuuj"
+
+msgid "New moss"
+msgstr "Nowy mech"
+
+msgid "Slots"
+msgstr "Zapisy"
+
+msgid "Options"
+msgstr "Opcje"
+
+msgid "Quit"
+msgstr "Wyjdź"
+
+msgid "Restore backup"
+msgstr "Przywróć kopię"
+
+msgid "Save in slot %d %s. It was not touched."
+msgstr "Zapis %d %s. Nic w nim nie zmieniono."
+
+msgid "is damaged"
+msgstr "jest uszkodzony"
+
+msgid "is from a newer game version"
+msgstr "jest z nowszej wersji gry"
+
+msgid "SLOTS"
+msgstr "ZAPISY"
+
+msgid "Back"
+msgstr "Wróć"
+
+msgid "> current slot     [%s] back"
+msgstr "> obecny zapis     [%s] wróć"
+
+msgid "empty"
+msgstr "pusty"
+
+msgid "stage %s, day %d"
+msgstr "stadium %s, dzień %d"
+
+msgid "damaged"
+msgstr "uszkodzony"
+
+msgid "newer game"
+msgstr "nowsza gra"
+
+msgid "PAUSED"
+msgstr "PAUZA"
+
+msgid "Resume"
+msgstr "Wróć do gry"
+
+msgid "Moss Book"
+msgstr "Księga mchu"
+
+msgid "Two players"
+msgstr "Dwóch graczy"
+
+msgid "Main menu"
+msgstr "Menu główne"
+
+msgid "Lose moss?"
+msgstr "Na pewno?"
+
+msgid "map %d"
+msgstr "mapa %d"
+
+msgid "TWO PLAYERS"
+msgstr "DWÓCH GRACZY"
+
+msgid "Same screen"
+msgstr "Wspólny ekran"
+
+msgid "Player 2 plays on the last pad connected"
+msgstr "Gracz 2 gra na ostatnio podłączonym padzie"
+
+msgid "Connect a pad to share this screen"
+msgstr "Podłącz pada, by grać na jednym ekranie"
+
+msgid "Host on LAN"
+msgstr "Załóż w sieci"
+
+msgid "Join on LAN"
+msgstr "Dołącz w sieci"
+
+msgid "Player 2 is here"
+msgstr "Gracz 2 już tu jest"
+
+msgid "Waiting for a friend: %s"
+msgstr "Czekam na drugiego gracza: %s"
+
+msgid "A friend is in your moss"
+msgstr "Drugi gracz jest w twoim mchu"
+
+msgid "You are a guest. Your own moss is safe"
+msgstr "Jesteś gościem. Twój mech jest bezpieczny"
+
+msgid "Leave"
+msgstr "Odejdź"
+
+msgid "Play alone"
+msgstr "Graj w pojedynkę"
+
+msgid "GAMES ON LAN"
+msgstr "GRY W SIECI"
+
+msgid "%s   map %d"
+msgstr "%s   mapa %d"
+
+msgid "Pick a game"
+msgstr "Wybierz grę"
+
+msgid "Looking..."
+msgstr "Szukam..."
+
+msgid "Joining..."
+msgstr "Dołączam..."
+
+msgid "No answer from the host"
+msgstr "Gospodarz nie odpowiada"
+
+msgid "The host left"
+msgstr "Gospodarz wyszedł"
+
+msgid "Port %d is busy"
+msgstr "Port %d jest zajęty"
+
+msgid "Cannot reach %s"
+msgstr "Brak połączenia z %s"
+
+msgid "Your friend left"
+msgstr "Drugi gracz wyszedł"
+
+msgid "Different game version"
+msgstr "Inna wersja gry"
+
+msgid "A friend joined your moss"
+msgstr "Drugi gracz dołączył do twojego mchu"
+
+msgid "Broken world data"
+msgstr "Uszkodzone dane świata"
+
+# opcje
+msgid "Sound"
+msgstr "Dźwięk"
+
+msgid "Controls"
+msgstr "Klawisze"
+
+msgid "Display"
+msgstr "Obraz"
+
+msgid "Game"
+msgstr "Gra"
+
+msgid "Everything"
+msgstr "Wszystko"
+
+msgid "Music"
+msgstr "Muzyka"
+
+msgid "Effects"
+msgstr "Efekty"
+
+msgid "Ambience"
+msgstr "Otoczenie"
+
+msgid "Fullscreen"
+msgstr "Pełny ekran"
+
+msgid "Graphics"
+msgstr "Grafika"
+
+msgid "Auto"
+msgstr "Auto"
+
+msgid "Full"
+msgstr "Pełna"
+
+msgid "Light"
+msgstr "Lekka"
+
+msgid "Smooth motion"
+msgstr "Płynny ruch"
+
+msgid "Frame rate"
+msgstr "Klatki"
+
+msgid "Monitor"
+msgstr "Jak monitor"
+
+msgid "Screen shake"
+msgstr "Drgania ekranu"
+
+msgid "Pad vibration"
+msgstr "Wibracje pada"
+
+msgid "Button icons"
+msgstr "Przyciski"
+
+msgid "Keyboard"
+msgstr "Klawiatura"
+
+msgid "Difficulty"
+msgstr "Trudność"
+
+msgid "Calm"
+msgstr "Spokojna"
+
+msgid "Normal"
+msgstr "Zwykła"
+
+msgid "Harsh"
+msgstr "Surowa"
+
+msgid "You dry out slower.\nNights cost no food."
+msgstr "Schniesz wolniej.\nNoce nie kosztują jedzenia."
+
+msgid "The moss as it is meant to be."
+msgstr "Mech taki, jaki ma być."
+
+msgid "You dry out faster.\nThe pantry holds less."
+msgstr "Schniesz szybciej.\nSpiżarnia mieści mniej."
+
+msgid "Language"
+msgstr "Język"
+
+msgid "Reset to defaults"
+msgstr "Przywróć domyślne"
+
+msgid "button? [Start]"
+msgstr "przycisk? [Start]"
+
+msgid "key? [Esc]"
+msgstr "klawisz? [Esc]"
+
+msgid "Move"
+msgstr "Ruch"
+
+msgid "L stick / D-pad"
+msgstr "L gałka / krzyżak"
+
+msgid "Aim brush"
+msgstr "Celowanie"
+
+msgid "R stick"
+msgstr "P gałka"
+
+msgid "Mouse"
+msgstr "Mysz"
+
+msgid "Pause"
+msgstr "Pauza"
+
+msgid "Move left"
+msgstr "W lewo"
+
+msgid "Move right"
+msgstr "W prawo"
+
+msgid "Move up"
+msgstr "W górę"
+
+msgid "Move down"
+msgstr "W dół"
+
+msgid "Interact"
+msgstr "Użyj"
+
+msgid "Stab food"
+msgstr "Dźgnij"
+
+msgid "Curl up"
+msgstr "Zwiń się"
+
+msgid "Sense home"
+msgstr "Wyczuj dom"
+
+msgid "Map"
+msgstr "Mapa"
+
+msgid "Dig"
+msgstr "Kop"
+
+msgid "Pile"
+msgstr "Usyp"
+
+msgid "Next material"
+msgstr "Inny materiał"
+
+msgid "LMB"
+msgstr "LPM"
+
+msgid "RMB"
+msgstr "PPM"
+
+msgid "MMB"
+msgstr "ŚPM"
+
+msgid "Wheel up"
+msgstr "Rolka w górę"
+
+msgid "Wheel down"
+msgstr "Rolka w dół"
+
+msgid "Mouse %d"
+msgstr "Mysz %d"
+
+msgid "Mouse %s"
+msgstr "Mysz %s"
+
+msgid "Button %d"
+msgstr "Przycisk %d"
+
+msgid "Cross"
+msgstr "Krzyżyk"
+
+msgid "Circle"
+msgstr "Kółko"
+
+msgid "Square"
+msgstr "Kwadrat"
+
+msgid "Triangle"
+msgstr "Trójkąt"
+
+msgid "Space"
+msgstr "Spacja"
+
+msgid "Up"
+msgstr "Góra"
+
+msgid "Down"
+msgstr "Dół"
+
+msgid "Left"
+msgstr "Lewo"
+
+msgid "Right"
+msgstr "Prawo"
+
+# licznik F3
+msgid "%d FPS   frame %.1f ms, longest %.1f"
+msgstr "%d kl./s   klatka %.1f ms, najdłuższa %.1f"
+
+msgid "game %.1f  physics %.1f (x%.1f)"
+msgstr "gra %.1f  fizyka %.1f (x%.1f)"
+
+msgid "drawing %.1f  card %.1f  window %dx%d"
+msgstr "rysowanie %.1f  karta %.1f  okno %dx%d"
+
+msgid "Smooth enough"
+msgstr "Wystarczająco płynnie"
+
+msgid "SLOW: no graphics driver, processor draws"
+msgstr "WOLNO: brak sterownika karty, rysuje procesor"
+
+msgid "SLOW: game logic (processor)"
+msgstr "WOLNO: logika gry (procesor)"
+
+msgid "SLOW: graphics card"
+msgstr "WOLNO: karta graficzna"
+
+msgid "SLOW: sending picture to the card"
+msgstr "WOLNO: wysyłanie obrazu do karty"
+
+msgid "SLOW: something outside the game"
+msgstr "WOLNO: coś poza grą"
+
+# Ksiega mchu
+msgid "Food"
+msgstr "Jedzenie"
+
+msgid "Life"
+msgstr "Życie"
+
+msgid "Places"
+msgstr "Miejsca"
+
+msgid "Sky"
+msgstr "Niebo"
+
+msgid "Days"
+msgstr "Dni"
+
+msgid "FOOD"
+msgstr "JEDZENIE"
+
+msgid "LIFE"
+msgstr "ŻYCIE"
+
+msgid "PLACES"
+msgstr "MIEJSCA"
+
+msgid "WATER & SKY"
+msgstr "WODA I NIEBO"
+
+msgid "YOUR DAYS"
+msgstr "TWOJE DNI"
+
+msgid "NEW"
+msgstr "NOWE"
+
+msgid "Moss Book  %d of %d"
+msgstr "Księga mchu  %d z %d"
+
+msgid "[%s] back   %s chapter"
+msgstr "[%s] wróć   %s dział"
+
+msgid "found day %d"
+msgstr "dzień %d"
+
+msgid "Not found yet"
+msgstr "Jeszcze nieznane"
+
+msgid "Somewhere in the moss there is still something you have not met."
+msgstr "Gdzieś w mchu jest jeszcze coś, czego nie znasz."
+
+msgid "Golden pollen"
+msgstr "Złoty pyłek"
+
+msgid "Diatom silica"
+msgstr "Okrzemki"
+
+msgid "Glow spore"
+msgstr "Zarodnik"
+
+msgid "Algae"
+msgstr "Glony"
+
+msgid "Pollen"
+msgstr "Pyłek"
+
+# karty Ksiegi mchu
+msgid "Green algae"
+msgstr "Zielone glony"
+
+msgid "Soft threads. The belly's first friend."
+msgstr "Miękkie nitki. Pierwszy przyjaciel brzucha."
+
+msgid "Grows in tufts close to water. Every molt asks for it, so it is never wasted. A wild tuft eaten to the end never comes back. Leave the last bite."
+msgstr "Rosną kępkami przy wodzie. Chce ich każda wylinka, więc nigdy się nie zmarnują. Dzika kępka zjedzona do końca już nie wróci. Zostaw ostatni kęs."
+
+msgid "Seedling"
+msgstr "Sadzonka"
+
+msgid "The last bite can grow again."
+msgstr "Ostatni kęs może znów urosnąć."
+
+msgid "When one bite is left on a tuft, stab it to carry the seedling. Plant it on wet peat near water. Each night it grows a little. Kept dry for days it dies."
+msgstr "Gdy na kępce został jeden kęs, dźgnij go, by zabrać sadzonkę. Posadź ją na mokrym torfie przy wodzie. Co noc trochę urośnie. Kilka suchych dni ją zabije."
+
+msgid "Violet algae"
+msgstr "Fioletowe glony"
+
+msgid "A rain-borne colour. It tastes green."
+msgstr "Barwa z deszczu. Smakuje zielono."
+
+msgid "A rare tint of the common algae, carried in by morning rain. Plant its seedling and your whole bed turns violet. It feeds just like the green one."
+msgstr "Rzadka odmiana zwykłych glonów, przynosi ją poranny deszcz. Posadź sadzonkę, a cała grządka będzie fioletowa. Syci tak samo jak zielona."
+
+msgid "Blown down from far above."
+msgstr "Zwiany z bardzo wysoka."
+
+msgid "Yellow balls that stick to the highest moss. Good for a thick cuticle, which keeps your water in. Climb for it in the morning, while the air is wet."
+msgstr "Żółte kulki na najwyższych łodygach. Dobre na gruby oskórek, który zatrzymuje wodę. Wspinaj się po nie rano, póki powietrze jest mokre."
+
+msgid "Ripens only as the moss dries."
+msgstr "Dojrzewa dopiero, gdy mech schnie."
+
+msgid "At dusk the pollen high above turns gold and counts double. But dusk also dries you faster, and home is far below. That is the whole gamble."
+msgstr "O zmierzchu pyłek wysoko w górze złoci się i liczy podwójnie. Ale wtedy schniesz szybciej, a dom jest daleko w dole. Na tym polega cały hazard."
+
+msgid "Diatom glass"
+msgstr "Okrzemki"
+
+msgid "A tiny house of glass."
+msgstr "Maleńki dom ze szkła."
+
+msgid "Shells of glass left by algae long gone. They harden your stylets, the needles in your mouth. Glass alone is not enough to molt: algae always comes first."
+msgstr "Szklane skorupki po dawnych glonach. Utwardzają sztylety, czyli igły w twoim pysku. Samo szkło na wylinkę nie starczy: glony zawsze idą pierwsze."
+
+msgid "It remembers the light."
+msgstr "Pamięta światło."
+
+msgid "Glows in the dark parts of the moss, where little else grows. Feeds the light under your skin. Needed only for later molts, so it can wait."
+msgstr "Świeci w ciemnych częściach mchu, gdzie mało co rośnie. Karmi blask pod twoją skórą. Potrzebny dopiero do późnych wylinek, więc może poczekać."
+
+msgid "Water bear"
+msgstr "Niesporczak"
+
+msgid "Eight legs. No hurry at all."
+msgstr "Osiem nóg. Zero pośpiechu."
+
+msgid "You. Half a millimetre of patience. Claws hold on to any wall or ceiling, and you can stretch from one wall to the next. Dry air is the one thing you must respect."
+msgstr "To ty. Pół milimetra cierpliwości. Pazury trzymają się każdej ściany i sufitu, a ciało sięga od jednej ściany do drugiej. Szanuj tylko suche powietrze."
+
+msgid "Shed skin"
+msgstr "Wylinka"
+
+msgid "Too small for who you are now."
+msgstr "Za ciasna na to, kim jesteś."
+
+msgid "A water bear grows by leaving its old skin. Each molt needs food in the pantry and one deed. Open the burrow to see both. Later skins hold eggs."
+msgstr "Niesporczak rośnie, zrzucając starą skórę. Wylinka wymaga zapasów i jednego wyczynu. Oba pokaże norka. W późniejszych skórach będą jaja."
+
+msgid "Hatchling"
+msgstr "Młode"
+
+msgid "Eight legs, all of them busy."
+msgstr "Osiem nóg i każda zajęta."
+
+msgid "Eggs are laid only in the skins of later molts. They hatch at home after a night. Young ones eat from the pantry, then grow up and gather from your beds."
+msgstr "Jaja pojawiają się dopiero w późnych wylinkach. Wykluwają się w domu po nocy. Młode jedzą ze spiżarni, a potem dorastają i zbierają z twoich grządek."
+
+msgid "Woken friend"
+msgstr "Obudzony"
+
+msgid "A barrel that opened its eyes."
+msgstr "Baryłka, która otworzyła oczy."
+
+msgid "Other water bears slept through a drought so long that they forgot to wake. Give one what it lacks and it moves in with you, bringing something it knows."
+msgstr "Inne niesporczaki przespały suszę tak długo, że zapomniały wstać. Daj śpiącemu to, czego mu brak, a zamieszka z tobą i nauczy cię czegoś nowego."
+
+msgid "Slept in a cup nobody filled."
+msgstr "Sen w kielichu, którego nikt nie napełnił."
+
+msgid "Lay curled in the dry quartz cup. A little water was all it wanted. Droplet teaches your claws to dig felt, which opens the deeper chambers."
+msgstr "Leżała zwinięta w suchym kwarcu. Chciała tylko trochę wody. Kropelka uczy twoje pazury kopać filc, a to otwiera głębsze komory."
+
+msgid "Hungry even in her dreams."
+msgstr "Głodna nawet w snach."
+
+msgid "Slept behind felt walls and woke only for a proper meal. With her at home, the peat you pile up holds water, so you can build pools."
+msgstr "Spała za filcem i wstała dopiero na porządny posiłek. Gdy mieszka z tobą, usypany torf trzyma wodę, więc możesz budować własne kałuże."
+
+msgid "It dreamed of green."
+msgstr "Śnił o zieleni."
+
+msgid "The deepest sleeper. Living algae beside it brought it back. Glimmer knows the ways between burrows: pick one on the map and you are there."
+msgstr "Spał najgłębiej ze wszystkich. Obudził go żywy glon posadzony obok. Zna drogi między norkami: wybierz jedną na mapie i już tam jesteś."
+
+msgid "Home burrow"
+msgstr "Dom"
+
+msgid "It smells like you."
+msgstr "Pachnie tobą."
+
+msgid "Food you carry in goes to the pantry. The walls keep you moist. Here you molt, and here your young live. Come back before the drought."
+msgstr "Przyniesione jedzenie trafia do spiżarni. Ściany trzymają wilgoć. Tu liniejesz i tu żyją twoje młode. Wracaj, zanim przyjdzie susza."
+
+msgid "Strange burrow"
+msgstr "Obca norka"
+
+msgid "Dry walls, no smell yet."
+msgstr "Suche ściany, jeszcze bez zapachu."
+
+msgid "Any burrow will hide you for a night. To make it your home, sleep there a few nights in a row, then move in. The move costs food, and the old home is left behind."
+msgstr "Każda norka ukryje cię na noc. Żeby była domem, prześpij w niej kilka nocy z rzędu i się wprowadź. To kosztuje jedzenie, a stary dom zostaje."
+
+msgid "Silica cyst"
+msgstr "Krzemowa cysta"
+
+msgid "Locked in glass, waiting."
+msgstr "Zamknięta w szkle, czeka."
+
+msgid "A glass ball with food shut inside. Bare needles slide off. Once you own Silica Stylets, stab it until it cracks. One cracked cyst is a deed for a later molt."
+msgstr "Szklana kula z jedzeniem w środku. Zwykłe igły się ześlizgują. Ze Szklanymi sztyletami dźgaj, aż pęknie. To wyczyn do późniejszej wylinki."
+
+msgid "Quartz cup"
+msgstr "Kwarcowy kielich"
+
+msgid "A stone bowl with a peat lid."
+msgstr "Kamienna misa z torfowym wiekiem."
+
+msgid "A rounded cup of quartz with somebody curled up inside. The walls cannot be dug, but the lid on top is soft peat. Dig in from above and let water follow you."
+msgstr "Okrągły kielich z kwarcu, a w nim ktoś zwinięty. Ścian nie przekopiesz, ale wieko to miękki torf. Wejdź od góry i wpuść za sobą wodę."
+
+msgid "Felt chamber"
+msgstr "Filcowa komora"
+
+msgid "Woven shut against claws."
+msgstr "Utkana tak, by nie wpuścić pazurów."
+
+msgid "Its walls are felted roots, too tough for untaught claws. The sleeper in the quartz cup knows how to dig them. Inside waits a very hungry guest."
+msgstr "Ściany ze zbitych korzeni są za twarde dla niewprawnych pazurów. Śpiąca w kwarcowym kielichu wie, jak je kopać. W środku czeka ktoś bardzo głodny."
+
+msgid "Deep chamber"
+msgstr "Głęboka komora"
+
+msgid "Something dreams of green."
+msgstr "Coś śni tu o zieleni."
+
+msgid "The lowest of the felt rooms. Whoever sleeps here is not thirsty or hungry. It wants something green growing next to it, and water to keep it so."
+msgstr "Najniższa z filcowych komór. Kto tu śpi, nie chce pić ani jeść. Chce, żeby obok rosło coś zielonego i miało wodę."
+
+msgid "Where the moss drinks."
+msgstr "Stąd pije mech."
+
+msgid "An old quartz pipe above the deep chamber, clogged with felt. Free it and water runs down through the moss every day, even when no rain falls."
+msgstr "Stara kwarcowa rura nad głęboką komorą, zatkana filcem. Odetkaj ją, a woda będzie spływać przez mech każdego dnia, nawet bez deszczu."
+
+msgid "Edge of the moss"
+msgstr "Skraj mchu"
+
+msgid "The world is one cushion."
+msgstr "Świat jest jedną poduszką."
+
+msgid "The moss ends here, at a wall of quartz. Your world is one cushion of moss on a stone. It is wide enough for a life, and it has a bottom, too."
+msgstr "Tu mech się kończy, na ścianie z kwarcu. Twój świat to jedna poduszka mchu na kamieniu. Starczy jej na całe życie, a dno też ma."
+
+msgid "Dew stone"
+msgstr "Płaczący kamień"
+
+msgid "A stone that never stops crying."
+msgstr "Kamień, który nie przestaje płakać."
+
+msgid "A crack in quartz where water seeps out drop by drop. It keeps a pool alive on dry days, which makes it the best place for a bed of algae."
+msgstr "Przez szczelinę w kwarcu woda sączy się kropla po kropli. Kałuża pod nią przetrwa suche dni, więc to najlepsze miejsce na grządkę."
+
+msgid "Rain"
+msgstr "Deszcz"
+
+msgid "Every pool fills at once."
+msgstr "Wszystkie kałuże naraz."
+
+msgid "The good mornings. Rain fills every pool open to the sky and wets you as you walk. Under a leaf it stays dry. Dig a gutter and the rain goes where you want."
+msgstr "Dobre poranki. Deszcz napełnia każdą kałużę pod gołym niebem i moczy cię w drodze. Pod liściem jest sucho. Wykop rynnę, a woda pójdzie, gdzie chcesz."
+
+msgid "Dew"
+msgstr "Rosa"
+
+msgid "A little water, gently."
+msgstr "Trochę wody, delikatnie."
+
+msgid "No rain, only drops on the leaves. Pools rise a finger high. Beds far from water may go thirsty today."
+msgstr "Bez deszczu, tylko krople na liściach. Kałuże rosną na palec. Grządkom z dala od wody może dziś zabraknąć."
+
+msgid "Wind"
+msgstr "Wiatr"
+
+msgid "Puddles hurry to leave."
+msgstr "Kałużom się spieszy."
+
+msgid "Wind drinks the puddles. Expect less water by dusk. Do not fall asleep in the open: the wind may carry you off and you lose what you ate."
+msgstr "Wiatr wypija kałuże. O zmierzchu wody będzie mniej. Nie zasypiaj na otwartym: porwie cię i stracisz to, co masz w brzuchu."
+
+msgid "Water slide"
+msgstr "Zjeżdżalnia"
+
+msgid "Running water gives a ride."
+msgstr "Płynąca woda podwozi."
+
+msgid "Step along with water running down a slope and it carries you. Stand still and your claws hold. You can dig your own slide."
+msgstr "Idź z wodą, która spływa po zboczu, a ona cię poniesie. Stój, a pazury utrzymają. Możesz wykopać własną zjeżdżalnię."
+
+msgid "Morning gift"
+msgstr "Poranny prezent"
+
+msgid "The rain carries things."
+msgstr "Deszcz nosi różne rzeczy."
+
+msgid "Some rainy mornings leave something near your home. Look around before you set off. It will not wait for the next day."
+msgstr "Po niektórych deszczowych rankach coś leży blisko domu. Rozejrzyj się, zanim ruszysz. Do jutra nie poczeka."
+
+msgid "Great Drought"
+msgstr "Wielka Susza"
+
+msgid "The moss slept, and woke."
+msgstr "Mech zasnął i wstał."
+
+msgid "After a run of days no rain comes at all. Pools vanish, beds wither, everyone eats from the pantry. Fill it early. Those who sleep it through start a new year."
+msgstr "Po serii dni deszcz znika zupełnie. Kałuże schną, grządki więdną, wszyscy jedzą ze spiżarni. Napełnij ją wcześniej. Kto to prześpi, zaczyna nowy rok."
+
+msgid "Sleep"
+msgstr "Sen"
+
+msgid "Curl up. Let the dark pass."
+msgstr "Zwiń się. Niech ciemność minie."
+
+msgid "From dusk on, stand in a burrow and hold the curl button until you close up. You sleep till morning. The night costs a bite from the pantry."
+msgstr "Od zmierzchu stań w norce i trzymaj przycisk zwijania, aż się zamkniesz. Śpisz do rana. Noc kosztuje kęs ze spiżarni."
+
+msgid "The barrel"
+msgstr "Baryłka"
+
+msgid "Nothing gets in. Nothing gets out."
+msgstr "Nic nie wejdzie. Nic nie wyjdzie."
+
+msgid "Hold curl to become a barrel. You stop losing water, even in drought, but you cannot do anything else. Outside a burrow the night will not pass."
+msgstr "Przytrzymaj zwijanie, by stać się baryłką. Nie tracisz wody nawet w suszę, ale nic innego nie zrobisz. Poza norką noc nie minie."
+
+msgid "Digging"
+msgstr "Kopanie"
+
+msgid "The moss gives way."
+msgstr "Mech ustępuje."
+
+msgid "Moss, peat and thicket can be dug and piled up again. Quartz never can. What you dig rides on your back until you set it down. Water follows every hole."
+msgstr "Mech, torf i gęstwinę można kopać i usypywać. Kwarcu nigdy. To, co wykopiesz, jedzie na plecach, aż to odłożysz. Woda idzie za każdą dziurą."
+
+msgid "Garden bed"
+msgstr "Grządka"
+
+msgid "Your own green corner."
+msgstr "Twój własny zielony kąt."
+
+msgid "A planted seedling beside water. Bite it down to the last bite and let it regrow: the first regrown bed opens the way to your first molt."
+msgstr "Sadzonka posadzona przy wodzie. Zjedz ją do ostatniego kęsa i daj odrosnąć: pierwsza odrośnięta grządka otwiera drogę do pierwszej wylinki."
+
+msgid "Last drop"
+msgstr "Ostatnia kropla"
+
+msgid "So dry, the heart is loud."
+msgstr "Tak sucho, że słychać serce."
+
+msgid "When the water in you is nearly gone, the world narrows. Any pool saves you, and so does home. Run out and you wake in the burrow with an emptier belly."
+msgstr "Gdy wody w tobie prawie nie ma, świat się zwęża. Ratuje każda kałuża i dom. Gdy wyschniesz do końca, obudzisz się w norce z lżejszym brzuchem."

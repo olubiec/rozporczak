@@ -73,6 +73,13 @@ func _run() -> void:
 				break
 		await _wait(240)
 		await _snap("5morning")
+	if "drought" in what:
+		await _go(home + Vector2(40, -8))
+		GameState.rains = GameState.great_drought_at
+		WeatherManager.begin_day()
+		WeatherManager.set_phase(WeatherManager.WeatherPhase.DROUGHT)
+		await _wait(200)
+		await _snap("9drought")
 	if "strange" in what:
 		WeatherManager.set_phase(WeatherManager.WeatherPhase.DRYING_WARNING)
 		for s in get_tree().get_nodes_in_group(&"shelters") + _w.find_children("*", "ShelterSpot", true, false):

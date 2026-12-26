@@ -138,7 +138,7 @@ func _apply_override_mode(emit_toast: bool) -> void:
 			label = "Keyboard"
 			set_device_type(DeviceType.KEYBOARD)
 	if emit_toast:
-		EventBus.interaction_prompt_changed.emit("Prompts: " + label)
+		EventBus.interaction_prompt_changed.emit(Loc.t("Prompts: %s") % Loc.t(label))
 
 
 func detect_joypad_type(device_id: int) -> DeviceType:
@@ -157,7 +157,7 @@ func set_device_type(dev: DeviceType) -> void:
 
 
 func button_name(what: StringName) -> String:
-	return _rebound_name(what, int(current_device), str(BUTTON_NAMES[what][int(current_device)]))
+	return _rebound_name(what, int(current_device), Loc.t(str(BUTTON_NAMES[what][int(current_device)])))
 
 
 ## Domyslne przypisanie ma swoja nazwe z tabeli, zmienione czytane jest z InputMap.
@@ -172,7 +172,7 @@ func _rebound_name(what: StringName, dev: int, fallback: String) -> String:
 func format_prompt(raw_text: String, dev: int = -1) -> String:
 	var use_dev: int = int(current_device) if dev < 0 else dev
 	var table: Dictionary = ICON_MAP.get(use_dev, ICON_MAP[DeviceType.KEYBOARD])
-	var out := raw_text
+	var out := Loc.t(raw_text)
 	for token in table.keys():
 		var path := PROMPT_BASE + str(table[token])
 		var what := StringName(str(token).trim_prefix("{").trim_suffix("}"))

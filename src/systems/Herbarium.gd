@@ -121,7 +121,7 @@ static func discover(id: StringName, quiet: bool = false) -> bool:
 		# dopiero przy pierwszym zjedzonym kesie: na starcie wazniejsza jest podpowiedz, jak jesc
 		if CARDS[i][3] == &"food":
 			tree.call_group(&"hud", &"tip", &"book", "New page in the Moss Book (pause menu)")
-		tree.call_group(&"hud", &"toast", "Moss Book: %s" % CARDS[i][1], Color("cfe8a0"), 2.0)
+		tree.call_group(&"hud", &"toast", Loc.t("Moss Book: %s") % Loc.t(CARDS[i][1]), Color("cfe8a0"), 2.0)
 	return true
 
 

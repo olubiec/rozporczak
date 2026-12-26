@@ -117,15 +117,15 @@ static func label(action: StringName, pad: bool, device: int) -> String:
 	var n := int(parts[1])
 	match parts[0]:
 		"k":
-			return OS.get_keycode_string(n)
+			return Loc.t(OS.get_keycode_string(n))
 		"m":
-			return {1: "LMB", 2: "RMB", 3: "MMB", 4: "Wheel up", 5: "Wheel down"}.get(n, "Mouse %d" % n)
+			return Loc.t({1: "LMB", 2: "RMB", 3: "MMB", 4: "Wheel up", 5: "Wheel down"}.get(n, "")) if n in [1, 2, 3, 4, 5] else Loc.t("Mouse %d") % n
 		"a":
 			return ["L2", "R2"][n - JOY_AXIS_TRIGGER_LEFT] if device != 2 else ["LT", "RT"][n - JOY_AXIS_TRIGGER_LEFT]
 	var xbox := device == 2
 	var names := {4: "View" if xbox else "Select", 0: "A" if xbox else "Cross", 1: "B" if xbox else "Circle", 2: "X" if xbox else "Square",
 		3: "Y" if xbox else "Triangle", 7: "L3", 8: "R3", 9: "LB" if xbox else "L1", 10: "RB" if xbox else "R1"}
-	return names.get(n, "Button %d" % n)
+	return Loc.t(names[n]) if names.has(n) else Loc.t("Button %d") % n
 
 
 ## Wszystkie przypisania danej klasy sklejone do listy w menu ("A / Left").
@@ -135,7 +135,7 @@ static func full_label(action: StringName, pad: bool, device: int) -> String:
 		return label(action, pad, device)
 	return " / ".join(PackedStringArray(codes.map(func(c: String) -> String:
 		var p := c.split(":")
-		return OS.get_keycode_string(int(p[1])) if p[0] == "k" else "Mouse %s" % p[1])))
+		return Loc.t(OS.get_keycode_string(int(p[1]))) if p[0] == "k" else Loc.t("Mouse %s") % p[1])))
 
 
 # ------------------------------------------------------------------ zapis zdarzen jako tekst

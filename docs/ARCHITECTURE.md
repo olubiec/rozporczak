@@ -33,7 +33,7 @@ Scena główna: `src/world/InfiniteMoss.tscn`. Prawie każdy skrypt ma na górze
 | `src/player/` | niesporczak, pędzel, kamera, stany w `states/` | `Player.gd`, `Brush.gd`, `TardigradeSprite.gd` |
 | `src/farm/` | kępki glonów i zalążki | `AlgaePatch.gd` |
 | `src/interactables/` | jedzenie, cysty, miękkie przeszkody | `ResourceNode.gd` |
-| `src/systems/` | zapis, beczułki, domownicy, księga mchu, dziennik gry, pilnowanie klatek (F3) | `SaveGame.gd`, `Tun.gd`, `FrameWatch.gd` |
+| `src/systems/` | zapis, beczułki, domownicy, księga mchu, dziennik gry, pilnowanie klatek (F3), tłumaczenia (`Loc.t`, teksty w `assets/i18n/pl.po`) | `SaveGame.gd`, `Tun.gd`, `FrameWatch.gd` |
 | `src/autoload/` | stan gry, pogoda, ustawienia, sygnały, liczby | `GameState.gd`, `WeatherManager.gd`, `EventBus.gd`, `Tuning.gd` |
 | `src/resources/tuning/` | wszystkie liczby gry z domyślnymi wartościami | `FeelTuning.gd`, `EconomyTuning.gd`, `WorldTuning.gd`, `ExtrasTuning.gd`, `CoopTuning.gd` |
 | `src/feel/` | efekty i odczucia: słuchają sygnałów, nie zmieniają stanu gry | `FeelDirector.gd`, `Moments.gd` |
@@ -93,7 +93,7 @@ Prędkości, chwyt i pływanie: [`SPEC.md`](SPEC.md) §1, liczby w `FeelTuning.g
 
 Mesh przenosi materiał w `COLOR.g` (filc) i `COLOR.b` (kwarc), a `COLOR.r` to głębia od krawędzi.
 
-**Bloki.** Chunk dzieli się na bloki 8×8 komórek (64 px, `BX=4 × BY=12`). Każdy blok ma własny mesh, ciało kolizji i detale. Edycja przebudowuje tylko dotknięte bloki (`rebuild_dirty`, ~0,75 ms na pociągnięcie).
+**Bloki.** Chunk dzieli się na bloki 8×8 komórek (64 px, `BX=4 × BY=12`). Każdy blok ma własny mesh, ciało kolizji i detale. Edycja przebudowuje tylko dotknięte bloki (`rebuild_dirty`, ~0,75 ms na pociągnięcie). Kształty kolizji siedzą wprost w ciele (`shape_owner_add_shape`), bez węzła na odcinek: inaczej świat ma 12 tysięcy węzłów.
 
 **Pędzel.** `InfiniteMoss.apply_brush(pos, radius, amount, max_mat)`:
 - `amount < 0` kopie, `> 0` lepi; zwraca liczbę przełączonych komórek;

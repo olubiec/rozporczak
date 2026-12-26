@@ -444,7 +444,7 @@ func stage_gates(stage: Dictionary) -> Array:
 	var out: Array = []
 	var d := int(stage.get("droughts", 0))
 	if d > 0:
-		var text := "Survive a Great Drought" if d == 1 else "Survive %d Great Droughts" % d
+		var text := "Survive a Great Drought" if d == 1 else Loc.t("Survive %d Great Droughts") % d
 		out.append({"text": text, "done": droughts_survived() >= d})
 	var tun := int(stage.get("tun", 0))
 	if tun > 0:
@@ -473,7 +473,7 @@ func molt_how(t: StringName) -> Array:
 	for f in need:
 		var lack := int(need[f]) - int(pantry.get(f, 0))
 		if lack > 0:
-			return ["Bring %d more %s home:" % [lack, str(FOODS[f]["name"]).to_lower()], str(FOOD_WHERE[f]) + "."]
+			return [Loc.t("Bring %d more %s home:") % [lack, Loc.t(str(FOODS[f]["name"])).to_lower()], Loc.t(str(FOOD_WHERE[f])) + "."]
 	return ["", ""]
 
 
@@ -490,8 +490,8 @@ func molt_block_reason(t: StringName) -> String:
 	for f in need:
 		var lack := int(need[f]) - int(pantry.get(f, 0))
 		if lack > 0:
-			missing.append("%d %s" % [lack, str(FOODS[f]["name"]).get_slice(" ", 0).to_lower()])
-	return "" if missing.is_empty() else "Need " + ", ".join(missing)
+			missing.append(Loc.t("{n} {food}").format({"n": lack, "food": Loc.t(str(FOODS[f]["name"])).get_slice(" ", 0).to_lower()}))
+	return "" if missing.is_empty() else Loc.t("Need ") + ", ".join(missing)
 
 
 func can_molt(t: StringName) -> bool:

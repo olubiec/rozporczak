@@ -4,8 +4,8 @@ extends Node
 
 const PATH := "user://settings.cfg"
 ## Wersja wydajnosci gry. Po wiekszym przyspieszeniu podnies: lekka grafika wlaczona kiedys automatycznie
-## (wylacza plynna kamere) wraca do pelnej i gra ocenia komputer od nowa.
-const PERF_REV := 2
+## wraca do pelnej i gra ocenia komputer od nowa.
+const PERF_REV := 3
 const BUSES: Array[StringName] = [&"Master", &"Music", &"Effects", &"Ambience"]
 
 var volumes := {&"Master": 1.0, &"Music": 1.0, &"Effects": 1.0, &"Ambience": 1.0}
@@ -31,6 +31,8 @@ var auto_level := 0
 ## Poziom trudnosci (PLAN_MVP 3.9): 0 Spokojny, 1 Zwykly, 2 Surowy.
 var difficulty := 1
 var save_slot := 1
+## "" = jezyk systemu; "en" albo "pl", gdy gracz wybral sam.
+var language := ""
 
 
 ## F11 przelacza pelny ekran w kazdej chwili, takze w menu.
@@ -59,6 +61,9 @@ func _ready() -> void:
 			frame_rate = 0
 		difficulty = clampi(int(cfg.get_value("game", "difficulty", 1)), 0, 2)
 		save_slot = clampi(int(cfg.get_value("game", "slot", 1)), 1, SaveGame.SLOTS)
+		language = str(cfg.get_value("game", "language", ""))
+		if language in Loc.LANGUAGES:
+			TranslationServer.set_locale(language)
 		var binds: Variant = cfg.get_value("input", "binds", {})
 		if binds is Dictionary:
 			KeyBindings.deserialize(binds)
@@ -88,6 +93,12 @@ func set_difficulty(level: int) -> void:
 	difficulty = clampi(level, 0, 2)
 
 
+func set_language(code: String) -> void:
+	language = code
+	TranslationServer.set_locale(code)
+	save()
+
+
 func set_save_slot(n: int) -> void:
 	save_slot = clampi(n, 1, SaveGame.SLOTS)
 	SaveGame.select_slot(save_slot)
@@ -115,7 +126,7 @@ func set_graphics(mode: int) -> void:
 static func saved_auto_level(cfg: ConfigFile) -> int:
 	if int(cfg.get_value("display", "perf_rev", 1)) < PERF_REV:
 		return 0
-	return clampi(int(cfg.get_value("display", "auto_level", 0)), 0, 2)
+	return clampi(int(cfg.get_value("display", "auto_level", 0)), 0, 1)
 
 
 func set_auto_level(level: int) -> void:
@@ -124,18 +135,18 @@ func set_auto_level(level: int) -> void:
 	save()
 
 
-## 0 = pelna grafika, 1 = bez poswiaty i smug, 2 = takze bez plynnej kamery.
+## 0 = pelna grafika, 1 = bez poswiaty i smug. Plynna kamera zostaje zawsze.
 func light_level() -> int:
 	match graphics:
 		Graphics.FULL:
 			return 0
 		Graphics.LIGHT:
-			return 2
+			return 1
 	return auto_level
 
 
 func smooth_now() -> bool:
-	return smooth_motion and light_level() < 2
+	return smooth_motion
 
 
 func set_frame_rate(fps: int) -> void:
@@ -170,6 +181,7 @@ func save() -> void:
 	cfg.set_value("input", "vibration", vibration)
 	cfg.set_value("game", "difficulty", difficulty)
 	cfg.set_value("game", "slot", save_slot)
+	cfg.set_value("game", "language", language)
 	cfg.set_value("input", "binds", KeyBindings.serialize())
 	cfg.save(PATH)
 

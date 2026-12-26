@@ -175,6 +175,11 @@ aim_down={
 2d_physics/layer_5="ExposureZone"
 2d_physics/layer_6="StrataPassage"
 
+[internationalization]
+
+locale/translations=PackedStringArray("res://assets/i18n/pl.po")
+locale/fallback="en"
+
 [physics]
 
 common/physics_interpolation=true

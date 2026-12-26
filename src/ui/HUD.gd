@@ -86,7 +86,7 @@ func _on_hydration_changed(current: float, max_value: float) -> void:
 func _on_weather_phase_changed(phase: int) -> void:
 	weather_icon.texture = load(KIT + str(CORES.get(phase, "core_humid")) + ".png")
 	(weather_ring.material as ShaderMaterial).set_shader_parameter(&"tint", RING_COLORS.get(phase, RING_COLORS[0]))
-	var label_txt := WeatherManager.get_phase_label()
+	var label_txt := Loc.t(WeatherManager.get_phase_label())
 	weather_label.text = label_txt
 	# Keep WeatherPanel snugly fitted to text width (no wasted blank box)
 	var text_w := weather_label.get_theme_font(&"font").get_string_size(label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
@@ -188,7 +188,7 @@ func _build_core_loop_hud() -> void:
 
 	EventBus.food_eaten.connect(func(_f, _n, _c): _belly_view.kick(1.0))
 	EventBus.belly_full_bumped.connect(func(): _belly_view.kick(-1.0))
-	EventBus.belly_lost.connect(func(n): toast("Lost %d food from your belly..." % n, Color("FF9A6A")))
+	EventBus.belly_lost.connect(func(n): toast(Loc.t("Lost %d food from your belly...") % n, Color("FF9A6A")))
 	EventBus.molted.connect(func(_t, _l): _refresh_season())
 	EventBus.colony_changed.connect(func(_c, _e): _refresh_season())
 	EventBus.weather_revealed.connect(_on_weather_revealed)
@@ -202,11 +202,11 @@ func _build_core_loop_hud() -> void:
 	EventBus.weather_phase_changed.connect(_on_phase_tip)
 	EventBus.way_blocked.connect(func(soft: bool) -> void:
 		if soft:
-			tip(&"blocked", "Too tight. Dig the yellow edge with [%s]" % InputPrompts.button_name(&"dig"))
+			tip(&"blocked", Loc.t("Too tight. Dig the yellow edge with [%s]") % InputPrompts.button_name(&"dig"))
 		else:
 			tip(&"blocked_hard", "Pale edge is too hard. Look for another way", Color("bfe6ff")))
 	EventBus.patch_seedling_ready.connect(func(_i: int, _p: Vector2) -> void:
-		tip(&"last_bite", "One bite left: a seedling. Stab it with [%s] to carry it" % InputPrompts.button_name(&"pierce"), Color("9CF29A")))
+		tip(&"last_bite", Loc.t("One bite left: a seedling. Stab it with [%s] to carry it") % InputPrompts.button_name(&"pierce"), Color("9CF29A")))
 
 
 ## Podpowiedz raz na przebieg gry. False, gdy juz byla.
@@ -219,14 +219,14 @@ func tip(id: StringName, text: String, col := Color("F5E6B8"), dur := 4.0) -> bo
 
 
 func _start_tips() -> void:
-	tip(&"food", "Stab food with [%s] to fill your belly" % InputPrompts.button_name(&"pierce"))
+	tip(&"food", Loc.t("Stab food with [%s] to fill your belly") % InputPrompts.button_name(&"pierce"))
 	tip(&"molt", "Bring food home. The burrow shows how to MOLT", Color("FFE36E"))
 
 
 func _on_food_eaten_tip(_f: StringName, n: int, cap: int) -> void:
-	tip(&"dig", "Hold [%s] to dig, [%s] to build" % [InputPrompts.button_name(&"dig"), InputPrompts.button_name(&"pile")])
+	tip(&"dig", Loc.t("Hold [%s] to dig, [%s] to build") % [InputPrompts.button_name(&"dig"), InputPrompts.button_name(&"pile")])
 	if n >= cap:
-		tip(&"full", "Belly full! Head home - [%s] senses the burrow" % InputPrompts.button_name(&"sense"), Color("FFE36E"), 3.5)
+		tip(&"full", Loc.t("Belly full! Head home - [%s] senses the burrow") % InputPrompts.button_name(&"sense"), Color("FFE36E"), 3.5)
 
 
 const WEATHER_LINES := {&"rain": "Morning rain - pools fill up", &"dew": "Morning dew - a little water",
@@ -238,7 +238,7 @@ func _on_weather_revealed(_day: int, kind: StringName) -> void:
 	_refresh_season()
 	if _day > 0:  # pierwszego ranka pierwszenstwo maja podpowiedzi
 		toast(str(WEATHER_LINES.get(kind, "")), Color("9fe6ee"), 3.0)
-		tip(&"map", "[%s] opens the map" % KeyBindings.label(&"map", InputPrompts.current_device != InputPrompts.DeviceType.KEYBOARD, int(InputPrompts.current_device)))
+		tip(&"map", Loc.t("[%s] opens the map") % KeyBindings.label(&"map", InputPrompts.current_device != InputPrompts.DeviceType.KEYBOARD, int(InputPrompts.current_device)))
 
 
 func _on_phase_tip(phase: int) -> void:
@@ -248,9 +248,9 @@ func _on_phase_tip(phase: int) -> void:
 		WeatherManager.WeatherPhase.DRYING_WARNING:
 			if not tip(&"drying", "Drying! Canopy pollen turns GOLD (x2)... risk it?", Color("FFC860")):
 				toast("Dusk - pollen turns gold", Color("FFC860"), 2.0)
-			tip(&"sleep", "Night comes. In a burrow hold [%s] to sleep" % InputPrompts.button_name(&"curl"), Color("FFE36E"))
+			tip(&"sleep", Loc.t("Night comes. In a burrow hold [%s] to sleep") % InputPrompts.button_name(&"curl"), Color("FFE36E"))
 		WeatherManager.WeatherPhase.DROUGHT:
-			if not tip(&"drought", "Drought! Get to a burrow and hold [%s] to sleep" % InputPrompts.button_name(&"curl"), Color("FF7A4A")):
+			if not tip(&"drought", Loc.t("Drought! Get to a burrow and hold [%s] to sleep") % InputPrompts.button_name(&"curl"), Color("FF7A4A")):
 				toast("Drought! Get home", Color("FF7A4A"), 2.0)
 
 
@@ -275,14 +275,21 @@ func _mk_label(font: Font, col: Color) -> Label:
 	return l
 
 
+## Zmiana jezyka: szerokosc drewienka i napis dnia licza sie od nowa.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_on_weather_phase_changed(WeatherManager.current_phase)
+		_refresh_season()
+
+
 func _refresh_season() -> void:
 	if _season_label == null:
 		return
-	var rain_txt := "GREAT DROUGHT" if GameState.is_great_drought_next() \
-			else "Day %d/%d %s" % [GameState.rains + 1, GameState.great_drought_at + 1, WeatherManager.weather_kind]
+	var rain_txt := Loc.t("GREAT DROUGHT") if GameState.is_great_drought_next() \
+			else Loc.t("Day %d/%d %s") % [GameState.rains + 1, GameState.great_drought_at + 1, Loc.t(WeatherManager.weather_kind)]
 	var col_txt := ""
 	if GameState.colony > 0 or GameState.eggs > 0:
-		col_txt = "  Colony %d" % GameState.colony
+		col_txt = Loc.t("  Colony %d") % GameState.colony
 		if GameState.eggs > 0:
 			col_txt += "+%d" % GameState.eggs
 	_season_label.text = rain_txt + col_txt
@@ -310,23 +317,23 @@ func _update_wood() -> void:
 func _on_rain_counted(_rains: int, hatched: int, gathered: Dictionary) -> void:
 	_refresh_season()
 	if hatched > 0:
-		toast("%d eggs hatched in your burrow!" % hatched, Color("FFF0C2"))
+		toast(Loc.t("%d eggs hatched in your burrow!") % hatched, Color("FFF0C2"))
 	var g := 0
 	for k in gathered:
 		g += int(gathered[k])
 	if g > 0:
-		toast("Colony gathered +%d food" % g, Color("9CF29A"))
+		toast(Loc.t("Colony gathered +%d food") % g, Color("9CF29A"))
 	if GameState.rains_left() == 2:
 		toast("2 rains left before the Great Drought", Color("FF9A6A"))
 
 
 func _on_great_drought_resolved(r: Dictionary) -> void:
 	_refresh_season()
-	var msg := "SEASON %d SURVIVED - %d young lived" % [int(r["season"]), int(r["survivors"])]
+	var msg := Loc.t("SEASON %d SURVIVED - %d young lived") % [int(r["season"]), int(r["survivors"])]
 	if int(r["lost"]) > 0:
-		msg += ", %d starved" % int(r["lost"])
+		msg += Loc.t(", %d starved") % int(r["lost"])
 	toast(msg, Color("FFE36E"), 5.0)
-	toast("Score %d  -  next season is harsher" % int(r["score"]), Color("F5E6B8"), 4.0)
+	toast(Loc.t("Score %d  -  next season is harsher") % int(r["score"]), Color("F5E6B8"), 4.0)
 
 
 func toast(text: String, col: Color = Color("FFE36E"), dur: float = 3.0) -> void:
@@ -351,7 +358,7 @@ func _next_toast() -> void:
 		_toast.visible = false
 		return
 	var t: Array = _toast_queue.pop_front()
-	_toast.text = t[0]
+	_toast.text = Loc.t(t[0])
 	# podklad tak szeroki jak tekst
 	var half := ceilf(_toast.get_theme_font(&"font").get_string_size(_toast.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x * 0.5) + 5.0
 	_toast.offset_left = -half
@@ -376,7 +383,7 @@ func _tick_core_hud(delta: float) -> void:
 	if _hydration_ratio < 0.4:
 		tip(&"thirst", "Drying out! Drink from a pool or rest at home", Color("9fe6ee"))
 	if not GameState.seedling.is_empty():
-		tip(&"plant", "Plant the seedling near water with [%s]" % InputPrompts.button_name(&"interact"), Color("9CF29A"))
+		tip(&"plant", Loc.t("Plant the seedling near water with [%s]") % InputPrompts.button_name(&"interact"), Color("9CF29A"))
 	if _belly_view != null:
 		_belly_view.danger = _hydration_ratio < 0.3 and not GameState.belly.is_empty()
 

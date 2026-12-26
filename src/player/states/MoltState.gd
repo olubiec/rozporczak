@@ -189,7 +189,7 @@ func _next() -> void:
 func _announce() -> void:
 	if not GameState.TRAITS.has(_trait):
 		return
-	var nm := str(GameState.TRAITS[_trait]["name"]).to_upper()
+	var nm := Loc.t(str(GameState.TRAITS[_trait]["name"])).to_upper()
 	Juice.float_text(player.global_position + Vector2(0, -16), "%s %s" % [nm, ROMAN[clampi(_level, 0, 5)]], Color("FFE36E"))
 	Juice.burst(player.global_position + Vector2(0, -8), Color("ffc860"), 10, 36.0)
 	if not MusicDirector.has_sting(&"sting_molt"):

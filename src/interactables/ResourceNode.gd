@@ -111,9 +111,9 @@ func on_pierced(player: Player) -> void:
 	var file: StringName = {&"pollen": &"pickup_pollen", &"gold_pollen": &"pickup_pollen",
 			&"diatom": &"pickup_diatom", &"spore": &"pickup_spore"}.get(food, &"bite")
 	Sfx.play(file, Juice.tone.bind(0.9 + 0.5 * fill, -6.0))
-	var label := "+2 GOLD" if food == &"gold_pollen" else "+1"
+	var label := Loc.t("+2 GOLD") if food == &"gold_pollen" else "+1"
 	if GameState.is_belly_full():
-		label += "  FULL!"
+		label += Loc.t("  FULL!")
 	Juice.float_text(global_position, label, col.lightened(0.2))
 	if player != null:
 		Juice.fly_orb(global_position + Vector2(0, -6), player, col)

@@ -44,6 +44,8 @@ func _run() -> void:
 	await _snap("options_controls")
 	await _key(KEY_D)
 	await _snap("options_display")
+	await _key(KEY_D)
+	await _snap("options_game")
 	await _key(KEY_Q)
 	await _snap("title_back")
 	menu.close()

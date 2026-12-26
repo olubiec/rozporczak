@@ -79,7 +79,7 @@ func _run() -> void:
 	GameState.pantry = {&"algae": 10}
 	p.global_position = home + Vector2(0, -12)
 	p.state_machine.transition_to(&"Timelapse", {"duration": 1.0, "force_blow_away": 0})
-	check(overlay.visible and overlay.pictures.size() == 3 and overlay.pictures[0] == &"moon" \
+	check(overlay.visible and overlay.pictures.size() == 3 and overlay.pictures[0] == &"night" \
 			and overlay.pictures[1] in [&"bed_grows", &"bed_dries", &"bare"] and overlay.pictures[2] == &"meal",
 			"trzy obrazki: %s" % str(overlay.pictures))
 	check(overlay.pictures[1] == &"bed_grows", "kepka przy norce urosnie")
@@ -154,12 +154,15 @@ func _run() -> void:
 		if range(1, 9).all(func(k): return absf(colony._ground_y(x0 + dir * k * 4.0, y0) - y0) <= 3.0):
 			side = dir
 			break
+	# gracz stoi jak wbity: w terenie bywal wypychany na druga strone i mlode slusznie szlo tam za nim
+	p.set_physics_process(false)
 	p.global_position.x += side * 36.0
 	# zajety komputer liczy mniej klatek na sekunde: czekamy na wynik, najwyzej 5 s
 	for _i in 20:
 		await _wait(0.25)
 		if (float(baby.x) - x0) * side > 6.0:
 			break
+	p.set_physics_process(true)
 	check((float(baby.x) - x0) * side > 6.0, "idzie za graczem (%.0f -> %.0f)" % [x0, baby.x])
 
 	print("[ikony HUD]")

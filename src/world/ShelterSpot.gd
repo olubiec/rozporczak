@@ -48,13 +48,13 @@ func interact(player: Player) -> void:
 	var why := GameState.move_block_reason(global_position)
 	if why != &"":
 		var left := E.settle_nights - GameState.settle_nights_at(global_position)
-		Juice.float_text(global_position + Vector2(0, -16), "NEEDS %d FOOD IN PANTRY" % E.move_food if why == &"food"
-				else "SLEEP HERE %d MORE NIGHT%s" % [left, "" if left == 1 else "S"], Color("FF9A6A"))
+		Juice.float_text(global_position + Vector2(0, -16), Loc.t("NEEDS %d FOOD IN PANTRY") % E.move_food if why == &"food"
+				else "SLEEP HERE 1 MORE NIGHT" if left == 1 else Loc.t("SLEEP HERE %d MORE NIGHTS") % left, Color("FF9A6A"))
 		EventBus.action_refused.emit(global_position, &"no_shelter")
 		return
 	if _confirm_t <= 0.0:
 		_confirm_t = E.move_confirm_s
-		player.tell(&"interaction_prompt_changed", ["{interact} again: leave the old home (-%d food)" % E.move_food])
+		player.tell(&"interaction_prompt_changed", [Loc.t("{interact} again: leave the old home (-%d food)") % E.move_food])
 		return
 	_confirm_t = 0.0
 	GameState.move_home(global_position)
@@ -86,18 +86,18 @@ func _on_night_over(was_blown_away: bool, _pos: Vector2) -> void:
 		return
 	var n := GameState.settle_nights_at(global_position)
 	get_tree().call_group(&"hud", &"toast", "This burrow feels like home now. You may move in." if n >= Tuning.economy.settle_nights
-			else "The new burrow smells a little like you (%d/%d)" % [n, Tuning.economy.settle_nights], Color("cfe8a0"), 3.5)
+			else Loc.t("The new burrow smells a little like you (%d/%d)") % [n, Tuning.economy.settle_nights], Color("cfe8a0"), 3.5)
 
 
 func get_prompt_text() -> String:
 	if is_active():
 		if GameState.can_molt_any():
 			return "{interact} Burrow - READY TO MOLT!"
-		return "{interact} Burrow (pantry %d/%d)" % [GameState.pantry_total(), GameState.pantry_cap()]
+		return Loc.t("{interact} Burrow (pantry %d/%d)") % [GameState.pantry_total(), GameState.pantry_cap()]
 	var n := GameState.settle_nights_at(global_position)
 	if n >= Tuning.economy.settle_nights:
-		return "{interact} Move home here (-%d food)" % Tuning.economy.move_food
-	return "Shelter, not home (slept %d/%d)" % [n, Tuning.economy.settle_nights]
+		return Loc.t("{interact} Move home here (-%d food)") % Tuning.economy.move_food
+	return Loc.t("Shelter, not home (slept %d/%d)") % [n, Tuning.economy.settle_nights]
 
 
 func _physics_process(delta: float) -> void:
@@ -153,12 +153,12 @@ func _deposit(player: Player) -> void:
 		Juice.fly_orb(from, global_position + Vector2(0, -4), col, 0.09 * i, func():
 			Sfx.play(&"deposit", Juice.tone.bind(pitch, -7.0))
 			Juice.burst(global_position + Vector2(0, -4), col, 4, 18.0))
-	var msg := "+%d STORED" % value
+	var msg := Loc.t("+%d STORED") % value
 	if not GameState.belly.is_empty():
 		_full_told[player.slot] = true
-		msg += " - PANTRY FULL"
+		msg += Loc.t(" - PANTRY FULL")
 	if GameState.can_molt_any():
-		msg += " - MOLT READY!"
+		msg += Loc.t(" - MOLT READY!")
 	get_tree().create_timer(0.09 * foods.size() + 0.4).timeout.connect(func():
 		Juice.float_text(global_position + Vector2(0, -16), msg, Color("FFE36E"))
 		if GameState.can_molt_any():

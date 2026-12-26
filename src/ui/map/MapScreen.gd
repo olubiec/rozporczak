@@ -223,11 +223,11 @@ func places() -> Array[Dictionary]:
 		var bad := bool(d.dead)
 		var dry := int(d.dry) > 0
 		out.append({"at": Vector2(key), "icon": &"map_patch_dying" if bad else (&"map_patch_dry" if dry else &"map_patch_wet"),
-			"text": "Your bed: withered" if bad else ("Your bed: too dry" if dry else "Your bed: %d of %d bites" % [int(d.m), int(d.cap)])})
+			"text": "Your bed: withered" if bad else ("Your bed: too dry" if dry else Loc.t("Your bed: %d of %d bites") % [int(d.m), int(d.cap)])})
 	for s in GameState.discovered_shelters:
 		var home := s.distance_to(GameState.active_shelter_pos) < 10.0
 		out.append({"at": s, "icon": &"map_home" if home else &"map_niche", "text": "Home" if home
-			else "Shelter (slept %d/%d)" % [GameState.settle_nights_at(s), Tuning.economy.settle_nights]})
+			else Loc.t("Shelter (slept %d/%d)") % [GameState.settle_nights_at(s), Tuning.economy.settle_nights]})
 	for n in get_tree().get_nodes_in_group(&"tuns"):
 		var tun := n as Tun
 		if is_seen(cell_of(tun.global_position)):
@@ -417,10 +417,10 @@ class _Sheet extends Node2D:
 			draw_rect(Rect2(cross + d, Vector2(3, 1)), Color(1, 1, 1, 0.7))
 		for d: Vector2 in [Vector2(0, -5), Vector2(0, 3)]:
 			draw_rect(Rect2(cross + d, Vector2(1, 3)), Color(1, 1, 1, 0.7))
-		_text(Vector2(8, 9), "Day %d - %s" % [GameState.rains + 1, WeatherManager.weather_kind])
-		var known := "explored %d%%" % int(round(m.explored() * 100.0))
+		_text(Vector2(8, 9), Loc.t("Day %d - %s") % [GameState.rains + 1, Loc.t(WeatherManager.weather_kind)])
+		var known := Loc.t("explored %d%%") % int(round(m.explored() * 100.0))
 		_text(Vector2(160.0 - _w(known) * 0.5, 9), known)
-		var home := "home ~%d s" % m.home_seconds()
+		var home := Loc.t("home ~%d s") % m.home_seconds()
 		_text(Vector2(310.0 - _w(home), 9), home)
 		var label := m.label_at(m._center)
 		if label != "":
@@ -428,8 +428,8 @@ class _Sheet extends Node2D:
 			draw_rect(Rect2(at + Vector2(-4, -9), Vector2(_w(label) + 8.0, 12)), Color(0.04, 0.03, 0.05, 0.8))
 			_text(at, label)
 		var travel := m.travel_target() != Vector2.INF
-		_text(Vector2(10, 176), "[%s] %s  [%s] zoom  [%s] close" % [InputPrompts.button_name(&"interact"),
-				"travel" if travel else "mark", InputPrompts.button_name(&"pierce"),
+		_text(Vector2(10, 176), Loc.t("[%s] %s  [%s] zoom  [%s] close") % [InputPrompts.button_name(&"interact"),
+				Loc.t("travel" if travel else "mark"), InputPrompts.button_name(&"pierce"),
 				KeyBindings.label(&"map", InputPrompts.current_device != InputPrompts.DeviceType.KEYBOARD,
 						int(InputPrompts.current_device))])
 
@@ -452,8 +452,10 @@ class _Sheet extends Node2D:
 			draw_rect(Rect2((from + d * i * 6.0).round(), Vector2(1, 1) + d * 2.0), col)
 
 	func _w(s: String) -> float:
+		s = Loc.t(s)
 		return map._font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 
 	func _text(at: Vector2, s: String) -> void:
+		s = Loc.t(s)
 		draw_string(map._font, at + Vector2(1, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("0b0709"))
 		draw_string(map._font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, TEXT)

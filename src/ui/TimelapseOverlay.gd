@@ -71,13 +71,13 @@ func night_text(r: Dictionary) -> String:
 	if bool(r.get("hungry", false)):
 		food = "Empty pantry - you wake parched."
 	elif int(r.get("paid", 0)) > 0:
-		food = "Night meal: %d from the pantry." % (int(r["paid"]) + int(r["residents"]) - int(r["residents_hungry"]))
+		food = Loc.t("Night meal: %d from the pantry.") % (int(r["paid"]) + int(r["residents"]) - int(r["residents_hungry"]))
 	var morning := "Beds regrew." if int(r.get("regrown", 0)) > 0 else ""
 	if GameState.is_great_drought_next():
 		morning = "Great Drought: no rain."
 	elif GameState.rains_left() == 1:
 		morning = "Great Drought tomorrow!"
-	return food if morning == "" else "%s %s" % [food, morning]
+	return food if morning == "" else "%s %s" % [Loc.t(food), Loc.t(morning)]
 
 
 func _on_input_device_changed(_device_type: int) -> void:

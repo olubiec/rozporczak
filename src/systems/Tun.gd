@@ -139,7 +139,7 @@ func awaken() -> void:
 	set_deferred(&"monitorable", false)
 	_wake = 2.0
 	Juice.burst(global_position + Vector2(0, -6), Color("ffc860"), 22, 60.0)
-	Juice.float_text(global_position + Vector2(0, -22), "%s wakes!" % NAMES[id], Color("FFE36E"))
+	Juice.float_text(global_position + Vector2(0, -22), Loc.t("%s wakes!") % Loc.t(NAMES[id]), Color("FFE36E"))
 	get_tree().create_timer(1.1).timeout.connect(func() -> void:
 		Juice.float_text(global_position + Vector2(0, -14), REWARDS[id], Color("9fe6ee")))
 	EventBus.camera_shake.emit(2.5, 0.35)
@@ -153,14 +153,14 @@ func hint() -> String:
 		1:
 			return "Fast asleep and bone dry. Let water run in"
 		2:
-			return "Hungry, even asleep (%d/%d)" % [fed(), Tuning.world.tun2_food]
+			return Loc.t("Hungry, even asleep (%d/%d)") % [fed(), Tuning.world.tun2_food]
 	return "It dreams of green. Plant living algae here"
 
 
 func get_prompt_text() -> String:
 	if is_awake():
 		return ""
-	return "{interact} Feed it (%d/%d)" % [fed(), Tuning.world.tun2_food] if id == 2 else hint()
+	return Loc.t("{interact} Feed it (%d/%d)") % [fed(), Tuning.world.tun2_food] if id == 2 else hint()
 
 
 func _process(delta: float) -> void:

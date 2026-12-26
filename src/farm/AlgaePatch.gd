@@ -276,11 +276,11 @@ func _nibble(delta: float) -> void:
 func get_prompt_text() -> String:
 	if is_collected:
 		return ""
-	var wet := "" if not planted else ("  (moist)" if _moist else "  (dry!)")
+	var wet := "" if not planted else Loc.t("  (moist)" if _moist else "  (dry!)")
 	if is_seedling():
-		var take := "  {pierce} take" if GameState.seedling.is_empty() else ""
-		return "Seedling: hold {interact} eat%s%s" % [take, wet]
-	return "hold {interact} nibble%s" % wet
+		var take := Loc.t("  {pierce} take") if GameState.seedling.is_empty() else ""
+		return Loc.t("Seedling: hold {interact} eat%s%s") % [take, wet]
+	return Loc.t("hold {interact} nibble%s") % wet
 
 
 # --------------------------------------------------------------------------------------

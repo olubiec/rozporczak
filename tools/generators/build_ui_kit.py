@@ -97,11 +97,11 @@ def icons():
     }
     for n, rows in maps.items():
         art(rows, n, M, ink)
-    # rdzen plastra pogody: kropla / kropla w sloncu / slonce
-    C = {"#": "10212b", "w": "e6ffff", "b": "3f9fb4", "d": "1f5b6b", "o": "e0662a", "y": "ffd77a", "r": "6a200e"}
+    # rdzen plastra pogody: pelna kropla / kropla do polowy, reszta bursztynowa / pusta, pekajaca
+    C = {"#": "10212b", "w": "e6ffff", "b": "3f9fb4", "d": "1f5b6b", "o": "e0662a", "y": "ffd77a", "r": "6a200e", "k": "3a1510", "a": "b8541f"}
     art(["....#....", "...#w#...", "..#wbb#..", ".#wbbbb#.", "#wbbbbbd#", "#bbbbbbd#", "#bbbbbdd#", ".#bbddd#.", "..#####.."], "core_humid", C)
-    art(["r...r...r", ".r.ror.r.", "..royor..", ".royyyor.", "royy#yyor", ".ry#b#yr.", "..#bbd#..", ".r#bdd#r.", "r..###..r"], "core_drying", C)
-    art(["r...r...r", ".r.ror.r.", "..royor..", ".royyyor.", "royywyyor", ".royyyor.", "..royor..", ".r.ror.r.", "r...r...r"], "core_drought", C)
+    art(["....k....", "...kyk...", "..kyook..", ".kyoooak.", "kyooooaak", "#wwbbwbb#", "#bbbbbdd#", ".#bbddd#.", "..#####.."], "core_drying", C)
+    art(["....k....", "...kyk...", "..kykok..", ".kyokoak.", "kyookkoak", "kookoakak", "kokaoakrk", ".kaakark.", "..kkkkk.."], "core_drought", C)
 
 
 def sheet():

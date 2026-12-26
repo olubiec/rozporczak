@@ -106,7 +106,7 @@ func _on_device_changed(_device: int) -> void:
 
 
 func _back_text() -> String:
-	return "[%s] back" % InputPrompts.button_name(&"back")
+	return Loc.t("[%s] back") % InputPrompts.button_name(&"back")
 
 
 ## Galke obslugujemy sami (przed GUI), zeby jedno wychylenie bylo jednym krokiem.
@@ -237,7 +237,7 @@ func _build_title() -> void:
 	var items := []
 	if _save_unreadable():
 		var why := "is damaged" if SaveGame.status() == SaveGame.Status.BROKEN else "is from a newer game version"
-		var warn := _label(_root, "Save in slot %d %s. It was not touched." % [SaveGame.slot, why],
+		var warn := _label(_root, Loc.t("Save in slot %d %s. It was not touched.") % [SaveGame.slot, Loc.t(why)],
 			Rect2(10, 77, 300, 10), GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 		warn.z_index = 1 # nad nitkami, na ktorych wisza drzazgi
 		if SaveGame.has_backup():
@@ -264,7 +264,7 @@ func _build_slots() -> void:
 	items.append(["Back", back])
 	_slats(items, 58.0, 24.0, false)
 	_root.find_children("*", "Button", true, false)[SaveGame.slot - 1].grab_focus()
-	_label(_root, "> current slot     [%s] back" % InputPrompts.button_name(&"back"), Rect2(10, 160, 300, 10), DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	_label(_root, Loc.t("> current slot     [%s] back") % InputPrompts.button_name(&"back"), Rect2(10, 160, 300, 10), DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func slot_text(n: int) -> String:
@@ -272,12 +272,12 @@ func slot_text(n: int) -> String:
 	var what := "empty"
 	match i.status:
 		SaveGame.Status.OK:
-			what = "stage %s, day %d" % [ROMAN[clampi(i.instar, 0, ROMAN.size() - 1)], i.days + 1]
+			what = Loc.t("stage %s, day %d") % [ROMAN[clampi(i.instar, 0, ROMAN.size() - 1)], i.days + 1]
 		SaveGame.Status.BROKEN:
 			what = "damaged"
 		SaveGame.Status.NEWER:
 			what = "newer game"
-	return "%s%d: %s" % ["> " if n == SaveGame.slot else "", n, what]
+	return "%s%d: %s" % ["> " if n == SaveGame.slot else "", n, Loc.t(what)]
 
 
 ## Inny slot to inny swiat: scena przeladowuje sie i wraca na tytul.
@@ -311,7 +311,7 @@ func _build_pause() -> void:
 		_root.add_child(badge)
 	var world := _world() as InfiniteMoss
 	if world != null:
-		_label(_root, "map %d" % world.world_seed, Rect2(10, 166, 300, 10), DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		_label(_root, Loc.t("map %d") % world.world_seed, Rect2(10, 166, 300, 10), DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 ## Gra we dwoje: obok siebie (pad) albo w sieci lokalnej.
@@ -329,7 +329,7 @@ func _build_together() -> void:
 			items.append(["Host on LAN", _host_lan])
 			items.append(["Join on LAN", open.bind(&"lan")])
 	else:
-		note = {Coop.Mode.LOCAL: "Player 2 is here", Coop.Mode.HOST: "Waiting for a friend: %s" % _my_address() if Coop.lan.waiting() else "A friend is in your moss",
+		note = {Coop.Mode.LOCAL: "Player 2 is here", Coop.Mode.HOST: Loc.t("Waiting for a friend: %s") % _my_address() if Coop.lan.waiting() else "A friend is in your moss",
 			Coop.Mode.GUEST: "You are a guest. Your own moss is safe"}[Coop.mode]
 		items.append(["Leave" if Coop.mode == Coop.Mode.GUEST else "Play alone", _part_ways])
 	items.append(["Back", back])
@@ -376,7 +376,7 @@ func _fill_lan() -> void:
 	var y := 58.0
 	for ip: String in Coop.lan.found:
 		var b := Button.new()
-		b.text = "%s   map %d" % [ip, int(Coop.lan.found[ip].seed)]
+		b.text = Loc.t("%s   map %d") % [ip, int(Coop.lan.found[ip].seed)]
 		b.position = Vector2(60, y)
 		b.size = Vector2(200, 15)
 		b.pressed.connect(func() -> void:
@@ -608,6 +608,14 @@ func _build_game() -> void:
 		about.text = DIFFICULTY[Settings.difficulty][1])
 	_row("Difficulty", b)
 	_tab_body.add_child(about)
+	var lang := Button.new()
+	lang.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED # jezyk nazywa sie we wlasnym jezyku
+	lang.text = Loc.NAMES[Loc.current()]
+	lang.pressed.connect(func() -> void:
+		Settings.set_language(Loc.next())
+		lang.text = Loc.NAMES[Loc.current()]
+		_back_hint.text = _back_text())
+	_row("Language", lang)
 
 
 ## Nowa kepka kasuje zapis; z tytulu wraca na tytul nowego swiata, z pauzy od razu w gre.
@@ -708,7 +716,7 @@ func _slat_box(n: String) -> StyleBoxTexture:
 
 func _row(text: String, c: Control) -> void:
 	var h := HBoxContainer.new()
-	h.custom_minimum_size.y = 18
+	h.custom_minimum_size.y = 17
 	_label(h, text, Rect2(0, 0, 84, 0)).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER

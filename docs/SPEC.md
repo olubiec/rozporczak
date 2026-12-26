@@ -422,6 +422,8 @@ Dar „filc” otwiera skorupy komór 2 i 3.
 **Przypadki brzegowe:**
 - **M15-E1:** każda odmowa akcji ma **ten sam język**: krótki dźwięk „nie”, drgnięcie kursora i ikonę powodu. Nigdy tekst ściany.
 - **M15-E2:** daltonizm: stan wilgotna / sucha na mapie i kępkach rozróżniony też kształtem (krople / spękania), nie tylko kolorem.
+- **M15-E3:** język. Gra jest po angielsku i po polsku; na start bierze język systemu, potem wybór z Opcje → Gra → Język. Logo MOSSBEAR zawsze zostaje angielskie. Każdy tekst musi mieć tłumaczenie i zmieścić się w swojej ramce w obu językach (`VerifyLang`).
+- **M15-E4:** wolne klatki. Tryb Auto wyłącza najwyżej poświatę i smugi światła. Płynnej kamery nie wyłącza nigdy, bo bez niej obraz skacze po całych pikselach. Gdy klatki zjada procesor, a nie karta, grafiki nie rusza. F3 podaje czasy, nazwę karty i jedno zdanie, co spowalnia.
 
 ## 16. Audio [VS]
 

@@ -71,7 +71,7 @@ func _sleep_line() -> String:
 	var p := get_tree().get_first_node_in_group(&"player") as Player
 	if p == null or WeatherManager.is_timelapse_active or WeatherManager.sleep_block_reason(p.global_position) != &"":
 		return ""
-	return "Hold [%s] to sleep" % InputPrompts.button_name(&"curl")
+	return Loc.t("Hold [%s] to sleep") % InputPrompts.button_name(&"curl")
 
 
 ## Czas drogi do norki w linii prostej z zapasem; -1 w dzien i w domu.

@@ -149,26 +149,26 @@ func _try_molt() -> void:
 func draw_into(c: Control) -> void:
 	var y := PANEL.position.y + 12.0
 	_text(c, Vector2(INSIDE_L, y), "BURROW", GOLD)
-	_text(c, Vector2(INSIDE_L + 46, y), "Instar %d" % GameState.instar, INK)
+	_text(c, Vector2(INSIDE_L + 46, y), Loc.t("Instar %d") % GameState.instar, INK)
 	var left := GameState.rains_left()
-	var gd := "GREAT DROUGHT %d/%d" % [GameState.drought_day(), Tuning.world.great_drought_length] \
-			if GameState.is_great_drought_next() else ("Great Drought tomorrow!" if left == 1 else "%d days to Great Drought" % left)
+	var gd := Loc.t("GREAT DROUGHT %d/%d") % [GameState.drought_day(), Tuning.world.great_drought_length] \
+			if GameState.is_great_drought_next() else ("Great Drought tomorrow!" if left == 1 else Loc.t("%d days to Great Drought") % left)
 	_text_right(c, Vector2(INSIDE_R, y), gd, WARN if left <= 2 else INK_DIM)
 	y += 11.0
 
 	# spizarnia z limitem
-	var have := "Pantry %d/%d" % [GameState.pantry_total(), GameState.pantry_cap()]
+	var have := Loc.t("Pantry %d/%d") % [GameState.pantry_total(), GameState.pantry_cap()]
 	_text(c, Vector2(INSIDE_L, y), have, WARN if GameState.pantry_space() == 0 else INK_DIM)
 	var off := roundi((1.0 - GameState.catchup_factor()) * 100.0)
 	if off > 0:
-		_text_right(c, Vector2(INSIDE_R, y - 11.0 + 33.0), "Moss helps -%d%%" % off, GOOD)
+		_text_right(c, Vector2(INSIDE_R, y - 11.0 + 33.0), Loc.t("Moss helps -%d%%") % off, GOOD)
 	var px := INSIDE_L + 68.0
 	for f in FOOD_KEYS:
 		_orb(c, Vector2(px + 4, y + 4), GameState.food_color(f))
 		_text(c, Vector2(px + 10, y), str(int(GameState.pantry.get(f, 0))), INK)
 		px += 24.0
 	if GameState.colony + GameState.eggs > 0:
-		var young := "Young %d" % GameState.colony
+		var young := Loc.t("Young %d") % GameState.colony
 		if GameState.eggs > 0:
 			young += "+%d" % GameState.eggs
 		_text_right(c, Vector2(INSIDE_R, y), young, INK)
@@ -213,17 +213,17 @@ func draw_into(c: Control) -> void:
 		_text(c, Vector2(INSIDE_L, y + 2), str(how[0]), GOLD)
 		_text(c, Vector2(INSIDE_L, y + 12), str(how[1]), GOLD)
 		return
-	_text(c, Vector2(INSIDE_L, y + 2), str(sd["desc"]).replace("[Q]", "[%s]" % InputPrompts.button_name(&"sense")), INK)
+	_text(c, Vector2(INSIDE_L, y + 2), Loc.t(str(sd["desc"])).replace("[Q]", "[%s]" % InputPrompts.button_name(&"sense")), INK)
 	var hint := GameState.molt_block_reason(st)
 	if hint == "":
 		var laid := GameState.eggs_for_molt(st)
-		hint = "[%s] MOLT" % InputPrompts.button_name(&"interact")
+		hint = Loc.t("[%s] MOLT") % InputPrompts.button_name(&"interact")
 		if laid > 0:
-			hint += " - %d egg(s)" % laid
+			hint += Loc.t(" - %d egg(s)") % laid
 	elif str(GameState.molt_how(st)[0]) != "":
-		hint = "[%s] what is missing?" % InputPrompts.button_name(&"interact")
+		hint = Loc.t("[%s] what is missing?") % InputPrompts.button_name(&"interact")
 	_text(c, Vector2(INSIDE_L, y + 12), hint, GOOD if GameState.can_molt(st) else INK_DIM)
-	_text_right(c, Vector2(INSIDE_R, y + 12), "[%s] back" % InputPrompts.button_name(&"back"), INK_DIM)
+	_text_right(c, Vector2(INSIDE_R, y + 12), Loc.t("[%s] back") % InputPrompts.button_name(&"back"), INK_DIM)
 
 
 ## Czyny i jedzenie nastepnego stadium (razem z kosztem wybranej cechy), kazde z ptaszkiem.
@@ -261,12 +261,14 @@ func _tick(c: Control, at: Vector2, done: bool) -> void:
 
 
 func _w(s: String) -> float:
+	s = Loc.t(s)
 	return _font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x if _font != null else 0.0
 
 
 func _text(c: Control, pos: Vector2, s: String, col: Color) -> void:
 	if _font == null:
 		return
+	s = Loc.t(s)
 	c.draw_string(_font, pos + Vector2(1, 7), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, SHADOW)
 	c.draw_string(_font, pos + Vector2(0, 6), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col)
 

@@ -140,6 +140,8 @@ Interfejs jest z drewna porośniętego mchem, widzianego z bliska przez niesporc
 - **Mokre i suche:** elementy HUD mają bliźniaka `*_dry`; miesza je `ui_wood.gdshader` według `dryness` świata, więc drewno schnie razem z mchem.
 - **Menu gry:** `src/ui/menu/GameMenu.gd` (tytuł, pauza, opcje). Zrzuty wszystkich ekranów: `tools/dev/UiShots.tscn`.
 - **Czcionka:** `pixel_8px.fnt`, krem `#F5E6B8`, cień `#0B0709`, nagłówek `#FFD77A`, przygaszony `#A58A68`.
+- **Polskie znaki:** kreska i kropka stoją nad literą z pustym rzędem odstępu, inaczej „ó” wygląda jak „6”. Czcionkę buduje `tools/generators/generate_pixel_font.py`.
+- **Bez słońca i księżyca:** świat jest wnętrzem kępki mchu, nieba nie widać. Noc pokazują świecące zarodniki, suszę skośne smugi żaru z ziarnem 4×4, a porę dnia w HUD kropla: pełna, do połowy, pęknięta.
 - **Znaczenie barw:** żywica (bursztyn) = wybrane albo zdobyte, jasna zieleń = można, szare drewno = niedostępne.
 - **Lewy górny róg:** pniak z wodą. **Prawy górny:** plaster gałązki, którego zewnętrzny słój gaśnie do końca fazy. **Lewy dolny:** gałązka brzucha, jedna dziupla = jeden kęs.
 - **Logo:** `logo.png`, MOSSBEAR z gałązek; „O” to plaster drewna z kroplą żywicy.

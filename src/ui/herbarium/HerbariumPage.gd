@@ -57,7 +57,7 @@ func _ready() -> void:
 	_found.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_quote = _label("", Rect2(PHOTO.position.x, 92, PHOTO.size.x, 10), Color("cfe8a0"), true)
 	_body = _label("", Rect2(PHOTO.position.x, 103, PHOTO.size.x, 54), TEXT, true)
-	var total := _label("Moss Book  %d of %d" % [GameState.herbarium.size(), Herbarium.CARDS.size()], Rect2(182, 171, 130, 9), DIM)
+	var total := _label(Loc.t("Moss Book  %d of %d") % [GameState.herbarium.size(), Herbarium.CARDS.size()], Rect2(182, 171, 130, 9), DIM)
 	total.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_back = _label("", Rect2(8, 171, 160, 9), DIM)
 	_name_back()
@@ -91,7 +91,7 @@ func _first_card() -> int:
 
 func _name_back() -> void:
 	var pad := InputPrompts.current_device != InputPrompts.DeviceType.KEYBOARD
-	_back.text = "[%s] back   %s chapter" % [InputPrompts.button_name(&"back"), "[LB] [RB]" if pad else "[<] [>]"]
+	_back.text = Loc.t("[%s] back   %s chapter") % [InputPrompts.button_name(&"back"), "[LB] [RB]" if pad else "[<] [>]"]
 
 
 func _process(_delta: float) -> void:
@@ -196,7 +196,7 @@ func _show(i: int) -> void:
 	_photo.texture = load(path) if known and ResourceLoader.exists(path) else null
 	_unknown.visible = not known
 	_name.text = str(c[1]) if known else "Not found yet"
-	_found.text = ("NEW" if _was_new else "found day %d" % (int(GameState.herbarium[c[0]]) + 1)) if known else ""
+	_found.text = ("NEW" if _was_new else Loc.t("found day %d") % (int(GameState.herbarium[c[0]]) + 1)) if known else ""
 	_found.add_theme_color_override("font_color", FRESH if _was_new else DIM)
 	_quote.text = str(c[2]) if known else ""
 	_body.text = str(c[4]) if known else "Somewhere in the moss there is still something you have not met."

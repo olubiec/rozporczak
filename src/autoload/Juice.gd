@@ -97,6 +97,7 @@ func float_text(world_pos: Vector2, text: String, color: Color = Color("F5E6B8")
 	if w == null or _font == null:
 		return
 	Coop.lan.mirror(&"float_text", [world_pos, text, color])
+	text = Loc.t(text)
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_override("font", _font)

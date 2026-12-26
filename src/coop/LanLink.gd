@@ -77,7 +77,7 @@ func host() -> bool:
 		return false
 	var p := ENetMultiplayerPeer.new()
 	if p.create_server(Tuning.coop.port, 1) != OK:
-		failed.emit("Port %d is busy" % Tuning.coop.port)
+		failed.emit(Loc.t("Port %d is busy") % Tuning.coop.port)
 		return false
 	multiplayer.multiplayer_peer = p
 	_beacon = PacketPeerUDP.new()
@@ -103,7 +103,7 @@ func join(ip: String) -> bool:
 		return false
 	var p := ENetMultiplayerPeer.new()
 	if p.create_client(ip, Tuning.coop.port) != OK:
-		failed.emit("Cannot reach %s" % ip)
+		failed.emit(Loc.t("Cannot reach %s") % ip)
 		return false
 	multiplayer.multiplayer_peer = p
 	return true
