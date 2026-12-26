@@ -135,9 +135,7 @@ func _ready() -> void:
 		ch._register_springs()
 	# wczytana woda juz sie ulozyla; dodatkowe kroki zmienialyby ja przy kazdym wczytaniu
 	if _loaded.is_empty():
-		var t0 := Time.get_ticks_msec()
-		var n := WaterSim.settle_view(Tuning.feel.water_start_ms)
-		print("[Water] start: %d krokow, %d ms" % [n, Time.get_ticks_msec() - t0])
+		WaterSim.settle_view(Tuning.feel.water_start_ms)
 	var water_renderer := WaterRenderer.new()
 	water_renderer.name = "WaterCells"
 	add_child(water_renderer)
