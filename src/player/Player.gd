@@ -55,6 +55,9 @@ var is_wall_climbing: bool = false
 var cling_normal: Vector2 = Vector2.UP
 ## Siegniecie w powietrzu do chwytu nad glowa.
 var is_stretching: bool = false
+## Siega ze sciany na sciane (trwa, poki gracz trzyma kierunek od sciany).
+var is_bridging: bool = false
+var _bridge_t: float = 0.0
 ## Chwyt, do ktorego siega (swiat), i normalna sciany w tym miejscu; wazne, gdy is_stretching.
 var reach_hold: Vector2 = Vector2.ZERO
 var reach_normal: Vector2 = Vector2.UP
@@ -148,6 +151,7 @@ func _ready() -> void:
 	slide = WaterSlide.new(self)
 	add_child(slide)
 	add_child(LastDrop.new(self))
+	add_child(BlockHint.new(self))
 	_full_shape = collision_shape.shape
 	_full_shape_y = collision_shape.position.y
 	_squeeze_shape = CapsuleShape2D.new()
@@ -804,9 +808,31 @@ func detect_reach_wall(input_x: float = 0.0) -> Dictionary:
 	return {"hit": false}
 
 
+## Przejscie ze sciany na przeciwlegla: chwyt najblizej wysokosci ciala, do ktorego nic nie zaslania drogi.
+## want_x: kierunek trzymany przez gracza. Wola sie co takt, bo liczy tez czas trzymania; `ready` mowi,
+## ze klawisz jest trzymany dosc dlugo (do tego czasu cialo ma czekac na scianie, a nie odpadac).
+func detect_bridge(want_x: float, delta: float) -> Dictionary:
+	if want_x * cling_normal.x < 0.5 or is_squeezed or not can_reach():
+		_bridge_t = 0.0
+		return {}
+	var space := get_world_2d().direct_space_state
+	var base := global_position + Vector2(0.0, -5.0)
+	for dy: float in [0.0, -5.0, 5.0, -10.0]:
+		var to := base + Vector2(signf(want_x) * Tuning.feel.bridge_reach, dy)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(base, to, TERRAIN_WORLD_MASK, [get_rid()]))
+		if not hit.is_empty() and (hit.normal as Vector2).x * want_x < -0.5:
+			_bridge_t += delta
+			hit["ready"] = _bridge_t >= Tuning.feel.bridge_hold_s
+			return hit
+	_bridge_t = 0.0
+	return {}
+
+
 ## Zaczyna siegac do znalezionego chwytu. Cel jest staly az do chwytu albo rezygnacji,
 ## inaczej cialo skakaloby miedzy scianami po obu stronach.
-func start_reach(hold: Vector2, n: Vector2) -> void:
+func start_reach(hold: Vector2, n: Vector2, bridging: bool = false) -> void:
+	is_bridging = bridging
+	_bridge_t = 0.0
 	is_wall_climbing = true
 	is_stretching = true
 	reach_hold = hold
@@ -840,7 +866,7 @@ func reach_step(delta: float) -> bool:
 		is_stretching = false
 		start_cling(reach_normal, dir)
 		return false
-	var max_reach := maxf(F.climb_reach, F.climb_reach_side) + 4.0
+	var max_reach := maxf(F.climb_reach, F.bridge_reach) + 4.0
 	if _reach_time > F.reach_give_up or center.distance_to(reach_hold) > max_reach:
 		is_stretching = false
 		is_wall_climbing = false
@@ -857,7 +883,9 @@ func reach_step(delta: float) -> bool:
 	# cialo staje w linii miedzy tylnymi nogami a chwytem
 	var line := reach_hold - center
 	var steep := clampf(atan2(-line.y, maxf(2.0, line.x * dir)), deg_to_rad(20.0), deg_to_rad(80.0))
-	update_slope_tilt(delta, -dir * steep, 9.0)
+	# z nawisu zaczyna glowa w dol, wiec obraca sie tym szybciej, im wiecej mu brakuje
+	var off := absf(angle_difference(_raw_slope_tilt, -dir * steep))
+	update_slope_tilt(delta, -dir * steep, lerpf(9.0, F.bridge_turn_rate, clampf(off / PI, 0.0, 1.0)))
 	return true
 
 

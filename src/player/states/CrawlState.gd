@@ -48,7 +48,8 @@ func physics_update(delta: float) -> void:
 	var hold_up := axis_y < -0.25
 	if player.is_stretching:
 		# puszczony klawisz albo kierunek przeciwny przerywa siegniecie
-		if hold_up and axis_x * player.reach_normal.x < 0.5 and player.reach_step(delta):
+		var held := axis_x * player.reach_normal.x < -0.3 if player.is_bridging else hold_up and axis_x * player.reach_normal.x < 0.5
+		if held and player.reach_step(delta):
 			_after_reach(delta)
 			return
 		if player.is_stretching:
@@ -77,6 +78,16 @@ func physics_update(delta: float) -> void:
 			clinging = true
 	player.is_stretching = false
 	if clinging:
+		var across := player.detect_bridge(axis_x, delta)
+		if not across.is_empty() and not bool(across.ready):
+			player.velocity = Vector2.ZERO
+			player.update_hydration(delta, false)
+			return
+		if not across.is_empty():
+			player.start_reach(across.position, across.normal, true)
+			if player.reach_step(delta):
+				_after_reach(delta)
+			return
 		if player.cling_step(delta, Vector2(axis_x, axis_y)):
 			player.play_directional_anim(&"climb" if player.velocity.length() > 2.0 else &"idle")
 			if player.rig != null:

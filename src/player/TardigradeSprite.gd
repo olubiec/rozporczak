@@ -457,7 +457,7 @@ func _process(delta: float) -> void:
 	_update_timers(delta)
 	_update_springs(delta, moved)
 	_update_gait(delta, moved)
-	_pose_spine(1.0 - exp(-12.0 * delta))
+	_pose_spine(1.0 - exp(-(Tuning.feel.reach_pose_rate if _reaching() else 12.0) * delta))
 	_pose_legs(delta)
 	_flush()
 	back_load.show_amount = (1.0 - smoothstep(0.0, 0.22, maxf(_curl, _curl_target))) * (1.0 - _squeeze)

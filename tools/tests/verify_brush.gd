@@ -277,6 +277,7 @@ func _input_map() -> void:
 	check(cyc, "brush_cycle na padzie")
 	print("[zasieg] pad: plynne analogowe celowanie i raycast powierzchniowy")
 	brush.using_pad = true
+	world.player.facing_left = false # cel z tylu ciala jest przycinany, a zwrot zalezy od wczesniejszych krokow
 	brush._pad_dir = Vector2.from_angle(0.37) # kat poza siatka 8 kierunkow
 	brush._pad_dist = Tuning.feel.brush_reach_pad
 	brush._update_cursor()

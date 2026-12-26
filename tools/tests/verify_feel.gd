@@ -189,6 +189,7 @@ func _run() -> void:
 	FeelDirector._set_silence(false)
 	_assert(AudioServer.is_bus_mute(0) == muted, "cisza przy przebiciu przywraca glosnosc gracza")
 
+	await _walls_and_hint()
 	await _moments()
 
 	_press([])
@@ -238,3 +239,30 @@ func _moments() -> void:
 	var half := p.get_speed_multiplier()
 	p.surface_tension_timer = 0.0
 	_assert(held < free * 0.35 and half > held and half < free, "M1-E6: tafla puszcza stopniowo (%.2f, %.2f, %.2f)" % [held, half, free])
+
+## Przejscie ze sciany na sciane bez trzymania gory i podpowiedz, co zawadza.
+func _walls_and_hint() -> void:
+	var x := 6000.0
+	_box(Rect2(x - 20, -200, 20, 220))
+	_box(Rect2(x + 30, -200, 20, 220))
+	_box(Rect2(x - 100, 0, 240, 20))
+	await _place(Vector2(x + 7, 0))
+	_press([&"move_up", &"move_left"])
+	await _frames(70)
+	_assert(p.is_wall_climbing and p.cling_normal.x > 0.5 and p.global_position.y < -20.0, "wspina sie po lewej scianie (y %.0f)" % p.global_position.y)
+	var y0 := p.global_position.y
+	_press([&"move_right"])
+	await _frames(70)
+	_assert(p.is_wall_climbing and p.cling_normal.x < -0.5, "przytrzymany kierunek przenosi na przeciwna sciane 30 px dalej")
+	_assert(p.global_position.y < y0 + 12.0, "i nie spada przy tym na dno (%.0f -> %.0f)" % [y0, p.global_position.y])
+	_box(Rect2(x + 290, -200, 20, 220))
+	_box(Rect2(x + 240, -200, 20, 220))
+	_box(Rect2(x + 200, 0, 140, 20))
+	await _place(Vector2(x + 275, 0))
+	_press([&"move_right"])
+	await _frames(int(60.0 * Tuning.feel.block_hint_delay) + 70)
+	var hint: BlockHint = p.get_node("BlockHint")
+	_assert(hint.visible and p.visual_root.modulate.a < 0.7, "pchanie w sciane odslania teren (krycie ciala %.2f)" % p.visual_root.modulate.a)
+	_press([])
+	await _frames(30)
+	_assert(not hint.visible and is_equal_approx(p.visual_root.modulate.a, 1.0), "po puszczeniu cialo znow jest pelne")

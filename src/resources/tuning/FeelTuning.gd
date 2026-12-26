@@ -9,9 +9,22 @@ extends Resource
 @export var climb_speed: float = 18.0
 @export var climb_max_free_angle_deg: float = 62.0
 ## Jak wysoko nad cialem niesporczak siega do sciany, ktorej jeszcze nie dotyka (px).
-@export var climb_reach: float = 20.0
+@export var climb_reach: float = 25.0
 ## Jak daleko w bok siega przy tym do sciany (px).
-@export var climb_reach_side: float = 17.0
+@export var climb_reach_side: float = 21.0
+## Ze sciany na przeciwlegla (px): trzymasz kierunek od sciany, a niesporczak przeciaga cialo na druga strone.
+@export var bridge_reach: float = 28.0
+@export var bridge_hold_s: float = 0.1
+## 1/s: obrot ciala przy siegnieciu z nawisu (glowa w dol); zwykly obrot to 9.
+@export var bridge_turn_rate: float = 26.0
+## 1/s: jak szybko rysunek ciala uklada sie w linie siegniecia (zwykle 12).
+@export var reach_pose_rate: float = 24.0
+@export_group("Blocked way")
+## s pchania bez ruchu, po ktorych widac, co zawadza; promien podswietlonej krawedzi (px).
+@export var block_hint_delay: float = 0.3
+@export var block_hint_radius: float = 13.0
+@export var block_hint_body_alpha: float = 0.45
+@export_group("Climb and fall")
 ## Podciaganie do dosiegnietego chwytu (mnoznik predkosci wspinaczki).
 @export var reach_speed_mult: float = 1.5
 ## Po tylu sekundach bez chwytu odpuszcza, a po porazce tyle nie probuje znowu.
@@ -58,6 +71,8 @@ extends Resource
 @export var tun_roll_steps: int = 16
 @export var water_exit_speed_mult: float = 0.3
 @export var current_max_ratio: float = 0.55
+## 1/s: jak szybko cialo czuje zmiane pradu (mniej = spokojniej).
+@export var current_smooth: float = 2.5
 
 @export_group("Menu")
 ## Galka w menu: od tego wychylenia jest krok, ponizej release mozna zrobic nastepny.
