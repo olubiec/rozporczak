@@ -343,6 +343,30 @@ func _run() -> void:
 	_press([])
 	_assert(spin < 0.6 and tilt < 0.6, "zaglebienie: bez fikolkow (cialo %.2f rad, pochylenie %.2f rad w 1 s)" % [spin, tilt])
 
+	# 9e. dolki, w ktorych zejscie za krawedz prowadzilo z powrotem na dno i tak w kolko (tools/playtest/PitSpin)
+	for k: int in [65, 103]:
+		rng.seed = k
+		var x0 := 1400.0 + k * 10.0
+		var w := rng.randf_range(20.0, 36.0)
+		var hole := PackedVector2Array([Vector2(x0 - 40, 0), Vector2(x0, 0)])
+		for i in range(1, 9):
+			hole.append(Vector2(x0 + w * i / 9.0, rng.randf_range(4.0, 20.0)))
+		hole.append_array([Vector2(x0 + w, 0), Vector2(x0 + w + 40, 0), Vector2(x0 + w + 40, 60), Vector2(x0 - 40, 60)])
+		_slope(hole)
+		await _place(Vector2(x0 + w * rng.randf_range(0.3, 0.7), -6))
+		_press([&"move_down", &"move_right"])
+		tilt = 0.0
+		for i in 330:
+			if i == 90 or i == 180:
+				_press([&"move_down", &"move_left" if i == 90 else &"move_right"])
+			await get_tree().physics_frame
+			p.hydration = p.max_hydration
+			if i > 270:
+				tilt += absf(angle_difference(old_tilt, p.visual_root.rotation))
+			old_tilt = p.visual_root.rotation
+		_press([])
+		_assert(tilt < 0.6, "dolek %d: po chwili stoi spokojnie (pochylenie %.2f rad w 1 s)" % [k, tilt])
+
 	# 10. beczulka
 	await _place(Vector2(0, HALF))
 	p.rig.set_curl_target(1.0)

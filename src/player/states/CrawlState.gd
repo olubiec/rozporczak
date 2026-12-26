@@ -73,7 +73,7 @@ func physics_update(delta: float) -> void:
 			# w gore sciany: styczna na prawej scianie wskazuje w gore, na lewej w dol
 			player.start_cling(n, -signf(n.x))
 			clinging = true
-		elif axis_y > 0.25 and player.can_climb_down_edge():
+		elif axis_y > 0.25 and player.can_climb_down_edge() and player.try_edge_grab(Vector2(axis_x, axis_y)):
 			player.start_cling(Vector2.UP, -1.0 if player.facing_left else 1.0)
 			clinging = true
 	player.is_stretching = false

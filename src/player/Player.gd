@@ -66,6 +66,9 @@ var _reach_block: float = 0.0
 var _last_reach_side: float = 0.0
 var _reach_side_lock: float = 0.0
 var _crevice_switch_cd: float = 0.0
+var _edge_at := Vector2.INF # gdzie, z jakim klawiszem i ile razy schodzil za krawedz
+var _edge_want := Vector2.ZERO
+var _edge_n := 0
 ## Chwyt utrzymany na czas nakluwania.
 var cling_hold: bool = false
 var _surface := SurfacePath.new()
@@ -848,6 +851,17 @@ func can_reach() -> bool:
 
 func can_switch_crevice_wall() -> bool:
 	return _crevice_switch_cd <= 0.0
+
+
+## Zejscie za krawedz. Falsz, gdy juz tu lapal i wracal na dno: sciana prowadzila go w kolko, wiec krecil sie w miejscu.
+func try_edge_grab(want: Vector2) -> bool:
+	var F: FeelTuning = Tuning.feel
+	if not want.is_equal_approx(_edge_want) or global_position.distance_to(_edge_at) > F.edge_same_place:
+		_edge_n = 0
+		_edge_at = global_position
+		_edge_want = want
+	_edge_n = mini(_edge_n + 1, F.edge_tries + 1)
+	return _edge_n <= F.edge_tries
 
 
 func mark_crevice_switch() -> void:

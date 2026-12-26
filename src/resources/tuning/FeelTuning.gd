@@ -37,6 +37,10 @@ extends Resource
 ## Wspinanie bez postepu (mniej niz dist px w czasie time): stoi, az gracz zmieni kierunek.
 @export var cling_rest_time: float = 1.0
 @export var cling_rest_dist: float = 4.0
+## Tyle zejsc za krawedz w tym samym miejscu i z tym samym klawiszem; potem stoi, az gracz zmieni kierunek.
+@export var edge_tries: int = 2
+## px: zejscie dalej niz tyle od poprzedniego liczy sie od nowa.
+@export var edge_same_place: float = 10.0
 ## Pod sufitem niesporczak idzie wolniej (mnoznik predkosci wspinaczki).
 @export var ceiling_speed_mult: float = 0.8
 ## Chwyt pazurami przechodzi w zwykly chod, gdy podloze jest prawie poziome (-normal.y wieksze niz to).
