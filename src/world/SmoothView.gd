@@ -21,6 +21,8 @@ const SCREEN := Vector2(320, 180)
 ## Od tej wysokosci (z_index) rzecz rysuje sie przed graczem (Gameplay ma 1).
 const FRONT_Z := 2
 const LAYER := 1
+## Tyle pikseli wokol gracza zajmuje jego obrazek (cialo, sadzonka, wyciagniete lapy).
+const ACTOR_AREA := Vector2(120, 120)
 
 class View:
 	var player: Player
@@ -49,6 +51,7 @@ var _can_split := false
 var _layer: CanvasLayer
 var _queue: Array[Node] = []
 var _line: ColorRect
+var _grade: ShaderMaterial
 
 
 static func actor_bit(slot: int) -> int:
@@ -82,28 +85,87 @@ func _ready() -> void:
 	win.snap_2d_transforms_to_pixel = false
 	win.canvas_cull_mask = SCREEN_UI
 	RenderingServer.viewport_set_environment_mode(win.get_viewport_rid(), RenderingServer.VIEWPORT_ENVIRONMENT_DISABLED)
-	_set_dither_scale()
-	win.size_changed.connect(_set_dither_scale)
+	_setup_grade()
 
 
 func _exit_tree() -> void:
 	get_tree().node_added.disconnect(_on_node_added)
 	var win := get_window()
-	win.size_changed.disconnect(_set_dither_scale)
 	win.canvas_cull_mask = 0xFFFFFFFF
 	RenderingServer.viewport_set_environment_mode(win.get_viewport_rid(), RenderingServer.VIEWPORT_ENVIRONMENT_INHERIT)
 	win.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
 	win.snap_2d_transforms_to_pixel = true
-	_set_dither_scale(1.0)
+	if world.grade_rect != null:
+		world.grade_rect.visible = true
 
 
-## Winieta ma ziarno wielkosci piksela gry, choc liczy sie teraz w rozdzielczosci okna.
-func _set_dither_scale(k: float = 0.0) -> void:
+## Barwy licza sie na malych obrazkach (_add_grade), a nieruchoma winieta to gotowa tekstura nad nimi.
+## Na pelnym oknie ten sam shader czytal i liczyl kilka milionow pikseli w kazdej klatce.
+func _setup_grade() -> void:
 	if world.grade_rect == null:
 		return
-	if k <= 0.0:
-		k = maxf(1.0, floorf(minf(get_window().size.x / SCREEN.x, get_window().size.y / SCREEN.y)))
-	(world.grade_rect.material as ShaderMaterial).set_shader_parameter(&"pixel_size", k)
+	world.grade_rect.visible = false
+	_grade = (world.grade_rect.material as ShaderMaterial).duplicate() as ShaderMaterial
+	_grade.set_shader_parameter(&"vignette_strength", 0.0)
+	var vig := TextureRect.new()
+	vig.texture = ImageTexture.create_from_image(vignette_image(world.grade_rect.material as ShaderMaterial))
+	vig.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	vig.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vig.stretch_mode = TextureRect.STRETCH_SCALE
+	vig.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var top := CanvasLayer.new()
+	top.layer = (world.grade_rect.get_parent() as CanvasLayer).layer
+	top.add_child(vig)
+	add_child(top)
+
+
+## Ta sama winieta co w atmosphere_grade.gdshader, piksel w piksel.
+static func vignette_image(m: ShaderMaterial) -> Image:
+	var val := func(key: StringName) -> Variant:
+		var v: Variant = m.get_shader_parameter(key)
+		return v if v != null else RenderingServer.shader_get_parameter_default(m.shader.get_rid(), key)
+	if val.call(&"vignette_color") == null: # bez karty (testy) shader nie zna swoich wartosci
+		return Image.create(1, 1, false, Image.FORMAT_RGBA8)
+	var col: Color = val.call(&"vignette_color")
+	var inner: float = val.call(&"vignette_inner")
+	var outer: float = val.call(&"vignette_outer")
+	var power: float = val.call(&"vignette_strength")
+	var img := Image.create(int(SCREEN.x), int(SCREEN.y), false, Image.FORMAT_RGBA8)
+	for y in int(SCREEN.y):
+		for x in int(SCREEN.x):
+			var uv := (Vector2(x, y) + Vector2(0.5, 0.5)) / SCREEN - Vector2(0.5, 0.5)
+			uv.x *= 1.25
+			var v := smoothstep(inner, outer, uv.length() * 1.4)
+			if v <= 0.0:
+				continue
+			var a := Vector2i(x % 2, y % 2)
+			var b := Vector2i((x / 2) % 2, (y / 2) % 2)
+			var bayer := (4.0 * (2 * absi(a.x - a.y) + a.y) + 2.0 * absi(b.x - b.y) + b.y + 0.5) / 16.0
+			col.a = floorf(v * 4.0 + bayer * 0.999) / 4.0 * power
+			img.set_pixel(x, y, col)
+	return img
+
+
+## Barwienie jednego obrazka, na samym koncu jego rysowania.
+func _add_grade(port: SubViewport) -> void:
+	if _grade == null:
+		return
+	var over := CanvasLayer.new()
+	over.layer = 1
+	var rect := ColorRect.new()
+	rect.material = _grade
+	rect.size = port.size
+	rect.visibility_layer = 0xFFFFF
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	over.add_child(rect)
+	port.add_child(over)
+
+
+## Susza zmienia barwy: MossCrossSection ustawia material okna, tu idzie to samo.
+func set_grade_dryness(d: float) -> void:
+	if _grade != null:
+		_grade.set_shader_parameter(&"dryness", d)
 
 
 # ------------------------------------------------------------------ widoki
@@ -171,6 +233,7 @@ func _build(owners: Array[Player], rects: Array[Rect2]) -> void:
 func _add_picture(v: View, bits: int, actor: Player) -> void:
 	var clear := not v.ports.is_empty()
 	v.ports.append(_port(Vector2i(v.rect.size) + Vector2i.ONE * MARGIN * 2, bits, clear))
+	_add_grade(v.ports[-1])
 	v.actors.append(actor)
 	var pic := Picture.new()
 	pic.tex = v.ports[-1].get_texture()
@@ -246,6 +309,11 @@ func _place(v: View) -> void:
 		var own: Vector2 = actor.draw_remainder() if smooth and is_instance_valid(actor) else Vector2.ZERO
 		pic.dest = v.rect
 		pic.src = Rect2(Vector2.ONE * MARGIN + (v.rect.size - v.rect.size / z) * 0.5 - rest - own, v.rect.size / z)
+		if is_instance_valid(actor):
+			# postac to maly kawalek ekranu: reszta tego obrazka jest pusta, wiec sie jej nie rysuje
+			var near := Rect2(actor.global_position + grid - ACTOR_AREA * 0.5, ACTOR_AREA).intersection(pic.src)
+			pic.dest = Rect2(v.rect.position + (near.position - pic.src.position) * z, near.size * z)
+			pic.src = near
 		pic.queue_redraw()
 
 

@@ -9,10 +9,12 @@ func _ready() -> void:
 
 func _run() -> void:
 	WeatherManager.auto_cycle = false
+	Settings.graphics = Settings.Graphics.FULL # na maszynie bez karty Auto wylaczyloby ozdoby
 	var a := OS.get_cmdline_user_args()
 	InfiniteMoss.pending_seed = int(a[1])
 	var w: InfiniteMoss = load("res://src/world/InfiniteMoss.tscn").instantiate()
 	add_child(w)
+	w.refresh_view(true)
 	for i in 60:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png("%s_spawn.png" % a[0])

@@ -69,6 +69,8 @@ var _since_step := 0.0        # s od pokazania ostatniego kroku
 ## Kazda funkcja, ktora zmienia siatke, zaczyna sie od _join().
 var _task := -1
 var _task_ranges: Array[Vector2i] = []
+## Kopanie i lepienie w trakcie kroku: siatka wody dowie sie o nich zaraz po nim (kilka ms pozniej).
+var _late_ground: Array[Rect2] = []
 var _snap_v := PackedFloat32Array()
 var _snap_fx := PackedFloat32Array()
 var _snap_fy := PackedFloat32Array()
@@ -110,6 +112,7 @@ func attach_grid(c: int, r: int, org: Vector2, cell_fn: Callable) -> void:
 
 
 func detach() -> void:
+	_late_ground.clear() # terenu za chwile nie bedzie
 	_join()
 	_terrain = null
 	cols = 0
@@ -122,6 +125,7 @@ func is_attached() -> bool:
 
 
 func _setup(c: int, r: int, org: Vector2, cell_fn: Callable) -> void:
+	_late_ground.clear()
 	_join()
 	cols = c
 	rows = r
@@ -359,6 +363,10 @@ func _join() -> void:
 	_task = -1
 	_since_step = 0.0
 	version += 1
+	var late := _late_ground
+	_late_ground = []
+	for r in late:
+		on_terrain_changed(r)
 
 
 func _exit_tree() -> void:
@@ -1037,6 +1045,9 @@ func settle(max_ms: float = -1.0) -> int:
 func on_terrain_changed(world_rect: Rect2, can_breach: bool = true) -> void:
 	if cols == 0:
 		return
+	if can_breach and is_busy():
+		_late_ground.append(world_rect)
+		return
 	_join()
 	var i0 := clampi(floori((world_rect.position.x - origin.x) / cell) - 1, 0, cols)
 	var i1 := clampi(ceili((world_rect.end.x - origin.x) / cell) + 1, 0, cols)
@@ -1152,10 +1163,10 @@ func _neighbors(id: int) -> Array[int]:
 
 ## Czy zalepienie komorki pod world_pos ma dokad wypchnac wode (M2-E4). Pedzel pyta przed lepieniem.
 func can_displace_at(p: Vector2) -> bool:
-	_join()
+	# celownik pyta co klatke: wystarczy stan sprzed kroku, czekanie na watek zacinaloby gre przy kopaniu
 	var c := world_to_cell(p)
 	var id := _id(c)
-	if id < 0 or _v[id] <= 0.0:
+	if id < 0 or _read_v()[id] <= 0.0:
 		return true
 	for n in _neighbors(id):
 		if _solid[n] == AIR:

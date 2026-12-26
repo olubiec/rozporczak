@@ -30,7 +30,7 @@ func _init(p: Player = null) -> void:
 
 func _ready() -> void:
 	_layer = CanvasLayer.new()
-	_layer.layer = 0
+	_layer.layer = SmoothView.LAYER + 1 # nad gotowym obrazem swiata, inaczej by go nie bylo widac
 	_layer.visible = false
 	add_child(_layer)
 	var rect := ColorRect.new()

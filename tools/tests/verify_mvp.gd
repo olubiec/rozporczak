@@ -118,7 +118,8 @@ func _run_tests() -> void:
 	)
 
 	# 3. Grounded Crawl & Slope Walking (no jumping)
-	for _i in range(6):
+	# ladowanie z miejsca startu konczy sie w 14. kroku fizyki; ile z nich minelo przy ladowaniu sceny, zalezy od komputera
+	while Engine.get_physics_frames() < 18:
 		await get_tree().physics_frame
 	_assert(player.is_on_floor(), "Player rests grounded on moss floor under gravity")
 	var start_pos := player.global_position

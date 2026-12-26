@@ -58,6 +58,7 @@ Zadania `C-xx` robi Claude (feel, fizyka, płynność, gra we dwoje), `AG-xx` ro
 
 | | Zadanie | Gdzie | Test |
 |---|---|---|---|
+| [~] | C-01 Czwarty przegląd: kopanie bez zacięć, lżejszy obraz w dużym oknie, Moss Book z zakładkami i znacznikiem nowości | `WaterSim.gd`, `SmoothView.gd`, `HerbariumPage.gd`, `HudIcons.gd` | `VerifyExtras`, `VerifyWater`, `VerifySmooth`; pomiary: `tools/playtest/{LateFrames,GpuBench,Soak}` |
 | [~] | C-01 Trzeci przegląd: płynna kamera, pewny chwyt i krawędzie, krótszy zasięg, bez spłaszczania, woda ułożona przed wejściem w kadr | `SmoothCamera.gd`, `CrawlState.gd`, `Player.gd`, `WaterSim.gd` | `VerifyFeel`, `VerifyPolish`, `VerifyTardigrade`; pomiary: `tools/playtest/{RideProbe,WaterArrive,PitSpin}` |
 | [~] | C-01 Ruch, ląd–woda | `src/player/` | `VerifyFeel`, `VerifyNet` |
 | [~] | C-01 Poprawki po pierwszym teście: zacinanie, drgania w bąblach, zasięg, sen, dom, mapa, księga mchu | `FrameWatch.gd`, `MapScreen.gd`, `HerbariumPage.gd` | `VerifySmooth`, `VerifyExtras`, `VerifyMVP`, `VerifyWater` |

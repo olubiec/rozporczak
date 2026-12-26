@@ -163,6 +163,7 @@ func back() -> void:
 			close()
 		&"herbarium":
 			open(_back_to)
+			_root.find_children("*", "Button", true, false)[2].grab_focus()
 		&"slots":
 			open(&"title")
 		&"together":
@@ -302,6 +303,12 @@ func _build_pause() -> void:
 	if Coop.mode != Coop.Mode.GUEST:  # gosc nie rusza swojego zapisu z cudzego swiata
 		items.append_array([["New moss", _new_run.bind(false)], ["Main menu", _to_title]])
 	_slats(items, 46.0, 17.0, false)
+	var fresh := GameState.herbarium_new.size()
+	if fresh > 0:
+		var book := _root.find_children("*", "Button", true, false)[2] as Button
+		var badge := Badge.new(fresh)
+		badge.position = book.position + Vector2(book.size.x - 12.0, 0)
+		_root.add_child(badge)
 	var world := _world() as InfiniteMoss
 	if world != null:
 		_label(_root, "map %d" % world.world_seed, Rect2(10, 166, 300, 10), DIM, HORIZONTAL_ALIGNMENT_CENTER)

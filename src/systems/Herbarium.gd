@@ -7,7 +7,7 @@ extends Node
 
 const GROUPS := {&"food": "FOOD", &"life": "LIFE", &"places": "PLACES", &"sky": "WATER & SKY", &"skill": "YOUR DAYS"}
 
-## [id, nazwa, zdanie, dzial, opis] w kolejnosci kart. Opis do ok. 200 znakow (ksiega ma 6 linii).
+## [id, nazwa, zdanie, dzial, opis] w kolejnosci kart. Opis do ok. 200 znakow, dzial do 8 kart (tyle miesci sie w ksiedze).
 const CARDS := [
 	[&"algae", "Green algae", "Soft threads. The belly's first friend.", &"food",
 		"Grows in tufts close to water. Every molt asks for it, so it is never wasted. A wild tuft eaten to the end never comes back. Leave the last bite."],
@@ -95,6 +95,15 @@ static func has(id: StringName) -> bool:
 	return GameState.herbarium.has(id)
 
 
+## Karta znaleziona, ale jeszcze nie otwarta w ksiedze.
+static func is_new(id: StringName) -> bool:
+	return GameState.herbarium_new.has(id)
+
+
+static func mark_read(id: StringName) -> void:
+	GameState.herbarium_new.erase(id)
+
+
 ## True tylko za pierwszym razem. quiet: uzupelnienie starego zapisu, bez napisu.
 static func discover(id: StringName, quiet: bool = false) -> bool:
 	var i := index_of(id)
@@ -103,6 +112,7 @@ static func discover(id: StringName, quiet: bool = false) -> bool:
 	GameState.herbarium[id] = GameState.days
 	if quiet:
 		return true
+	GameState.herbarium_new[id] = true
 	var tree := Engine.get_main_loop() as SceneTree
 	var p := tree.get_first_node_in_group(&"player") as Node2D
 	if p != null:

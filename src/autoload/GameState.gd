@@ -113,13 +113,15 @@ var stage_log: Array = []
 var deeds: Dictionary = {}
 ## Zielnik: id karty -> doba znalezienia (Herbarium).
 var herbarium: Dictionary = {}
+## Karty, ktorych gracz jeszcze nie otworzyl w ksiedze: id -> true.
+var herbarium_new: Dictionary = {}
 ## Poranna niespodzianka biezacej doby: {day, x, y, kind, taken} (MorningSurprise).
 var surprise: Dictionary = {}
 ## Wszystko, co idzie do zapisu gry.
 const SAVED: Array[StringName] = [&"active_shelter_pos", &"discovered_shelters", &"belly", &"pantry", &"traits", &"instar",
 	&"eggs", &"colony", &"rains", &"season", &"great_drought_at", &"best_colony", &"days", &"broods",
 	&"dried_since_molt", &"eaten", &"broken", &"barriers", &"tips", &"grow_spots", &"play_time", &"stage_log", &"patches", &"seedling", &"settling", &"seen", &"walked", &"map_marks", &"tuns", &"deeds", &"drought_beds",
-	&"herbarium", &"surprise", &"stall_days", &"hunger_left"]
+	&"herbarium", &"herbarium_new", &"surprise", &"stall_days", &"hunger_left"]
 
 
 func _ready() -> void:
@@ -878,6 +880,7 @@ func reset_run() -> void:
 	tuns.clear()
 	deeds.clear()
 	herbarium.clear()
+	herbarium_new.clear()
 	surprise.clear()
 	discovered_shelters.clear()
 	play_time = 0.0

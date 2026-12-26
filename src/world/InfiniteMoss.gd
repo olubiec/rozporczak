@@ -810,6 +810,8 @@ func _stream_chunks(near: Array[int]) -> void:
 
 func _apply_ground_dryness(d: float) -> void:
 	terrain_material.set_shader_parameter(&"dryness", d)
+	if view != null:
+		view.set_grade_dryness(d * GRADE_DRYNESS)
 
 
 func _follow_camera() -> void:

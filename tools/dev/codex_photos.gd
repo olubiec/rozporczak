@@ -1,8 +1,8 @@
 extends Node
-## Zdjecia do ksiegi mchu, zrobione w samej grze (96x56 px): kazda rzecz stoi tam, gdzie spotka ja gracz.
+## Zdjecia do ksiegi mchu, zrobione w samej grze (176x50 px): kazda rzecz stoi tam, gdzie spotka ja gracz.
 ##   xvfb-run godot --path . --resolution 320x180 res://tools/dev/CodexPhotos.tscn -- <katalog> [seed] [id,id]
 
-const SIZE := Vector2i(96, 56)
+const SIZE := Vector2i(176, 50)
 
 var _w: InfiniteMoss
 var _p: Player
@@ -47,7 +47,7 @@ func _shot(id: String, at: Vector2, who := Vector2.INF, wait := 30) -> void:
 
 func _food(id: StringName, skip := 0) -> Vector2:
 	for n in get_tree().get_nodes_in_group(&"food"):
-		if n.has_method(&"get_food_id") and n.call(&"get_food_id") == id and not bool(n.get(&"is_collected")):
+		if n.has_method(&"get_food_id") and n.call(&"get_food_id") == id and not bool(n.get(&"is_collected")) and (n as Node2D).visible:
 			if skip == 0:
 				return (n as Node2D).global_position
 			skip -= 1
@@ -64,6 +64,7 @@ func _run() -> void:
 	_only = a[2].split(",") if a.size() > 2 else PackedStringArray()
 	DirAccess.make_dir_recursive_absolute(_dir)
 	WeatherManager.auto_cycle = false
+	Settings.graphics = Settings.Graphics.FULL
 	InfiniteMoss.pending_seed = int(a[1]) if a.size() > 1 else 7
 	_w = load("res://src/world/InfiniteMoss.tscn").instantiate()
 	add_child(_w)
@@ -178,7 +179,7 @@ func _run() -> void:
 		_w.dryness = 1.0
 		_w._apply_ground_dryness(1.0)
 		await _shot("drought", home + Vector2(70, -30), Vector2.INF, 60)
-		await _shot("last_drop", home + Vector2(60, -6), home + Vector2(60, -12), 40)
+		await _shot("last_drop", home + Vector2(60, 12), home + Vector2(60, -12), 40)
 	get_tree().quit()
 
 

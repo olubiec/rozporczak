@@ -84,6 +84,8 @@ def icons():
         "map_spring": ["...w...", "..bwb..", ".b.b.b.", "b..b..b", "...b...", "..bbb..", ".bbbbb."],
         "map_player": ["..aaaa..", ".ahaaaa.", "aaaaaaah", "aaaaaaa.", "o.oo.oo."],
         "map_marker": [".aaa.", "ahhha", "ahaha", "ahhha", ".aaa.", "..a..", "..a.."],
+        # nowa karta w ksiedze mchu: zamknieta ksiega z listkiem na okladce
+        "book_new": ["aooooooooo", "aoooooomoo", "aooooommoo", "aoommomooo", "aoommmgooo", "aooomgoooo", "aoooogoooo", "aooooooooo", "ahhhhhhhhh", ".ooooooooo"],
         # odmowy (M15-E1): powod pociagniecia, ktorego pedzel nie wykona
         "no_quartz": ["..qqq..", ".qwqqq.", "qwqqqqq", "qqqqqqr", ".qqqqr.", "..qqr..", "...r..."],
         "no_felt": ["o.o.o.o", ".oao.oa", "o.oao.o", "oa.oaor", ".oao.r.", "o.oar.o", "..or.o."],

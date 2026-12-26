@@ -42,7 +42,6 @@ func _ready() -> void:
 	_label.visible = false
 	add_child(_label)
 	_skip = Tuning.world.frame_watch_warmup_s
-	RenderingServer.viewport_set_measure_render_time(get_window().get_viewport_rid(), true)
 	Settings.graphics_changed.connect(func() -> void:
 		apply()
 		_world.refresh_view())
@@ -53,6 +52,8 @@ func _input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if k != null and k.pressed and not k.echo and k.keycode == KEY_F3:
 		_label.visible = not _label.visible
+		# pomiar karty sam kosztuje, wiec tylko przy wlaczonym liczniku
+		RenderingServer.viewport_set_measure_render_time(get_window().get_viewport_rid(), _label.visible)
 
 
 ## Wlacza i wylacza ozdoby wedlug Settings.light_level().

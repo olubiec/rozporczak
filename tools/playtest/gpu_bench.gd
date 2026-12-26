@@ -27,6 +27,8 @@ func _measure(label: String, frames: int = 90) -> void:
 
 func _run() -> void:
 	Engine.max_fps = 0
+	# inaczej FrameWatch w trakcie pomiaru sam wylacza ozdoby
+	Settings.graphics = Settings.Graphics.FULL
 	InfiniteMoss.pending_seed = 5
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("seed="):
@@ -46,7 +48,7 @@ func _run() -> void:
 	await _measure("  without glow")
 	env.environment.glow_enabled = true
 	for n: CanvasItem in [world.grade_rect, world.get_node("LightShafts"), world.get_node("Terrain"), world.get_node("WaterCells"), world._backdrops[0], world.get_node("HUD/HUDRoot") if world.has_node("HUD/HUDRoot") else null]:
-		if n == null:
+		if n == null or not n.visible:
 			continue
 		n.visible = false
 		await _measure("  without " + n.name)

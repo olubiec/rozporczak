@@ -6,7 +6,7 @@ Każdy skrypt ma na górze opis i gotową komendę. `godot` to Godot 4.7.
 |---|---|
 | `run_tests.sh` | uruchamia testy z `tests/` |
 | `tests/` | testy automatyczne, jeden `Verify*.tscn` na temat |
-| `playtest/` | `PlaytestBot` gra sam, `PerfBench` mierzy czas klatki, `MoveFuzz` szuka miejsc, w których można utknąć |
+| `playtest/` | `PlaytestBot` gra sam, `PerfBench` mierzy czas klatki, `LateFrames` łapie zacięcia w prawdziwym tempie, `GpuBench` mierzy obraz, `Soak` długą grę, `MoveFuzz` szuka miejsc, w których można utknąć |
 | `sim/` | `EconomySim`: symulacja ekonomii na wiele dni |
 | `generators/` | tworzą grafikę w `assets/`; obrazków z generatora nie poprawiaj ręcznie |
 | `dev/` | zrzuty, nagrania i pomiary świata |

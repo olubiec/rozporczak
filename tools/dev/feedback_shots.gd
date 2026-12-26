@@ -52,11 +52,16 @@ func _run() -> void:
 	if "herbarium" in what:
 		for c in Herbarium.CARDS:
 			GameState.herbarium[c[0]] = 1
+		for id: StringName in [&"algae", &"diatom", &"molt", &"rain"]:
+			GameState.herbarium_new[id] = true
+		await _snap("hud_new", 40)
 		menu.open(&"pause")
+		await _snap("pause_new", 10)
 		menu.open(&"herbarium")
 		await _snap("herbarium", 20)
 		var page := menu.find_children("*", "HerbariumPage", true, false)[0] as HerbariumPage
-		page.cards[Herbarium.index_of(&"shelter")].grab_focus()
+		GameState.herbarium.erase(&"cyst")
+		page.pick(Herbarium.index_of(&"shelter"))
 		await _snap("herbarium_mid", 5)
 		GameState.herbarium.erase(&"rain")
 		menu.close()

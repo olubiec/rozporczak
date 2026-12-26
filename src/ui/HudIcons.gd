@@ -17,6 +17,8 @@ var refusal: StringName = &""
 ## -1: nie pokazywac
 var home_s := -1
 var hungry := false
+## Ile kart ksiegi czeka na przeczytanie.
+var fresh := 0
 ## Od zmierzchu w norce: jak zasnac (stoi, dopoki gracz nie zasnie albo nie wyjdzie).
 var sleep_hint := ""
 
@@ -56,11 +58,12 @@ func _process(delta: float) -> void:
 	if _tick > 0.0:
 		return
 	_tick = TICK
-	var was := [home_s, hungry, sleep_hint]
+	var was := [home_s, hungry, sleep_hint, fresh]
+	fresh = GameState.herbarium_new.size()
 	sleep_hint = _sleep_line()
 	hungry = GameState.hunger_left > 0.0
 	home_s = _home_seconds()
-	if was != [home_s, hungry, sleep_hint] or hungry:
+	if was != [home_s, hungry, sleep_hint, fresh] or hungry:
 		queue_redraw()
 
 
@@ -100,6 +103,10 @@ func _draw() -> void:
 	if WEATHER.has(weather_kind):
 		var t := _icon(WEATHER[weather_kind])
 		draw_texture(t, Vector2(318.0 - t.get_width(), 45))
+	if fresh > 0 and _font != null:
+		var tb := _icon("book_new")
+		draw_texture(tb, Vector2(317.0 - tb.get_width(), 59))
+		Badge.paint(self, Vector2(316.0 - tb.get_width() - Badge.width(fresh, _font), 60), fresh, _font)
 	if refusal != &"":
 		var t2 := _icon(REFUSALS[refusal])
 		var at := Vector2(160, 138) - t2.get_size() * 0.5

@@ -1,4 +1,5 @@
 shader_type canvas_item;
+render_mode blend_disabled;
 
 // Pelnoekranowy grading "Aura" (ostatnia warstwa przed HUD).
 // 1. Split-toning: cienie ciagniete do chlodnego turkusu glebi, swiatla do cieplego zlota.
@@ -6,6 +7,8 @@ shader_type canvas_item;
 // 2. Delikatna krzywa S (kontrast w polcieniach, bez wypalania swiatel).
 // 3. Winieta jak w okularze mikroskopu: kwantyzowana i ditherowana (zadnego gladkiego gradientu).
 // 4. Susza: odbarwienie i ocieplenie; wilgoc: lekka zielono-turkusowa poswiata.
+// W SmoothView liczy sie na malych obrazkach 320x180 (vignette_strength = 0, przezroczystosc zostaje),
+// a winiete daje gotowa tekstura: w pelnym oknie ten sam shader kosztowal 1/3 klatki.
 // Bez zmian geometrii: tylko kolor, wiec pixel-art zostaje ostry.
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_nearest, repeat_disable;
@@ -29,7 +32,9 @@ float bayer4(vec2 p) {
 }
 
 void fragment() {
-	vec3 c = texture(screen_tex, SCREEN_UV).rgb;
+	vec4 src = texture(screen_tex, SCREEN_UV);
+	// pusty piksel obrazka z postacia zostaje pusty; kolor jest wymnozony przez alfe
+	vec3 c = src.a > 0.0 ? src.rgb / src.a : vec3(0.0);
 	float luma = dot(c, vec3(0.299, 0.587, 0.114));
 
 	// split-toning
@@ -55,5 +60,5 @@ void fragment() {
 	float q = floor(v * 4.0 + bayer4(px) * 0.999) / 4.0;
 	c = mix(c, vignette_color.rgb, q * vignette_strength);
 
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(c * src.a, src.a);
 }

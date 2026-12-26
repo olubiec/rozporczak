@@ -177,6 +177,17 @@ func _ready() -> void:
 	check(absf(ledger() - l0) < 0.02, "bilans po wyrownaniu")
 	check(WaterSim.can_displace_at(Vector2(36, 36)), "pedzel moze lepic w kaluzy (jest dokad wypchnac)")
 
+	print("[watek] kopanie w trakcie kroku nie czeka na wode, a siatka i tak sie o nim dowiaduje")
+	l0 = ledger()
+	WaterSim._start_work(3000) # dlugi krok: na pewno jeszcze trwa
+	_map[4][4] = WaterSim.AIR
+	WaterSim.on_terrain_changed(Rect2(32, 32, 8, 8))
+	WaterSim.can_displace_at(Vector2(36, 36))
+	check(WaterSim.is_busy() and WaterSim._late_ground.size() == 1, "krok liczy sie dalej, zmiana czeka")
+	WaterSim._join()
+	check(not WaterSim.is_solid_cell(Vector2i(4, 4)) and WaterSim._late_ground.is_empty(), "po kroku wykop jest w siatce")
+	check(absf(ledger() - l0) < 0.02, "bilans bez zmian")
+
 	print("[krople] deszcz konczy sie na terenie i na tafli, pod nawisem nie pada")
 	WaterSim.attach_grid(12, 12, Vector2.ZERO, func(i: int, j: int) -> int: return WorldGen.MAT_SOFT if j == 11 or (i < 4 and j == 3) else WaterSim.AIR)
 	for i in 12:

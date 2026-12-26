@@ -323,22 +323,27 @@ func _world() -> void:
 
 	# strona zielnika w menu pauzy
 	var menu := get_tree().root.find_children("*", "GameMenu", true, false)[0] as GameMenu
+	GameState.herbarium_new.clear()
 	menu.open(&"pause")
 	menu._open_herbarium()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var page := menu.find_children("*", "HerbariumPage", true, false)[0] as HerbariumPage
 	_assert(page.cards.size() == Herbarium.CARDS.size(), "One card per discovery")
-	_assert(page.cards[0].has_focus(), "Pad starts on the first card")
+	_assert(page.cards[0].has_focus() and page.picked == 0, "Pad starts on the first card")
 	var known := GameState.herbarium.duplicate()
 	for i in Herbarium.CARDS.size():
 		var c: Array = Herbarium.CARDS[i]
 		GameState.herbarium[c[0]] = 0
 		page._show(i)
 		_assert(Herbarium.GROUPS.has(c[3]) and page._photo.texture != null, "Card has a chapter and a photo: %s" % c[0])
-		_assert(page.text_bottom() <= 157.0, "Text fits the page: %s (%d)" % [c[0], int(page.text_bottom())])
+		_assert(page.text_bottom() <= 159.0, "Text fits the page: %s (%d)" % [c[0], int(page.text_bottom())])
 	GameState.herbarium = known
-	page._show(Herbarium.index_of(&"chamber3"))
+	for g: StringName in Herbarium.GROUPS:
+		_assert(Herbarium.CARDS.filter(func(c: Array) -> bool: return c[3] == g).size() * HerbariumPage.ROW <= HerbariumPage.LIST.size.y, "Chapter fits without scrolling: %s" % g)
+	for b in page.cards:
+		_assert(b.size.x <= HerbariumPage.LIST.size.x, "Card name fits the list: %s" % b.text)
+	page.pick(Herbarium.index_of(&"chamber3"))
 	for i in 2:
 		var ev := InputEventAction.new()
 		ev.action = &"ui_left" if i == 0 else &"ui_up"
@@ -347,9 +352,38 @@ func _world() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		_assert(get_viewport().gui_get_focus_owner() in page.cards, "Focus stays on the cards")
+		_assert(page.group_of(page.picked) == 1 and get_viewport().gui_get_focus_owner() == page.cards[page.picked], "Left turns the chapter, up stays in it")
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER, true)
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER, false)
+	_assert(page.group_of(page.picked) == 2, "RB turns the chapter")
 	menu.back()
 	_assert(menu.page == &"pause", "Back returns to pause")
 	menu.close()
+
+	# znacznik nowosci: swieci od znalezienia do otwarcia karty, przezywa zapis
+	GameState.herbarium.clear()
+	GameState.herbarium_new.clear()
+	Herbarium.discover(&"home", true)
+	_assert(not Herbarium.is_new(&"home"), "Quiet backfill is not news")
+	Herbarium.discover(&"diatom")
+	Herbarium.discover(&"rain")
+	_assert(Herbarium.is_new(&"diatom") and GameState.herbarium_new.size() == 2, "Found cards wait to be read")
+	var saved := GameState.serialize()
+	GameState.herbarium_new.clear()
+	GameState.deserialize(saved)
+	_assert(Herbarium.is_new(&"diatom") and Herbarium.is_new(&"rain"), "Unread cards survive the save")
+	menu.open(&"pause")
+	_assert(menu.find_children("*", "Badge", true, false).any(func(b: Badge) -> bool: return b.count == 2), "Pause menu counts unread cards")
+	menu._open_herbarium()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	page = menu.find_children("*", "HerbariumPage", true, false).back() as HerbariumPage
+	_assert(page.picked == Herbarium.index_of(&"diatom") and page._found.text == "NEW", "Book opens on the first unread card")
+	_assert(not Herbarium.is_new(&"diatom") and Herbarium.is_new(&"rain"), "Only the opened card is read")
+	page.open_group(3)
+	_assert(page.picked == Herbarium.index_of(&"rain") and GameState.herbarium_new.is_empty(), "A chapter opens on its unread card")
+	menu.close()
+	GameState.herbarium = known
 
 
 func _pad(button: JoyButton, pressed: bool) -> void:

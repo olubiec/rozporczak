@@ -65,7 +65,7 @@ Decyzje podjęte po teście i wdrożone. Gdy dalsza sekcja mówi co innego, **wy
 | Zmiana domu (§9, nisze) | zajęcie niszy od razu | obca norka daje schronienie od pierwszego wejścia. Domem zostaje po 2 nocach z rzędu, za 6 kęsów ze spiżarni i po drugim, potwierdzającym naciśnięciu (`settle_nights`, `move_food`, `move_confirm_s`) |
 | Linienie, gdy czegoś brak | przycisk nieczynny | ten sam przycisk mówi, czego brakuje i jak to zdobyć (`GameState.molt_how`) |
 | Mapa (§12) | materiały w uproszczonych kolorach | prawdziwy obraz świata z gry pod mgłą, przebyta droga kropkami, brzeg świata, 3 przybliżenia |
-| Zielnik | karty z ikonami | Moss Book: 34 karty w 5 działach, każda ze zdjęciem z gry i opisem (`Herbarium.CARDS`) |
+| Zielnik | karty z ikonami | Moss Book: 34 karty w 5 działach (zakładki, najwyżej 8 kart w dziale, bez przewijania), każda z szerokim zdjęciem z gry i opisem (`Herbarium.CARDS`). Nieprzeczytana karta ma zieloną kropkę na liście i zakładce, liczbę w pauzie i na HUD; znika po otwarciu karty (`GameState.herbarium_new`). Księga otwiera się na pierwszej nowej karcie |
 | Deszcz | cząsteczki nad ekranem | krople lądują na pierwszym gruncie albo na wodzie; pod wodą i pod dachem nie pada |
 | Rozmiar świata | nieokreślony | skończony: 3072 × 760 px, na brzegach ściana kwarcu |
 | Beczułka 2 (§10) | grzybnia i 20 µg | 20 kęsów ze spiżarni, można na raty |
