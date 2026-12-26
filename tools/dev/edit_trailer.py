@@ -218,14 +218,14 @@ def sound(dst):
         seg = seg[:n - p]
         mus[p:p + len(seg)] += seg
 
-    layer("mus_base", 2, 32, 1, 0.0, 0.8)      # ostatni takt petli prowadzi do taktu 1 pliku
-    layer("mus_base", 3, 1, 10, 0.0, 0.004, 3.0)
-    layer("mus_explore_a", 5, 3, 8, -2.0, 0.4, 3.0)
+    layer("mus_base", 2, 32, 1, 5.0, 0.8)      # ostatni takt petli prowadzi do taktu 1 pliku
+    layer("mus_base", 3, 1, 10, 5.0, 0.004, 3.0)
+    layer("mus_explore_a", 5, 3, 8, 3.0, 0.4, 3.0)
     layer("sting_morning", 8, 1, 2, -9.0)
-    layer("mus_drought", 13, 9, 1.64, -2.0, 0.05, 0.7)  # koniec taktu 14 bez muzyki
+    layer("mus_drought", 13, 9, 1.64, -3.0, 0.05, 0.7)  # koniec taktu 14 bez muzyki
     stab = (14 * BAR_F + 50) / BAR_F
-    layer("sting_source", 1 + stab, 1, 2.4, 0.0)
-    layer("mus_title", 17, 1, 2, -3.0, 0.004, 0.6)
+    layer("sting_source", 1 + stab, 1, 2.4, -1.0)
+    layer("mus_title", 17, 1, 2, 2.0, 0.004, 0.6)
     b = int(BREAK_F / FPS * SR)
     sfx[b - SR // 10:b] *= 0.05  # 0,1 s ciszy przed peknieciem tamy
     mix = sfx * db(SFX_DB) + mus
