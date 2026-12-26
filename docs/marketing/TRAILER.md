@@ -18,7 +18,7 @@ Cały film prowadzi woda. Pierwszy kadr to pękająca tama, ostatni to rozlewaj�
 | Początek | rozgrywka od pierwszej klatki, bez logo | widz przewija karty tytułowe |
 | Lektor | brak | gra też nie ma głosu, a film musi działać bez dźwięku |
 | Napisy | 5 zdań po angielsku, polska wersja z tym samym montażem | teksty w grze są po angielsku |
-| HUD | widoczny w taktach 5–8 i 12, poza tym ukryty | widz ma zobaczyć, że to gra, ale kadr należy do świata |
+| HUD | widoczny w takcie 5, poza tym ukryty | widz ma zobaczyć, że to gra, ale kadr należy do świata |
 | Gra we dwoje | nie ma jej w trailerze | to prototyp, w który nie grały jeszcze dwie osoby |
 
 **Czego trailer nie obiecuje:** walki, wrogów, otwartego świata, premiery bez ustalonej daty, trybu przez internet.
@@ -174,27 +174,30 @@ Gra powstaje z agentami AI. Repozytorium ma być prywatne, ale to nie zmienia za
 
 **A. Człowiek gra, program nagrywa (większość ujęć).** Naturalne wahanie jest warte więcej niż idealny ruch. Okno gry 2560×1440, OBS, 60 klatek, zapis bezstratny albo CQP ≤ 14. W opcjach gry Music na 0, Effects i Ambience zostają. Muzykę dokładamy w montażu.
 
-**B. Skrypt i zapis klatka po klatce (Źródło, beczułka, dwa ranki w tym samym kadrze).** Sprawdzone: `--write-movie` działa bez karty graficznej i zapisuje też dźwięk. **Pułapka:** przy obecnych ustawieniach projektu film wychodzi w 320×180, a `--resolution` tego nie zmienia. Pomaga plik `override.cfg` w kopii projektu:
+**B. Skrypt i zapis klatka po klatce.** Tak powstała pierwsza pełna wersja (26.12.2026), wszystkie ujęcia. Skrypt ustawia świat przed klapsem, a kopanie, woda, jedzenie i ruch idą przez zwykłe akcje gracza i zwykłe zasady gry.
 
-```ini
-[display]
-window/stretch/mode="canvas_items"
-window/size/window_width_override=2560
-window/size/window_height_override=1440
+```bash
+# jedno ujęcie: bezstratne klatki 320×180 i dźwięk; nazwy ujęć są w SEEDS w trailer.gd
+mkdir -p ujecia/dam
+xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 320x180 --fixed-fps 60 \
+  --write-movie "$PWD/ujecia/dam/f.png" res://tools/dev/Trailer.tscn -- dam > ujecia/dam.log
+# montaż: najpierw dźwięk, potem obraz
+python3 tools/dev/edit_trailer.py ujecia film sound
+python3 tools/dev/edit_trailer.py ujecia film wide   # 2560×1440
+python3 tools/dev/edit_trailer.py ujecia film tall   # 1080×1920
 ```
 
-Z nim zapis miał 2560×1440. Nazwa kończąca się na `.png` daje bezstratne klatki i osobny `.wav`. Pliku nie dodajemy do repozytorium, bo zmieniłby zwykłe uruchomienie gry.
+Gra sama liczy obraz w 320×180 i powiększa go całkowicie, więc zapis w tym rozmiarze i powiększenie w montażu dają dokładnie to, co widzi gracz, a nagrywa się wielokrotnie szybciej niż w 1440p. Bez `--write-movie` ta sama scena zapisuje arkusz podglądu (drugi argument to katalog). Ujęć i filmów nie dodajemy do repozytorium.
 
 ### 6.2 Kadry
 
 | Format | Powiększenie | Jak |
 |---|---|---|
-| 16:9, 1920×1080 | ×6 | osobny zapis 1920×1080, nie zmniejszanie z 1440p |
-| 9:16, szeroki | ×8 | z 2560×1440 wycinek 1080×1440, u góry 150 px i u dołu 330 px tła `#080E0B` |
-| 9:16, bliski | ×10 | zapis 3200×1800, wycinek 1080×1800; mieści się 108×180 pikseli gry |
-| 1:1 | ×6 | wycinek 1080×1080 z 1920×1080 |
+| 16:9, 2560×1440 | ×8 | cały kadr |
+| 9:16, 1080×1920 | ×11 | wycinek 98×175 pikseli gry na cały ekran, idzie za zwierzakiem |
+| 1:1, 1080×1080 | ×6 | wycinek 180×180 |
 
-Dolny pas w pionie nie jest stratą: tam i tak leżą opisy i przyciski aplikacji. Napisy zawsze w górnej części obrazu, nigdy przy prawej krawędzi.
+Napisy zawsze w górnej części obrazu, nigdy przy prawej krawędzi.
 
 ### 6.3 Lista ujęć
 
@@ -245,10 +248,11 @@ Makieta jest przed poprawkami grafiki celowo: może się okazać, że część u
 
 **Ustalone 26.12.2026:** gra nazywa się **Mossbear**, także na świat. Trailer i krótkie filmy prowadzą na razie tylko do profili w social mediach.
 
-**Do decyzji:**
+Pierwsza wersja filmu jest bez nazwy profilu i bez zdania o AI.
 
-1. Czy odpowiedź o AI z 5.1 jest prawdziwa i czy ją zatwierdzasz?
-2. Jaka jest nazwa profilu? Trafia do taktu 18, najlepiej ta sama na każdej platformie.
+**Czym pierwsza wersja różni się od scenariusza z sekcji 2:** tama pęka w 0:01,6, a fala zmywa bohatera w dół stoku; w takcie 9 zamiast sufitu i pływania jest spacer po liściu i dźgnięcie wrotka; HUD widać tylko w takcie 5; w takcie 14 bohater nie biegnie do norki, tylko odchodzi i się zwija; na końcu jest samo logo.
+
+**Do decyzji, zanim ktoś o to zapyta:** odpowiedź o AI z 5.1.
 
 **Sprawdź u źródła przed wysyłką.** Stron Steamworks, TikToka i YouTube nie dało się otworzyć z tego środowiska, więc poniższe pochodzi z wyników wyszukiwania:
 
