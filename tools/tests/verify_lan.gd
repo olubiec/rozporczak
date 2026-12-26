@@ -215,6 +215,10 @@ func _play_guest() -> void:
 	await _until(func() -> bool: return _step >= 2)
 
 	var hole := _ground(me, 12.0)
+	for dx: float in [-12.0, 20.0, -20.0, 28.0, -28.0]:
+		if WorldGen.is_soft_mat(_world.material_at(hole)):
+			break
+		hole = _ground(me, dx) # kwarcu nie da sie kopac
 	_dig(hole)
 	_tell(3, hole)
 	await _until(func() -> bool: return _step >= 3)

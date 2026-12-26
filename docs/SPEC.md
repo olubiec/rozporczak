@@ -109,7 +109,7 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
 - **M1-E6:** przejście ląd–woda nie może szarpać. Prędkość jest interpolowana przez 0,28 s (napięcie powierzchniowe), a po wyjściu z wody dostajemy 0,3× przez tę chwilę.
 - **M1-E7:** prąd wody (`WaterSim.current_at`, z przepływu w symulacji) ma najwyżej 0,55 prędkości pływania z chwytem. Z chwytem pcha 20% siły, w toni 50%, więc pod prąd **zawsze** da się płynąć. Płytka spływająca woda nie wciąga w pływanie.
 - **M1-E8:** spływ (`WaterSlide`) nie porywa stojącego. Bez klawisza pazury trzymają niesporczaka w miejscu; zjazd zaczyna się od kroku z prądem, trwa po puszczeniu klawisza i kończy się krokiem pod prąd albo zanikiem wody.
-- **M1-E9:** w spływie postać jedzie na brzuchu: przednie łapki wyciągnięte, tylne wleczone, faza chodu stoi. Gdy prąd się kończy, wstaje i idzie.
+- **M1-E9:** w spływie postać jedzie na stojąco: stopy oparte o podłoże, przednie lekko wysunięte, faza chodu stoi. Gdy prąd się kończy, rusza zwykłym krokiem.
 - **M1-E10:** wyrównywanie tafli rozkłada się na wszystkie kroki symulacji. Słupek wody w spokojnym zbiorniku nie skacze i nie faluje sam z siebie; życie tafli to przesuwający się odblask.
 - **M1-E9:** gdy gracz pcha i stoi, po 0,3 s widać krawędź, która zawadza (żółta: da się wykopać, jasna: nie), a po 1,1 s raz pojawia się podpowiedź słowami. Samo „w dół” na płaskiej ziemi się nie liczy.
 - **M1-E8:** pad i klawiatura jednocześnie: wygrywa ostatnie wejście, bez sumowania.

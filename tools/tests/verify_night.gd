@@ -146,6 +146,8 @@ func _run() -> void:
 	EventBus.colony_changed.emit(1, 0)
 	var baby: Dictionary = colony._babies[0]
 	check(float(baby.get("follow", 0.0)) == W.hatch_follow_s and absf(float(baby.x) - colony.to_local(p.global_position).x) < 2.0, "wykluwa sie przy graczu")
+	await _wait(0.2)
+	check(absf(float(baby.x) - colony.to_local(p.global_position).x) < 6.0, "i zostaje przy nim, nie przeskakuje (%.0f px)" % (float(baby.x) - colony.to_local(p.global_position).x))
 	# strona, po ktorej mlode ma ciagla podloge
 	var x0 := float(baby.x)
 	var y0 := (baby.node as Sprite2D).position.y

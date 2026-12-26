@@ -141,7 +141,7 @@ func _run() -> void:
 		p.rig._process(1.0 / 60.0)
 		if i == 12:
 			phase = p.rig._phase
-	check(p.rig._glide == 1.0 and p.rig._phase == phase and p.rig._legs.all(func(l) -> bool: return l.swing < 0.0), "z pradem jedzie na brzuchu, nogi nie biegna")
+	check(p.rig._glide == 1.0 and p.rig._phase == phase and p.rig._legs.all(func(l) -> bool: return l.swing < 0.0), "z pradem jedzie na stojaco, nogi nie biegna")
 	p.slide.stop()
 
 	print("[przewrot z sufitu]")

@@ -75,7 +75,15 @@ func _add_baby(pop_in: bool) -> void:
 		if not is_nan(near):
 			x = near
 			b["x"] = x
-			s.position.x = roundf(x)
+			# na podlodze pod graczem, nie na wysokosci progu: tam bywa sciana i mlode ladowalo gdzie indziej
+			var from_y := to_local((get_tree().get_first_node_in_group(&"player") as Node2D).global_position).y
+			s.position = Vector2(roundf(x), roundf(from_y))
+			for k in 6:
+				var y := _ground_y(x, from_y + 8.0 * k)
+				if not is_nan(y):
+					s.position.y = roundf(y)
+					s.visible = true
+					break
 		var final_scale := s.scale
 		s.scale = Vector2.ZERO
 		var tw := s.create_tween()

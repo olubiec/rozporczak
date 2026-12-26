@@ -119,7 +119,7 @@ var _held := 0.0             # kat tulowia, utrzymywany do wyraznej zmiany podlo
 var _turning := false
 var _steep := 0.0            # 0 ziemia, 1 sciana i sufit
 var _hang := 0.0             # 0..1: rozciagniety miedzy podlozem a chwytem nad glowa
-var _glide := 0.0            # 0..1: jedzie na brzuchu z pradem
+var _glide := 0.0            # 0..1: jedzie z pradem na stojaco
 var _hump := 0.0             # px garbu na nierownym podlozu
 var _t := 0.0
 var _phase := 0.0            # faza chodu 0..1
@@ -739,7 +739,7 @@ func _update_gait(delta: float, moved: Vector2) -> void:
 	var before := _phase
 	if _debug == &"crawl":
 		_phase = fposmod(_phase + delta * 22.0 / CYCLE, 1.0)
-	elif _anchored() and _glide < 0.5: # na brzuchu nogi nie licza krokow
+	elif _anchored() and _glide < 0.5: # w slizgu nogi nie licza krokow
 		_phase = fposmod(_phase + moved.dot(SurfacePath.tangent(surface_normal())) * _drawn_face / CYCLE, 1.0)
 	_breath = fposmod(_breath + (fposmod(_phase - before + 0.5, 1.0) - 0.5) * 0.5, 1.0)
 	var rate := 1.6
@@ -802,7 +802,7 @@ func _pose_spine(follow: float) -> void:
 				var fr := maxf(0.0, t - 0.05) / 0.45
 				lift += pow(t + 0.5, 1.5) * 5.5 * _rear_shown * (1.0 + 0.12 * sin(_t * 9.0))
 				lift -= fr * fr * 2.6 * _reach
-				lift += (fr * fr * 2.2 - Tuning.extras.slide_belly_px) * _glide
+				lift -= Tuning.extras.slide_crouch_px * _glide
 				lift -= fr * 1.6 * _bump(pierce)
 				lift += (_sq_back - _sq) * 14.0 * (0.5 - t)
 				lift += _hump * sin(PI * clampf(t + 0.5, 0.0, 1.0))
@@ -1062,11 +1062,13 @@ func _pose_legs(delta: float) -> void:
 		if _reaching():
 			foot = _reach_foot(l, hip, up, fwd, delta)
 		elif _glide > 0.4:
-			# przednie lapki wyciagniete, tylne wleczone: slizga sie jak foka, nikt nie biegnie
-			var front := l.k >= 2
-			var trail := (4.6 if l.k == 3 else 3.2 if front else -4.4 if l.k == 0 else -3.4) + 0.5 * sin(_t * 11.0 + float(i))
-			var laid := hip - up * (2.4 if front else 2.0) + fwd * trail
-			l.pos = l.pos.lerp(laid + _origin, 1.0 - exp(-18.0 * delta))
+			# stoi i jedzie: stopy oparte tam, gdzie w spoczynku, przednie troche do przodu, jakby hamowaly
+			var brace := (Tuning.extras.slide_brace_px if l.k >= 2 else 0.0) * _glide
+			var stand := hip - up * 5.0 + fwd * brace + _origin
+			if grip and _path.pts.size() > 2:
+				var ss := _foot_s(l) + brace * l.face
+				stand = _path.at(ss) + _path.normal_at(ss) * FOOT_H
+			l.pos = (l.pos + _moved).lerp(stand, 1.0 - exp(-18.0 * delta))
 			l.swing = -1.0
 			foot = l.pos - _origin
 		elif grip and _path.pts.size() > 2:
@@ -1152,7 +1154,7 @@ func _pose_legs(delta: float) -> void:
 		var reach := minf(_leg_reach(l), TURN_REACH) if turn else _leg_reach(l)
 		if d.length() > reach:
 			foot = hip + d.normalized() * reach
-		if not _reaching() and _glide <= 0.4:
+		if not _reaching():
 			d = foot - hip
 			var out := d.angle_to(-up)
 			var stop := LEAN_HIND if l.k == 0 else LEAN_STOP

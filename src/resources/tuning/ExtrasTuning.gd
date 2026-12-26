@@ -49,8 +49,9 @@ extends Resource
 ## Droga obudzonego (albo przeprowadzka) do domu: px/s i chwila, w ktorej jeszcze sie przeciaga.
 @export var resident_trip_speed: float = 24.0
 @export var resident_wake_s: float = 1.6
-## Slizg na brzuchu: o ile px nizej lezy cialo i jak szybko sie kladzie (na s).
-@export var slide_belly_px: float = 2.6
+## Slizg na stojaco: lekkie ugiecie nog (px), o ile przednie lapki wysuwaja sie do przodu i jak szybko przyjmuje poze (na s).
+@export var slide_crouch_px: float = 0.8
+@export var slide_brace_px: float = 1.6
 @export var slide_pose_rate: float = 7.0
 ## Jak daleko w gore i w dol (px) domownik szuka podlogi pod swoim miejscem.
 @export var resident_floor_search_px: float = 48.0
