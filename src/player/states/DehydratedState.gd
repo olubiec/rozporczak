@@ -10,9 +10,12 @@ func enter(_msg: Dictionary = {}) -> void:
 	if player.rig != null:
 		player.rig.set_dehydrated(true)
 	player.play_anim(&"dehydrated")
-	GameState.drop_non_gut_items()
-	GameState.dried_since_molt = true
-	EventBus.player_dehydrated.emit()
+	if Coop.owns_world():
+		GameState.drop_non_gut_items()
+		GameState.dried_since_molt = true
+	else:
+		Coop.lan.ask_own(&"dried")
+	player.tell(&"player_dehydrated")
 
 
 func exit() -> void:

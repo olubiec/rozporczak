@@ -132,6 +132,8 @@ func speed_multiplier() -> float:
 
 
 func _input(event: InputEvent) -> void:
+	if not player.controls.owns(event):
+		return
 	if event is InputEventMouseMotion or event is InputEventMouseButton:
 		using_pad = false
 	elif event is InputEventJoypadMotion:
@@ -140,13 +142,19 @@ func _input(event: InputEvent) -> void:
 			using_pad = true
 	elif event is InputEventJoypadButton:
 		using_pad = true
-	if enabled and event.is_action_pressed(&"brush_cycle"):
+	if enabled and player.controls.just(event, &"brush_cycle"):
 		cycle_pile_material()
 
 
 func _physics_process(delta: float) -> void:
-	if player == null:
+	if player == null or player.puppet != null:
 		return
+	GameState.acting = player.slot
+	_tick(delta)
+	GameState.acting = 0
+
+
+func _tick(delta: float) -> void:
 	since_dig += delta
 	refusal_time += delta
 	_update_cursor(delta)
@@ -170,8 +178,8 @@ func _physics_process(delta: float) -> void:
 			_plan_timer = 0.10
 			_plan_dirty = false
 	var can_act := enabled and _state_allows()
-	var dig := can_act and Input.is_action_pressed(&"brush_dig")
-	var pile := can_act and not dig and Input.is_action_pressed(&"brush_pile")
+	var dig := can_act and player.controls.pressed(&"brush_dig")
+	var pile := can_act and not dig and player.controls.pressed(&"brush_pile")
 	if not dig and not pile:
 		_stroke_timer = 0.0
 		return
@@ -199,7 +207,7 @@ func _update_cursor(delta: float = 0.016) -> void:
 	var raw_target := o
 	if using_pad:
 		# Plynne analogowe celowanie (360°), zasieg jak myszka: z martwa strefa, krzywa i wygładzeniem
-		var stick := Input.get_vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down")
+		var stick := player.controls.vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down")
 		var mag := stick.length()
 		var dz := Tuning.feel.pad_aim_deadzone
 		if mag > dz:
@@ -216,7 +224,7 @@ func _update_cursor(delta: float = 0.016) -> void:
 		aim_dir = _pad_dir
 	else:
 		var vp := player.get_viewport()
-		var target := player.get_global_mouse_position() if vp != null else o
+		var target := Coop.mouse_world(player) if vp != null else o
 		var off := target - o
 		var reach := Tuning.feel.brush_reach
 		if off.length() > reach:

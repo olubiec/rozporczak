@@ -15,6 +15,7 @@ var _key := Vector2i.ZERO  # miejsce z generatora: przeszkoda moze opasc, a pami
 
 func _ready() -> void:
 	add_to_group(&"falls")
+	add_to_group(&"coop_synced")
 	_key = Vector2i(global_position.round())
 	if GameState.barriers.has(_key):
 		is_broken = true
@@ -26,6 +27,14 @@ func _ready() -> void:
 		break_sfx.stream = s
 	if sprite != null:
 		sprite.frame = 0
+
+
+## Kolega rozbil to u siebie (gra w sieci).
+func sync_from_state() -> void:
+	if not is_broken and GameState.barriers.has(_key):
+		is_broken = true
+		Juice.burst(global_position + Vector2(0, -8), Color("e8fafc"), 12, 60.0)
+		queue_free()
 
 
 func apply_pierce() -> void:

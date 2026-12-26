@@ -276,9 +276,9 @@ func _track_aim(delta: float) -> bool:
 	var was := _aim_alpha()
 	_aim_t += delta
 	var mouse := brush.player.get_viewport().get_mouse_position()
-	var stick := brush.using_pad and Input.get_vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down").length() > Tuning.feel.pad_aim_deadzone
+	var stick := brush.using_pad and brush.player.controls.vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down").length() > Tuning.feel.pad_aim_deadzone
 	if stick or (not brush.using_pad and mouse.distance_to(_aim_mouse) > 0.5) \
-			or Input.is_action_pressed(&"brush_dig") or Input.is_action_pressed(&"brush_pile"):
+			or brush.player.controls.pressed(&"brush_dig") or brush.player.controls.pressed(&"brush_pile"):
 		_aim_t = 0.0
 	_aim_mouse = mouse
 	return _aim_alpha() != was

@@ -33,7 +33,16 @@ var discovered_shelters: Array[Vector2] = []
 var current_strata: StringName = &"thicket"
 
 ## Zawartosc brzucha (kolejnosc jedzenia). belly[0] jest najglebiej = bezpieczny slot.
-var belly: Array[StringName] = []
+## Kazdy gracz ma swoj brzuch i pyszczek; `acting` mowi, czyje sa teraz `belly` i `seedling`
+## (ustawia to gracz na czas swojego ruchu, poza tym 0). Reszta stanu jest wspolna.
+var bellies: Array = [[] as Array[StringName], [] as Array[StringName]]
+var seedlings: Array[Dictionary] = [{}, {}]
+var acting := 0
+var belly: Array[StringName]:
+	get:
+		return bellies[acting]
+	set(v):
+		bellies[acting] = v
 ## Zgodnosc wstecz: licznik zawartosci brzucha po id pokarmu.
 var inventory: Dictionary = {}
 var gut_slot: StringName = &""
@@ -71,7 +80,11 @@ var grow_spots: Dictionary = {}
 var play_time: float = 0.0
 ## Kepki glonow, ktorych stan rozni sie od nietknietych (klucz = pozycja), i zalazek w pyszczku.
 var patches: Dictionary = {}
-var seedling: Dictionary = {}
+var seedling: Dictionary:
+	get:
+		return seedlings[acting]
+	set(v):
+		seedlings[acting] = v
 ## Mapa: odsloniete komorki 8 px i znaczniki gracza.
 var seen := PackedByteArray()
 var map_marks: Array = []
@@ -213,7 +226,7 @@ func consume_item(item_id: StringName, amount: int = 1) -> bool:
 
 
 func get_item_count(item_id: StringName) -> int:
-	return int(inventory.get(item_id, 0))
+	return belly.count(item_id)
 
 
 ## Wypadek (szok osmotyczny, porwanie przez wiatr): zostaje tylko najglebszy kes.
@@ -292,20 +305,26 @@ func add_to_pantry(key: StringName, amount: int) -> int:
 	return n
 
 
+func _tint_of(content: Array[StringName]) -> Color:
+	if content.is_empty():
+		return Color(0.494, 0.659, 0.306, 0.0)
+	var c := Color(0, 0, 0, 0)
+	for f in content:
+		c += food_color(f)
+	c /= float(content.size())
+	c.a = clampf(0.45 + 0.08 * content.size(), 0.45, 0.85)
+	return c
+
+
 func _sync_belly() -> void:
+	EventBus.belly_synced.emit(acting, _tint_of(belly))
+	if acting != 0:
+		return
 	inventory.clear()
 	for f in belly:
 		inventory[f] = int(inventory.get(f, 0)) + 1
 	gut_slot = belly[belly.size() - 1] if not belly.is_empty() else &""
-	if belly.is_empty():
-		gut_color = Color(0.494, 0.659, 0.306, 0.0)
-	else:
-		var c := Color(0, 0, 0, 0)
-		for f in belly:
-			c += food_color(f)
-		c /= float(belly.size())
-		c.a = clampf(0.45 + 0.08 * belly.size(), 0.45, 0.85)
-		gut_color = c
+	gut_color = _tint_of(belly)
 	EventBus.player_gut_color_changed.emit(gut_color)
 	EventBus.inventory_updated.emit(inventory.duplicate())
 
@@ -491,7 +510,7 @@ func next_drought_at(passed: int) -> int:
 ## Koszt nocy: najpierw gracz, potem domownicy (M7-E3). Na Spokojnym noce sa za darmo.
 func pay_night() -> Dictionary:
 	var free := Tuning.economy.difficulty_night_cost[difficulty()] == 0
-	var want := 0 if free else eased(Tuning.economy.night_cost_player)
+	var want := 0 if free else night_cost()
 	var paid := take_from_pantry(want)
 	feed_residents(free)
 	var hungry_residents := 0
@@ -499,6 +518,11 @@ func pay_night() -> Dictionary:
 		hungry_residents += int(bool(d.get("awake", false)) and bool(d.get("hungry", false)))
 	return {"free": free, "cost": want, "paid": paid, "hungry": paid < want,
 		"residents": awake_residents(), "residents_hungry": hungry_residents}
+
+
+## Koszt nocy graczy: kazdy je swoje, wiec we dwoje dwa razy tyle.
+func night_cost() -> int:
+	return eased(Tuning.economy.night_cost_player) * maxi(1, Coop.players().size())
 
 
 ## Jedna doba mija (przespana albo przezyta): koszt nocy, licznik, wyklucie, wzrost, zbiory mlodych.
@@ -744,7 +768,9 @@ func set_strata(strata_name: StringName) -> void:
 
 
 func reset_run() -> void:
-	belly.clear()
+	acting = 0
+	for b: Array in bellies:
+		b.clear()
 	pantry.clear()
 	traits.clear()
 	instar = 1
@@ -766,7 +792,8 @@ func reset_run() -> void:
 	tips.clear()
 	grow_spots.clear()
 	patches.clear()
-	seedling.clear()
+	for s in seedlings:
+		s.clear()
 	seen.clear()
 	map_marks.clear()
 	tuns.clear()

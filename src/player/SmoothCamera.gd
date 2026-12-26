@@ -24,6 +24,8 @@ var _dir: Vector2 = Vector2.ZERO
 var _dir_t: Vector2 = Vector2.ZERO
 
 
+## Drugi gracz na wspolnym ekranie: kamera celuje w srodek miedzy nimi.
+var partner: Node2D = null
 ## Rozmiar kadru; zero = caly ekran. Mniejszy przy podzielonym ekranie.
 var view_size := Vector2.ZERO
 ## Ulamek piksela zostaje w pozycji (SmoothView go rysuje). false = cale piksele, w parze z rysunkiem postaci.
@@ -54,7 +56,7 @@ func _physics_process(delta: float) -> void:
 	if _target == null or not is_instance_valid(_target):
 		return
 	_prev_target_pos = _curr_target_pos
-	_curr_target_pos = _target.global_position
+	_curr_target_pos = _aim()
 	if _prev_target_pos.distance_squared_to(_curr_target_pos) > 1024.0:
 		_prev_target_pos = _curr_target_pos
 		_look = Vector2.ZERO
@@ -79,7 +81,7 @@ func _update_look(delta: float) -> void:
 func _process(delta: float) -> void:
 	if _target == null or not is_instance_valid(_target):
 		return
-	var target_now: Vector2 = _target.global_position
+	var target_now := _aim()
 	if _curr_target_pos.distance_squared_to(target_now) > 1024.0:
 		_prev_target_pos = target_now
 		_curr_target_pos = target_now
@@ -123,7 +125,24 @@ func _snap(at: float, want: float, step: float) -> float:
 	return at
 
 
+func _aim() -> Vector2:
+	return _target.global_position if not is_instance_valid(partner) else _target.global_position.lerp(partner.global_position, 0.5)
+
+
+## Kadr zmienil rozmiar (podzial albo polaczenie ekranu): kamera zaczyna stad i dojezdza sama.
+func start_from(center: Vector2) -> void:
+	_curr_target_pos = _aim()
+	_prev_target_pos = _curr_target_pos
+	_look = Vector2.ZERO
+	_smooth_pos = _clamp_to_limits(center)
+	_snapped_pos = _smooth_pos.round()
+	_anchor = _anchor_now()
+	global_position = _smooth_pos if sub_pixel else _snapped_pos
+
+
 func _anchor_now() -> Vector2:
+	if is_instance_valid(partner):
+		return _aim().round()
 	return _target.draw_anchor() if _target.has_method(&"draw_anchor") else _target.global_position.round()
 
 
@@ -132,8 +151,8 @@ func sync_to_target() -> void:
 		_target = get_parent() as Node2D
 	if _target == null:
 		return
-	_prev_target_pos = _target.global_position
-	_curr_target_pos = _target.global_position
+	_prev_target_pos = _aim()
+	_curr_target_pos = _aim()
 	_look = Vector2.ZERO
 	_speed = Vector2.ZERO
 	_smooth_pos = _clamp_to_limits(_curr_target_pos + target_offset)

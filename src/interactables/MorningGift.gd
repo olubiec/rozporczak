@@ -22,7 +22,7 @@ func _ready() -> void:
 	z_index = 3
 
 
-func interact(_player: Player) -> void:
+func interact(player: Player) -> void:
 	if kind == &"spore":
 		if not GameState.eat(&"spore"):
 			Juice.float_text(global_position + Vector2(0, -12), "BELLY FULL", Color("FF9A6A"))
@@ -39,7 +39,7 @@ func interact(_player: Player) -> void:
 	Herbarium.discover(&"surprise")
 	Juice.burst(global_position + Vector2(0, -5), _color(), 12, 34.0)
 	Juice.tone(1.6, -6.0)
-	EventBus.interaction_prompt_changed.emit("")
+	player.tell(&"interaction_prompt_changed", [""])
 	set_deferred(&"monitorable", false)
 	queue_free()
 

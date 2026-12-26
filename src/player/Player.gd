@@ -93,8 +93,13 @@ var _path_timer: float = 0.0
 var _bury_check: float = 0.0
 ## M1-E2: splaszczony w szczelinie nizszej niz cialo.
 var is_squeezed: bool = false
-## 0 = gospodarz, 1 = drugi gracz.
+## 0 = ten, ktorego pokazuje HUD; 1 = drugi gracz (obok albo w sieci).
 var slot: int = 0
+var controls := PlayerControls.new()
+## Chce spac i czeka na kolege (gra we dwoje).
+var wants_sleep := false
+## Kolega z sieci: ruch i poza przychodza gotowe, wlasne stany stoja.
+var puppet: PuppetDriver = null
 var _squeeze_t: float = 0.0
 var _full_shape: Shape2D
 var _full_shape_y: float = -5.0
@@ -163,21 +168,46 @@ func _ready() -> void:
 	exposure_detector.area_exited.connect(_on_exposure_area_exited)
 	interact_detector.area_entered.connect(_on_interact_area_entered)
 	interact_detector.area_exited.connect(_on_interact_area_exited)
-	EventBus.player_gut_color_changed.connect(_on_gut_color_changed)
+	EventBus.belly_synced.connect(func(whose: int, tint: Color) -> void:
+		if whose == slot:
+			_on_gut_color_changed(tint))
 	EventBus.molted.connect(_on_molted)
 	EventBus.tun_awakened.connect(func(_id): _apply_boons())
 	EventBus.resident_slept.connect(func(_id): _apply_boons())
 	EventBus.resident_woke.connect(func(_id): _apply_boons())
-	_on_gut_color_changed(GameState.gut_color)
+	_on_gut_color_changed(GameState.gut_color if slot == 0 else Color(0, 0, 0, 0))
 	_apply_traits()
 
 	hydration = max_hydration
-	EventBus.hydration_changed.emit(hydration, max_hydration)
+	tell(&"hydration_changed", [hydration, max_hydration])
 	state_machine.init(self)
 
 
+## Pelne nawodnienie z plonu. Kolega z sieci ma wilgoc u siebie, wiec dostaje wiadomosc.
+func refill() -> void:
+	if puppet != null:
+		Coop.lan.refill_partner()
+		return
+	hydration = max_hydration
+	tell(&"hydration_changed", [hydration, max_hydration])
+
+
+## Wiesci dla HUD. HUD jest jeden, wiec drugi gracz mowi osobnym kanalem.
+func tell(what: StringName, args: Array = []) -> void:
+	if slot == 0:
+		EventBus.callv(&"emit_signal", [what] + args)
+	else:
+		EventBus.partner_told.emit(what, args)
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"sense"):
+	GameState.acting = slot
+	_take_input(event)
+	GameState.acting = 0
+
+
+func _take_input(event: InputEvent) -> void:
+	if controls.just(event, &"sense"):
 		Sfx.play(&"sense_pulse", func() -> void:
 			if sense_sfx.stream != null:
 				sense_sfx.play())
@@ -188,7 +218,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	state_machine.process_frame(delta)
+	if puppet == null:
+		state_machine.process_frame(delta)
 	if not is_in_water() and _wet_sheen > 0.0:
 		_wet_sheen = maxf(0.0, _wet_sheen - delta / 1.5)
 	if rig != null:
@@ -215,6 +246,15 @@ func draw_remainder() -> Vector2:
 
 func _physics_process(delta: float) -> void:
 	_tick_start_pos = global_position
+	if puppet != null:
+		puppet.follow(delta)
+		return
+	GameState.acting = slot
+	_tick(delta)
+	GameState.acting = 0
+
+
+func _tick(delta: float) -> void:
 	if surface_tension_timer > 0.0:
 		surface_tension_timer = maxf(0.0, surface_tension_timer - delta)
 	_land_lock = maxf(0.0, _land_lock - delta)
@@ -257,7 +297,7 @@ func _buffer_input(event: InputEvent) -> void:
 	if state_machine.get_state_name() != &"Pierce":
 		return
 	for action: StringName in [&"pierce", &"interact", &"curl"]:
-		if event.is_action_pressed(action):
+		if controls.just(event, action):
 			_buffered = action
 			_buffered_t = 0.0
 
@@ -267,6 +307,11 @@ func take_buffered() -> StringName:
 	var a := _buffered
 	_buffered = &""
 	return a if _buffered_t <= Tuning.feel.input_buffer_s else &""
+
+
+## Kolega z sieci nie ma wlasnej fizyki, wiec podloze zna z przyslanej pozy.
+func grounded() -> bool:
+	return puppet.on_floor if puppet != null else is_on_floor()
 
 
 ## Stoi na ziemi albo zszedl z niej przed chwila (laska przy krawedzi).
@@ -335,7 +380,7 @@ func _update_squeeze(delta: float, state_name: StringName) -> void:
 	if not is_squeezed:
 		if (state_name != &"Crawl" and state_name != &"Swim") or is_wall_climbing:
 			return
-		var axis := Input.get_axis(&"move_left", &"move_right")
+		var axis := controls.axis(&"move_left", &"move_right")
 		if absf(axis) < 0.05:
 			return
 		var d := signf(axis)
@@ -346,7 +391,7 @@ func _update_squeeze(delta: float, state_name: StringName) -> void:
 		return
 	# wraca do pelnej wysokosci dopiero, gdy sie zmiesci (nigdy w teren) i nie ma stropu tuz przed pyskiem,
 	# inaczej migotalby na progu
-	var ahead := signf(Input.get_axis(&"move_left", &"move_right"))
+	var ahead := signf(controls.axis(&"move_left", &"move_right"))
 	if ahead != 0.0 and _low_ceiling([ahead * 7.5, ahead * 9.0]) and _squeeze_helps(ahead):
 		return
 	# na zboczu pelne cialo potrzebuje miejsca odrobine wyzej; w szczelinie strop na to nie pozwala
@@ -1086,7 +1131,7 @@ func update_hydration(delta: float, is_protected: bool = false) -> void:
 		hydration = maxf(0.0, hydration - air_drain_rate * mult * delta)
 
 	if not is_equal_approx(prev, hydration):
-		EventBus.hydration_changed.emit(hydration, max_hydration)
+		tell(&"hydration_changed", [hydration, max_hydration])
 
 
 ## Kopanie wysusza szybciej (PLAN_MVP 3.7).
@@ -1108,15 +1153,19 @@ func try_interact() -> bool:
 				best_d = d
 				best = area
 	if best != null:
-		best.call("interact", self)
+		if not Coop.asks(&"interact", best):
+			best.call("interact", self)
 		return true
 	return try_plant()
 
 
 ## Sadzi niesiony zalazek pod soba (SPEC §6). False, gdy nie ma czego sadzic.
 func try_plant() -> bool:
-	if GameState.seedling.is_empty():
+	if GameState.seedlings[slot].is_empty():
 		return false
+	if Coop.mode == Coop.Mode.GUEST:
+		Coop.lan.ask_own(&"plant")
+		return true
 	var why := _plant_block_reason()
 	if why != "":
 		Juice.float_text(global_position + Vector2(0, -16), why, Color("FF9A6A"))
@@ -1130,9 +1179,9 @@ func try_plant() -> bool:
 		at = hit["position"]
 	var patch: AlgaePatch = w.call(&"add_patch", at)
 	patch.mass = 1
-	patch.tint = int(GameState.seedling.get("tint", 0))
+	patch.tint = int(GameState.seedlings[slot].get("tint", 0))
 	patch._touch()
-	GameState.seedling.clear()
+	GameState.seedlings[slot].clear()
 	Juice.burst(at + Vector2(0, -3), Color("a9c96a"), 8, 24.0)
 	Juice.float_text(at + Vector2(0, -12), "PLANTED", Color("e6f28a"))
 	Sfx.play(&"plant", Juice.tone.bind(1.2, -6.0))
@@ -1142,7 +1191,7 @@ func try_plant() -> bool:
 
 func _plant_block_reason() -> String:
 	var w := _terrain_world()
-	if w == null or not w.has_method(&"add_patch") or not is_on_floor() or is_wall_climbing:
+	if w == null or not w.has_method(&"add_patch") or not grounded() or is_wall_climbing:
 		return "STAND ON PEAT"
 	if not WorldGen.is_soft_mat(int(w.material_at(global_position + Vector2(0, 4)))):
 		return "TOO HARD HERE"
@@ -1190,8 +1239,8 @@ func reset_to_shelter() -> void:
 	if smooth_camera != null:
 		smooth_camera.sync_to_target()
 	hydration = maxf(hydration, max_hydration * 0.65)
-	EventBus.hydration_changed.emit(hydration, max_hydration)
-	EventBus.curl_progress_changed.emit(0.0)
+	tell(&"hydration_changed", [hydration, max_hydration])
+	tell(&"curl_progress_changed", [0.0])
 	call_deferred(&"unbury")
 	state_machine.transition_to(&"Crawl")
 
@@ -1223,8 +1272,8 @@ func reset_to_spawn() -> void:
 	if smooth_camera != null:
 		smooth_camera.sync_to_target()
 	hydration = max_hydration
-	EventBus.hydration_changed.emit(hydration, max_hydration)
-	EventBus.curl_progress_changed.emit(0.0)
+	tell(&"hydration_changed", [hydration, max_hydration])
+	tell(&"curl_progress_changed", [0.0])
 	call_deferred(&"unbury")
 	state_machine.transition_to(&"Crawl")
 
@@ -1262,7 +1311,7 @@ func _apply_traits() -> void:
 		if glow > 0:
 			light.color = Color("9ff5e0")
 	_apply_boons()
-	EventBus.hydration_changed.emit(hydration, max_hydration)
+	tell(&"hydration_changed", [hydration, max_hydration])
 
 
 ## Nagrody beczulek dla pedzla: filc po pierwszej, wiekszy udzwig, gdy Kropla jest najedzona.
@@ -1275,9 +1324,11 @@ func _apply_boons() -> void:
 
 
 func _on_molted(trait_id: StringName, level: int) -> void:
+	if puppet != null:
+		return
 	_apply_traits()
 	hydration = max_hydration
-	EventBus.hydration_changed.emit(hydration, max_hydration)
+	tell(&"hydration_changed", [hydration, max_hydration])
 	state_machine.transition_to(&"Molt", {"trait": trait_id, "level": level})
 
 
@@ -1324,7 +1375,7 @@ func _refresh_interact_prompt() -> void:
 			if d < best_d:
 				best_d = d
 				best = area
-	EventBus.interaction_prompt_changed.emit(str(best.call("get_prompt_text")) if best != null else "")
+	tell(&"interaction_prompt_changed", [str(best.call("get_prompt_text")) if best != null else ""])
 
 
 func _setup_audio() -> void:

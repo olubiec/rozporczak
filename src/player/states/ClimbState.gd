@@ -24,7 +24,7 @@ func physics_update(delta: float) -> void:
 		state_machine.transition_to(&"Swim")
 		return
 
-	if Input.is_action_pressed(&"curl"):
+	if player.controls.pressed(&"curl"):
 		state_machine.transition_to(&"Curling")
 		return
 
@@ -32,7 +32,7 @@ func physics_update(delta: float) -> void:
 		state_machine.transition_to(&"Crawl")
 		return
 
-	var input_vec := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
+	var input_vec := player.controls.vector(&"move_left", &"move_right", &"move_up", &"move_down")
 	var speed := player.climb_speed * player.get_speed_multiplier()
 	player.velocity = input_vec * speed
 

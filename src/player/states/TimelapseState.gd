@@ -14,7 +14,8 @@ func enter(msg: Dictionary = {}) -> void:
 	var force_blow := int(msg.get("force_blow_away", -1))
 	# w norce i zajetej niszy wiatr nikogo nie porywa, nawet gdy strefa oslony jest wezsza niz miejsce do spania
 	var exposure := 0 if WeatherManager.is_in_shelter(player.global_position) else player.get_current_exposure()
-	WeatherManager.start_timelapse(exposure, duration, force_blow)
+	if Coop.owns_world():
+		WeatherManager.start_timelapse(exposure, duration, force_blow)
 
 
 func exit() -> void:
@@ -39,10 +40,12 @@ func _on_timelapse_finished(was_blown_away: bool, target_drop_position: Vector2)
 		player.reset_physics_interpolation()
 		if player.rig != null:
 			player.rig.snap_to_player()
+		GameState.acting = player.slot
 		GameState.drop_non_gut_items()
+		GameState.acting = 0
 		GameState.set_strata(&"thicket")
 		player.hydration = maxf(player.hydration, 45.0)
-		EventBus.hydration_changed.emit(player.hydration, player.max_hydration)
+		player.tell(&"hydration_changed", [player.hydration, player.max_hydration])
 	# wode poranka daje WeatherManager.begin_day wedlug pogody (deszcz, rosa, wiatr), nic ponad to
 
 	if player.is_in_water():

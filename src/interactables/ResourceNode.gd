@@ -54,6 +54,7 @@ func _ready() -> void:
 	if s != null:
 		pickup_sfx.stream = s
 	EventBus.grow_cycle_completed.connect(_on_grow_cycle_completed)
+	add_to_group(&"coop_synced")
 	if not one_shot:
 		_key = Vector2i(global_position.round())
 		if GameState.eaten.has(_key):
@@ -120,6 +121,14 @@ func on_pierced(player: Player) -> void:
 	collision_shape.set_deferred("disabled", true)
 	if one_shot:
 		queue_free()
+
+
+## Stan od gospodarza (gra w sieci).
+func sync_from_state() -> void:
+	if not one_shot:
+		var taken := GameState.eaten.has(_key)
+		if taken != is_collected:
+			_set_collected(taken)
 
 
 func _set_collected(v: bool) -> void:

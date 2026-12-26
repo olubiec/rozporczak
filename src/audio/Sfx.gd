@@ -61,6 +61,7 @@ func has(name_: StringName) -> bool:
 ## gap i db_offset dotycza tylko plikow; fallback pilnuje sie sam, wiec bez plikow nic sie nie zmienia.
 ## Zwraca true, gdy cos zagralo (fallback bez wyniku tez sie liczy).
 func play(name_: StringName, fallback := Callable(), gap: float = 0.0, db_offset: float = 0.0) -> bool:
+	Coop.lan.mirror(&"sfx", [name_])
 	var list := streams(name_)
 	if list.is_empty():
 		if not fallback.is_valid():

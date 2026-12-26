@@ -46,13 +46,13 @@ func show_result(r: Dictionary) -> void:
 	_hint = str(r["hint"])
 	_t = 0.0
 	visible = true
-	get_tree().paused = true
+	Coop.set_paused(true)
 	_canvas.queue_redraw()
 
 
 func close() -> void:
 	visible = false
-	get_tree().paused = false
+	Coop.set_paused(false)
 
 
 func _process(delta: float) -> void:

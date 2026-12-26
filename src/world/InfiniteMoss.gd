@@ -18,10 +18,10 @@ var gen: WorldGen
 var chunks := {}
 var terrain_material: ShaderMaterial
 var _trunk_material: ShaderMaterial
-var _depth_backdrop: Polygon2D
+var _backdrops: Array[Polygon2D] = []  # po jednym na kadr
 var moments: Moments
 var view: SmoothView         # null = rysowanie po staremu, na calych pikselach
-var _last_chunk_x: int = 99999
+var _last_chunk_x := [99999, 99999]  # osobno dla kazdego gracza
 var _terrain: Node2D
 var _locks := {}            # id -> {rect, reason, pile_only}
 var _next_lock := 1
@@ -42,6 +42,9 @@ func _ready() -> void:
 	# zapis czyta i pisze tylko prawdziwa gra (swiat jako glowna scena), nie testy i narzedzia
 	if get_tree().current_scene == self and pending_seed == 0 and not _seed_from_args():
 		_loaded = SaveGame.read()
+	if not Coop.incoming.is_empty():
+		_loaded = Coop.incoming  # swiat gospodarza; moj zapis zostaje w slocie
+		Coop.incoming = {}
 	if not _loaded.is_empty():
 		pending_seed = int(_loaded.seed)
 		GameState.deserialize(_loaded.game)
@@ -67,7 +70,7 @@ func _ready() -> void:
 		var sc := _make_chunk(c)
 		if sc != null:
 			sc.build_all()
-	_last_chunk_x = start_chunk
+	_last_chunk_x[0] = start_chunk
 	# start liczony z samego generatora: kopanie przy domu nie przenosi go po wczytaniu
 	spawn = _settle_spawn(spawn, true)
 
@@ -163,6 +166,7 @@ func _ready() -> void:
 	EventBus.night_resolved.connect(func(_r): request_save())
 	moments = Moments.new(player as Player)
 	add_child(moments)
+	Coop.on_world_ready(self)
 	print("[InfiniteMoss] seed=", world_seed, " spawn=", spawn)
 
 
@@ -331,7 +335,12 @@ func _dim_if_awake(id: int) -> void:
 
 
 func _on_source_unclogged() -> void:
+	open_source()
 	request_save()
+
+
+## Czop pekl (tu albo u gospodarza): rura pusta, zrodlo bije.
+func open_source() -> void:
 	var r := gen.stamps.plug_rect()
 	for c in range(floori(r.position.x / TerrainChunk.CHUNK_W), floori(r.end.x / TerrainChunk.CHUNK_W) + 1):
 		var ch: TerrainChunk = chunks.get(c)
@@ -347,7 +356,6 @@ func _on_source_unclogged() -> void:
 			if not WaterSim.is_solid_cell(cell_at):
 				WaterSim.added_total += 1.0 - WaterSim.volume_at(WaterSim.cell_to_world(cell_at))
 				WaterSim.set_volume(cell_at, 1.0)
-	request_save()
 
 
 func _start_source() -> void:
@@ -469,7 +477,7 @@ func request_save() -> void:
 
 
 func save_now() -> void:
-	if get_tree().current_scene == self:
+	if get_tree().current_scene == self and Coop.owns_world():
 		SaveGame.write(self)
 
 
@@ -572,7 +580,12 @@ func _debug_unstuck() -> void:
 
 
 func _configure_camera_limits() -> void:
-	var cam := player.get_node_or_null("Camera2D") as Camera2D
+	for p: Node in [player, Coop.partner]:
+		if is_instance_valid(p):
+			_limit_camera(p.get_node_or_null("Camera2D") as Camera2D)
+
+
+func _limit_camera(cam: Camera2D) -> void:
 	if cam != null:
 		cam.limit_left = int(WorldGen.X_MIN)
 		cam.limit_right = int(WorldGen.X_MAX)
@@ -606,14 +619,20 @@ func _process(delta: float) -> void:
 	super._process(delta)
 	if player == null:
 		return
-	var pc := floori(player.global_position.x / TerrainChunk.CHUNK_W)
-	if pc != _last_chunk_x:
-		_last_chunk_x = pc
-		# kepka jest skonczona (12 chunkow): chunki raz zbudowane zostaja w pamieci razem z edycjami
-		for c in range(pc - LOAD_RADIUS, pc + LOAD_RADIUS + 1):
-			_make_chunk(c)
-	_stream_chunks(pc)
-	WaterSim.set_focus(player.global_position.x)
+	var xs: Array[float] = [player.global_position.x]
+	if is_instance_valid(Coop.partner) and Coop.owns_world():
+		xs.append(Coop.partner.global_position.x)
+	var near: Array[int] = []
+	for i in xs.size():
+		var pc := floori(xs[i] / TerrainChunk.CHUNK_W)
+		near.append(pc)
+		if pc != _last_chunk_x[i]:
+			_last_chunk_x[i] = pc
+			# kepka jest skonczona (12 chunkow): chunki raz zbudowane zostaja w pamieci razem z edycjami
+			for c in range(pc - LOAD_RADIUS, pc + LOAD_RADIUS + 1):
+				_make_chunk(c)
+	_stream_chunks(near)
+	WaterSim.set_foci(xs[0], xs[-1])
 	_follow_camera()
 	_update_depth_backdrop()
 
@@ -641,9 +660,20 @@ func apply_brush(world_pos: Vector2, radius: float, amount: float, max_mat: int,
 			ch.rebuild_dirty()
 	if flipped != 0 or float(st.get("mass", 0.0)) > 0.0:
 		WaterSim.on_terrain_changed(Rect2(world_pos - Vector2(radius, radius), Vector2(radius, radius) * 2.0))
+		Coop.lan.brushed([world_pos, radius, amount, max_mat, exclude, pile_mat, budget])
 		if amount < 0.0:
 			settle_objects(Rect2(world_pos, Vector2.ZERO).grow(radius + 24.0))
 	return flipped
+
+
+## Edycje chunka od gospodarza (gosc mial inny teren).
+func replace_edits(c: int, d: Dictionary) -> void:
+	var ch: TerrainChunk = chunks.get(c)
+	if ch == null:
+		_saved_chunk_edits[c] = d
+		return
+	ch.replace_edits(d)
+	WaterSim.on_terrain_changed(Rect2(ch.position, Vector2(TerrainChunk.CHUNK_W, WorldGen.WORLD_H)))
 
 
 ## Czy w kole lepienia w ktorymkolwiek nachodzacym chunku jest wolna pojemnosc (probka < MASS_UNIT).
@@ -754,7 +784,7 @@ func material_at(p: Vector2) -> int:
 	return gen.material_at(p.x, p.y, gen.surface(p.x))
 
 
-func _stream_chunks(pc: int) -> void:
+func _stream_chunks(near: Array[int]) -> void:
 	# krok wody (co trzecia klatka fizyki) i budowa terenu nie wpadaja w te sama klatke, chyba ze klatki sa dluzsze niz tyk wody
 	if WaterSim.last_step_frame == Engine.get_process_frames() and Engine.get_frames_per_second() > 2.0 * Tuning.feel.water_hz:
 		return
@@ -764,9 +794,12 @@ func _stream_chunks(pc: int) -> void:
 		var best_d := 1 << 30
 		for c in chunks:
 			var ch: TerrainChunk = chunks[c]
-			if not ch.is_done() and absi(int(c) - pc) < best_d:
-				best_d = absi(int(c) - pc)
-				best = ch
+			if ch.is_done():
+				continue
+			for pc in near:
+				if absi(int(c) - pc) < best_d:
+					best_d = absi(int(c) - pc)
+					best = ch
 		if best == null:
 			return
 		best.advance()
@@ -790,40 +823,69 @@ func _follow_camera() -> void:
 
 ## Wlacza albo wylacza plynny obraz (Settings.smooth_motion). Testy i narzedzia wolaja to same.
 func refresh_view(force_on: bool = false) -> void:
-	var on := Settings.smooth_motion or force_on
-	(player as Player).smooth_camera.sub_pixel = on
-	if on == (view != null):
-		return
+	# podzielony ekran istnieje tylko w SmoothView; bez plynnego ruchu sklada sie na calych pikselach
+	var on := Settings.smooth_motion or force_on or Coop.mode == Coop.Mode.LOCAL
+	var fine := Settings.smooth_motion or force_on
+	var players := Coop.players()
+	for p in players:
+		p.smooth_camera.sub_pixel = fine
 	if not on:
-		remove_child(view)
-		view.queue_free()
-		view = null
+		if view != null:
+			remove_child(view)
+			view.queue_free()
+			view = null
+			(player as Player).smooth_camera.partner = null
+			(player as Player).smooth_camera.view_size = Vector2.ZERO
 		return
-	_depth_backdrop.set_meta(&"view_bits", SmoothView.backdrop_bit(0))
-	view = SmoothView.new(self)
-	add_child(view)
-	view.set_views([player as Player] as Array[Player], [Rect2(Vector2.ZERO, SmoothView.SCREEN)] as Array[Rect2])
+	if view == null:
+		view = SmoothView.new(self)
+		add_child(view)
+	view.smooth = fine
+	view.set_players(players, Coop.mode == Coop.Mode.LOCAL)
 
 
-## Glebia za siecia: jeden prostokat za kamera, warstwy splotu i paralakse liczy shader.
+## Gracz doszedl albo odszedl.
+func on_players_changed() -> void:
+	var cam := (player as Player).smooth_camera
+	_configure_camera_limits()
+	moments.zoom_allowed = Coop.mode == Coop.Mode.SOLO
+	cam.zoom = Vector2.ONE if not moments.zoom_allowed else cam.zoom
+	_last_chunk_x[1] = 99999
+	refresh_view(view != null and view.smooth)
+	cam.sync_to_target()
+
+
+## Glebia za siecia: prostokat za kamera, warstwy splotu i paralakse liczy shader.
 func _build_depth_backdrop() -> void:
 	$BackParallax.visible = false
 	$ForeParallax.visible = false
-	_depth_backdrop = Polygon2D.new()
-	_depth_backdrop.name = "PoreDepth"
-	_depth_backdrop.z_index = -30
-	_depth_backdrop.polygon = PackedVector2Array([Vector2(-240, -150), Vector2(240, -150), Vector2(240, 150), Vector2(-240, 150)])
-	var m := ShaderMaterial.new()
-	m.shader = load(PORE_DEPTH_SHADER) as Shader
-	m.set_shader_parameter(&"seed_offset", float(world_seed % 97))
-	_depth_backdrop.material = m
-	add_child(_depth_backdrop)
+	for i in 2:
+		var b := Polygon2D.new()
+		b.name = "PoreDepth%d" % i
+		b.z_index = -30
+		b.visible = i == 0
+		b.polygon = PackedVector2Array([Vector2(-240, -150), Vector2(240, -150), Vector2(240, 150), Vector2(-240, 150)])
+		b.set_meta(&"view_bits", SmoothView.backdrop_bit(i))
+		var m := ShaderMaterial.new()
+		m.shader = load(PORE_DEPTH_SHADER) as Shader
+		m.set_shader_parameter(&"seed_offset", float(world_seed % 97))
+		b.material = m
+		add_child(b)
+		_backdrops.append(b)
 
 
 func _update_depth_backdrop() -> void:
-	var cam := get_viewport().get_camera_2d()
-	if cam == null or _depth_backdrop == null:
-		return
-	var c := cam.get_screen_center_position().round()
-	_depth_backdrop.global_position = c
-	(_depth_backdrop.material as ShaderMaterial).set_shader_parameter(&"cam", c)
+	var centers: Array[Vector2] = []
+	if view != null:
+		for f in view.frames():
+			centers.append(f.get_center())
+	else:
+		var cam := get_viewport().get_camera_2d()
+		if cam != null:
+			centers.append(cam.get_screen_center_position())
+	for i in _backdrops.size():
+		_backdrops[i].visible = i < centers.size()
+		if i < centers.size():
+			var c := centers[i].round()
+			_backdrops[i].global_position = c
+			(_backdrops[i].material as ShaderMaterial).set_shader_parameter(&"cam", c)

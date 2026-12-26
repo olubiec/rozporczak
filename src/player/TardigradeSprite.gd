@@ -158,7 +158,9 @@ func _ready() -> void:
 	_next_rear = randf_range(rear_up_delay.x, rear_up_delay.y)
 	_spine.resize(TardigradeBody.N)
 	_shape.resize(TardigradeBody.N)
-	EventBus.inventory_updated.connect(func(_i: Variant) -> void: _refresh_belly_orbs(true))
+	EventBus.belly_synced.connect(func(whose: int, _c: Color) -> void:
+		if _player != null and whose == _player.slot:
+			_refresh_belly_orbs(true))
 	_refresh_belly_orbs(false)
 	snap_to_player()
 
@@ -277,6 +279,15 @@ func set_water_tint(in_water: bool, surface_y: float, wet_sheen: float) -> void:
 
 func set_curl_target(target: float) -> void:
 	_curl_target = clampf(target, 0.0, 1.0)
+
+
+## Poza dla kolegi z sieci.
+func mode_name() -> StringName:
+	return &"pierce" if _pierce_t > 0.0 else _mode
+
+
+func curl_target() -> float:
+	return _curl_target
 
 
 ## 0 = cialo otwarte, 1 = zamknieta beczulka. Nie nadaza za celem, takze przy rozwijaniu.
@@ -489,7 +500,7 @@ func _update_timers(delta: float) -> void:
 	_reach = move_toward(_reach, 1.0 if _edge_reach and _mode == &"idle" else 0.0, delta * 3.0)
 	var air := false
 	if _player != null and not _player.is_wall_climbing and _mode != &"swim":
-		air = not _player.is_on_floor() and _player.velocity.y > fall_speed
+		air = not _player.grounded() and _player.velocity.y > fall_speed
 	_air_t = _air_t + delta if air else 0.0
 	_falling = _air_t >= fall_delay
 	if _debug != &"" or _mode != &"idle" or _curl > 0.0 or _edge_reach or _dehydrated or absf(_speed) > 1.0:
@@ -998,7 +1009,7 @@ func set_load(cols: Array[Color], is_full: bool) -> void:
 
 func _refresh_belly_orbs(pop: bool) -> void:
 	var cols: Array[Color] = []
-	for f in GameState.belly:
+	for f in GameState.bellies[_player.slot if _player != null else 0]:
 		cols.append(GameState.food_color(f))
 	if pop and cols.size() > _orbs.colors.size():
 		_orbs.pop = 1.0

@@ -6,7 +6,7 @@ extends Node
 ##
 ## Jedno plotno (World2D), trzy obrazki na widok:
 ##   world  wszystko do wysokosci gracza   przesuniecie = ulamek kamery
-##   actor  sama postac                    przesuniecie = ulamek kamery i ulamek postaci
+##   actor  sama postac (jeden na gracza)                   przesuniecie = ulamek kamery i ulamek postaci
 ##   front  to, co zaslania postac         przesuniecie = ulamek kamery
 ## Dwa widoki naraz daja podzielony ekran (gra we dwoje). Bez tego wezla gra rysuje sie po staremu.
 
@@ -27,6 +27,7 @@ class View:
 	var rect := Rect2(Vector2.ZERO, SCREEN)
 	var ports: Array[SubViewport] = []
 	var pics: Array[Picture] = []
+	var actors: Array[Player] = []          # czyja postac jest na obrazku (null = swiat)
 
 class Picture:
 	extends Node2D
@@ -43,6 +44,8 @@ var views: Array[View] = []
 ## false: calkowite piksele (tylko podzielony ekran), true: ulamki.
 var smooth := true
 
+var _players: Array[Player] = []
+var _can_split := false
 var _layer: CanvasLayer
 var _queue: Array[Node] = []
 var _line: ColorRect
@@ -105,8 +108,44 @@ func _set_dither_scale(k: float = 0.0) -> void:
 
 # ------------------------------------------------------------------ widoki
 
-## Jeden gracz: caly ekran. Dwoch: polowy obok siebie albo (rects.size() == 1) wspolny kadr.
-func set_views(players: Array[Player], rects: Array[Rect2]) -> void:
+## Gracze w kolejnosci slotow. `split`: dwoch na jednym urzadzeniu, wiec ekran moze sie dzielic.
+func set_players(players: Array[Player], split: bool) -> void:
+	_players = players
+	_can_split = split and players.size() > 1
+	for p in players:
+		p.smooth_camera.partner = null
+	_players[0].smooth_camera.partner = players[1] if _can_split else null
+	_build([players[0]] as Array[Player], [Rect2(Vector2.ZERO, SCREEN)] as Array[Rect2])
+
+
+## Daleko od siebie: kazdy dostaje pol ekranu, ten z lewej lewe. Obraz w chwili podzialu sie nie przesuwa.
+func _update_split() -> void:
+	if not _can_split or not is_instance_valid(_players[1]):
+		return
+	var a := _players[0]
+	var b := _players[1]
+	var off := (a.global_position - b.global_position).abs()
+	var cam_a := a.smooth_camera
+	var cam_b := b.smooth_camera
+	if views.size() == 1 and (off.x > Tuning.coop.split_at.x or off.y > Tuning.coop.split_at.y):
+		var mid := cam_a.global_position
+		var half := Vector2(SCREEN.x * 0.5, SCREEN.y)
+		var a_left := a.global_position.x <= b.global_position.x
+		var left := Rect2(Vector2.ZERO, half)
+		var right := Rect2(Vector2(half.x, 0.0), half)
+		cam_a.partner = null
+		_build([a, b] as Array[Player], [left if a_left else right, right if a_left else left] as Array[Rect2])
+		var side := Vector2(half.x * 0.5, 0.0) * (-1.0 if a_left else 1.0)
+		cam_a.start_from(mid + side)
+		cam_b.start_from(mid - side)
+	elif views.size() == 2 and off.x < Tuning.coop.merge_at.x and off.y < Tuning.coop.merge_at.y:
+		var center := (cam_a.global_position + cam_b.global_position) * 0.5
+		cam_a.partner = b
+		_build([a] as Array[Player], [Rect2(Vector2.ZERO, SCREEN)] as Array[Rect2])
+		cam_a.start_from(center)
+
+
+func _build(owners: Array[Player], rects: Array[Rect2]) -> void:
 	for v in views:
 		for p: SubViewport in v.ports:
 			p.queue_free()
@@ -115,29 +154,53 @@ func set_views(players: Array[Player], rects: Array[Rect2]) -> void:
 	views.clear()
 	for i in rects.size():
 		var v := View.new()
-		v.player = players[i]
+		v.player = owners[i]
 		v.rect = rects[i]
-		var mask := WORLD | backdrop_bit(i)
-		for p in players:
-			if p != v.player:
-				mask |= actor_bit(p.slot)
-		for bits: int in [mask, actor_bit(v.player.slot), FRONT]:
-			v.ports.append(_port(Vector2i(v.rect.size) + Vector2i.ONE * MARGIN * 2, bits, bits != mask))
-			var pic := Picture.new()
-			pic.tex = v.ports[-1].get_texture()
-			pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			if bits != mask:
-				var m := CanvasItemMaterial.new()
-				m.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
-				pic.material = m
-			_layer.add_child(pic)
-			v.pics.append(pic)
+		_add_picture(v, WORLD | backdrop_bit(i), null)
+		for p in _players:
+			_add_picture(v, actor_bit(p.slot), p)
+		_add_picture(v, FRONT, null)
 		v.player.smooth_camera.view_size = v.rect.size
 		views.append(v)
 	_line.visible = rects.size() > 1
 	if _line.visible:
-		_line.position = Vector2(rects[1].position.x - 1.0, 0.0)
+		_line.position = Vector2(SCREEN.x * 0.5 - 1.0, 0.0)
 		_line.size = Vector2(2.0, SCREEN.y)
+
+
+func _add_picture(v: View, bits: int, actor: Player) -> void:
+	var clear := not v.ports.is_empty()
+	v.ports.append(_port(Vector2i(v.rect.size) + Vector2i.ONE * MARGIN * 2, bits, clear))
+	v.actors.append(actor)
+	var pic := Picture.new()
+	pic.tex = v.ports[-1].get_texture()
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if clear:
+		var m := CanvasItemMaterial.new()
+		m.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+		pic.material = m
+	_layer.add_child(pic)
+	v.pics.append(pic)
+
+
+## Widoczne kawalki swiata, po jednym na kadr.
+func frames() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for v in views:
+		if is_instance_valid(v.player):
+			var size := v.rect.size / v.player.smooth_camera.zoom
+			out.append(Rect2(v.player.smooth_camera.global_position - size * 0.5, size))
+	return out
+
+
+## Punkt ekranu (320x180) w swiecie kadru tego gracza.
+func to_world(p: Player, at: Vector2) -> Vector2:
+	var v := views[0]
+	for other in views:
+		if other.player == p:
+			v = other
+	var cam := v.player.smooth_camera
+	return cam.global_position + (at - v.rect.get_center()) / cam.zoom
 
 
 func _port(size: Vector2i, mask: int, clear: bool) -> SubViewport:
@@ -161,6 +224,7 @@ func _process(_delta: float) -> void:
 		if is_instance_valid(n) and n.is_inside_tree():
 			_sort(n, 0, _z_of(n.get_parent()))
 	_queue.clear()
+	_update_split()
 	for v in views:
 		_place(v)
 
@@ -173,12 +237,13 @@ func _place(v: View) -> void:
 	var want := v.rect.size * 0.5 + Vector2.ONE * MARGIN - cam.global_position * cam.zoom
 	var grid := want.round()
 	var rest := want - grid if smooth else Vector2.ZERO
-	var own := v.player.draw_remainder() * cam.zoom if smooth else Vector2.ZERO
 	for i in v.ports.size():
 		v.ports[i].canvas_transform = Transform2D(0.0, cam.zoom, 0.0, grid)
 		var pic := v.pics[i]
+		var actor: Player = v.actors[i]
+		var own: Vector2 = actor.draw_remainder() * cam.zoom if smooth and is_instance_valid(actor) else Vector2.ZERO
 		pic.dest = v.rect
-		pic.src = Rect2(Vector2.ONE * MARGIN - rest - (own if i == 1 else Vector2.ZERO), v.rect.size)
+		pic.src = Rect2(Vector2.ONE * MARGIN - rest - own, v.rect.size)
 		pic.queue_redraw()
 
 

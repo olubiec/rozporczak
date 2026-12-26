@@ -95,6 +95,24 @@ func _on_planted(_id: int, pos: Vector2) -> void:
 		_touch()
 
 
+func key() -> Vector2i:
+	return _key
+
+
+## Stan od gospodarza (gra w sieci).
+func sync_from_state() -> void:
+	if not GameState.patches.has(_key):
+		if planted:
+			queue_free()
+		return
+	var before := mass
+	_read(GameState.patches[_key])
+	if mass != before:
+		_squash = 1.0 if mass < before else -1.0
+	_sync_shape()
+	queue_redraw()
+
+
 ## Kes zerwany przez mlode (GameState.gather_from_beds).
 func harvest_bite() -> void:
 	mass -= 1
@@ -182,7 +200,8 @@ func _bite(player: Player) -> bool:
 		EventBus.patch_seedling_ready.emit(hash(_key), global_position)
 		Sfx.play(&"seedling_ready", Juice.tone.bind(1.7, -12.0), 0.2)
 	_touch()
-	EventBus.interaction_prompt_changed.emit(get_prompt_text())
+	if GameState.acting == 0:
+		EventBus.interaction_prompt_changed.emit(get_prompt_text())
 	return true
 
 
@@ -199,7 +218,8 @@ func _take() -> void:
 		_touch()
 	Sfx.play(&"seedling_pick", Juice.tone.bind(1.4, -8.0))
 	Juice.float_text(global_position + Vector2(0, -10), "SEEDLING", SEED_OWN)
-	EventBus.interaction_prompt_changed.emit("")
+	if GameState.acting == 0:
+		EventBus.interaction_prompt_changed.emit("")
 
 
 ## Pierwszy odrost (Moments): kepka przeciaga sie i blyszczy.
@@ -225,7 +245,9 @@ func _process(delta: float) -> void:
 		_moist_t = 0.5 + randf() * 0.2
 		_moist = is_moist()
 	if _nibbler != null:
+		GameState.acting = _nibbler.slot if is_instance_valid(_nibbler) else 0
 		_nibble(delta)
+		GameState.acting = 0
 	if _seen.is_on_screen():
 		queue_redraw()
 
@@ -233,7 +255,7 @@ func _process(delta: float) -> void:
 func _nibble(delta: float) -> void:
 	var p := _nibbler
 	var reach: float = Tuning.economy.nibble_reach + 6.0
-	if not is_instance_valid(p) or is_collected or not Input.is_action_pressed(&"interact") \
+	if not is_instance_valid(p) or is_collected or not p.controls.pressed(&"interact") \
 			or p.global_position.distance_to(global_position) > reach + 4.0 or p.velocity.length() > 30.0:
 		_nibbler = null
 		return

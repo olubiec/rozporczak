@@ -88,10 +88,16 @@ static func info(n: int) -> Dictionary:
 
 
 static func write(world: InfiniteMoss) -> bool:
+	var data := snapshot(world)
+	return not data.is_empty() and write_data(data)
+
+
+## Caly stan swiata: do pliku albo dla kolegi, ktory dolacza przez siec.
+static func snapshot(world: InfiniteMoss) -> Dictionary:
 	var p := world.player as Player
 	if p == null:
-		return false
-	return write_data({
+		return {}
+	return {
 		"seed": world.world_seed,
 		"game": GameState.serialize(),
 		"phase": int(WeatherManager.current_phase),
@@ -102,7 +108,7 @@ static func write(world: InfiniteMoss) -> bool:
 		"brush": p.brush.serialize(),
 		"terrain": world.serialize_terrain(),
 		"water": WaterSim.serialize(),
-	})
+	}
 
 
 static func write_data(data: Dictionary) -> bool:

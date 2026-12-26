@@ -138,3 +138,16 @@ Mesh przenosi materiał w `COLOR.g` (filc) i `COLOR.b` (kwarc), a `COLOR.r` to g
 Edycje są w `TerrainChunk.edits` (indeks → gęstość) i posłużą do zapisu (etap 2).
 
 **Seed.** Ten sam seed daje ten sam świat. Test: `godot --headless --path . res://tools/tests/VerifyTerrain.tscn`.
+
+---
+
+## 6. Gra we dwoje
+
+Szczegóły: [`COOP.md`](COOP.md). Zasady dla każdego, kto dopisuje kod:
+
+- Wejście gracza czytaj przez `player.controls`, nigdy przez `Input` wprost.
+- Brzuch i zalążek należą do `GameState.acting` (0 = gracz tego ekranu, 1 = drugi). Kod, który działa w imieniu gracza poza jego fizyką, ustawia `acting` i wraca do 0.
+- Komunikaty dla HUD wysyłaj przez `player.tell(...)`.
+- Zmiany świata robi ten, dla kogo `Coop.owns_world()` jest prawdą. Gość w sieci wysyła prośbę (`Coop.asks`, `Coop.lan.ask_own`).
+- Przedmiot z własnym stanem w `GameState` dostaje `sync_from_state()` i grupę `coop_synced`.
+- Okna zatrzymują grę przez `Coop.set_paused()`, bo w sieci świat nie może stanąć.

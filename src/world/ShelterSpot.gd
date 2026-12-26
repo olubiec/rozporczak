@@ -13,9 +13,9 @@ const HOME_REGEN := 9.0
 
 var is_claimed: bool = false
 var _colony: BurrowColony = null
-var _deposit_cd: float = 0.0
+var _deposit_cd := [0.0, 0.0]   # osobno dla kazdego gracza
 var _ready_pulse: float = 0.0
-var _full_told: bool = false
+var _full_told := [false, false]
 
 @onready var glow_spore: GlowSpore = get_node_or_null("GlowSpore")
 @onready var marker: Sprite2D = get_node_or_null("Sprite2D")
@@ -35,7 +35,7 @@ func is_active() -> bool:
 	return GameState.active_shelter_pos.distance_to(global_position) < 10.0
 
 
-func interact(_player: Player) -> void:
+func interact(player: Player) -> void:
 	if is_active():
 		EventBus.burrow_menu_requested.emit()
 		return
@@ -44,7 +44,7 @@ func interact(_player: Player) -> void:
 	_sync_spore()
 	Juice.burst(global_position + Vector2(0, -8), Color("ffb648"), 10, 40.0)
 	Juice.float_text(global_position + Vector2(0, -12), "NEW HOME", Color("FFE36E"))
-	EventBus.interaction_prompt_changed.emit("Claimed burrow: " + shelter_label)
+	player.tell(&"interaction_prompt_changed", ["Claimed burrow: " + shelter_label])
 
 
 func get_prompt_text() -> String:
@@ -56,29 +56,35 @@ func get_prompt_text() -> String:
 
 
 func _physics_process(delta: float) -> void:
-	_deposit_cd = maxf(0.0, _deposit_cd - delta)
 	if not is_active():
 		return
-	var player := get_tree().get_first_node_in_group(&"player") as Player
-	if player == null:
-		return
+	for p in Coop.players():
+		GameState.acting = p.slot
+		_host(p, delta)
+	GameState.acting = 0
+
+
+## Dom dla jednego gracza: menisk i spizarnia.
+func _host(player: Player, delta: float) -> void:
+	var who := player.slot
+	_deposit_cd[who] = maxf(0.0, _deposit_cd[who] - delta)
 	if player.global_position.distance_to(global_position + Vector2(0, -6)) > HOME_RADIUS:
-		_full_told = false
+		_full_told[who] = false
 		return
 	var st := player.state_machine.get_state_name()
 	if st == &"Dehydrated" or st == &"Timelapse":
 		return
 	# menisk w kacie lisciowym: dom powoli nawilza
-	if player.hydration < player.max_hydration:
+	if player.puppet == null and player.hydration < player.max_hydration:
 		var regen := HOME_REGEN * (Tuning.economy.hunger_regen_mult if GameState.hunger_left > 0.0 else 1.0)
 		player.hydration = minf(player.max_hydration, player.hydration + regen * delta)
-		EventBus.hydration_changed.emit(player.hydration, player.max_hydration)
-	if not GameState.belly.is_empty() and _deposit_cd <= 0.0:
-		_deposit_cd = 1.0
+		player.tell(&"hydration_changed", [player.hydration, player.max_hydration])
+	if not GameState.belly.is_empty() and _deposit_cd[who] <= 0.0 and Coop.owns_world():
+		_deposit_cd[who] = 1.0
 		if GameState.can_deposit():
 			_deposit(player)
-		elif not _full_told:
-			_full_told = true
+		elif not _full_told[who]:
+			_full_told[who] = true
 			Juice.float_text(global_position + Vector2(0, -16), "PANTRY FULL", Color("FF9A6A"))
 			Sfx.play(&"pantry_full", Juice.tone.bind(0.55, -10.0), Tuning.feel.audio_refuse_gap_s)
 			EventBus.action_refused.emit(global_position, &"pantry_full")
@@ -99,7 +105,7 @@ func _deposit(player: Player) -> void:
 			Juice.burst(global_position + Vector2(0, -4), col, 4, 18.0))
 	var msg := "+%d STORED" % value
 	if not GameState.belly.is_empty():
-		_full_told = true
+		_full_told[player.slot] = true
 		msg += " - PANTRY FULL"
 	if GameState.can_molt_any():
 		msg += " - MOLT READY!"

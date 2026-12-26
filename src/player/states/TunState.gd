@@ -19,7 +19,8 @@ func enter(_msg: Dictionary = {}) -> void:
 
 func exit() -> void:
 	player.set_tun_shape(false)
-	EventBus.interaction_prompt_changed.emit("")
+	player.wants_sleep = false
+	player.tell(&"interaction_prompt_changed", [""])
 
 
 ## Podpowiedz mowi, czy mozna spac, a jesli nie, to czego brakuje.
@@ -36,20 +37,19 @@ func _try_show_tun_prompt() -> void:
 			msg = "{curl} Uncurl - sleep only in a burrow"
 	if msg != _prompt:
 		_prompt = msg
-		EventBus.interaction_prompt_changed.emit(msg)
+		player.tell(&"interaction_prompt_changed", [msg])
 
 
 func handle_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"interact") and not _triggered:
+	if player.controls.just(event, &"interact") and not _triggered:
 		var why := WeatherManager.sleep_block_reason(player.global_position)
 		if why == &"":
-			_triggered = true
-			state_machine.transition_to(&"Timelapse")
+			_fall_asleep()
 		else:
 			_refuse(why)
 		return
 	# rozwinac sie mozna zawsze; w Suszy tylko przyciskiem, zeby sam ruch nie wyrzucil z oslony
-	if event.is_action_pressed(&"curl"):
+	if player.controls.just(event, &"curl"):
 		_uncurl()
 
 
@@ -60,7 +60,22 @@ func _refuse(why: StringName) -> void:
 	EventBus.action_refused.emit(player.global_position, why)
 
 
+## Noc mija wszystkim naraz, wiec we dwoje zasypia sie dopiero, gdy obaj zwina sie w norce i chca spac.
+func _fall_asleep() -> void:
+	if not Coop.all_want_sleep(player):
+		if not player.wants_sleep:
+			player.wants_sleep = true
+			Juice.float_text(player.global_position + Vector2(0, -16), "WAITING FOR A FRIEND", Color("9fe6ee"))
+		return
+	_triggered = true
+	state_machine.transition_to(&"Timelapse")
+
+
 func physics_update(delta: float) -> void:
+	if player.wants_sleep and not _triggered:
+		_fall_asleep()
+		if _triggered:
+			return
 	_roll(delta)
 	player.play_anim(&"tun_idle")
 	player.update_hydration(delta, true)
@@ -70,11 +85,10 @@ func physics_update(delta: float) -> void:
 			and WeatherManager.sleep_block_reason(player.global_position) == &"":
 		_drought_wait += delta
 		if _drought_wait >= 2.0:  # GDD: >2 s in TUN during drought -> timelapse
-			_triggered = true
-			state_machine.transition_to(&"Timelapse")
+			_fall_asleep()
 			return
 
-	var move_vec := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
+	var move_vec := player.controls.vector(&"move_left", &"move_right", &"move_up", &"move_down")
 	if move_vec.length_squared() > 0.25 and WeatherManager.current_phase != WeatherManager.WeatherPhase.DROUGHT:
 		_uncurl()
 

@@ -19,6 +19,7 @@ func _ready() -> void:
 	var s := load("res://assets/audio/sfx/pickup.wav")
 	if s != null:
 		sfx.stream = s
+	add_to_group(&"coop_synced")
 	EventBus.grow_cycle_completed.connect(_on_grow_cycle_completed)
 	stage = int(GameState.grow_spots.get(Vector2i(global_position.round()), Stage.EMPTY)) as Stage
 	_sync_visual()
@@ -31,14 +32,13 @@ func interact(player: Player) -> void:
 				stage = Stage.PLANTED
 				_sync_visual()
 				Sfx.play(&"plant", _play_sfx)
-				EventBus.interaction_prompt_changed.emit("Algae planted - wait for moisture cycle")
+				player.tell(&"interaction_prompt_changed", ["Algae planted - wait for moisture cycle"])
 			else:
-				EventBus.interaction_prompt_changed.emit("Need algae to plant")
+				player.tell(&"interaction_prompt_changed", ["Need algae to plant"])
 		Stage.PLANTED:
-			EventBus.interaction_prompt_changed.emit("Algae growing (wait for rain)")
+			player.tell(&"interaction_prompt_changed", ["Algae growing (wait for rain)"])
 		Stage.GROWN:
-			player.hydration = player.max_hydration
-			EventBus.hydration_changed.emit(player.hydration, player.max_hydration)
+			player.refill()
 			stage = Stage.EMPTY
 			_sync_visual()
 			Sfx.play(&"deposit", _play_sfx, 0.2)
@@ -47,7 +47,7 @@ func interact(player: Player) -> void:
 			Juice.burst(global_position + Vector2(0, -6), Color("7EA84E"), 10, 36.0)
 			Juice.float_text(global_position, "+%d ALGAE  +MOISTURE" % HARVEST, Color("9CF29A"))
 			Sfx.play(&"deposit", Juice.tone.bind(1.3, -6.0), 0.2)
-			EventBus.interaction_prompt_changed.emit("Hydration restored!")
+			player.tell(&"interaction_prompt_changed", ["Hydration restored!"])
 
 
 func _play_sfx() -> void:
@@ -71,6 +71,12 @@ func _on_grow_cycle_completed() -> void:
 	if stage == Stage.PLANTED:
 		stage = Stage.GROWN
 		_sync_visual()
+
+
+## Stan od gospodarza (gra w sieci).
+func sync_from_state() -> void:
+	stage = int(GameState.grow_spots.get(Vector2i(global_position.round()), Stage.EMPTY)) as Stage
+	_sync_visual()
 
 
 func _sync_visual() -> void:

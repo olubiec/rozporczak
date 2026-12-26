@@ -51,6 +51,8 @@ var _row_lo := PackedInt32Array()    # zakres kolumn z woda (z zapasem 1 komorki
 var _row_hi := PackedInt32Array()
 var _flow_lo := PackedInt32Array()   # zakres poprzedniego kroku: tam _fx/_fy/_sx moga byc niezerowe
 var _flow_hi := PackedInt32Array()
+var _flow_lo2 := PackedInt32Array()
+var _flow_hi2 := PackedInt32Array()
 var _all_sampled := false
 var _seen := PackedInt32Array()      # numer przejscia wyrownywania, w ktorym komorka byla juz brana
 var _pass_id := 0
@@ -59,6 +61,10 @@ var _cell_fn: Callable               # func(i, j) -> int (AIR / material)
 var _terrain: Node = null
 var _active_from := 0
 var _active_to := 0
+## Obszar drugiego gracza, gdy jest daleko (pusty = nie ma). Liczy sie w innej klatce niz pierwszy.
+var _second := Vector2i.ZERO
+var _second_due := false
+var _quiet := false           # krok drugiego obszaru pokaze sie razem z nastepnym pierwszego
 var _acc := 0.0
 ## Zegar doby do rozliczenia zamrozonej wody: sekundy i sekundy parowania (x mnoznik),
 ## calej kepki i te, ktore kazda kolumna spedzila w obszarze aktywnym.
@@ -128,7 +134,7 @@ func _setup(c: int, r: int, org: Vector2, cell_fn: Callable) -> void:
 	_sampled.resize(cols)
 	_row_active = PackedByteArray()
 	_row_active.resize(rows)
-	for arr: PackedInt32Array in [_row_lo, _row_hi, _flow_lo, _flow_hi]:
+	for arr: PackedInt32Array in [_row_lo, _row_hi, _flow_lo, _flow_hi, _flow_lo2, _flow_hi2]:
 		arr.resize(rows)
 		arr.fill(0)
 	_all_sampled = false
@@ -237,7 +243,8 @@ func _mark_render(i0: int, i1: int) -> void:
 	else:
 		render_dirty_from = mini(render_dirty_from, i0)
 		render_dirty_to = maxi(render_dirty_to, i1)
-	version += 1
+	if not _quiet:
+		version += 1
 
 
 # --------------------------------------------------------------------------------------
@@ -249,7 +256,62 @@ func set_focus(world_x: float) -> void:
 	if cols == 0:
 		return
 	var ch := floori((world_x - origin.x) / (cell * CHUNK_COLS))
+	_set_second(Vector2i.ZERO)
 	set_active_columns((ch - 1) * CHUNK_COLS, (ch + 2) * CHUNK_COLS)
+
+
+## Dwoch graczy: blisko siebie to jeden szerszy obszar, daleko dwa osobne.
+func set_foci(xa: float, xb: float) -> void:
+	if cols == 0:
+		return
+	var a := floori((xa - origin.x) / (cell * CHUNK_COLS))
+	var b := floori((xb - origin.x) / (cell * CHUNK_COLS))
+	if absi(a - b) <= 2:
+		_set_second(Vector2i.ZERO)
+		set_active_columns((mini(a, b) - 1) * CHUNK_COLS, (maxi(a, b) + 2) * CHUNK_COLS)
+		return
+	set_active_columns((a - 1) * CHUNK_COLS, (a + 2) * CHUNK_COLS)
+	_set_second(Vector2i(clampi((b - 1) * CHUNK_COLS, 0, cols), clampi((b + 2) * CHUNK_COLS, 0, cols)))
+
+
+func _set_second(r: Vector2i) -> void:
+	if r == _second:
+		return
+	_second = r
+	_second_due = false
+	for arr: PackedInt32Array in [_flow_lo2, _flow_hi2]:
+		arr.fill(0)
+	_fx.fill(0.0)
+	_fy.fill(0.0)
+	_sx.fill(0.0)
+	_ensure_sampled(r.x, r.y)
+
+
+func _step_second() -> void:
+	_second_due = false
+	if _second.y <= _second.x:
+		return
+	_swap_flow()
+	_quiet = true
+	step(_second.x, _second.y)
+	_quiet = false
+	_swap_flow()
+
+
+func _swap_flow() -> void:
+	var lo := _flow_lo
+	var hi := _flow_hi
+	_flow_lo = _flow_lo2
+	_flow_hi = _flow_hi2
+	_flow_lo2 = lo
+	_flow_hi2 = hi
+
+
+func _active_cols() -> Array[int]:
+	var out: Array[int] = []
+	out.assign(range(_active_from, _active_to))
+	out.append_array(range(_second.x, _second.y))
+	return out
 
 
 func set_active_columns(from_col: int, to_col: int) -> void:
@@ -280,7 +342,10 @@ func _physics_process(delta: float) -> void:
 			_resample(run_start, run_end, 0, rows)
 	var dt := 1.0 / float(Tuning.feel.water_hz)
 	_acc = minf(_acc + delta, dt * 3.0)
+	if _second_due:
+		_step_second()
 	while _acc >= dt:
+		_second_due = true
 		_acc -= dt
 		if _rain_left > 0.0:
 			var dv := minf(_rain_left, _rain_rate * dt)
@@ -294,7 +359,7 @@ func _physics_process(delta: float) -> void:
 func advance_clock(seconds: float) -> void:
 	_day_s += seconds
 	_day_dry_s += seconds * evaporation_mult
-	for i in range(_active_from, _active_to):
+	for i in _active_cols():
 		_col_s[i] += seconds
 		_col_dry_s[i] += seconds * evaporation_mult
 
@@ -304,7 +369,7 @@ func advance_clock(seconds: float) -> void:
 func skip_clock(seconds: float, dry_seconds: float) -> void:
 	_day_s += seconds
 	_day_dry_s += dry_seconds
-	for i in range(_active_from, _active_to):
+	for i in _active_cols():
 		_col_s[i] += seconds
 		_col_dry_s[i] += dry_seconds
 
@@ -1349,6 +1414,49 @@ func deserialize(d: Dictionary) -> bool:
 		_col_dry_s = (d.col_dry_s as PackedFloat32Array).duplicate()
 	_mark_render(0, cols)
 	return true
+
+
+## Woda wokol gracza x dla kolegi w sieci: objetosci w bajtach (VOL_STEP na jednostke), spakowane.
+func pack_around(x: float) -> Dictionary:
+	var ch := floori((x - origin.x) / (cell * CHUNK_COLS))
+	var i0 := clampi((ch - 1) * CHUNK_COLS, 0, cols)
+	var i1 := clampi((ch + 2) * CHUNK_COLS, 0, cols)
+	var part := PackedFloat32Array()
+	for j in rows:
+		part.append_array(_v.slice(j * cols + i0, j * cols + i1))
+	var raw := PackedByteArray()
+	raw.resize(part.size())
+	for k in part.size():
+		if part[k] > 0.0:
+			raw[k] = clampi(int(part[k] * VOL_STEP + 0.5), 1, 255)
+	return {"a": i0, "b": i1, "v": raw.compress(FileAccess.COMPRESSION_ZSTD)}
+
+
+const VOL_STEP := 160.0
+
+
+## Poprawka od gospodarza. Komorki zgodne co do kroku zostaja, zeby tafla nie drgala.
+func unpack(part: Dictionary) -> void:
+	var i0 := int(part.a)
+	var i1 := int(part.b)
+	var w := i1 - i0
+	if i0 < 0 or i1 > cols or w <= 0:
+		return
+	var raw := (part.v as PackedByteArray).decompress(w * rows, FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != w * rows:
+		return
+	var off := 2.0 / VOL_STEP
+	for k in raw.size():
+		var id := (k / w) * cols + i0 + k % w
+		var want := raw[k] / VOL_STEP
+		if absf(_v[id] - want) > off and _solid[id] == AIR:
+			_v[id] = want
+	_mark_render(i0, i1)
+
+
+func follow_rain(left: float, rate: float) -> void:
+	_rain_left = left
+	_rain_rate = rate
 
 
 ## Do renderera: R = objetosc, G = skala (255), B = gestosc terenu w rogu (128 = 0, 8 na jednostke).

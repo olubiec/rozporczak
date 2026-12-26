@@ -18,6 +18,9 @@ var weather_kind: StringName = &"rain"
 
 ## Po Wielkiej Suszy rano pada ulewa niezaleznie od losu pogody.
 var _downpour := false
+## Gosc w sieci: pogode i noc prowadzi gospodarz, tu tylko ja pokazujemy.
+var remote := false
+var _heard_day := -1
 
 var _timelapse_remaining: float = 0.0
 var _timelapse_exposure: int = 0
@@ -25,6 +28,10 @@ var _force_blow_away: int = -1 # -1 random, 0 false, 1 true
 
 
 func _process(delta: float) -> void:
+	if remote:
+		phase_timer += delta
+		_timelapse_remaining = maxf(0.0, _timelapse_remaining - delta)
+		return
 	if is_timelapse_active:
 		_timelapse_remaining -= delta
 		if _timelapse_remaining <= 0.0:
@@ -96,6 +103,7 @@ func begin_day(pour: bool = true) -> void:
 			volume *= T.wind_volume
 		WaterSim.add_rain(volume, T.rain_duration_s)
 	_downpour = false
+	_heard_day = GameState.days
 	EventBus.weather_revealed.emit(GameState.days, weather_kind)
 	if not pour:
 		return
@@ -145,6 +153,7 @@ func _evaporate_skipped() -> void:
 	WaterSim.evaporation_mult = owed * float(Tuning.feel.water_hz) / float(steps)
 	for _i in steps:
 		WaterSim.step()
+		WaterSim._step_second()
 	_sync_evaporation()
 
 
@@ -184,8 +193,8 @@ func cycle_phase() -> void:
 ## Koniec doby (przespanej albo przezytej): noc (koszt, wzrost, domownicy), woda, ewentualny
 ## koniec Wielkiej Suszy, a potem pogoda nastepnego ranka.
 func _complete_rain() -> void:
-	var p := get_tree().get_first_node_in_group(&"player") as Player
-	var sheltered := p != null and is_in_shelter(p.global_position)
+	var everyone := Coop.players()
+	var sheltered := not everyone.is_empty() and everyone.all(func(p: Player) -> bool: return is_in_shelter(p.global_position))
 	EventBus.night_started.emit(sheltered)
 	var report := GameState.on_rain()
 	report["in_shelter"] = sheltered
@@ -199,22 +208,25 @@ func _complete_rain() -> void:
 		hungry = hungry or not bool(result.player_fed)
 		_downpour = true
 	if hungry:
-		_wake_hungry(p)
+		_wake_hungry(everyone)
 		report["hungry"] = true
-	if not GameState.seedling.is_empty():
-		GameState.seedling.clear()
+	for carried in GameState.seedlings:
+		if carried.is_empty():
+			continue
+		carried.clear()
 		_say("Your seedling dried out", Color("FF9A6A"))
 	begin_day()
 	EventBus.night_resolved.emit(report)
 
 
 ## Pusta spizarnia: pobudka z czescia wilgoci. Nic nie ginie.
-func _wake_hungry(p: Player) -> void:
-	if p == null:
+func _wake_hungry(everyone: Array[Player]) -> void:
+	if everyone.is_empty():
 		return
 	GameState.hunger_left = Tuning.economy.hunger_s
-	p.hydration = minf(p.hydration, p.max_hydration * Tuning.economy.hungry_wake_hydration)
-	EventBus.hydration_changed.emit(p.hydration, p.max_hydration)
+	for p in everyone:
+		p.hydration = minf(p.hydration, p.max_hydration * Tuning.economy.hungry_wake_hydration)
+		p.tell(&"hydration_changed", [p.hydration, p.max_hydration])
 	_say("Empty pantry - you wake parched", Color("FF9A6A"))
 
 
@@ -319,3 +331,28 @@ func _pick_farthest_drop_point() -> Vector2:
 				best_dist = d
 				best_pos = pos
 	return best_pos
+
+
+# ---------------------------------------------------------------- gosc w sieci
+
+## Pogoda od gospodarza (kilka razy na sekunde).
+func follow(w: Dictionary) -> void:
+	great_drought_active = bool(w.gd)
+	var kind: StringName = w.kind
+	set_phase(int(w.phase) as WeatherPhase)
+	phase_timer = float(w.t)
+	WaterSim.follow_rain(float(w.rain), float(w.rate))
+	if kind != weather_kind or int(w.days) != _heard_day:
+		weather_kind = kind
+		_heard_day = int(w.days)
+		EventBus.weather_revealed.emit(_heard_day, kind)
+	_sync_evaporation()
+
+
+func end_remote_night(report: Dictionary) -> void:
+	is_timelapse_active = false
+	WaterSim.end_day()
+	if bool(report.get("hungry", false)):
+		_wake_hungry([Coop.me()] as Array[Player])
+	EventBus.night_resolved.emit(report)
+	EventBus.timelapse_finished.emit(false, Vector2.ZERO)

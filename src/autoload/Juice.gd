@@ -34,7 +34,8 @@ func _process(_delta: float) -> void:
 
 ## Krotkie zamrozenie czasu na trafienie (sprawia, ze uklucie "wchodzi").
 func hitstop(seconds: float = 0.05, scale: float = 0.05) -> void:
-	if get_tree().paused:
+	# w sieci czas jest wspolny, wiec nie moze stanac tylko u jednego
+	if get_tree().paused or Coop.is_lan():
 		return
 	Engine.time_scale = scale
 	_hitstop_until_ms = maxi(_hitstop_until_ms, Time.get_ticks_msec() + int(seconds * 1000.0))
@@ -63,6 +64,7 @@ func fly_orb(from: Vector2, target: Variant, color: Color, delay: float = 0.0, o
 	var w := _world()
 	if w == null:
 		return
+	Coop.lan.mirror(&"orb", [from, target if target is Vector2 else null, color])
 	var orb := _Orb.new()
 	orb.color = color
 	orb.global_position = from
@@ -94,6 +96,7 @@ func float_text(world_pos: Vector2, text: String, color: Color = Color("F5E6B8")
 	var w := _world()
 	if w == null or _font == null:
 		return
+	Coop.lan.mirror(&"float_text", [world_pos, text, color])
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_override("font", _font)
@@ -156,6 +159,7 @@ func burst(world_pos: Vector2, color: Color, count: int = 8, speed: float = 40.0
 	var w := _world()
 	if w == null:
 		return
+	Coop.lan.mirror(&"burst", [world_pos, color, count, speed])
 	for i in range(count):
 		var o := _Orb.new()
 		o.color = color

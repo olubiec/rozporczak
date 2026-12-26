@@ -6,11 +6,13 @@ const FEEL_PATH := "res://data/tuning/feel.tres"
 const ECONOMY_PATH := "res://data/tuning/economy.tres"
 const WORLD_PATH := "res://data/tuning/world.tres"
 const EXTRAS_PATH := "res://data/tuning/extras.tres"
+const COOP_PATH := "res://data/tuning/coop.tres"
 
 var feel: FeelTuning
 var economy: EconomyTuning
 var world: WorldTuning
 var extras: ExtrasTuning
+var coop: CoopTuning
 
 
 func _init() -> void:
@@ -18,6 +20,7 @@ func _init() -> void:
 	economy = _load(ECONOMY_PATH, EconomyTuning)
 	world = _load(WORLD_PATH, WorldTuning)
 	extras = _load(EXTRAS_PATH, ExtrasTuning)
+	coop = _load(COOP_PATH, CoopTuning)
 
 
 func day_length_s() -> float:

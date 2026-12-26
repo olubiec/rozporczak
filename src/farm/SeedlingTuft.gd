@@ -13,7 +13,7 @@ func _init(p: Player) -> void:
 
 
 func _process(delta: float) -> void:
-	visible = not GameState.seedling.is_empty()
+	visible = not GameState.seedlings[_player.slot].is_empty()
 	if not visible:
 		return
 	_t += delta * (8.0 if absf(_player.velocity.x) > 2.0 else 2.0)
@@ -23,8 +23,8 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var col := AlgaePatch.SEED_WILD if bool(GameState.seedling.get("wild", true)) else AlgaePatch.SEED_OWN
-	if int(GameState.seedling.get("tint", 0)) == 1:
+	var col := AlgaePatch.SEED_WILD if bool(GameState.seedlings[_player.slot].get("wild", true)) else AlgaePatch.SEED_OWN
+	if int(GameState.seedlings[_player.slot].get("tint", 0)) == 1:
 		col = AlgaePatch.VIOLET_LIGHT
 	draw_line(Vector2(0, 1), Vector2(0, -2), AlgaePatch.GREEN_DARK, 1.0)
 	draw_line(Vector2(0, 0), Vector2(2, -2), AlgaePatch.GREEN, 1.0)

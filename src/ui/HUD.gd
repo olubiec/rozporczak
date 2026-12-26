@@ -165,6 +165,7 @@ func _build_core_loop_hud() -> void:
 	add_child(_toast)
 
 	add_child(HudIcons.new())
+	add_child(PartnerHud.new())
 
 	_burrow_menu = BurrowMenu.new()
 	add_child(_burrow_menu)

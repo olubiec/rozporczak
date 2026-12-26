@@ -56,6 +56,8 @@ signal timelapse_finished(was_blown_away: bool, target_drop_position: Vector2)
 
 # World, shelters & resources
 signal inventory_updated(items: Dictionary)
+signal belly_synced(slot: int, tint: Color) # brzuch gracza `slot` (dwoch graczy)
+signal partner_told(what: StringName, args: Array) # to, co drugi gracz powiedzialby HUD
 signal active_shelter_changed(shelter_position: Vector2)
 signal shelter_sense_triggered(target_position: Vector2)
 signal grow_cycle_completed()

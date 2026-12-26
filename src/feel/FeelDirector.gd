@@ -148,7 +148,7 @@ func effect(weight: Weight, pos: Vector2, color: Color, shake: float = 2.0) -> W
 
 
 func _rig() -> TardigradeSprite:
-	var p := get_tree().get_first_node_in_group(&"player") as Player
+	var p := Coop.acting_player()
 	return p.rig if p != null else null
 
 

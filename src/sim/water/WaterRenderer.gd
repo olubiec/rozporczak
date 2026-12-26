@@ -14,9 +14,9 @@ var _bytes := PackedByteArray()
 var _seen_version := -1
 var _cols := 0
 var _rows := 0
-var _vis_i0 := -1
-var _vis_i1 := -1
-var _rain: CPUParticles2D
+var _vis: Array[Vector2i] = []   # kolumny aktualne w teksturze, osobno dla kazdego kadru
+## Deszcz osobno dla kazdego kadru.
+var _rain: Array[CPUParticles2D] = []
 
 
 func _ready() -> void:
@@ -27,27 +27,45 @@ func _ready() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load(SHADER) as Shader
 	material = mat
-	# krople deszczu w kadrze (sama symulacja dolewa wode do kolumn stopniowo)
-	_rain = CPUParticles2D.new()
-	_rain.top_level = true
-	_rain.z_as_relative = false
-	_rain.z_index = 5
-	_rain.amount = 90
-	_rain.lifetime = 1.1
-	_rain.emitting = false
-	_rain.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	_rain.emission_rect_extents = Vector2(200.0, 4.0)
-	_rain.direction = Vector2(0.12, 1.0)
-	_rain.spread = 3.0
-	_rain.initial_velocity_min = 150.0
-	_rain.initial_velocity_max = 190.0
-	_rain.gravity = Vector2(0.0, 60.0)
-	_rain.scale_amount_min = 1.0
-	_rain.scale_amount_max = 1.0
+	for i in 2:
+		_rain.append(_make_rain())
+
+
+## Krople deszczu w kadrze (sama symulacja dolewa wode do kolumn stopniowo).
+func _make_rain() -> CPUParticles2D:
+	var rain := CPUParticles2D.new()
+	rain.top_level = true
+	rain.z_as_relative = false
+	rain.z_index = 5
+	rain.amount = 90
+	rain.lifetime = 1.1
+	rain.emitting = false
+	rain.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	rain.emission_rect_extents = Vector2(200.0, 4.0)
+	rain.direction = Vector2(0.12, 1.0)
+	rain.spread = 3.0
+	rain.initial_velocity_min = 150.0
+	rain.initial_velocity_max = 190.0
+	rain.gravity = Vector2(0.0, 60.0)
+	rain.scale_amount_min = 1.0
+	rain.scale_amount_max = 1.0
 	var img := Image.create(1, 3, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0.72, 0.9, 0.95, 0.55))
-	_rain.texture = ImageTexture.create_from_image(img)
-	add_child(_rain)
+	rain.texture = ImageTexture.create_from_image(img)
+	add_child(rain)
+	return rain
+
+
+## Prostokaty swiata, ktore teraz widac: jeden, a przy podzielonym ekranie dwa.
+func _frames() -> Array[Rect2]:
+	var w := Coop.world()
+	if w != null and w.view != null and w.is_ancestor_of(self):
+		return w.view.frames()
+	var cam := get_viewport().get_camera_2d()
+	if cam == null:
+		return []
+	var size := get_viewport_rect().size / cam.zoom
+	return [Rect2(cam.get_screen_center_position() - size * 0.5, size)]
 
 
 func _process(_delta: float) -> void:
@@ -73,18 +91,16 @@ func _process(_delta: float) -> void:
 		position = WaterSim.origin
 		scale = Vector2.ONE * WaterSim.cell
 		_seen_version = WaterSim.version
-		_vis_i0 = 0
-		_vis_i1 = _cols
+		_vis = [Vector2i(0, _cols)]
 		return
-	var ci0 := 0
-	var ci1 := _cols
-	var cam := get_viewport().get_camera_2d()
-	if cam != null:
-		var half_w := get_viewport_rect().size.x * 0.5 / maxf(0.001, cam.zoom.x)
-		var cx := cam.get_screen_center_position().x
-		ci0 = clampi(floori((cx - half_w - WaterSim.origin.x) / WaterSim.cell) - 14, 0, _cols)
-		ci1 = clampi(ceili((cx + half_w - WaterSim.origin.x) / WaterSim.cell) + 14, 0, _cols)
-	var pan_exposed := ci0 < _vis_i0 or ci1 > _vis_i1
+	var want: Array[Vector2i] = []
+	for f in _frames():
+		want.append(Vector2i(clampi(floori((f.position.x - WaterSim.origin.x) / WaterSim.cell) - 14, 0, _cols),
+				clampi(ceili((f.end.x - WaterSim.origin.x) / WaterSim.cell) + 14, 0, _cols)))
+	if want.is_empty():
+		want.append(Vector2i(0, _cols))
+	var pan_exposed := want.any(func(r: Vector2i) -> bool:
+		return not _vis.any(func(have: Vector2i) -> bool: return r.x >= have.x and r.y <= have.y))
 	sm.set_shader_parameter(&"blend", WaterSim.tick_fraction() if WaterSim.version == _seen_version else 0.0)
 	if WaterSim.version == _seen_version and not pan_exposed:
 		return
@@ -101,15 +117,12 @@ func _process(_delta: float) -> void:
 		_prev_tex = _tex
 		_img = tmp_img
 		_tex = tmp_tex
-	if pan_exposed:
-		WaterSim.write_render_bytes(_bytes, ci0, ci1)
-	elif di1 > di0:
-		var ui0 := maxi(di0, ci0)
-		var ui1 := mini(di1, ci1)
-		if ui1 > ui0:
-			WaterSim.write_render_bytes(_bytes, ui0, ui1)
-	_vis_i0 = ci0
-	_vis_i1 = ci1
+	for r in want:
+		var from := r.x if pan_exposed else maxi(di0, r.x)
+		var to := r.y if pan_exposed else mini(di1, r.y)
+		if to > from:
+			WaterSim.write_render_bytes(_bytes, from, to)
+	_vis = want
 	_img.set_data(_cols, _rows, false, Image.FORMAT_RGBA8, _bytes)
 	_tex.update(_img)
 	texture = _tex
@@ -119,11 +132,12 @@ func _process(_delta: float) -> void:
 
 func _update_rain() -> void:
 	var raining := WaterSim.is_raining()
-	if raining != _rain.emitting:
-		_rain.emitting = raining
-	if raining:
-		var cam := get_viewport().get_camera_2d()
-		if cam != null:
-			var half := get_viewport_rect().size * 0.5 / cam.zoom
-			_rain.global_position = cam.get_screen_center_position() - Vector2(20.0, half.y + 8.0)
-			_rain.emission_rect_extents = Vector2(half.x + 30.0, 4.0)
+	var frames: Array[Rect2] = _frames() if raining else ([] as Array[Rect2])
+	for i in _rain.size():
+		var on := i < frames.size()
+		if on != _rain[i].emitting:
+			_rain[i].emitting = on
+		if on:
+			var f := frames[i]
+			_rain[i].global_position = Vector2(f.get_center().x - 20.0, f.position.y - 8.0)
+			_rain[i].emission_rect_extents = Vector2(f.size.x * 0.5 + 30.0, 4.0)

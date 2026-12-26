@@ -68,7 +68,7 @@ func physics_update(delta: float) -> void:
 	player.move_and_slide()
 	player.update_hydration(delta, true)
 	_t += delta
-	if _can_skip() and Input.is_action_pressed(&"interact"):
+	if _can_skip() and player.controls.pressed(&"interact"):
 		_skip_t += delta
 		if _skip_t >= Tuning.feel.molt_skip_hold_s:
 			_finish()

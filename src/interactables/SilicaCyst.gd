@@ -17,6 +17,7 @@ var _key := Vector2i.ZERO  # miejsce z generatora: cysta moze opasc, a pamiec o 
 
 func _ready() -> void:
 	add_to_group(&"falls")
+	add_to_group(&"coop_synced")
 	_key = Vector2i(global_position.round())
 	if GameState.broken.has(_key):
 		is_broken = true
@@ -45,6 +46,14 @@ func _ready() -> void:
 	add_child(light)
 
 
+## Kolega rozbil to u siebie (gra w sieci).
+func sync_from_state() -> void:
+	if not is_broken and GameState.broken.has(_key):
+		is_broken = true
+		Juice.burst(global_position + Vector2(0, -8), Color("e8fafc"), 12, 60.0)
+		queue_free()
+
+
 func _process(delta: float) -> void:
 	_t += delta
 	_hint_cd = maxf(0.0, _hint_cd - delta)
@@ -59,7 +68,7 @@ func get_prompt_text() -> String:
 	return "Silica cyst - needs Silica Stylets (molt on diatoms)"
 
 
-func on_pierced(_player: Player) -> void:
+func on_pierced(player: Player) -> void:
 	if is_broken:
 		return
 	if GameState.trait_level(&"stylets") <= 0:
@@ -69,7 +78,7 @@ func on_pierced(_player: Player) -> void:
 		if _hint_cd <= 0.0:
 			_hint_cd = 1.5
 			Juice.float_text(global_position + Vector2(0, -10), "TOO HARD", Color("BFE3EA"))
-			EventBus.interaction_prompt_changed.emit("Too hard! Molt with diatoms -> Silica Stylets")
+			player.tell(&"interaction_prompt_changed", ["Too hard! Molt with diatoms -> Silica Stylets"])
 		return
 	is_broken = true
 	GameState.broken[_key] = true

@@ -84,13 +84,13 @@ func reveal(at: Vector2) -> void:
 
 func open() -> void:
 	var p := _player()
-	if visible or p == null or get_tree().paused:
+	if visible or p == null or Coop.is_paused():
 		return
 	reveal(p.global_position)
 	_build_image()
 	_center = Vector2(cell_of(p.global_position))
 	visible = true
-	get_tree().paused = true  # M12-E4: czas stoi, skubanie i kopanie sie urywaja
+	Coop.set_paused(true)  # M12-E4: czas stoi, skubanie i kopanie sie urywaja
 	Sfx.play(&"map_open", Juice.tone.bind(0.7, -12.0))
 	_canvas.queue_redraw()
 
@@ -99,7 +99,7 @@ func close() -> void:
 	if not visible:
 		return
 	visible = false
-	get_tree().paused = false
+	Coop.set_paused(false)
 	Sfx.play(&"map_close", Juice.tone.bind(0.6, -14.0))
 
 
@@ -171,7 +171,7 @@ func home_seconds() -> int:
 func _process(delta: float) -> void:
 	_t += delta
 	if not visible:
-		if not get_tree().paused:
+		if not Coop.is_paused():
 			_reveal_t -= delta
 			if _reveal_t <= 0.0:
 				_reveal_t = 0.25
@@ -189,7 +189,7 @@ func _input(e: InputEvent) -> void:
 	if not visible:
 		# Select zostawiamy swiatu: tam trzymany jest skrotem debug
 		var select := e is InputEventJoypadButton and (e as InputEventJoypadButton).button_index == JOY_BUTTON_BACK
-		if e.is_action_pressed(&"map") and not select and not get_tree().paused:
+		if e.is_action_pressed(&"map") and not select and not Coop.is_paused():
 			open()
 			get_viewport().set_input_as_handled()
 		return

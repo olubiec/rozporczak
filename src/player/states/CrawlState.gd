@@ -19,12 +19,12 @@ func exit() -> void:
 
 
 func handle_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"curl"):
+	if player.controls.just(event, &"curl"):
 		state_machine.transition_to(&"Curling")
-	elif event.is_action_pressed(&"pierce"):
+	elif player.controls.just(event, &"pierce"):
 		player.cling_hold = player.is_wall_climbing and not player.is_stretching
 		state_machine.transition_to(&"Pierce")
-	elif event.is_action_pressed(&"interact"):
+	elif player.controls.just(event, &"interact"):
 		if not player.try_interact():
 			player.cling_hold = player.is_wall_climbing and not player.is_stretching
 			state_machine.transition_to(&"Pierce")
@@ -34,7 +34,7 @@ func physics_update(delta: float) -> void:
 	var buffered := player.take_buffered()
 	if buffered != &"":
 		var ev := InputEventAction.new()
-		ev.action = buffered
+		ev.action = player.controls.action(buffered)
 		ev.pressed = true
 		handle_input(ev)
 		if state_machine.current_state != self:
@@ -43,8 +43,8 @@ func physics_update(delta: float) -> void:
 		state_machine.transition_to(&"Swim")
 		return
 
-	var axis_x := Input.get_axis(&"move_left", &"move_right")
-	var axis_y := Input.get_axis(&"move_up", &"move_down")
+	var axis_x := player.controls.axis(&"move_left", &"move_right")
+	var axis_y := player.controls.axis(&"move_up", &"move_down")
 	var hold_up := axis_y < -0.25
 	if player.is_stretching:
 		# puszczony klawisz albo kierunek przeciwny przerywa siegniecie

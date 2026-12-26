@@ -72,7 +72,7 @@ func open() -> void:
 		if GameState.can_molt(GameState.TRAIT_ORDER[i]):
 			_sel = i
 			break
-	get_tree().paused = true
+	Coop.set_paused(true)
 	_root.scale = Vector2(1, 0.9)
 	_root.pivot_offset = Vector2(160, 90)
 	create_tween().tween_property(_root, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -86,7 +86,7 @@ func close() -> void:
 	is_open = false
 	Sfx.play(&"menu_close")
 	visible = false
-	get_tree().paused = false
+	Coop.set_paused(false)
 
 
 func _process(delta: float) -> void:
@@ -133,7 +133,10 @@ func _try_molt() -> void:
 		return
 	Sfx.play(&"ui_click")
 	close()
-	GameState.molt(t)
+	if Coop.owns_world():
+		GameState.molt(t)
+	else:
+		Coop.lan.ask_own(&"molt", t)
 
 
 # ------------------------------------------------------------------ rysowanie

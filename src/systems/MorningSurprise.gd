@@ -14,6 +14,7 @@ var _found: Array[Vector2] = []
 
 
 func _ready() -> void:
+	add_to_group(&"morning_surprise")
 	EventBus.weather_revealed.connect(_on_weather)
 
 
@@ -24,9 +25,19 @@ func _on_weather(day: int, kind: StringName) -> void:
 			_spawn()
 		return
 	_clear()
-	if kind == &"rain" and day >= Tuning.extras.surprise_first_day:
+	if Coop.owns_world() and kind == &"rain" and day >= Tuning.extras.surprise_first_day:
 		_wait = Tuning.extras.surprise_delay_s
 		_col = 0
+
+
+## Stan od gospodarza (gra w sieci).
+func sync_from_state() -> void:
+	var there := not GameState.surprise.is_empty() and not bool(GameState.surprise.get("taken", false))
+	if there != is_instance_valid(gift):
+		if there:
+			_spawn()
+		else:
+			_clear()
 
 
 func _process(delta: float) -> void:

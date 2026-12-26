@@ -10,15 +10,15 @@ func enter(_msg: Dictionary = {}) -> void:
 	Sfx.play(&"curl_tun", func() -> void:
 		if player.curl_sfx.stream != null:
 			player.curl_sfx.play())
-	EventBus.curl_progress_changed.emit(0.0)
+	player.tell(&"curl_progress_changed", [0.0])
 
 
 func exit() -> void:
-	EventBus.curl_progress_changed.emit(0.0)
+	player.tell(&"curl_progress_changed", [0.0])
 
 
 func physics_update(delta: float) -> void:
-	if not Input.is_action_pressed(&"curl"):
+	if not player.controls.pressed(&"curl"):
 		if player.is_in_water():
 			state_machine.transition_to(&"Swim")
 		else:
@@ -30,7 +30,7 @@ func physics_update(delta: float) -> void:
 	if player.rig != null:
 		# ease-in-out: hesitant start, decisive fold, gentle close
 		player.rig.set_curl_target(progress * progress * (3.0 - 2.0 * progress))
-	EventBus.curl_progress_changed.emit(progress)
+	player.tell(&"curl_progress_changed", [progress])
 
 	# slide to a stop instead of freezing in place
 	player.approach_speed_x(0.0, player.crawl_brake * 0.6, delta)

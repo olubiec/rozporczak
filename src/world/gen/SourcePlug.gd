@@ -18,12 +18,19 @@ func _ready() -> void:
 	cs.shape = c
 	add_child(cs)
 	z_index = 2
+	add_to_group(&"coop_synced")
 	monitorable = not Stamps.is_source_open()
 	visible = monitorable
 
 
 func _process(delta: float) -> void:
 	_hint_cd = maxf(0.0, _hint_cd - delta)
+
+
+## Kolega przebil czop u siebie (gra w sieci).
+func sync_from_state() -> void:
+	monitorable = not Stamps.is_source_open()
+	visible = monitorable
 
 
 func get_prompt_text() -> String:

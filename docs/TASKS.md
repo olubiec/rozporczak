@@ -129,6 +129,8 @@ Kolejność jest kolejnością wykonania. Etap = etap z [`ROADMAP.md`](ROADMAP.m
   - przebudzenie beczułki;
   - odetkanie Źródła;
   - koniec Wielkiej Suszy.
+- [~] **C-15 Gra we dwoje** (prototyp): jeden ekran i sieć lokalna. Opis, ocena i ograniczenia: [`COOP.md`](COOP.md).
+  > GOTOWE DO PRZEGLĄDU: `src/coop/`, `SmoothView` z podziałem ekranu, testy `VerifyCoop` i `VerifyLan` (dwa procesy). Nie grały w to jeszcze dwie osoby.
 - [~] **C-13 Sen i przeskok** (etap 2): przejście zwijania i nocy, zasłonięcie `settle()`, pobudka. Ma trwać ≤ 3 s i dawać ulgę, nie ładowanie.
   > GOTOWE DO PRZEGLĄDU: przejście zwijania i nocy z obrazkami, sen tylko o zmierzchu.
 - [~] **C-14 Niesporczak 2.0**: poprzedni rysunek na nowym szkielecie, 8 nóg, chód bez drżenia, ściany, sufit, krawędzie, osobny rysunek młodych. Bez plam (decyzja gracza). Płynny chód, zwrot i podciąganie do ściany. Wdrożone, czeka na ocenę gracza. Opis: [`TARDIGRADE_UPDATE.md`](TARDIGRADE_UPDATE.md).

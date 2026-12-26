@@ -807,6 +807,32 @@ func deserialize_edits(d: Dictionary) -> void:
 			rebuild_dirty()
 
 
+## Edycje gospodarza zamiast moich: probki, ktorych on nie ruszal, wracaja do generatora.
+func replace_edits(d: Dictionary) -> void:
+	if stage >= 1:
+		var theirs: Dictionary = d.get("e", {})
+		for id: int in edits:
+			if theirs.has(str(id)):
+				continue
+			var j := id % (NY + 1)
+			var x := float(cx * NX + id / (NY + 1)) * CELL
+			var y := float(j) * CELL
+			var s := gen.surface(x)
+			_dens[id] = gen.density(x, y, s)
+			_mat[id] = gen.material_at(x, y, s) if _dens[id] > -12.0 else WorldGen.MAT_SOFT
+		edits.clear()
+	deserialize_edits(d)
+
+
+## Skrot ksztaltu edycji, niezalezny od kolejnosci i od zaokraglen: porownuja go komputery w sieci.
+func edits_hash() -> int:
+	var sum := edits.size()
+	for id: int in edits:
+		if float(edits[id]) > 0.0:
+			sum += hash(id)
+	return sum
+
+
 func _apply_pending_edits() -> void:
 	if _pending_edits.is_empty():
 		return

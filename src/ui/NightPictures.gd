@@ -60,7 +60,7 @@ func _bed_fate() -> StringName:
 func _meal() -> StringName:
 	if Tuning.economy.difficulty_night_cost[GameState.difficulty()] == 0:
 		return &"free"
-	var cost := GameState.eased(Tuning.economy.night_cost_player)
+	var cost := GameState.night_cost()
 	return &"meal" if GameState.pantry_total() >= cost else &"hungry"
 
 

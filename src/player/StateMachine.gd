@@ -22,7 +22,7 @@ func init(owner_player: Player) -> void:
 
 	if current_state != null:
 		current_state.enter()
-		EventBus.player_state_changed.emit(StringName(current_state.name))
+		owner_player.tell(&"player_state_changed", [StringName(current_state.name)])
 
 
 func transition_to(state_name: StringName, msg: Dictionary = {}) -> void:
@@ -36,7 +36,7 @@ func transition_to(state_name: StringName, msg: Dictionary = {}) -> void:
 		current_state.exit()
 	current_state = next_state
 	current_state.enter(msg)
-	EventBus.player_state_changed.emit(state_name)
+	current_state.player.tell(&"player_state_changed", [state_name])
 
 
 func process_input(event: InputEvent) -> void:
@@ -58,3 +58,9 @@ func get_state_name() -> StringName:
 	if current_state == null:
 		return &""
 	return StringName(current_state.name)
+
+
+## Kolega z sieci: nazwa stanu bez wchodzenia w stan (bez dzwiekow i skutkow).
+func mirror(state_name: StringName) -> void:
+	if _states.has(state_name):
+		current_state = _states[state_name]

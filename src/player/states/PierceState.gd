@@ -52,11 +52,11 @@ func _apply_pierce_hits() -> void:
 		if _hit_targets.has(area):
 			continue
 		_hit_targets.append(area)
-		if area.has_method("on_pierced"):
+		if area.has_method("on_pierced") and not Coop.asks(&"on_pierced", area):
 			area.call("on_pierced", player)
 	for body in player.pierce_hitbox.get_overlapping_bodies():
 		if _hit_targets.has(body):
 			continue
 		_hit_targets.append(body)
-		if body.has_method("on_pierced"):
+		if body.has_method("on_pierced") and not Coop.asks(&"on_pierced", body as Node2D):
 			body.call("on_pierced", player)

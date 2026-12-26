@@ -154,7 +154,11 @@ func _run() -> void:
 			side = dir
 			break
 	p.global_position.x += side * 36.0
-	await _wait(1.5)
+	# zajety komputer liczy mniej klatek na sekunde: czekamy na wynik, najwyzej 5 s
+	for _i in 20:
+		await _wait(0.25)
+		if (float(baby.x) - x0) * side > 6.0:
+			break
 	check((float(baby.x) - x0) * side > 6.0, "idzie za graczem (%.0f -> %.0f)" % [x0, baby.x])
 
 	print("[ikony HUD]")

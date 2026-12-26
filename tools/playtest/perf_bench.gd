@@ -46,6 +46,9 @@ func _run() -> void:
 	add_child(world)
 	p = world.player
 	print("PERF load %d ms" % (Time.get_ticks_msec() - t0))
+	if _arg("coop", 0) == 1:
+		await _two_players()
+		return
 	await _measure("first 5 s", 300)
 	await _measure("streaming rest", 600)
 	await _measure("idle at home", 400)
@@ -94,4 +97,26 @@ func _run() -> void:
 	var saved := SaveGame.write(world)
 	print("PERF save %.1f ms (%s)" % [(Time.get_ticks_usec() - ts) / 1000.0, saved])
 	SaveGame.delete()
+	get_tree().quit()
+
+
+## `-- coop=1`: dwoch graczy na jednym ekranie, razem i daleko od siebie.
+func _two_players() -> void:
+	await _measure("streaming rest", 900)
+	world.refresh_view(true)
+	await _measure("solo", 400)
+	Coop._enter(Coop.Mode.LOCAL)
+	var both := func(_i: int) -> void:
+		for q in Coop.players():
+			q.hydration = q.max_hydration
+	Input.action_press(&"move_right")
+	Input.action_press(&"p2_move_right")
+	await _measure("two, side by side", 600, both)
+	Coop.partner.global_position += Vector2(700, 0)
+	Coop.partner.unbury(true)
+	await _measure("two, split (first 5 s)", 300, both)
+	WaterSim.add_rain(Tuning.world.rain_volume, Tuning.world.rain_duration_s)
+	await _measure("two, split, downpour", 600, both)
+	Input.action_release(&"move_right")
+	Input.action_release(&"p2_move_right")
 	get_tree().quit()

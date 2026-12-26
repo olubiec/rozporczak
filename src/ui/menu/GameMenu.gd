@@ -36,6 +36,8 @@ var _listening: StringName = &""
 var _listen_pad := false
 var _bind_rows := {}  # akcja -> Button
 var _back_hint: Label
+var _lan_games: Control
+var _lan_note: Label
 var _bind_list: VBoxContainer
 
 
@@ -56,6 +58,8 @@ func _ready() -> void:
 			InputMap.action_add_event(a, j)
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	EventBus.input_device_changed.connect(_on_device_changed)
+	Coop.lan.found_changed.connect(_fill_lan)
+	Coop.lan.failed.connect(_on_lan_failed)
 	# nieczytelny zapis zawsze pokazuje tytul z komunikatem, nigdy ciche "New moss"
 	if (show_title or _save_unreadable()) and _world() == get_tree().current_scene:
 		show_title = false
@@ -64,7 +68,7 @@ func _ready() -> void:
 		for i in SETTLE_FRAMES:
 			await get_tree().process_frame
 		if page != &"":
-			get_tree().paused = true
+			Coop.set_paused(true)
 
 
 func _world() -> Node:
@@ -84,7 +88,7 @@ func _on_joy_connection_changed(_device: int, connected: bool) -> void:
 
 ## Pauza, gdy gracz nagle nie moze grac. Inne ekrany (norka, mapa) same juz stoja.
 func _auto_pause() -> void:
-	if not is_inside_tree() or page != &"" or get_tree().paused:
+	if not is_inside_tree() or page != &"" or Coop.is_paused():
 		return
 	var world := _world() as InfiniteMoss
 	if world != null:
@@ -137,7 +141,7 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if page == &"":
-		if e.is_action_pressed(&"pause") and not get_tree().paused:
+		if e.is_action_pressed(&"pause") and not Coop.is_paused():
 			open(&"pause")
 			get_viewport().set_input_as_handled()
 		return
@@ -161,6 +165,11 @@ func back() -> void:
 			open(_back_to)
 		&"slots":
 			open(&"title")
+		&"together":
+			open(&"pause")
+		&"lan":
+			Coop.lan.look(false)
+			open(&"together")
 
 
 func open(p: StringName, freeze := true) -> void:
@@ -171,7 +180,7 @@ func open(p: StringName, freeze := true) -> void:
 	_listening = &""
 	_bind_rows.clear()
 	if freeze:
-		get_tree().paused = true
+		Coop.set_paused(true)
 	_show_hud(p == &"pause")  # inne okna sa szerokie: HUD przebijalby spod nich
 	if _root != null:
 		_root.queue_free()
@@ -197,7 +206,7 @@ func close() -> void:
 	_back_to = &""
 	visible = false
 	_show_hud(true)
-	get_tree().paused = false
+	Coop.set_paused(false)
 	if _root != null:
 		_root.queue_free()
 		_root = null
@@ -289,10 +298,91 @@ func _restore_backup() -> void:
 func _build_pause() -> void:
 	_pic("win_pause", Vector2(86 - PAD, 17 - PAD))
 	_label(_root, "PAUSED", Rect2(86, 32, 148, 10), GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	_slats([["Resume", close], ["Options", _open_options], ["Herbarium", _open_herbarium], ["New moss", _new_run.bind(false)], ["Main menu", _to_title]], 46.0, 20.0, false)
+	var items := [["Resume", close], ["Options", _open_options], ["Herbarium", _open_herbarium], ["Two players", open.bind(&"together")]]
+	if Coop.mode != Coop.Mode.GUEST:  # gosc nie rusza swojego zapisu z cudzego swiata
+		items.append_array([["New moss", _new_run.bind(false)], ["Main menu", _to_title]])
+	_slats(items, 46.0, 17.0, false)
 	var world := _world() as InfiniteMoss
 	if world != null:
 		_label(_root, "map %d" % world.world_seed, Rect2(10, 166, 300, 10), DIM, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## Gra we dwoje: obok siebie (pad) albo w sieci lokalnej.
+func _build_together() -> void:
+	_label(_root, "TWO PLAYERS", Rect2(10, 34, 300, 10), GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var items := []
+	var note := ""
+	if Coop.mode == Coop.Mode.SOLO:
+		if Coop.partner_pad() >= 0:
+			items.append(["Same screen", _join_here])
+			note = "Player 2 plays on the last pad connected"
+		else:
+			note = "Connect a pad to share this screen"
+		if not OS.has_feature("web"):  # przegladarka nie ma gniazd UDP
+			items.append(["Host on LAN", _host_lan])
+			items.append(["Join on LAN", open.bind(&"lan")])
+	else:
+		note = {Coop.Mode.LOCAL: "Player 2 is here", Coop.Mode.HOST: "Waiting for a friend: %s" % _my_address() if Coop.lan.waiting() else "A friend is in your moss",
+			Coop.Mode.GUEST: "You are a guest. Your own moss is safe"}[Coop.mode]
+		items.append(["Leave" if Coop.mode == Coop.Mode.GUEST else "Play alone", _part_ways])
+	items.append(["Back", back])
+	_slats(items, 58.0, 22.0, false)
+	_label(_root, note, Rect2(10, 160, 300, 10), DIM, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _my_address() -> String:
+	for ip in IP.get_local_addresses():
+		if ip.begins_with("192.168.") or ip.begins_with("10.") or ip.begins_with("172."):
+			return ip
+	return "LAN"
+
+
+func _join_here() -> void:
+	close()
+	Coop.join_local()
+
+
+func _host_lan() -> void:
+	if Coop.lan.host():
+		open(&"together")
+
+
+func _part_ways() -> void:
+	close()
+	Coop.leave()
+
+
+func _build_lan() -> void:
+	Coop.lan.look(true)
+	_label(_root, "GAMES ON LAN", Rect2(10, 34, 300, 10), GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_slats([["Back", back]], 134.0, 22.0, false)
+	_lan_note = _label(_root, "Looking...", Rect2(10, 160, 300, 10), DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	_lan_games = Control.new()
+	_root.add_child(_lan_games)
+
+
+func _fill_lan() -> void:
+	if page != &"lan" or not is_instance_valid(_lan_games):
+		return
+	for c in _lan_games.get_children():
+		c.queue_free()
+	var y := 58.0
+	for ip: String in Coop.lan.found:
+		var b := Button.new()
+		b.text = "%s   map %d" % [ip, int(Coop.lan.found[ip].seed)]
+		b.position = Vector2(60, y)
+		b.size = Vector2(200, 15)
+		b.pressed.connect(func() -> void:
+			_lan_note.text = "Joining..."
+			Coop.lan.join(ip))
+		_lan_games.add_child(b)
+		y += 20.0
+	_lan_note.text = "Pick a game" if not Coop.lan.found.is_empty() else "Looking..."
+
+
+func _on_lan_failed(reason: String) -> void:
+	if page == &"lan" and is_instance_valid(_lan_note):
+		_lan_note.text = reason
 
 
 func _open_herbarium() -> void:
@@ -515,6 +605,7 @@ func _new_run(to_title: bool) -> void:
 
 ## Powrot do tytulu: zapisuje, a swiat pod tytulem wczytuje ten zapis.
 func _to_title() -> void:
+	Coop.leave()  # brzuch kolegi trafia do spizarni przed zapisem
 	var world := _world() as InfiniteMoss
 	if world != null:
 		world.save_now()
@@ -522,6 +613,7 @@ func _to_title() -> void:
 
 
 func _restart(to_title: bool) -> void:
+	Coop.leave()
 	show_title = to_title
 	GameState.reset_run()
 	WeatherManager.great_drought_active = false
