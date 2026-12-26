@@ -149,9 +149,10 @@ Zapas: S04, S12, S14. Trailer jest w trzecim tygodniu, żeby profil nie był pus
 |---|---|---|
 | TikTok, Reels, Shorts | wszystkie S | najlepszy film z każdej serii przypnij |
 | YouTube, poziomo | trailer EN, trailer PL | miniatura: Źródło, bez strzałek i twarzy |
-| X, Bluesky, Mastodon | S01, S09, wersja 30 s, pętla 6 s | wideo wgrane wprost, link w odpowiedzi |
+| X, Bluesky, Mastodon | S01, S09, wersja 30 s, pętla 6 s | wideo wgrane wprost, bez linku |
 | Reddit | S06 i S01, jako opowieść o tym, jak to działa | sprawdź zasady danej grupy o autopromocji i AI, zanim wrzucisz |
-| strona gry | trailer, pętla 6 s | |
+
+**Cel na teraz:** obserwujący. Każdy film prowadzi do profilu, nie do sklepu. W profilu: jedno zdanie o grze i przypięte S01, S05 i trailer.
 
 ## 4. Opisy
 
@@ -169,7 +170,7 @@ Nie zakładamy progów z internetu. Porównujemy własne filmy ze sobą po 7 dni
 | ilu zostaje po 3 s | pierwszy ruch za późno | utnij początek, nie dodawaj napisu |
 | ilu ogląda do końca | za długo albo dwie rzeczy naraz | skróć albo podziel |
 | udostępnienia i zapisy | ładne, ale nie ma czego opowiedzieć koledze | mocniejsza puenta |
-| wejścia na profil i stronę gry | film nie mówi, że to gra | HUD albo sterowanie w kadrze |
+| wejścia na profil i nowi obserwujący | film nie mówi, że to gra | HUD albo sterowanie w kadrze |
 
 **Decyzja po 6 filmach:** zostają dwie najlepsze serie, reszta schodzi do zapasu. Jeśli żaden film nie wyróżnia się na tle pozostałych, wracamy do testu z ludźmi, a nie do montażu.
 

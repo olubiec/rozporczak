@@ -63,9 +63,9 @@ Czas liczony od początku taktu: takt *n* zaczyna się w (n − 1) × 3,333 s.
 | 15 | 0:46,7 | Głębia, granat i rdza. Jedno dźgnięcie, korek pęka, woda staje słupem w kwarcowej rurze i unosi niesporczaka. | `pierce`, `source_unclog`, od razu `sting_source` (7,5 s) | brak |
 | 16 | 0:50,0 | Ten sam kadr, bez cięcia: woda przelewa się rynnami na obie strony. | `sting_source` dochodzi do pełnego tematu | brak |
 | 17 | 0:53,3 | Dom po suszy: mokry, zielony, młode w progu. Logo MOSSBEAR wchodzi od góry na własnej belce. | `mus_title` od początku: cztery nuty motywu | logo |
-| 18 | 0:56,7 | Kadr stoi. Mały niesporczak przechodzi pod logo i zatrzymuje się. | Wybrzmienie, jedna kropla | jedno wezwanie (niżej) |
+| 18 | 0:56,7 | Kadr stoi. Mały niesporczak przechodzi pod logo i zatrzymuje się. | Wybrzmienie, jedna kropla | nazwa profilu |
 
-**Napis końcowy zależy od tego, co istnieje w dniu publikacji:** strona Steam → „Wishlist on Steam”. Grywalna wersja w przeglądarce → „Play it in your browser”. Nic z tego → sama nazwa i adres profilu. Nigdy „coming soon”.
+**Napis końcowy:** na razie tylko logo i nazwa profilu, bo trailer prowadzi do social mediów. Gdy powstanie strona gry, podmieniamy sam takt 18 („Wishlist on Steam” albo „Play it in your browser”). Nigdy „coming soon”.
 
 ### Napisy PL (ten sam montaż)
 
@@ -113,13 +113,13 @@ Cel: film ma wyglądać na zrobiony przez kogoś, kto zna tę grę i wybrał ka�
 
 ### 5.1 Uczciwość: jedyna zasada bez wyjątków
 
-Repozytorium jest publiczne, a historia commitów i `AGENTS.md` pokazują pracę z agentami AI. Każdy może to sprawdzić w minutę.
+Gra powstaje z agentami AI. Repozytorium ma być prywatne, ale to nie zmienia zasady: było publiczne, a fałszywe „no AI” kosztuje więcej niż szczera odpowiedź.
 
 - **Nie piszemy:** „no AI”, „100% handmade”, „hand-drawn”, „human made”, „every pixel placed by hand”.
 - **Możemy pisać:** „all footage is from the game”, „pixel art at 320×180”, „the water is simulated”.
 - **Nie udajemy** jednoosobowego studia, które rysowało to latami, ani cudzych opinii, komentarzy i liczb.
 - **Gdy ktoś pyta o AI, odpowiadamy od razu i konkretnie.** Szkic do zatwierdzenia, bo tylko Ty wiesz, co jest prawdą:
-  > Yes, I build the game with AI coding agents. The world art and most sprites come from scripts in the public repo, and the music is synthesized. I decide what goes in and I play-test it. The footage is untouched gameplay.
+  > Yes, I build the game with AI coding agents. The world art and most sprites come from scripts, and the music is synthesized. I decide what goes in and I play-test it. The footage is untouched gameplay.
 - Komentarza o AI nie kasujemy i nie odpowiadamy na niego dwa razy.
 - Przed stroną na Steamie trzeba wypełnić ankietę o AI. Według prasy od stycznia 2026 dotyczy ona treści, które widzi gracz, a nie narzędzi do kodu. Grafika i dźwięk z tej gry mogą więc pod nią podpadać. Treść ankiety sprawdź u źródła (sekcja 8).
 
@@ -166,7 +166,7 @@ Repozytorium jest publiczne, a historia commitów i `AGENTS.md` pokazują pracę
 2. Zasłoń logo: czy to mogłaby być inna gra? Jeśli tak, wymień ujęcia.
 3. Czy umiesz powiedzieć o każdym ujęciu, po co tam jest? Bez odpowiedzi wylatuje.
 4. Przeczytaj napisy na głos. Czy powiedziałbyś tak koledze?
-5. Czy każde zdanie o grze i o tym, jak powstała, wytrzyma sprawdzenie w repozytorium?
+5. Czy każde zdanie o grze i o tym, jak powstała, jest prawdą, także gdy nikt nie może jej sprawdzić?
 
 ## 6. Nagranie
 
@@ -243,11 +243,12 @@ Makieta jest przed poprawkami grafiki celowo: może się okazać, że część u
 
 ## 8. Do decyzji i do sprawdzenia
 
-**Decyzje:**
+**Ustalone 26.12.2026:** gra nazywa się **Mossbear**, także na świat. Trailer i krótkie filmy prowadzą na razie tylko do profili w social mediach.
 
-1. Dokąd prowadzi trailer: strona Steam, wersja w przeglądarce czy na razie tylko profil? Zmienia takt 18 i wszystkie opisy.
-2. Czy zatwierdzasz odpowiedź o AI z 5.1? Co w niej jest nieprawdą?
-3. Czy nazwa na świat to **Mossbear**, a „Rozporczak” zostaje nazwą roboczą? Scenariusz tak zakłada.
+**Do decyzji:**
+
+1. Czy odpowiedź o AI z 5.1 jest prawdziwa i czy ją zatwierdzasz?
+2. Jaka jest nazwa profilu? Trafia do taktu 18, najlepiej ta sama na każdej platformie.
 
 **Sprawdź u źródła przed wysyłką.** Stron Steamworks, TikToka i YouTube nie dało się otworzyć z tego środowiska, więc poniższe pochodzi z wyników wyszukiwania:
 
