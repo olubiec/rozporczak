@@ -179,8 +179,10 @@ func _camera() -> void:
 	var last_dir := 0.0
 	var flips := 0
 	var since := 1000
-	for i in 240:
+	var walked := 0.0
+	while walked < 4.0:
 		await get_tree().process_frame
+		walked += get_process_delta_time()
 		var x := p.rig._canvas.x - cam._snapped_pos.x
 		since += 1
 		if last != INF and absf(x - last) >= 1.0:
@@ -193,9 +195,11 @@ func _camera() -> void:
 	check(cam._look.x > Tuning.feel.camera_look.x * 0.6, "po 4 s marszu kamera patrzy w przod (%.0f px)" % cam._look.x)
 	check(flips <= 1, "postac nie drga na ekranie przy ruchu kamery (%d)" % flips)
 	Input.action_release(&"move_right")
-	await _frames(40)
+	for i in 90:
+		await get_tree().physics_frame
 	var held := cam._look
-	await _frames(60)
+	for i in 60:
+		await get_tree().physics_frame
 	check(cam._look.is_equal_approx(held), "w miejscu kamera nie odjezdza")
 
 

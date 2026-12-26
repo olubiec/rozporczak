@@ -44,7 +44,7 @@ const CARDS := [
 	[&"cyst", "Silica cyst", "Locked in glass, waiting.", &"places",
 		"A glass ball with food shut inside. Bare needles slide off. Once you own Silica Stylets, stab it until it cracks. One cracked cyst is a deed for a later molt."],
 	[&"chamber1", "Quartz cup", "A stone bowl with a peat lid.", &"places",
-		"A square room of quartz with somebody curled up inside. The walls cannot be dug, but the lid on top is soft peat. Dig in from above and let water follow you."],
+		"A rounded cup of quartz with somebody curled up inside. The walls cannot be dug, but the lid on top is soft peat. Dig in from above and let water follow you."],
 	[&"chamber2", "Felt chamber", "Woven shut against claws.", &"places",
 		"Its walls are felted roots, too tough for untaught claws. The sleeper in the quartz cup knows how to dig them. Inside waits a very hungry guest."],
 	[&"chamber3", "Deep chamber", "Something dreams of green.", &"places",

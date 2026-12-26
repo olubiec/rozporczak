@@ -134,10 +134,10 @@ func _ready() -> void:
 			WaterSim.seed_water(k, ch.water_seeds[k])
 		ch._register_springs()
 	# wczytana woda juz sie ulozyla; dodatkowe kroki zmienialyby ja przy kazdym wczytaniu
-	for _n in (120 if _loaded.is_empty() else 0):
-		WaterSim.step()
-		if WaterSim.last_max_flow < 0.001:
-			break
+	if _loaded.is_empty():
+		var t0 := Time.get_ticks_msec()
+		var n := WaterSim.settle_view(Tuning.feel.water_start_ms)
+		print("[Water] start: %d krokow, %d ms" % [n, Time.get_ticks_msec() - t0])
 	var water_renderer := WaterRenderer.new()
 	water_renderer.name = "WaterCells"
 	add_child(water_renderer)
@@ -803,6 +803,8 @@ func _stream_chunks(near: Array[int]) -> void:
 					best = ch
 		if best == null:
 			return
+		if best.touches_water() and WaterSim.is_busy():
+			return # nastepna klatka: czekanie na krok wody zacieloby obraz
 		best.advance()
 		if best.is_done():
 			_on_chunk_ready(best)

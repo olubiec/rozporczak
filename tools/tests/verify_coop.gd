@@ -84,7 +84,13 @@ func _ready() -> void:
 
 	print("[swiat w dwoch miejscach]")
 	check(w.chunks.has(floori(b.global_position.x / TerrainChunk.CHUNK_W) + 1), "teren buduje sie tez wokol drugiego gracza")
-	check(WaterSim._second.y > WaterSim._second.x, "woda liczy sie w dwoch obszarach")
+	WaterSim._join()
+	var at_b := WaterSim.world_to_cell(b.global_position).x
+	var near_b := func(r: Vector2i) -> bool: return at_b >= r.x and at_b < r.y
+	check(near_b.call(Vector2i(WaterSim._active_from, WaterSim._active_to)) or near_b.call(WaterSim._second), "woda liczy sie tez przy drugim graczu")
+	WaterSim.set_foci(a.global_position.x, a.global_position.x + 256.0 * (2 * Tuning.feel.water_active_chunks + 2))
+	check(WaterSim._second.y > WaterSim._second.x and WaterSim._active_to <= WaterSim._second.x, "bardzo daleko: woda liczy sie w dwoch osobnych obszarach")
+	WaterSim.set_foci(a.global_position.x, b.global_position.x)
 	await _water_falls(b)
 
 	print("[noc]")

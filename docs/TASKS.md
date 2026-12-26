@@ -58,7 +58,8 @@ Zadania `C-xx` robi Claude (feel, fizyka, płynność, gra we dwoje), `AG-xx` ro
 
 | | Zadanie | Gdzie | Test |
 |---|---|---|---|
-| [~] | C-01 Ruch, ściśnięcie w szczelinie, ląd–woda | `src/player/` | `VerifyFeel`, `VerifyNet` |
+| [~] | C-01 Trzeci przegląd: płynna kamera, pewny chwyt i krawędzie, krótszy zasięg, bez spłaszczania, woda ułożona przed wejściem w kadr | `SmoothCamera.gd`, `CrawlState.gd`, `Player.gd`, `WaterSim.gd` | `VerifyFeel`, `VerifyPolish`, `VerifyTardigrade`; pomiary: `tools/playtest/{RideProbe,WaterArrive,PitSpin}` |
+| [~] | C-01 Ruch, ląd–woda | `src/player/` | `VerifyFeel`, `VerifyNet` |
 | [~] | C-01 Poprawki po pierwszym teście: zacinanie, drgania w bąblach, zasięg, sen, dom, mapa, księga mchu | `FrameWatch.gd`, `MapScreen.gd`, `HerbariumPage.gd` | `VerifySmooth`, `VerifyExtras`, `VerifyMVP`, `VerifyWater` |
 | [~] | C-01 Drugi przegląd w prawdziwym świecie: spływ nie porywa, norka nie w wodzie, widoczna przeszkoda, komory bez kątów prostych | `WaterSlide.gd`, `WorldGen.gd`, `BlockHint.gd`, `Stamps.gd` | `VerifyExtras`, `VerifyStamps`, `VerifyFeel`; pomiary: `tools/playtest/{Bubble,Level,Flood,Block}Tour` |
 | [~] | C-04 Ubite ścieżki | `PathTrace.gd` | `VerifyPolish` |

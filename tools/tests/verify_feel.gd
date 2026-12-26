@@ -49,7 +49,6 @@ func _place(at: Vector2) -> void:
 	p.global_position = at
 	p.velocity = Vector2.ZERO
 	p.is_wall_climbing = false
-	p._set_squeezed(false)
 	p._apex_y = at.y
 	p.state_machine.transition_to(&"Crawl")
 	p.reset_physics_interpolation()
@@ -60,7 +59,11 @@ func _place(at: Vector2) -> void:
 ## Czy obecny ksztalt kolizji siedzi w terenie (lekko uniesiony, zeby nie liczyc dotyku podlogi).
 func _clipped() -> bool:
 	var q := PhysicsShapeQueryParameters2D.new()
-	q.shape = p.collision_shape.shape
+	# odrobine mniejszy, zeby oparcie sie o kant nie liczylo sie jako wejscie w teren
+	var body := (p.collision_shape.shape as CapsuleShape2D).duplicate() as CapsuleShape2D
+	body.radius -= 0.6
+	body.height -= 1.2
+	q.shape = body
 	q.transform = p.collision_shape.global_transform.translated(Vector2(0, -0.5))
 	q.collision_mask = 1
 	q.exclude = [p.get_rid()]
@@ -83,49 +86,21 @@ func _run() -> void:
 	WaterSim.detach()
 	await get_tree().process_frame
 
+	# M1-E2: cialo sie nie splaszcza. Przed szczelina nizsza od ciala staje i da sie odejsc
 	for gap_case: Array in [[0.0, 8.0], [400.0, 7.0]]:
 		for dir: float in [1.0, -1.0]:
 			var x0: float = gap_case[0]
-			var start := x0 - 30.0 if dir > 0.0 else x0 + 70.0
-			await _place(Vector2(start, 0))
+			await _place(Vector2(x0 - 30.0 if dir > 0.0 else x0 + 70.0, 0))
 			_press([&"move_right" if dir > 0.0 else &"move_left"])
-			var squeezed := false
 			var clipped := 0
-			var fast := 0.0
-			var held := 0
-			for i in 420:
+			var thin := INF
+			for i in 200:
 				await _frames(1)
-				squeezed = squeezed or p.is_squeezed
 				clipped += int(_clipped())
-				held = held + 1 if p.is_squeezed else 0
-				if held > 40: # tempo schodzi lagodnie
-					fast = maxf(fast, absf(p.velocity.x))
-				if (p.global_position.x - (x0 + 20.0)) * dir > 40.0:
-					break
-			var through := (p.global_position.x - (x0 + 20.0)) * dir > 40.0
-			_assert(through and squeezed, "M1-E2: szczelina %d px w strone %d: splaszcza sie i przechodzi (x %.0f)" % [gap_case[1], dir, p.global_position.x])
-			_assert(clipped == 0, "M1-E2: nigdy w terenie (%d taktow)" % clipped)
-			_assert(fast <= p.crawl_speed * Tuning.feel.squeeze_speed_mult + 0.5, "M1-E2: w szczelinie pol tempa (%.1f)" % fast)
-			await _frames(30)
-			_assert(not p.is_squeezed, "M1-E2: za szczelina wraca do pelnej wysokosci")
-
-	# w srodku szczeliny: zawraca, beczulka nie rosnie w strop
-	await _place(Vector2(-30, 0))
-	_press([&"move_right"])
-	for i in 300:
-		await _frames(1)
-		if p.global_position.x > 18.0:
-			break
-	_press([])
-	await _frames(20)
-	_assert(p.is_squeezed, "M1-E2: stoi w szczelinie splaszczony")
-	p.set_tun_shape(true)
-	await _frames(3)
-	_assert(p.tun_shape.disabled and not _clipped(), "M1-E2: beczulka w szczelinie zostaje plaska")
-	p.set_tun_shape(false)
-	_press([&"move_left"])
-	await _frames(240)
-	_assert(p.global_position.x < -12.0 and not p.is_squeezed, "M1-E2: zawraca i wychodzi (x %.0f)" % p.global_position.x)
+				thin = minf(thin, p.rig.body.puff)
+			var short_of := (x0 - p.global_position.x) if dir > 0.0 else (p.global_position.x - x0 - 40.0)
+			_assert(short_of > 0.0 and clipped == 0, "M1-E2: szczelina %d px w strone %d: staje przed nia, nigdy w terenie (%.0f px, %d taktow)" % [gap_case[1], dir, short_of, clipped])
+			_assert(thin > 0.99, "M1-E2: cialo zachowuje grubosc (%.2f)" % thin)
 
 	await _place(Vector2(770, 0))
 	_press([&"move_right"])
@@ -136,7 +111,7 @@ func _run() -> void:
 	await _frames(90)
 	_assert(p.global_position.x < at - 15.0, "M1-E2: spod niskiej szczeliny daje sie odejsc")
 
-	# upadek: im wyzej, tym mocniejsze splaszczenie
+	# upadek: im wyzej, tym glebiej uginaja sie nogi, a cialo zachowuje grubosc
 	var squash: Array[float] = []
 	for h: float in [4.0, 30.0, 90.0]:
 		await _place(Vector2(1250, 100))
@@ -150,7 +125,7 @@ func _run() -> void:
 			await get_tree().process_frame
 			low = minf(low, p.rig._sq_v)
 		squash.append(low)
-	_assert(squash[0] > -0.01 and squash[1] < -0.05 and squash[2] < squash[1], "splaszczenie zalezy od wysokosci (%s)" % str(squash))
+	_assert(squash[0] > -0.01 and squash[1] < -0.05 and squash[2] < squash[1], "ugiecie nog zalezy od wysokosci (%s)" % str(squash))
 
 	# bufor 120 ms
 	await _place(Vector2(1250, 100))
@@ -190,6 +165,7 @@ func _run() -> void:
 	_assert(AudioServer.is_bus_mute(0) == muted, "cisza przy przebiciu przywraca glosnosc gracza")
 
 	await _walls_and_hint()
+	await _grip()
 	await _moments()
 
 	_press([])
@@ -239,6 +215,59 @@ func _moments() -> void:
 	var half := p.get_speed_multiplier()
 	p.surface_tension_timer = 0.0
 	_assert(held < free * 0.35 and half > held and half < free, "M1-E6: tafla puszcza stopniowo (%.2f, %.2f, %.2f)" % [held, half, free])
+
+## Trzymanie sie (M1-E10): spada tylko ten, kto naprawde pcha od sciany.
+func _grip() -> void:
+	var x := 9000.0
+	_box(Rect2(x, 0, 200, 150))        # wysoki blok, pod nim daleko ziemia
+	_box(Rect2(x - 200, 400, 600, 20))
+	await _place(Vector2(x + 180, 0))
+	_press([&"move_right"])
+	var air := 0
+	for i in 200:
+		await _frames(1)
+		air += int(not p.is_on_floor() and not p.is_wall_climbing)
+	_assert(air == 0 and p.is_wall_climbing and p.global_position.y > 15.0, "krawedz: idzie dalej w dol po scianie, nie spada (%d taktow w powietrzu, y %.0f)" % [air, p.global_position.y])
+	_press([])
+	await _frames(10)
+	_press([&"move_right"])
+	await _frames(int(60.0 * Tuning.feel.cling_release_s * 0.5))
+	_press([])
+	await _frames(10)
+	_assert(p.is_wall_climbing, "musniecie klawisza od sciany nie puszcza pazurow")
+	_press([&"move_right"])
+	await _frames(int(60.0 * Tuning.feel.cling_release_s) + 8)
+	_assert(not p.is_wall_climbing, "przytrzymany kierunek od sciany puszcza")
+	_press([])
+	# stopien do edge_drop schodzi zwyklym krokiem
+	_box(Rect2(x + 1000, 0, 60, 60))
+	_box(Rect2(x + 1060, 12, 100, 48))
+	await _place(Vector2(x + 1040, 0))
+	_press([&"move_right"])
+	var cling := 0
+	for i in 120:
+		await _frames(1)
+		cling += int(p.is_wall_climbing)
+	_assert(cling == 0 and p.global_position.x > x + 1070.0, "niski stopien: zwykly krok, bez wspinania (%d)" % cling)
+	# przerwane siegniecie wraca na swoja sciane
+	_box(Rect2(x + 1980, -300, 20, 320))
+	_box(Rect2(x + 2030, -300, 20, 320))
+	_box(Rect2(x + 1900, 0, 240, 20))
+	await _place(Vector2(x + 2007, 0))
+	_press([&"move_up", &"move_left"])
+	await _frames(110)
+	var y0 := p.global_position.y
+	_press([&"move_right"])
+	for i in 60:
+		await _frames(1)
+		if p.is_stretching:
+			break
+	await _frames(8)
+	_press([&"move_left"])
+	await _frames(60)
+	_assert(p.is_wall_climbing and not p.is_stretching and p.cling_normal.x > 0.5 and p.global_position.y < y0 + 6.0, "przerwane siegniecie wraca na sciane (y %.0f -> %.0f)" % [y0, p.global_position.y])
+	_press([])
+
 
 ## Przejscie ze sciany na sciane bez trzymania gory i podpowiedz, co zawadza.
 func _walls_and_hint() -> void:

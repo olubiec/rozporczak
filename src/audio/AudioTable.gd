@@ -9,7 +9,7 @@ const MAX_VARIANTS := 8
 const SFX: Array[StringName] = [
 	# ruch
 	&"step_soft", &"step_moss", &"step_felt", &"step_quartz", &"step_path", &"climb", &"land_soft",
-	&"land_hard", &"squeeze", &"curl_tun", &"wake",
+	&"land_hard", &"curl_tun", &"wake",
 	# woda
 	&"splash_in", &"splash_out", &"swim", &"bubble", &"drip", &"water_breach", &"water_trickle_loop", &"slide_loop",
 	# kopanie i lepienie

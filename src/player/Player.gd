@@ -62,6 +62,12 @@ var _bridge_t: float = 0.0
 var reach_hold: Vector2 = Vector2.ZERO
 var reach_normal: Vector2 = Vector2.UP
 var _reach_time: float = 0.0
+var _reach_best: float = INF      # najblizej chwytu i ile s temu: bez postepu odpuszcza
+var _reach_still: float = 0.0
+var _reach_from := Vector2.INF    # chwyt, z ktorego sie odbil: przerwane siegniecie wraca do niego
+var _reach_from_n := Vector2.ZERO
+var _push_off_t: float = 0.0       # s pchania od podloza; dopiero po cling_release_s pazury puszczaja
+var _cling_edge := Vector2.ZERO    # klawisz, z ktorym zszedl za krawedz: ten nie jest puszczaniem
 var _reach_block: float = 0.0
 var _last_reach_side: float = 0.0
 var _reach_side_lock: float = 0.0
@@ -75,6 +81,7 @@ var _surface := SurfacePath.new()
 var _cling_travel: float = 0.0
 var _cling_want: Vector2 = Vector2.ZERO # wejscie, przy ktorym wybrano kierunek wspinania
 var _cling_stuck: float = 0.0
+var _cling_halt: bool = false
 var _cling_mark: Vector2 = Vector2.INF # skad liczony jest postep wspinania
 var _cling_mark_t: float = 0.0
 var _cling_mark_want: Vector2 = Vector2.ZERO
@@ -97,8 +104,6 @@ var _last_safe_pos: Vector2 = Vector2.INF
 var _safe_timer: float = 0.0
 var _path_timer: float = 0.0
 var _bury_check: float = 0.0
-## M1-E2: splaszczony w szczelinie nizszej niz cialo.
-var is_squeezed: bool = false
 ## 0 = ten, ktorego pokazuje HUD; 1 = drugi gracz (obok albo w sieci).
 var slot: int = 0
 var controls := PlayerControls.new()
@@ -106,10 +111,6 @@ var controls := PlayerControls.new()
 var wants_sleep := false
 ## Kolega z sieci: ruch i poza przychodza gotowe, wlasne stany stoja.
 var puppet: PuppetDriver = null
-var _squeeze_t: float = 0.0
-var _full_shape: Shape2D
-var _full_shape_y: float = -5.0
-var _squeeze_shape: CapsuleShape2D
 var _apex_y: float = INF
 var _off_floor_t: float = 0.0
 var _buffered: StringName = &""
@@ -155,11 +156,6 @@ func _ready() -> void:
 	add_child(slide)
 	add_child(LastDrop.new(self))
 	add_child(BlockHint.new(self))
-	_full_shape = collision_shape.shape
-	_full_shape_y = collision_shape.position.y
-	_squeeze_shape = CapsuleShape2D.new()
-	_squeeze_shape.radius = Tuning.feel.squeeze_height * 0.5
-	_squeeze_shape.height = (_full_shape as CapsuleShape2D).height
 
 	spawn_position = global_position
 	if GameState.active_shelter_pos == Vector2.ZERO:
@@ -273,7 +269,6 @@ func _tick(delta: float) -> void:
 	var state_name := state_machine.get_state_name()
 	if state_name != &"Crawl" and state_name != &"Curling" and state_name != &"Tun":
 		_apex_y = global_position.y
-	_update_squeeze(delta, state_name)
 	state_machine.process_physics(delta)
 	_update_tilt(delta)
 	_update_safety(delta)
@@ -327,89 +322,6 @@ func floor_recently() -> bool:
 
 
 # --------------------------------------------------------------------------------------
-# Ciasna szczelina (M1-E2)
-# --------------------------------------------------------------------------------------
-
-func _set_squeezed(on: bool) -> void:
-	if on == is_squeezed or _squeeze_shape == null:
-		return
-	is_squeezed = on
-	_squeeze_t = 0.0
-	collision_shape.shape = _squeeze_shape if on else _full_shape
-	collision_shape.position.y = -_squeeze_shape.radius if on else _full_shape_y
-	if on:
-		Sfx.play(&"squeeze", FeelDirector.play.bind(&"creak", -20.0, 0.6), 0.6)
-
-
-## Czy pelne cialo, lekko uniesione nad podloge, weszloby w teren w miejscu pos + offset.
-func _full_body_blocked(offset: Vector2) -> bool:
-	return _shape_blocked(_full_shape, _full_shape_y, offset)
-
-
-func _shape_blocked(shape: Shape2D, center_y: float, offset: Vector2) -> bool:
-	var q := PhysicsShapeQueryParameters2D.new()
-	q.shape = shape
-	q.transform = Transform2D(collision_shape.rotation, global_position + Vector2(0.0, center_y - 0.6) + offset)
-	q.collision_mask = TERRAIN_WORLD_MASK
-	q.exclude = [get_rid()]
-	return not get_world_2d().direct_space_state.intersect_shape(q, 1).is_empty()
-
-
-## Splaszczenie ma sens tylko wtedy, gdy przed pyskiem jest miejsce dla plaskiego ciala, a dla pelnego nie.
-func _squeeze_helps(dir: float) -> bool:
-	var ahead := Vector2(dir * Tuning.feel.squeeze_look, 0.0)
-	if not _full_body_blocked(ahead):
-		return false
-	for lift: float in [0.0, -1.5]:
-		if not _shape_blocked(_squeeze_shape, -_squeeze_shape.radius, ahead + Vector2(0.0, lift)):
-			return true
-	return false
-
-
-## Strop nad ktoryms z punktow xs, na tyle wysoko, zeby splaszczony sie zmiescil, ale nizej niz cale cialo.
-func _low_ceiling(xs: Array[float]) -> bool:
-	var F: FeelTuning = Tuning.feel
-	var space := get_world_2d().direct_space_state
-	for x in xs:
-		var from := global_position + Vector2(x, -3.0)
-		var q := PhysicsRayQueryParameters2D.create(from, global_position + Vector2(x, -F.hitbox_height - 0.8), TERRAIN_WORLD_MASK, [get_rid()])
-		var hit := space.intersect_ray(q)
-		if not hit.is_empty() and (hit.normal as Vector2).y > 0.3 and global_position.y - (hit.position as Vector2).y >= F.squeeze_height:
-			return true
-	return false
-
-
-func _update_squeeze(delta: float, state_name: StringName) -> void:
-	if collision_shape.disabled:
-		return
-	_squeeze_t += delta
-	var F: FeelTuning = Tuning.feel
-	if not is_squeezed:
-		if (state_name != &"Crawl" and state_name != &"Swim") or is_wall_climbing:
-			return
-		var axis := controls.axis(&"move_left", &"move_right")
-		if absf(axis) < 0.05:
-			return
-		var d := signf(axis)
-		if _low_ceiling([d * 4.0, d * 7.5, d * 9.0]) and _squeeze_helps(d):
-			_set_squeezed(true)
-		return
-	if _squeeze_t < F.squeeze_hold:
-		return
-	# wraca do pelnej wysokosci dopiero, gdy sie zmiesci (nigdy w teren) i nie ma stropu tuz przed pyskiem,
-	# inaczej migotalby na progu
-	var ahead := signf(controls.axis(&"move_left", &"move_right"))
-	if ahead != 0.0 and _low_ceiling([ahead * 7.5, ahead * 9.0]) and _squeeze_helps(ahead):
-		return
-	# na zboczu pelne cialo potrzebuje miejsca odrobine wyzej; w szczelinie strop na to nie pozwala
-	for lift: float in [0.0, -1.5, -3.0]:
-		if not _full_body_blocked(Vector2(0.0, lift)):
-			global_position.y += lift
-			_set_squeezed(false)
-			return
-
-
-# --------------------------------------------------------------------------------------
 # Bezpieczenstwo: zasypanie (M1-E3), ostatnia bezpieczna pozycja, ubite sciezki (M1-E9)
 # --------------------------------------------------------------------------------------
 
@@ -427,7 +339,7 @@ func is_buried(at: Vector2 = Vector2.INF) -> bool:
 	if at == Vector2.INF and is_wall_climbing:
 		return float(w.density_smooth(p + Vector2(0, -5))) > 0.0
 	# srodek wolny, a boki w materiale: waska szczelina, nie zasypanie (wyrzucanie w gore dawalo petle)
-	var y := -3.0 if is_squeezed else -5.0
+	var y := -5.0
 	if float(w.density_smooth(p + Vector2(0, y))) <= 0.0:
 		return false
 	return float(w.density_smooth(p + Vector2(-7, y))) > 0.0 or float(w.density_smooth(p + Vector2(7, y))) > 0.0
@@ -475,12 +387,13 @@ func unbury(force: bool = false) -> bool:
 				break
 	if best == Vector2.INF:
 		return false
+	# blisko: obraz dojezdza sam, bez skoku kamery
+	var far := global_position.distance_to(best) > Tuning.feel.unbury_radius
 	global_position = best
-	_set_squeezed(false)
 	_apex_y = best.y
 	velocity = Vector2.ZERO
 	reset_physics_interpolation()
-	if smooth_camera != null:
+	if smooth_camera != null and far:
 		smooth_camera.sync_to_target()
 	return true
 
@@ -517,7 +430,7 @@ func apply_gravity(delta: float) -> void:
 	velocity.y = minf(max_fall_speed, velocity.y + gravity * delta)
 
 
-## move_and_slide + soft landing squash.
+## move_and_slide + ladowanie: ugiecie nog i obloczek.
 func soft_move_and_slide() -> void:
 	var fall_speed := velocity.y
 	var from_y := global_position.y
@@ -595,20 +508,37 @@ func cling_step(delta: float, want: Vector2) -> bool:
 	cling_normal = n
 	var t := SurfacePath.tangent(n)
 	var along := want.dot(t)
-	# puszczenie: w dol pod sufitem, w bok od sciany. Z klawiszem w gore nigdy, bo zaraz zlapalby znowu
-	if want.y > -0.25 and want.length() > 0.5 and absf(along) < 0.45 and want.dot(n) > 0.6:
-		return false
+	# puszczenie: w dol pod sufitem, w bok od sciany. Trzeba chwile pchac, bo musniecie klawisza to nie decyzja.
+	# Z klawiszem w gore nigdy: zaraz zlapalby znowu
+	if not want.is_equal_approx(_cling_edge):
+		_cling_edge = Vector2.ZERO
+	var off := want.y > -0.25 and want.length() > 0.5 and absf(along) < 0.45 and want.dot(n) > 0.6
+	_push_off_t = _push_off_t + delta if off and _cling_edge == Vector2.ZERO else 0.0
+	if _push_off_t > 0.0:
+		if _push_off_t >= F.cling_release_s or _ground_below():
+			return false
+		velocity = Vector2.ZERO
+		return true
 	if absf(along) > 0.35:
 		# ten sam klawisz nie zawraca: pod nawisem "w gore i w bok" chodziloby tam i z powrotem
 		if _cling_travel == 0.0 or not want.is_equal_approx(_cling_want):
 			_cling_travel = signf(along)
 			_cling_want = want
+			_cling_halt = false
+		elif along * _cling_travel < 0.0 and not (want.y < -0.25 and n.y < -0.3):
+			# powierzchnia zawrocila i dalej szedlby w przeciwna strone niz klawisz: staje i czeka.
+			# Przez sam szczyt przechodzi, bo tam zaraz jest ziemia
+			_cling_halt = true
 	elif want.length() < 0.3:
 		_cling_travel = 0.0 # bez klawiszy wisi
+	if want.length() < 0.3 or not want.is_equal_approx(_cling_want):
+		_cling_halt = false
 	# przytrzymany klawisz prowadzi dalej w tym samym kierunku: przez kat, pod sufit, za krawedz
-	if n.y < -F.cling_exit_ny and (_cling_travel == 0.0 or _surface.normal_at(_cling_travel * 7.0).y < -F.cling_exit_ny) and (_cling_travel == 0.0 or _ground_below()):
+	# schodzac za krawedz patrzy dalej: na samym rogu jest jeszcze plasko i wracalby do chodu
+	var ahead := 7.0 if _cling_edge == Vector2.ZERO else 13.0
+	if n.y < -F.cling_exit_ny and (_cling_travel == 0.0 or _surface.normal_at(_cling_travel * ahead).y < -F.cling_exit_ny) and (_cling_travel == 0.0 or _ground_below()):
 		return false
-	if _cling_no_progress(delta, want):
+	if _cling_halt or _cling_no_progress(delta, want):
 		# slepy kat: stoi spokojnie zamiast dreptac w miejscu, az gracz zmieni kierunek
 		cling_normal = held
 		velocity = Vector2.ZERO
@@ -680,6 +610,9 @@ func start_cling(n: Vector2, travel: float = 0.0) -> void:
 	cling_normal = n
 	_cling_travel = travel
 	_cling_want = Vector2.ZERO
+	_cling_edge = Vector2.ZERO
+	_cling_halt = false
+	_push_off_t = 0.0
 	_cling_stuck = 0.0
 	_cling_mark = Vector2.INF
 	_cling_rest = false
@@ -693,7 +626,41 @@ func can_climb_down_edge() -> bool:
 	if not _surface.trace(get_world_2d().direct_space_state, [get_rid()], center, Vector2.UP):
 		return false
 	var dir := -1.0 if facing_left else 1.0
-	return _surface.normal_at(dir * 11.0).dot(Vector2(dir, 0.0)) > 0.6
+	# cienka polka ma bok krotszy niz cialo: na 11 px jest juz jej spod, wiec szuka boku po drodze
+	for s: float in [11.0, 9.0, 7.0, 5.0]:
+		if _surface.normal_at(dir * s).x * dir > 0.6:
+			return true
+	return false
+
+
+## Glebokosc pod krawedzia, do ktorej idzie: wiecej niz edge_drop px to przepasc, nie stopien.
+func is_drop_ahead(dir: float, ahead: float = 8.0) -> bool:
+	if not is_on_floor():
+		return false
+	var from := global_position + Vector2(dir * ahead, -4.0)
+	var space := get_world_2d().direct_space_state
+	if not SurfacePath._ray(space, [get_rid()], global_position + Vector2(0.0, -4.0), from).is_empty():
+		return false
+	var hit := SurfacePath._ray(space, [get_rid()], from, from + Vector2(0.0, 4.0 + Tuning.feel.edge_drop))
+	# stok za stromy na chod to tez przepasc: zjechalby po nim
+	return hit.is_empty() or hit.normal.x * dir > sin(floor_max_angle)
+
+
+## Idac przechodzi za krawedz i dalej po scianie w dol, zamiast spasc. want: trzymany klawisz.
+func wrap_edge(want: Vector2) -> void:
+	start_cling(Vector2.UP, -1.0 if facing_left else 1.0)
+	_cling_want = want
+	_cling_edge = want
+
+
+## Zbocze za strome na zwykly chod, ale nie pionowe: w te strone wchodzi samo, bez klawisza w gore.
+func detect_steep_ahead(dir: float) -> Dictionary:
+	var from := global_position + Vector2(0.0, -4.0)
+	var hit := SurfacePath._ray(get_world_2d().direct_space_state, [get_rid()], from, from + Vector2(dir * 9.5, 0.0))
+	if hit.is_empty():
+		return {}
+	var n: Vector2 = hit.normal
+	return hit if n.x * dir < 0.0 and n.y > -cos(floor_max_angle) and n.y < -0.2 else {}
 
 
 ## Wisi zaklinowany: nie stoi na ziemi, a mimo to nie spada.
@@ -720,8 +687,7 @@ func detect_crevice() -> Dictionary:
 
 ## TUN: swap the 16x11 crawling capsule for an ~11x11 circle that can roll.
 func set_tun_shape(enabled: bool) -> void:
-	# w szczelinie beczulka (11 px) weszlaby w teren: zostaje plaski ksztalt
-	if tun_shape == null or (enabled and is_squeezed):
+	if tun_shape == null:
 		return
 	collision_shape.set_deferred(&"disabled", enabled)
 	tun_shape.set_deferred(&"disabled", not enabled)
@@ -815,7 +781,7 @@ func detect_reach_wall(input_x: float = 0.0) -> Dictionary:
 ## want_x: kierunek trzymany przez gracza. Wola sie co takt, bo liczy tez czas trzymania; `ready` mowi,
 ## ze klawisz jest trzymany dosc dlugo (do tego czasu cialo ma czekac na scianie, a nie odpadac).
 func detect_bridge(want_x: float, delta: float) -> Dictionary:
-	if want_x * cling_normal.x < 0.5 or is_squeezed or not can_reach():
+	if want_x * cling_normal.x < 0.5 or not can_reach():
 		_bridge_t = 0.0
 		return {}
 	var space := get_world_2d().direct_space_state
@@ -836,6 +802,10 @@ func detect_bridge(want_x: float, delta: float) -> Dictionary:
 func start_reach(hold: Vector2, n: Vector2, bridging: bool = false) -> void:
 	is_bridging = bridging
 	_bridge_t = 0.0
+	_reach_from = global_position + Vector2(0.0, -5.0) - cling_normal * _cling_support(cling_normal) if bridging else Vector2.INF
+	_reach_from_n = cling_normal
+	_reach_best = INF
+	_reach_still = 0.0
 	is_wall_climbing = true
 	is_stretching = true
 	reach_hold = hold
@@ -847,6 +817,11 @@ func start_reach(hold: Vector2, n: Vector2, bridging: bool = false) -> void:
 
 func can_reach() -> bool:
 	return _reach_block <= 0.0
+
+
+## Trzyma sie sciany, ale donikad nie idzie.
+func is_cling_idle() -> bool:
+	return is_wall_climbing and _cling_travel == 0.0
 
 
 func can_switch_crevice_wall() -> bool:
@@ -868,6 +843,23 @@ func mark_crevice_switch() -> void:
 	_crevice_switch_cd = 0.28
 
 
+## Wraca na sciane, z ktorej siegal: tego juz nic nie przerywa.
+func is_turning_back() -> bool:
+	return is_bridging and not _reach_from.is_finite()
+
+
+## Przerwane siegniecie ze sciany wraca na nia, zamiast spasc. False, gdy nie ma dokad.
+func turn_back() -> bool:
+	if not _reach_from.is_finite():
+		return false
+	var at := _reach_from
+	var n := _reach_from_n
+	start_reach(at, n)
+	_reach_block = Tuning.feel.reach_retry_delay
+	is_bridging = true # wraca po drugiej stronie, wiec "od sciany" znaczy teraz odwrotnie
+	return true
+
+
 ## Podciaga cialo do chwytu. Zwraca false, gdy sie skonczylo: chwyt (is_wall_climbing) albo rezygnacja.
 func reach_step(delta: float) -> bool:
 	var F: FeelTuning = Tuning.feel
@@ -880,8 +872,12 @@ func reach_step(delta: float) -> bool:
 		is_stretching = false
 		start_cling(reach_normal, dir)
 		return false
-	var max_reach := maxf(F.climb_reach, F.bridge_reach) + 4.0
-	if _reach_time > F.reach_give_up or center.distance_to(reach_hold) > max_reach:
+	var max_reach := maxf(F.climb_reach, F.bridge_reach) + 8.0
+	_reach_still = 0.0 if left.length() < _reach_best - 0.3 else _reach_still + delta
+	_reach_best = minf(_reach_best, left.length())
+	if _reach_still > F.reach_give_up or _reach_time > F.reach_give_up * 6.0 or center.distance_to(reach_hold) > max_reach:
+		if turn_back():
+			return true
 		is_stretching = false
 		is_wall_climbing = false
 		_reach_block = F.reach_retry_delay
@@ -1079,8 +1075,6 @@ func get_speed_multiplier() -> float:
 		# M1-E6: tafla puszcza stopniowo, bez szarpniecia na koncu
 		var held := surface_tension_timer / maxf(0.01, surface_tension_delay)
 		mult *= lerpf(1.0, surface_tension_speed_mult, smoothstep(0.0, 1.0, held))
-	if is_squeezed:
-		mult *= Tuning.feel.squeeze_speed_mult
 	if rig != null:
 		# while the barrel is still unwinding the legs only gradually find grip
 		mult *= 1.0 - clampf(rig.get_curl_amount(), 0.0, 1.0)
@@ -1255,7 +1249,6 @@ func reset_to_shelter() -> void:
 	var target := GameState.active_shelter_pos
 	if target == Vector2.ZERO:
 		target = spawn_position
-	_set_squeezed(false)
 	_apex_y = target.y
 	global_position = target
 	velocity = Vector2.ZERO
@@ -1288,7 +1281,6 @@ func reset_to_shelter() -> void:
 
 
 func reset_to_spawn() -> void:
-	_set_squeezed(false)
 	_apex_y = spawn_position.y
 	global_position = spawn_position
 	velocity = Vector2.ZERO

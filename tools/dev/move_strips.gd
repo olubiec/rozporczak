@@ -75,6 +75,7 @@ func _run() -> void:
 	p = load("res://src/player/Player.tscn").instantiate()
 	add_child(p)
 	WaterSim.detach()
+	p.smooth_camera.limit_right = 10000
 	p.smooth_camera.limit_left = -10000
 	p.smooth_camera.limit_top = -10000
 	await _place(Vector2(-40, 60))
@@ -96,6 +97,17 @@ func _run() -> void:
 	await _strip("zawracanie na scianie", [&"move_down"], 3)
 	await _place(Vector2(130, -60))
 	await _strip("krawedz: z gory na sciane", [&"move_left", &"move_down"], 9)
+	# polki nad przepascia: krawedz na samym klawiszu w bok, szczelina miedzy polkami, strome zbocze
+	_ground([Vector2(1000, 0), Vector2(1080, 0), Vector2(1080, 90), Vector2(1000, 90)])
+	_ground([Vector2(1300, 0), Vector2(1360, 0), Vector2(1360, 90), Vector2(1300, 90)])
+	_ground([Vector2(1378, 0), Vector2(1440, 0), Vector2(1440, 90), Vector2(1378, 90)])
+	_ground([Vector2(1600, 0), Vector2(1700, 0), Vector2(1716, -40), Vector2(1790, -40), Vector2(1790, 60), Vector2(1600, 60)])
+	await _place(Vector2(1064, 0))
+	await _strip("krawedz: sam klawisz w prawo", [&"move_right"], 9)
+	await _place(Vector2(1344, 0))
+	await _strip("szczelina 18 px: sam klawisz w prawo", [&"move_right"], 12)
+	await _place(Vector2(1680, 0))
+	await _strip("strome zbocze 68 st.: sam klawisz w prawo", [&"move_right"], 12)
 	await _place(Vector2(-60, 60))
 	await _strip("ruszanie", [&"move_right"], 2)
 	await _strip("zatrzymanie", [], 2)

@@ -124,6 +124,7 @@ func _climb(sd: int) -> void:
 		var dir := 1.0 if rng.randf() < 0.5 else -1.0
 		Input.action_press(&"move_up")
 		var last := p.global_position
+		var seen := -1
 		for i in 8 * 60:
 			if i % 45 == 0:
 				# utknal: gracz sprobowalby w druga strone
@@ -136,7 +137,10 @@ func _climb(sd: int) -> void:
 			await get_tree().physics_frame
 			p.hydration = p.max_hydration
 			best = minf(best, p.global_position.y)
-			if p.velocity.y < -4.0 and p.state_machine.get_state_name() == &"Crawl":
+			# cialo rysuje sie w klatkach obrazu: przy obciazonej maszynie na jedna przypada kilka krokow fizyki
+			var drawn := Engine.get_process_frames() != seen
+			seen = Engine.get_process_frames()
+			if drawn and p.velocity.y < -4.0 and p.state_machine.get_state_name() == &"Crawl":
 				tilt_frames += 1
 				# spine: 0 ogon, 12 pysk
 				var nose_down := p.rig.body.spine[12].y > p.rig.body.spine[0].y + 3.0

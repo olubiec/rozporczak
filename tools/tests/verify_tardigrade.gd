@@ -302,7 +302,16 @@ func _run() -> void:
 			if (p.global_position.x - 987.0) * dir > 25.0:
 				break
 		_assert((p.global_position.x - 987.0) * dir > 25.0, "szczelina 14 px: wychodzi po drugiej stronie (x %.0f, y %.0f)" % [p.global_position.x, p.global_position.y])
-		_assert(deep > 40.0 and hop < 2.0, "szczelina: spada na dno i nie jest wyrzucany w gore (%.0f px, %.1f px/takt)" % [deep, hop])
+		_assert(deep < 20.0 and hop < 2.0, "szczelina: przechodzi gora, nie wpada i nie jest wyrzucany (%.0f px, %.1f px/takt)" % [deep, hop])
+		# wrzucony na dno tez wychodzi
+		await _place(Vector2(987, 58))
+		_press([&"move_right"] if dir > 0.0 else [&"move_left"])
+		for i in 600:
+			await get_tree().physics_frame
+			p.hydration = p.max_hydration
+			if (p.global_position.x - 987.0) * dir > 25.0:
+				break
+		_assert((p.global_position.x - 987.0) * dir > 25.0, "szczelina 14 px: z dna wychodzi (x %.0f, y %.0f)" % [p.global_position.x, p.global_position.y])
 	_press([])
 
 	# 9c. dolek w ksztalcie V o zboczach do przejscia (53 st.): to nie szczelina, nie lapie sie bokow

@@ -91,7 +91,7 @@ func _run() -> void:
 			if flips >= 6:
 				shaky += 1
 				print("  shaky %d flips at %s dir %s -> %s %s" % [flips, at.round(), d, p.global_position.round(), p.state_machine.get_state_name()])
-			if world.density_smooth(p.global_position + Vector2(0, -5)) > 0.0 and not p.is_squeezed and not p.is_wall_climbing:
+			if world.density_smooth(p.global_position + Vector2(0, -5)) > 0.0 and not p.is_wall_climbing:
 				buried += 1
 				print("  buried at %s dir %s -> %s" % [at.round(), d, p.global_position.round()])
 		if best < 10.0:

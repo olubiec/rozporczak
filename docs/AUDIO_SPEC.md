@@ -139,7 +139,6 @@ krótki, nienatrętny i bez wyraźnej wysokości dźwięku.
 | `climb` | 3 | 60–100 ms | ciche | zaczepienie pazurków |
 | `land_soft` | 2 | 100–150 ms | zwykłe | miękkie klapnięcie |
 | `land_hard` | 2 | 200–300 ms | zwykłe | pełne „plask” z obłoczkiem |
-| `squeeze` | 3 | 250–400 ms | ciche | cichy gumowy skrzyp w ciasnej szczelinie |
 | `curl_tun` | 1 | 400 ms | zwykłe | zwijanie, suchnąca błonka |
 | `wake` | 1 | 500 ms | zwykłe | rozprostowanie z westchnięciem wilgoci |
 

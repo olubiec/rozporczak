@@ -234,16 +234,18 @@ func _place(v: View) -> void:
 	if not is_instance_valid(v.player):
 		return
 	var cam := v.player.smooth_camera
-	var want := v.rect.size * 0.5 + Vector2.ONE * MARGIN - cam.global_position * cam.zoom
+	# zblizenie robi sie przy skladaniu: rysowane w siatce 320x180 gubiloby i dublowalo piksele
+	var z := cam.zoom.max(Vector2.ONE)
+	var want := v.rect.size * 0.5 + Vector2.ONE * MARGIN - cam.global_position
 	var grid := want.round()
 	var rest := want - grid if smooth else Vector2.ZERO
 	for i in v.ports.size():
-		v.ports[i].canvas_transform = Transform2D(0.0, cam.zoom, 0.0, grid)
+		v.ports[i].canvas_transform = Transform2D(0.0, grid)
 		var pic := v.pics[i]
 		var actor: Player = v.actors[i]
-		var own: Vector2 = actor.draw_remainder() * cam.zoom if smooth and is_instance_valid(actor) else Vector2.ZERO
+		var own: Vector2 = actor.draw_remainder() if smooth and is_instance_valid(actor) else Vector2.ZERO
 		pic.dest = v.rect
-		pic.src = Rect2(Vector2.ONE * MARGIN - rest - own, v.rect.size)
+		pic.src = Rect2(Vector2.ONE * MARGIN + (v.rect.size - v.rect.size / z) * 0.5 - rest - own, v.rect.size / z)
 		pic.queue_redraw()
 
 

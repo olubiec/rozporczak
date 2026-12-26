@@ -75,7 +75,7 @@ func _run() -> void:
 				tilt += absf(angle_difference(ot, p.visual_root.rotation))
 				moved += p.global_position.distance_to(op)
 				if trace:
-					print("%d pos %s cling %s n %s trav %.0f stretch %s br %s rest %s sq %s rot %.2f floor %s axis %.2f face %s n %s" % [i, p.global_position - Vector2(x0, 0), p.is_wall_climbing, p.cling_normal, p._cling_travel, p.is_stretching, p.is_bridging, p._cling_rest, p.is_squeezed, p.visual_root.rotation, p.is_on_floor(), axis, p.rig._drawn_face, p.rig.surface_normal()])
+					print("%d pos %s cling %s n %s trav %.0f stretch %s br %s rest %s rot %.2f floor %s axis %.2f face %s n %s" % [i, p.global_position - Vector2(x0, 0), p.is_wall_climbing, p.cling_normal, p._cling_travel, p.is_stretching, p.is_bridging, p._cling_rest, p.visual_root.rotation, p.is_on_floor(), axis, p.rig._drawn_face, p.rig.surface_normal()])
 			oa = axis
 			ot = p.visual_root.rotation
 			op = p.global_position

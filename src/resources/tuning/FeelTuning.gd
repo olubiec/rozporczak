@@ -9,11 +9,11 @@ extends Resource
 @export var climb_speed: float = 18.0
 @export var climb_max_free_angle_deg: float = 62.0
 ## Jak wysoko nad cialem niesporczak siega do sciany, ktorej jeszcze nie dotyka (px).
-@export var climb_reach: float = 25.0
+@export var climb_reach: float = 21.0
 ## Jak daleko w bok siega przy tym do sciany (px).
-@export var climb_reach_side: float = 21.0
+@export var climb_reach_side: float = 16.0
 ## Ze sciany na przeciwlegla (px): trzymasz kierunek od sciany, a niesporczak przeciaga cialo na druga strone.
-@export var bridge_reach: float = 28.0
+@export var bridge_reach: float = 24.0
 @export var bridge_hold_s: float = 0.1
 ## 1/s: obrot ciala przy siegnieciu z nawisu (glowa w dol); zwykly obrot to 9.
 @export var bridge_turn_rate: float = 26.0
@@ -47,9 +47,13 @@ extends Resource
 @export_group("Climb and fall")
 ## Podciaganie do dosiegnietego chwytu (mnoznik predkosci wspinaczki).
 @export var reach_speed_mult: float = 1.5
-## Po tylu sekundach bez chwytu odpuszcza, a po porazce tyle nie probuje znowu.
-@export var reach_give_up: float = 0.9
+## Po tylu sekundach bez zblizenia do chwytu odpuszcza, a po porazce tyle nie probuje znowu.
+@export var reach_give_up: float = 0.35
 @export var reach_retry_delay: float = 0.7
+## s: tyle trzeba pchac od sciany (albo w dol pod sufitem), zeby pazury puscily.
+@export var cling_release_s: float = 0.3
+## px: za krawedzia glebsza niz tyle nie spada, tylko schodzi po scianie.
+@export var edge_drop: float = 16.0
 ## px: szczelina wezsza od tego nie klinuje, tylko daje chwyt po obu stronach.
 @export var crevice_width: float = 18.0
 ## s: tyle bez spadania w powietrzu znaczy, ze cialo sie zaklinowalo.
@@ -78,19 +82,23 @@ extends Resource
 @export var carry_speed_penalty: float = 0.16
 @export var land_thud_speed: float = 120.0
 @export var land_lock_time: float = 0.15
-## Dopiero od tej predkosci ladowania cialo sie splaszcza (male progi nie wygladaja jak skoki).
+## Dopiero od tej predkosci ladowania nogi sie uginaja (male progi nie wygladaja jak skoki).
 @export var land_squash_speed: float = 80.0
 @export var hitbox_height: float = 10.0
-@export var squeeze_height: float = 6.0
-@export var squeeze_speed_mult: float = 0.5
 @export var unbury_radius: float = 24.0
 @export var surface_tension_delay: float = 0.28
 ## Ile wilgoci (z ok. 100) traci sie na sekunde w wilgotnej fazie; mnozniki pory dnia w WorldTuning.
 @export var air_drain_rate: float = 1.25
-## Kamera wyprzedza ruch o tyle px (poziomo, pionowo), gdy trwa dluzej niz look_delay; look_speed w px/s.
-@export var camera_look: Vector2 = Vector2(26.0, 12.0)
-@export var camera_look_delay_s: float = 0.35
-@export var camera_look_speed: float = 14.0
+## Kamera wyprzedza ruch o tyle px (poziomo, pionowo), gdy trwa dluzej niz look_delay; dochodzi tam w look_time s.
+@export var camera_look: Vector2 = Vector2(22.0, 10.0)
+@export var camera_look_delay_s: float = 0.45
+@export var camera_look_time: float = 1.3
+## s: jak miekko kamera dogania postac (poziomo, pionowo); dalej niz far_from px stopniowo skraca sie do time_far.
+@export var camera_time: Vector2 = Vector2(0.34, 0.5)
+@export var camera_time_far: float = 0.2
+@export var camera_far_from: float = 14.0
+## px: w takim oknie wokol srodka postac moze sie kolysac, a obraz prawie stoi.
+@export var camera_window: Vector2 = Vector2(3.0, 7.0)
 ## Turlajaca sie barylka obraca sie w tylu krokach na obrot (16 przy 120 kl./s jest gladkie, a piksele nie drza).
 @export var tun_roll_steps: int = 16
 @export var water_exit_speed_mult: float = 0.3
@@ -146,6 +154,12 @@ extends Resource
 @export var cover_cells_no_evap: int = 3
 @export var breach_volume: float = 0.5
 @export var breach_max_delay: float = 1.0
+## Tyle chunkow w kazda strone od gracza liczy sie na biezaco. Granica obszaru dziala jak tama, wiec musi byc
+## daleko za kadrem: inaczej spietrzona woda opada na oczach gracza.
+@export var water_active_chunks: int = 2
+## Nowa gra: najdluzszy czas (ms) i liczba krokow ukladania sie pierwszej wody przed pokazaniem swiata.
+@export var water_start_ms: float = 1500.0
+@export var water_start_steps: int = 1200
 @export var settle_steps_per_chunk: int = 200
 @export var settle_budget_ms: float = 1500.0
 @export var settle_tolerance: float = 0.02
@@ -169,7 +183,7 @@ extends Resource
 @export_group("Crawl and fall (PLAN_MVP 4.2)")
 ## px: najwiekszy garb tulowia na nierownym podlozu (tylko rysunek).
 @export var crawl_hump_px: float = 1.2
-## px wysokosci spadku: od tej rozplaszcza najslabiej, od tej najmocniej.
+## px wysokosci spadku: od tej nogi uginaja sie najslabiej, od tej najmocniej.
 @export var land_squash_min_height: float = 16.0
 @export var land_squash_full_height: float = 72.0
 ## px: od tej wysokosci obloczek w kolorze podloza, od tej takze lekka wibracja.
@@ -180,16 +194,6 @@ extends Resource
 @export var land_dust_speed_min: float = 22.0
 @export var land_dust_speed_max: float = 48.0
 @export var land_heavy_height: float = 48.0
-
-@export_group("Squeeze (M1-E2)")
-## px: o tyle przed cialem szuka niskiego stropu.
-@export var squeeze_look: float = 2.0
-## s: tyle najkrocej zostaje splaszczony, zeby nie migotal na progu szczeliny.
-@export var squeeze_hold: float = 0.15
-## Rysunek: wydluzenie, splaszczenie (ulamek grubosci) i wysokosc osi nad podlozem w px.
-@export var squeeze_stretch: float = 0.22
-@export var squeeze_flatten: float = 0.32
-@export var squeeze_ride: float = 4.0
 
 @export_group("Input forgiveness (PLAN_MVP 4.1)")
 @export var input_buffer_s: float = 0.12

@@ -57,6 +57,8 @@ const SHAPE_HOLD := 0.35     # s: po zmianie obrysu tyle stoi, chyba ze podloze 
 const SHAPE_HOLD_WALK := 0.06 # w marszu krocej; pchanie w miejscu to nie marsz
 const WALK_SPEED := 6.0      # px/s
 const SHAPE_FAR := 2.2
+const ROLL_START := 0.09      # rad: od takiej roznicy kata rysunek obraca sie w kazdej klatce, az dojdzie do ROLL_STOP
+const ROLL_STOP := 0.012
 const LEAN_STOP := 0.85      # rad: noga nie wychyla sie dalej od pionu grzbietu, inaczej ciagnie sie jak ogon
 const LEAN_HIND := 0.7
 const SLIP_LIMIT := 4.4      # stopa dalej od swojego miejsca: krok poza kolejnoscia, noga sie nie ciagnie
@@ -117,7 +119,6 @@ var _held := 0.0             # kat tulowia, utrzymywany do wyraznej zmiany podlo
 var _turning := false
 var _steep := 0.0            # 0 ziemia, 1 sciana i sufit
 var _hang := 0.0             # 0..1: rozciagniety miedzy podlozem a chwytem nad glowa
-var _squeeze := 0.0          # 0..1: splaszczony w szczelinie
 var _hump := 0.0             # px garbu na nierownym podlozu
 var _t := 0.0
 var _phase := 0.0            # faza chodu 0..1
@@ -125,10 +126,11 @@ var _paddle := 0.0
 var _paddle_rate := 1.0
 var _breath := 0.0           # faza kolysania tulowia, 2 razy wolniejsza od krokow
 var _shape_t := 0.0
+var _rolling := false
 var _flow := 0.0            # 0 stoi, 1 idzie: sila fali tulowia
 var _moved := Vector2.ZERO    # przesuniecie ciala w tej klatce
 var _speed := 0.0            # wygladzona predkosc wzdluz podloza
-var _sq := 0.0               # sprezystosc: ladowanie, mlaski pedzla
+var _sq := 0.0               # ugiecie nog: ladowanie, mlaski pedzla
 var _sq_v := 0.0
 var _sq_back := 0.0         # to samo dla zadu, chwile pozniej: laduje przod, potem tyl
 var _slow := 0.0            # wolniej wygladzona predkosc: roznica = ruszanie albo hamowanie
@@ -467,7 +469,7 @@ func flash_belly() -> void:
 	_orbs.flash = 1.0
 
 
-## Dodatnie = wyzszy i krotszy, ujemne = splaszczony.
+## Dodatnie = tulow podskakuje na nogach, ujemne = przysiada. Ksztalt ciala sie nie zmienia.
 func add_squash_impulse(amount: float) -> void:
 	_sq_v += amount
 
@@ -511,7 +513,7 @@ func _update_path() -> void:
 	if _player == null:
 		_path.flat(global_position, Vector2.UP)
 		return
-	var center := _player.global_position + Vector2(0.0, -3.0 if _player.is_squeezed else CENTER_Y)
+	var center := _player.global_position + Vector2(0.0, CENTER_Y)
 	var n := _player.cling_normal if _player.is_wall_climbing else Vector2.UP
 	var free := _mode == &"swim" or _falling or (_player.is_wall_climbing and _player.is_stretching)
 	_hollow_t = maxf(0.0, _hollow_t - get_physics_process_delta_time())
@@ -631,7 +633,7 @@ func _process(delta: float) -> void:
 	_pose_spine(1.0 - exp(-(Tuning.feel.reach_pose_rate if _reaching() else 12.0) * delta))
 	_pose_legs(delta)
 	_flush()
-	back_load.show_amount = (1.0 - smoothstep(0.0, 0.22, maxf(_curl, _curl_target))) * (1.0 - _squeeze)
+	back_load.show_amount = (1.0 - smoothstep(0.0, 0.22, maxf(_curl, _curl_target)))
 	back_load.update_load(_back_point, _lag, delta)
 	_update_belly_orbs(delta)
 
@@ -655,7 +657,6 @@ func _update_timers(delta: float) -> void:
 	_dry = move_toward(_dry, 1.0 if _dehydrated or _debug == &"dehydrated" else 0.0, delta * 2.0)
 	_steep = move_toward(_steep, smoothstep(-0.9, -0.5, surface_normal().y) if _path.hit else 0.0, delta * 4.0)
 	_hang = move_toward(_hang, 1.0 if _reaching() else 0.0, delta * 4.0)
-	_squeeze = move_toward(_squeeze, 1.0 if _player != null and _player.is_squeezed else 0.0, delta * 7.0)
 	_update_hump(delta)
 	_reach = move_toward(_reach, 1.0 if _edge_reach and _mode == &"idle" else 0.0, delta * 3.0)
 	var air := false
@@ -748,18 +749,14 @@ func _pose_spine(follow: float) -> void:
 		moving = 1.0 if _debug == &"crawl" else clampf(absf(_speed) / 10.0, 0.0, 1.0)
 	var swim := anim == &"swim" or anim == &"fall"
 	var length := LEN
-	length *= 1.0 - _sq * 0.9
 	length *= 1.0 + 0.16 * _hang
 	length += _pull * Tuning.feel.start_pull_px
 	length *= 1.0 + 0.10 * _bump(pierce)
-	length *= 1.0 + Tuning.feel.squeeze_stretch * _squeeze
 	length = lerpf(length, TUN_LEN, smoothstep(0.0, 1.0, curl))
-	body.puff = 1.0 - 0.14 * _dry + _sq + (0.05 * sin(wake * 40.0) if wake >= 0.0 else 0.0)
-	body.puff *= 1.0 - Tuning.feel.squeeze_flatten * _squeeze
+	body.puff = 1.0 - 0.14 * _dry + (0.05 * sin(wake * 40.0) if wake >= 0.0 else 0.0)
 	body.tun = smoothstep(0.35, 1.0, curl)
 	# oddech: cale cialo osiada o 1 px, rysunek sie nie rozciaga
 	var ride := lerpf(RIDE - (0.9 * smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(_t * 1.9)) if moving < 0.1 and anim == &"idle" else 0.0), 6.5, smoothstep(0.2, 1.0, curl)) + _sq * 14.0 - 2.2 * _dry - HUG * _steep
-	ride = lerpf(ride, Tuning.feel.squeeze_ride, _squeeze)
 	var s0 := _s0() + absf(_pull) * Tuning.feel.start_pull_px * 0.5 * _drawn_face
 	var target := PackedVector2Array()
 	target.resize(TardigradeBody.N)
@@ -839,6 +836,11 @@ func _settle(now: bool) -> void:
 	var far := 0.0
 	for i in TardigradeBody.N:
 		far = maxf(far, _shape[i].distance_to(_spine[i]))
+	# prawdziwy obrot (rog, zbocze, chwyt) idzie plynnie, klatka po klatce; czekanie robilo z niego skoki
+	var turned := absf((_shape[12] - _shape[0]).angle_to(_spine[12] - _spine[0]))
+	# kto pcha w miejscu, ten drobno drzy: wtedy prog jest wyzszy
+	_rolling = turned > (ROLL_STOP if _rolling else ROLL_START if absf(_slow) > WALK_SPEED else ROLL_START * 2.0)
+	now = now or _rolling
 	_shape_t += get_process_delta_time()
 	var walks := absf(_slow) > WALK_SPEED
 	if now or far > SHAPE_FAR or (far > (SETTLE_WALK if walks else SETTLE) and _shape_t > (SHAPE_HOLD_WALK if walks else SHAPE_HOLD)):

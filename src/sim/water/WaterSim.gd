@@ -263,13 +263,14 @@ func _mark_ground(i0: int, i1: int) -> void:
 # Obszar aktywny i tykanie
 # --------------------------------------------------------------------------------------
 
-## Gracz ±1 chunk jest aktywny, reszta zamrozona (granica dziala jak sciana: nic nie ucieka).
+## Okolica gracza jest aktywna, reszta zamrozona (granica dziala jak sciana: nic nie ucieka).
 func set_focus(world_x: float) -> void:
 	if cols == 0:
 		return
 	var ch := floori((world_x - origin.x) / (cell * CHUNK_COLS))
 	_set_second(Vector2i.ZERO)
-	set_active_columns((ch - 1) * CHUNK_COLS, (ch + 2) * CHUNK_COLS)
+	var r := _wide(ch, ch)
+	set_active_columns(r.x, r.y)
 
 
 ## Dwoch graczy: blisko siebie to jeden szerszy obszar, daleko dwa osobne.
@@ -278,12 +279,29 @@ func set_foci(xa: float, xb: float) -> void:
 		return
 	var a := floori((xa - origin.x) / (cell * CHUNK_COLS))
 	var b := floori((xb - origin.x) / (cell * CHUNK_COLS))
-	if absi(a - b) <= 2:
+	var ra := _wide(a, a)
+	var rb := _wide(b, b)
+	if ra.x < rb.y and rb.x < ra.y:
 		_set_second(Vector2i.ZERO)
-		set_active_columns((mini(a, b) - 1) * CHUNK_COLS, (maxi(a, b) + 2) * CHUNK_COLS)
+		set_active_columns(mini(ra.x, rb.x), maxi(ra.y, rb.y))
 		return
-	set_active_columns((a - 1) * CHUNK_COLS, (a + 2) * CHUNK_COLS)
-	_set_second(Vector2i(clampi((b - 1) * CHUNK_COLS, 0, cols), clampi((b + 2) * CHUNK_COLS, 0, cols)))
+	set_active_columns(ra.x, ra.y)
+	_set_second(rb)
+
+
+## Kolumny wokol chunkow a..b: jeden chunk zapasu zawsze, dalsze tylko tam, gdzie teren jest juz sprobkowany
+## (probkowanie na zadanie zacieloby gre).
+func _wide(a: int, b: int) -> Vector2i:
+	var from := clampi((a - 1) * CHUNK_COLS, 0, cols)
+	var to := clampi((b + 2) * CHUNK_COLS, 0, cols)
+	for _n in Tuning.feel.water_active_chunks - 1:
+		var l := maxi(from - CHUNK_COLS, 0)
+		var r := mini(to + CHUNK_COLS, cols)
+		if _all_sampled or _sampled.slice(l, from).count(0) == 0:
+			from = l
+		if _all_sampled or _sampled.slice(to, r).count(0) == 0:
+			to = r
+	return Vector2i(from, to)
 
 
 func _set_second(r: Vector2i) -> void:
@@ -328,6 +346,11 @@ func _start_work(steps: int) -> void:
 	_task = WorkerThreadPool.add_task(_work.bind(steps), true, "WaterSim")
 
 
+## Krok jeszcze sie liczy: kto teraz ruszy siatke, ten poczeka kilka ms.
+func is_busy() -> bool:
+	return _task >= 0 and not WorkerThreadPool.is_task_completed(_task)
+
+
 ## Czeka na krok z watku (zwykle dawno gotowy) i pokazuje jego wynik.
 func _join() -> void:
 	if _task < 0:
@@ -365,6 +388,11 @@ func set_active_columns(from_col: int, to_col: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# krok ma czas az do nastepnego: czekanie na niego co klatke zacinaloby obraz
+	if _task >= 0 and _acc + delta < 1.0 / float(Tuning.feel.water_hz) and is_busy():
+		_acc += delta
+		_since_step += delta
+		return
 	_join()
 	if not auto_tick or paused or cols == 0:
 		return
@@ -956,6 +984,21 @@ func _even_out(cells: Array[int], volume: float, rate: float) -> float:
 		_v[id] = v
 	_v[cells[0]] += spare
 	return worst
+
+
+## Nowa gra: pierwsza woda uklada sie, zanim gracz ja zobaczy. Zwraca liczbe krokow.
+func settle_view(max_ms: float) -> int:
+	# od razu na szeroko: na granicy waskiego obszaru woda spietrzylaby sie i opadla juz w grze
+	var pad := (Tuning.feel.water_active_chunks - 1) * CHUNK_COLS
+	set_active_columns(_active_from - pad, _active_to + pad)
+	var t0 := Time.get_ticks_msec()
+	var n := 0
+	while n < Tuning.feel.water_start_steps and Time.get_ticks_msec() - t0 < max_ms:
+		step()
+		n += 1
+		if last_max_flow < 0.001 and _level(_active_from, _active_to, 1.0) < 0.01:
+			break
+	return n
 
 
 ## Doprowadza caly swiat do rownowagi (sen). Zwraca liczbe krokow.

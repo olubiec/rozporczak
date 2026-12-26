@@ -105,6 +105,11 @@ func build_all() -> void:
 		advance()
 
 
+## Ten etap wlewa wode albo probkuje dla niej teren.
+func touches_water() -> bool:
+	return stage >= 3 and stage <= 6
+
+
 func advance() -> void:
 	_slice_t0 = Time.get_ticks_usec()
 	if _busy:

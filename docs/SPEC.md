@@ -84,7 +84,7 @@ Decyzje podjęte po teście i wdrożone. Gdy dalsza sekcja mówi co innego, **wy
 | Parametr | Wartość |
 |---|---|
 | Pełzanie | 22 px/s, przyspieszenie 180 px/s², hamowanie 210 px/s² |
-| Wspinanie | po ścianie do 62° bez trzymania; powyżej tylko z chwytem (klawisz w górę przy ścianie), 18 px/s. Chwyt trzyma też bez klawiszy, prowadzi przez kąty i pod sufit (×0,8 prędkości). Puszcza: w dół pod sufitem, w bok od ściany, zwinięcie. W dół na krawędzi = zejście po boku. Z podłoża sięga do ściany, która zaczyna się do 20 px wyżej i 17 px w bok |
+| Wspinanie | po ścianie do 62° bez trzymania; powyżej tylko z chwytem (klawisz w górę przy ścianie), 18 px/s. Chwyt trzyma też bez klawiszy, prowadzi przez kąty i pod sufit (×0,8 prędkości). Puszcza: w dół pod sufitem, w bok od ściany, zwinięcie. W dół na krawędzi = zejście po boku. Z podłoża sięga do ściany, która zaczyna się do 21 px wyżej i 16 px w bok; ze ściany na ścianę do 24 px |
 | Pływanie | 18 px/s w wodzie z chwytem podłoża, 12 px/s w otwartej toni; pływanie zaczyna się, gdy woda sięga 6 px nad stopy (płycej = brodzenie) |
 | Grawitacja | 200 px/s², limit spadania 130 px/s |
 | Ubita ścieżka | 1,25× (patrz M1-E9) |
@@ -94,9 +94,16 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
 
 **Przypadki brzegowe:**
 - **M1-E1:** spadek z dowolnej wysokości nie zabija i nie rani. Powyżej 120 px/s jest lądowanie z „pacnięciem” (feel) i blokada ruchu 0,15 s.
-- **M1-E2:** gracz w szczelinie węższej niż hitbox (10 px) nie utyka. Hitbox przy wciśnięciu kurczy się do 6 px wysokości, tak jak ściśnięcie miękkiego ciała, a ruch spada do 0,5×. Szczeliny < 6 px są nieprzechodnie.
+- **M1-E2:** gracz w szczelinie węższej niż hitbox (10 px) nie wchodzi. Ciało się **nie spłaszcza**: staje przed otworem, a gra pokazuje krawędź, która zawadza (M1-E9). Trzeba ją poszerzyć kopaniem.
 - **M1-E3:** zasypanie. Jeśli po przebudowie bloku gracz jest w środku materiału (środek ciała i co najmniej jeden bok; same boki to szczelina), wypychamy go do najbliższej wolnej komórki w promieniu 24 px. Jeśli takiej nie ma (praktycznie niemożliwe przez M2-E3), teleport do ostatniej bezpiecznej pozycji.
 - **M1-E4:** przebudowa bloku (kolizja) pod stojącym graczem nie może dać jednej klatki „w powietrzu”. Gracz stoi na starej kolizji do końca klatki fizyki, nowa obowiązuje od następnej.
+- **M1-E10:** chwyt i krawędzie. Zasada: spadek ma być decyzją gracza, a miś nigdy nie idzie pod prąd klawisza.
+  - Puszczenie ściany wymaga pchania od niej przez `cling_release_s` (0,3 s). Gdy pod spodem jest ziemia, schodzi od razu.
+  - Krawędź głębsza niż `edge_drop` (16 px): z klawiszem w bok przechodzi za nią i schodzi po boku. Z klawiszem w górę i w bok nie schodzi: dochodzi do samej krawędzi, sięga do ściany naprzeciwko albo staje.
+  - Gdy powierzchnia zawraca i ten sam klawisz prowadziłby w przeciwną stronę, miś staje i czeka na nowy klawisz.
+  - Strome zbocze (62–78°) na drodze: wchodzi na nie samym klawiszem w bok. W locie, z klawiszem w stronę ściany, łapie ją.
+  - Zaczęte sięgnięcie kończy się samo, a przeciwny klawisz zawraca na własną ścianę.
+- **M1-E11:** kamera. Podąża na sprężynie bez szarpnięć: płynność jest ważniejsza niż trzymanie misia dokładnie na środku. Wychyla się w stronę marszu dopiero po `camera_look_delay_s` stałego ruchu, więc dreptanie w miejscu jej nie rusza.
 - **M1-E5:** krawędź świata: ściana kwarcu, nieprzekopywalna. Kamera nie pokazuje nic poza x ∈ [−1536, 1536].
 - **M1-E6:** przejście ląd–woda nie może szarpać. Prędkość jest interpolowana przez 0,28 s (napięcie powierzchniowe), a po wyjściu z wody dostajemy 0,3× przez tę chwilę.
 - **M1-E7:** prąd wody (`WaterSim.current_at`, z przepływu w symulacji) ma najwyżej 0,55 prędkości pływania z chwytem. Z chwytem pcha 20% siły, w toni 50%, więc pod prąd **zawsze** da się płynąć. Płytka spływająca woda nie wciąga w pływanie.
@@ -171,7 +178,7 @@ Gracz **nie skacze**. To niesporczak: pełznie, przywiera, spada.
 - **Deszcz:** w fazie Ranka spada objętość z pogody dnia (§8) rozłożona po powierzchni kępki, która ma otwarte niebo.
 - **Miejsce norki startowej:** generator omija niecki bez odpływu (deszcz zalewał norkę po dach) i wąskie półki. Wersja generatora jest w zapisie (`WorldGen.generation`), więc stare światy zostają bez zmian.
 - **Kamień rosy (źródło):** rzadkie (ok. 45% chunków, głębiej niż y 400) ziarno kwarcu na dnie jaskini, z którego bez końca sączy się kondensat (95 komórek/min). Kamienia nie da się wykopać. Woda wychodzi tylko do **ciśnienia** 14 komórek nad wylotem: w zamkniętym szybie nad kamieniem słup rośnie do tej wysokości i **unosi gracza** (winda, 26 px/s; przytrzymanie w dół wyłącza unoszenie, a pod sufitem gracz spoczywa i może odpłynąć w bok), a w otwartym terenie woda spływa jak każda inna (można ją kanałem doprowadzić do grządek i norki). Źródła powierzchniowe mają wylot na zboczu w dół (60 komórek/min, `head = 10`, `lift = true`): na otwartym zboczu spływają w dół, a po szczelnym zabudowaniu tworzą windę. Woda startowa (baseny, kieszenie, szyby) też jest w symulacji.
-- Symulacja działa w aktywnych chunkach (gracz ±1). Pozostałe są zamrożone. Przy śnie liczymy przyspieszone dojście do równowagi całego świata (do 200 kroków na chunk, budżet ≤ 1,5 s zasłonięte przejściem snu).
+- Symulacja działa w aktywnych chunkach: gracz ±`water_active_chunks` (2), o ile teren jest już zbudowany. Pozostałe są zamrożone. Granica działa jak tama, dlatego jest daleko poza kadrem: woda układa się, zanim gracz ją zobaczy. W nowej grze pierwsza woda układa się pod ekranem startu (do `water_start_ms`). Przy śnie liczymy przyspieszone dojście do równowagi całego świata (do 200 kroków na chunk, budżet ≤ 1,5 s zasłonięte przejściem snu).
 
 **Przypadki brzegowe:**
 - **M4-E1:** suma wody (+wsiąkniętej, +odparowanej, −deszczu) jest stała ±0,5% przez 10 minut gry. Test headless.

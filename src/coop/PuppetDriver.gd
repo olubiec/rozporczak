@@ -22,7 +22,7 @@ static func pose_of(p: Player, clock: float) -> Dictionary:
 		"t": clock, "p": p.global_position, "v": p.velocity, "f": p.facing_vec, "l": p.facing_left,
 		"face": p.rig.face, "s": p.state_machine.get_state_name(), "a": p.rig.mode_name(), "c": p.rig.curl_target(),
 		"fl": p.is_on_floor(), "w": p.is_wall_climbing, "n": p.cling_normal, "st": p.is_stretching,
-		"rh": p.reach_hold, "rn": p.reach_normal, "r": p.visual_root.rotation, "sq": p.is_squeezed,
+		"rh": p.reach_hold, "rn": p.reach_normal, "r": p.visual_root.rotation,
 		"h": p.hydration, "hm": p.max_hydration, "eat": p.controls.pressed(&"interact"), "z": p.wants_sleep,
 		"load": p.rig.back_load.colors, "full": p.rig.back_load.full,
 	}
@@ -78,7 +78,6 @@ func _apply(pose: Dictionary, vel: Vector2, tilt: float) -> void:
 	player.is_stretching = pose.st
 	player.reach_hold = pose.rh
 	player.reach_normal = pose.rn
-	player.is_squeezed = pose.sq
 	player.hydration = pose.h
 	player.max_hydration = pose.hm
 	player.visual_root.rotation = tilt

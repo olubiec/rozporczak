@@ -1,14 +1,10 @@
 class_name SmoothCamera
 extends Camera2D
-## Pixel-snapped smooth camera with slower vertical tracking and a small Y deadzone
-## to eliminate 1-px jitter on uneven moss slopes.
+## Kamera na sprezynie krytycznie tlumionej: predkosc obrazu nigdy nie zmienia sie skokiem, ani przy ruszaniu,
+## ani gdy zaczyna wyprzedzac ruch. Drobne nierownosci podloza gubia sie w miekkim oknie wokol postaci.
 
 const SNAP_ALONE: float = 1.2 # px: tyle kamera moze zostac, zanim przeskoczy bez gracza
 
-@export var follow_speed_x: float = 6.0
-@export var follow_speed_y: float = 3.8
-@export var deadzone_x: float = 2.0
-@export var deadzone_y: float = 5.0
 @export var target_offset: Vector2 = Vector2(0.0, -8.0)
 
 var _target: Node2D = null
@@ -19,9 +15,12 @@ var _snapped_pos: Vector2 = Vector2.ZERO
 var _anchor: Vector2 = Vector2.ZERO
 ## Wyprzedzenie w strone ruchu (C-07) i czas trwania ruchu w tej samej stronie, osobno dla osi.
 var _look: Vector2 = Vector2.ZERO
+var _look_v: Vector2 = Vector2.ZERO
+var _follow_v: Vector2 = Vector2.ZERO
 var _speed: Vector2 = Vector2.ZERO
 var _dir: Vector2 = Vector2.ZERO
 var _dir_t: Vector2 = Vector2.ZERO
+var _goes: Vector2 = Vector2.ZERO # 1 = porusza sie wzdluz tej osi
 
 
 ## Drugi gracz na wspolnym ekranie: kamera celuje w srodek miedzy nimi.
@@ -59,28 +58,39 @@ func _physics_process(delta: float) -> void:
 	_curr_target_pos = _aim()
 	if _prev_target_pos.distance_squared_to(_curr_target_pos) > 1024.0:
 		_prev_target_pos = _curr_target_pos
-		_look = Vector2.ZERO
-		_speed = Vector2.ZERO
 	_update_look(delta)
 
 
-## Kto stoi, temu kamera nie odjezdza: wyprzedzenie zmienia sie tylko w ruchu, wiec celowanie jest spokojne.
+## Kto stoi, temu kamera nie odjezdza: wyprzedzenie zmienia sie tylko w ruchu, a po zatrzymaniu wygasa samo.
 func _update_look(delta: float) -> void:
-	var F: FeelTuning = Tuning.feel
 	_speed = _speed.lerp((_curr_target_pos - _prev_target_pos) / delta, 1.0 - exp(-8.0 * delta))
 	for ax in 2:
-		if absf(_speed[ax]) < 6.0:
+		_goes[ax] = float(absf(_speed[ax]) >= 6.0)
+		if _goes[ax] == 0.0:
 			continue
 		var d := signf(_speed[ax])
 		_dir_t[ax] = _dir_t[ax] + delta if d == _dir[ax] else 0.0
 		_dir[ax] = d
-		if _dir_t[ax] >= F.camera_look_delay_s:
-			_look[ax] = move_toward(_look[ax], d * F.camera_look[ax], F.camera_look_speed * delta)
+
+
+## Krok sprezyny krytycznie tlumionej (dokladny, nie zalezy od liczby klatek). Zwraca (miejsce, predkosc).
+static func ease_to(at: float, speed: float, goal: float, time: float, dt: float) -> Vector2:
+	var w := 2.0 / maxf(0.01, time)
+	var off := at - goal
+	var k := (speed + w * off) * dt
+	var e := exp(-w * dt)
+	return Vector2(goal + (off + k) * e, (speed - w * k) * e)
+
+
+## Male odchylenie prawie nie rusza kamery, duze odejmuje sie cale okno, a miedzy nimi nie ma progu.
+static func soft_window(off: float, window: float) -> float:
+	return off - window * tanh(off / maxf(0.01, window))
 
 
 func _process(delta: float) -> void:
 	if _target == null or not is_instance_valid(_target):
 		return
+	var F: FeelTuning = Tuning.feel
 	var target_now := _aim()
 	if _curr_target_pos.distance_squared_to(target_now) > 1024.0:
 		_prev_target_pos = target_now
@@ -88,18 +98,21 @@ func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
 	var frac: float = clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
 	var interp_pos: Vector2 = _prev_target_pos.lerp(_curr_target_pos, frac)
-	var desired: Vector2 = interp_pos + target_offset + _look
-	var dx: float = desired.x - _smooth_pos.x
-	if absf(dx) > deadzone_x:
-		var target_x: float = desired.x - signf(dx) * deadzone_x
-		var wx: float = 1.0 - exp(-follow_speed_x * dt)
-		_smooth_pos.x = lerpf(_smooth_pos.x, target_x, wx)
-
-	var dy: float = desired.y - _smooth_pos.y
-	if absf(dy) > deadzone_y:
-		var target_y: float = desired.y - signf(dy) * deadzone_y
-		var wy: float = 1.0 - exp(-follow_speed_y * dt)
-		_smooth_pos.y = lerpf(_smooth_pos.y, target_y, wy)
+	for ax in 2:
+		var s := Vector2(_look[ax], _look_v[ax])
+		if _goes[ax] > 0.0 and _dir_t[ax] >= F.camera_look_delay_s:
+			s = ease_to(s.x, s.y, _dir[ax] * F.camera_look[ax], F.camera_look_time, dt)
+		elif s.y != 0.0:
+			s.y = 0.0 if absf(s.y) < 0.4 else s.y * exp(-7.0 * dt)
+			s.x += s.y * dt
+		_look[ax] = s.x
+		_look_v[ax] = s.y
+		var off := interp_pos[ax] + target_offset[ax] + _look[ax] - _smooth_pos[ax]
+		# daleko od kadru (dlugi spadek) kamera goni szybciej
+		var time := lerpf(F.camera_time[ax], F.camera_time_far, smoothstep(F.camera_far_from, F.camera_far_from * 3.0, absf(off)))
+		var f := ease_to(_smooth_pos[ax], _follow_v[ax], _smooth_pos[ax] + soft_window(off, F.camera_window[ax]), time, dt)
+		_smooth_pos[ax] = f.x
+		_follow_v[ax] = f.y
 
 	_smooth_pos = _clamp_to_limits(_smooth_pos)
 	var anchor := _anchor_now()
@@ -133,11 +146,20 @@ func _aim() -> Vector2:
 func start_from(center: Vector2) -> void:
 	_curr_target_pos = _aim()
 	_prev_target_pos = _curr_target_pos
-	_look = Vector2.ZERO
+	_calm()
 	_smooth_pos = _clamp_to_limits(center)
 	_snapped_pos = _smooth_pos.round()
 	_anchor = _anchor_now()
 	global_position = _smooth_pos if sub_pixel else _snapped_pos
+
+
+func _calm() -> void:
+	_look = Vector2.ZERO
+	_look_v = Vector2.ZERO
+	_follow_v = Vector2.ZERO
+	_speed = Vector2.ZERO
+	_dir_t = Vector2.ZERO
+	_goes = Vector2.ZERO
 
 
 func _anchor_now() -> Vector2:
@@ -153,8 +175,7 @@ func sync_to_target() -> void:
 		return
 	_prev_target_pos = _aim()
 	_curr_target_pos = _aim()
-	_look = Vector2.ZERO
-	_speed = Vector2.ZERO
+	_calm()
 	_smooth_pos = _clamp_to_limits(_curr_target_pos + target_offset)
 	_snapped_pos = _smooth_pos.round()
 	_anchor = _anchor_now()

@@ -3,6 +3,9 @@ extends Node
 ## i wybrany slot zapisu. Zapis w user://settings.cfg.
 
 const PATH := "user://settings.cfg"
+## Wersja wydajnosci gry. Po wiekszym przyspieszeniu podnies: lekka grafika wlaczona kiedys automatycznie
+## (wylacza plynna kamere) wraca do pelnej i gra ocenia komputer od nowa.
+const PERF_REV := 2
 const BUSES: Array[StringName] = [&"Master", &"Music", &"Effects", &"Ambience"]
 
 var volumes := {&"Master": 1.0, &"Music": 1.0, &"Effects": 1.0, &"Ambience": 1.0}
@@ -50,7 +53,7 @@ func _ready() -> void:
 		fullscreen = bool(cfg.get_value("display", "fullscreen", false))
 		smooth_motion = bool(cfg.get_value("display", "smooth_motion", true))
 		graphics = clampi(int(cfg.get_value("display", "graphics", 0)), 0, 2) as Graphics
-		auto_level = clampi(int(cfg.get_value("display", "auto_level", 0)), 0, 2)
+		auto_level = saved_auto_level(cfg)
 		frame_rate = int(cfg.get_value("display", "frame_rate", 0))
 		if not frame_rate in FRAME_RATES:
 			frame_rate = 0
@@ -109,6 +112,12 @@ func set_graphics(mode: int) -> void:
 	graphics_changed.emit()
 
 
+static func saved_auto_level(cfg: ConfigFile) -> int:
+	if int(cfg.get_value("display", "perf_rev", 1)) < PERF_REV:
+		return 0
+	return clampi(int(cfg.get_value("display", "auto_level", 0)), 0, 2)
+
+
 func set_auto_level(level: int) -> void:
 	auto_level = level
 	graphics_changed.emit()
@@ -157,6 +166,7 @@ func save() -> void:
 	cfg.set_value("display", "frame_rate", frame_rate)
 	cfg.set_value("display", "graphics", int(graphics))
 	cfg.set_value("display", "auto_level", auto_level)
+	cfg.set_value("display", "perf_rev", PERF_REV)
 	cfg.set_value("input", "vibration", vibration)
 	cfg.set_value("game", "difficulty", difficulty)
 	cfg.set_value("game", "slot", save_slot)
