@@ -1,6 +1,6 @@
 # Poradnik gracza
 
-Wszystko, co trzeba wiedzieć, żeby grać. Krótszą wersję masz w grze: pauza → **Poradnik**. Pierwszych kroków uczy samouczek na dole ekranu. Wyłączysz go albo zaczniesz od nowa w Opcje → Gra → **Samouczek**.
+Wszystko, co trzeba wiedzieć, żeby grać. Krótszą wersję masz w grze: pauza → **Poradnik**. Pierwszych kroków uczy samouczek u góry ekranu. Wyłączysz go albo zaczniesz od nowa w Opcje → Gra → **Samouczek**.
 
 Liczby dotyczą trudności Zwykłej.
 
